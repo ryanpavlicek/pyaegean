@@ -150,6 +150,19 @@ def _verse_text_for_line(doc: Any, line_no: int | None) -> str:
     return " ".join(t.text for t in doc.tokens if t.line_no == line_no)
 
 
+def _build_verse_texts(doc: Any) -> dict[int | None, str]:
+    """Pre-index ``line_no -> verse text`` for ``doc`` in a single linear pass."""
+    by_line: dict[int, list[str]] = {}
+    all_words: list[str] = []
+    for tok in doc.tokens:
+        all_words.append(tok.text)
+        if tok.line_no is not None:
+            by_line.setdefault(tok.line_no, []).append(tok.text)
+    out: dict[int | None, str] = {ln: " ".join(ws) for ln, ws in by_line.items()}
+    out[None] = " ".join(all_words)
+    return out
+
+
 def _is_lxx_only_book(book: str | None) -> bool:
     if not book:
         return False
@@ -167,6 +180,33 @@ def _is_lxx_only_book(book: str | None) -> bool:
         return False
 
 
+def _lookup_strongs_entry(query: str | int, *, offline: bool) -> StrongsEntry | None:
+    if offline:
+        return strongs_entry(query, allow_fetch=False)
+    from ...data import DataNotAvailableError
+
+    try:
+        return strongs_entry(query, allow_fetch=True)
+    except DataNotAvailableError:
+        return strongs_entry(query, allow_fetch=False)
+
+
+def _lookup_strongs_roots(strongs_id: str, *, offline: bool) -> dict[str, Any] | None:
+    from ...data import DataNotAvailableError
+
+    try:
+        return strongs_roots(strongs_id, allow_fetch=not offline)
+    except DataNotAvailableError:
+        if offline:
+            raise
+        try:
+            return strongs_roots(strongs_id, allow_fetch=False)
+        except ValueError:
+            return None
+    except ValueError:
+        return None
+
+
 def _search_lxx_as_concordance(
     query: str,
     *,
@@ -178,7 +218,7 @@ def _search_lxx_as_concordance(
     lxx_q = query
     entry: StrongsEntry | None = None
     if mode == "strongs":
-        entry = strongs_entry(query, allow_fetch=False)
+        entry = _lookup_strongs_entry(query, offline=offline)
         if entry is None:
             return []
         lxx_q = entry.lemma
@@ -274,7 +314,7 @@ def search_bible(
                 want_strongs_digits = q.lstrip("Gg").lstrip("0")
 
         for doc in corp:
-            verse_cache: dict[int | None, str] = {}
+            verse_texts: dict[int | None, str] | None = None
             for tok in doc.tokens:
                 ann = tok.annotations
                 matched = False
@@ -294,8 +334,8 @@ def search_bible(
                     matched = bool(g) and q_low in g
 
                 if matched:
-                    if tok.line_no not in verse_cache:
-                        verse_cache[tok.line_no] = _verse_text_for_line(doc, tok.line_no)
+                    if verse_texts is None:
+                        verse_texts = _build_verse_texts(doc)
                     vref = str(ann.get("ref", doc.id))
                     bname, _, rest = vref.partition(".")
                     pretty_ref = f"{bname} {rest.replace('.', ':')}" if rest else vref
@@ -309,7 +349,7 @@ def search_bible(
                             morph=str(ann.get("morph", "")),
                             strongs=normalize_strongs_id(tok_strongs) or tok_strongs,
                             gloss=str(ann.get("gloss", "")),
-                            verse_text=verse_cache[tok.line_no],
+                            verse_text=verse_texts[tok.line_no],
                         )
                     )
                     if limit > 0 and len(hits) >= limit:
@@ -355,16 +395,13 @@ def word_study(
       ``include_lxx=True``).
     """
     q_str = str(query).strip()
-    entry = strongs_entry(query, allow_fetch=False)
+    entry = _lookup_strongs_entry(query, offline=offline)
     sid = entry.strongs if entry is not None else (normalize_strongs_id(query) or "")
     lemma = entry.lemma if entry is not None else ("" if sid else q_str)
 
     roots: dict[str, Any] | None = None
     if entry is not None:
-        try:
-            roots = strongs_roots(entry.strongs, allow_fetch=False)
-        except ValueError:
-            roots = None
+        roots = _lookup_strongs_roots(entry.strongs, offline=offline)
 
     # Check active classical/Koine registry lexica (LSJ, Abbott-Smith, etc.) if loaded
     lex_entries: dict[str, str] = {}
@@ -395,7 +432,7 @@ def word_study(
         want_lemma = _fold(lemma) if lemma else _fold(q_str)
 
         for doc in corp:
-            verse_cache: dict[int | None, str] = {}
+            verse_texts: dict[int | None, str] | None = None
             for tok in doc.tokens:
                 ann = tok.annotations
                 ts = str(ann.get("strongs", "")).lstrip("Gg").lstrip("0")
@@ -412,8 +449,8 @@ def word_study(
                     morph_counts[m] += 1
                 surface_counts[tok.text] += 1
                 if limit <= 0 or len(hits) < limit:
-                    if tok.line_no not in verse_cache:
-                        verse_cache[tok.line_no] = _verse_text_for_line(doc, tok.line_no)
+                    if verse_texts is None:
+                        verse_texts = _build_verse_texts(doc)
                     pretty_ref = f"{bname} {rest.replace('.', ':')}" if rest else vref
                     hits.append(
                         ConcordanceHit(
@@ -424,7 +461,7 @@ def word_study(
                             morph=m,
                             strongs=normalize_strongs_id(ts) or ts,
                             gloss=str(ann.get("gloss", "")),
-                            verse_text=verse_cache[tok.line_no],
+                            verse_text=verse_texts[tok.line_no],
                         )
                     )
 
@@ -434,6 +471,9 @@ def word_study(
     lxx_occ: tuple[LxxHit, ...] = ()
     lxx_term = lemma or ("" if sid else q_str)
     if want_lxx and lxx_term:
+        from ...data import DataNotAvailableError
+
+        explicit_lxx = include_lxx is True or book_is_lxx
         try:
             lxx_hits = search_lxx(
                 lxx_term,
@@ -441,6 +481,11 @@ def word_study(
                 limit=0,
                 offline=offline,
             )
+        except DataNotAvailableError:
+            if explicit_lxx:
+                raise
+            lxx_total = 0
+        else:
             lxx_total = len(lxx_hits)
             for lh in lxx_hits:
                 lxx_book_counts[lh.book] += 1
@@ -449,8 +494,6 @@ def word_study(
                 lxx_scope = f"Swete LXX ({book})" if book_is_lxx else "Swete LXX (56 books)"
             else:
                 lxx_scope = "LXX offline sample (Gen 1, Ps 22)"
-        except Exception:
-            lxx_total = 0
 
     return WordStudy(
         query=q_str,
@@ -469,6 +512,56 @@ def word_study(
         lxx_scope=lxx_scope,
         lxx_by_book=dict(lxx_book_counts.most_common()),
         lxx_occurrences=lxx_occ,
+    )
+
+
+def _filter_commentary_corpus_by_ref(
+    corpus: Any,
+    ref: str,
+    *,
+    annotation_key: str,
+    exact: bool,
+    work_id: str,
+) -> Any:
+    """Filter a loaded commentary corpus to tokens matching ``ref`` on ``annotation_key``."""
+    from dataclasses import replace
+
+    from ...core.corpus import Corpus
+    from ...core.model import Document, Token
+
+    want = ref.strip()
+    want_low = want.lower()
+    filtered_docs: list[Document] = []
+    for doc in corpus:
+        new_tokens: list[Token] = []
+        by_line: dict[int | None, list[int]] = {}
+        for tok in doc.tokens:
+            val = str(tok.annotations.get(annotation_key, ""))
+            matched = (val == want) if exact else (want_low in val.lower())
+            if not matched:
+                continue
+            pos = len(new_tokens)
+            new_tokens.append(replace(tok, position=pos))
+            by_line.setdefault(tok.line_no, []).append(pos)
+        if not new_tokens:
+            continue
+        new_lines = [idxs for _ln, idxs in by_line.items()]
+        filtered_docs.append(
+            Document(
+                id=doc.id,
+                script_id=doc.script_id,
+                tokens=new_tokens,
+                lines=new_lines,
+                meta=doc.meta,
+            )
+        )
+    if not filtered_docs:
+        raise ValueError(f"no commentary passages matched {work_id!r} ref={ref!r}")
+    return Corpus(
+        filtered_docs,
+        sign_inventory=getattr(corpus, "sign_inventory", None),
+        provenance=getattr(corpus, "provenance", None),
+        script_id=getattr(corpus, "script_id", "greek"),
     )
 
 
@@ -503,13 +596,28 @@ def load_commentary(
             )
         wid = candidates[0]["work_id"]
     if wid.upper().startswith("PG"):
-        from ...scripts.greek.patrologia import load_patrologia
+        from ...scripts.greek.patrologia import clear_bundle_cache, load_patrologia
 
-        return load_patrologia(wid)
+        if force:
+            from ...data import fetch
+
+            fetch("patrologia-graeca-corpus", force=True)
+            clear_bundle_cache()
+        corp = load_patrologia(wid)
+        if ref is not None and ref.strip():
+            return _filter_commentary_corpus_by_ref(
+                corp, ref, annotation_key="page", exact=True, work_id=wid
+            )
+        return corp
     if wid.lower().startswith("ogc"):
         from ...scripts.greek._collections import load_collection_work
 
-        return load_collection_work(wid, force=force)
+        corp = load_collection_work(wid, force=force)
+        if ref is not None and ref.strip():
+            return _filter_commentary_corpus_by_ref(
+                corp, ref, annotation_key="ref", exact=False, work_id=wid
+            )
+        return corp
     from ...scripts.greek.perseus import load_work
 
     return load_work(wid, ref=ref, source="first1k", force=force)

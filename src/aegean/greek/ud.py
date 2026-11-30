@@ -40,6 +40,7 @@ import tempfile
 import unicodedata
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
+from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -637,24 +638,30 @@ def _validate_rows(
     if not strict:
         return
     word_ids: set[int] = set()
+    word_positions: dict[int, int] = {}
+    first_word_position: int | None = None
     row_ids: set[str] = set()
     ranges: list[UDMultiwordToken] = []
     empty_ids: set[tuple[int, int]] = set()
+    empty_by_major: dict[int, list[UDEmptyNode]] = {}
     positions: dict[str, int] = {}
 
     def where(row: UDRow) -> str:
         number = getattr(row, "line_number", None) or line_number
         return f" on line {number}" if number is not None else ""
 
-    for row in rows:
+    for pos, row in enumerate(rows):
         if isinstance(row, UDOpaqueRow):
             raise ValueError(f"invalid CoNLL-U row{where(row)}")
         if isinstance(row, UDToken):
             if row.id <= 0 or row.id in word_ids:
                 raise ValueError(f"duplicate or non-positive word ID {row.id}{where(row)}")
             word_ids.add(row.id)
+            word_positions[row.id] = pos
+            if first_word_position is None:
+                first_word_position = pos
             row_ids.add(str(row.id))
-            positions[str(row.id)] = len(positions)
+            positions[str(row.id)] = pos
             if row.head is not None and row.head < 0:
                 # Forward basic heads are legal in UD, so defer reference checks below.
                 raise ValueError(
@@ -675,7 +682,7 @@ def _validate_rows(
                 raise ValueError(f"duplicate row ID {row.id!r}{where(row)}")
             row_ids.add(row.id)
             ranges.append(row)
-            positions[row.id] = len(positions)
+            positions[row.id] = pos
             if row.deps_raw not in ("", "_") and not row.deps:
                 raise ValueError(f"invalid DEPS for multiword row {row.id!r}{where(row)}")
             if row.raw_columns and (
@@ -692,7 +699,8 @@ def _validate_rows(
             raise ValueError(f"duplicate empty-node ID {row.id!r}{where(row)}")
         row_ids.add(row.id)
         empty_ids.add((row.major, row.minor))
-        positions[row.id] = len(positions)
+        empty_by_major.setdefault(row.major, []).append(row)
+        positions[row.id] = pos
         if row.raw_columns and any(row.raw_columns[index] != "_" for index in (6, 7)):
             raise ValueError(f"empty node {row.id!r} must use '_' for HEAD/DEPREL{where(row)}")
         if not row.deps:
@@ -715,11 +723,7 @@ def _validate_rows(
                 f"multiword range {range_row.id} does not cover all word IDs{where(range_row)}"
             )
         range_position = positions[range_row.id]
-        first_position = next(
-            position
-            for position, row in enumerate(rows)
-            if isinstance(row, UDToken) and row.id == range_row.start
-        )
+        first_position = word_positions[range_row.start]
         if range_position + 1 != first_position:
             raise ValueError(
                 f"multiword range {range_row.id} must immediately precede its words"
@@ -727,43 +731,22 @@ def _validate_rows(
             )
     for row in rows:
         if isinstance(row, UDEmptyNode) and row.major > 0:
-            major_position = next(
-                (position for position, candidate in enumerate(rows)
-                 if isinstance(candidate, UDToken) and candidate.id == row.major),
-                None,
-            )
+            major_position = word_positions.get(row.major)
             row_position = positions[row.id]
             if major_position is None or row_position <= major_position:
                 raise ValueError(
                     f"empty node {row.id!r} must follow word {row.major}{where(row)}"
                 )
-            next_word_position = next(
-                (
-                    position
-                    for position, candidate in enumerate(rows)
-                    if isinstance(candidate, UDToken) and candidate.id == row.major + 1
-                ),
-                None,
-            )
+            next_word_position = word_positions.get(row.major + 1)
             if next_word_position is not None and row_position >= next_word_position:
                 raise ValueError(
                     f"empty node {row.id!r} must precede word {row.major + 1}{where(row)}"
                 )
         if isinstance(row, UDEmptyNode) and row.major == 0:
-            first_word_position = next(
-                (
-                    position
-                    for position, candidate in enumerate(rows)
-                    if isinstance(candidate, UDToken)
-                ),
-                None,
-            )
             if first_word_position is not None and positions[row.id] >= first_word_position:
                 raise ValueError(f"empty node {row.id!r} must precede word 1{where(row)}")
-    for major in sorted({row.major for row in rows if isinstance(row, UDEmptyNode)}):
-        major_rows = [
-            row for row in rows if isinstance(row, UDEmptyNode) and row.major == major
-        ]
+    for major in sorted(empty_by_major):
+        major_rows = empty_by_major[major]
         suffixes = [row.minor for row in major_rows]
         if suffixes != list(range(1, len(suffixes) + 1)):
             raise ValueError(
@@ -1409,6 +1392,7 @@ def pipeline_conllu(
 # --- the official evaluator -----------------------------------------------------
 
 
+@lru_cache(maxsize=1)
 def _eval_module() -> Any:
     """Import the official ``conll18_ud_eval`` from the cache (fetched once, sha256-pinned)."""
     dest = cache_dir() / _CACHE_SUBDIR / "conll18_ud_eval.py"
@@ -1525,6 +1509,60 @@ def _score_conllu_text(
     return {m: float(scores[_METRIC_KEY[m]].f1) for m in metrics}
 
 
+def _score_sentence_counts(
+    ev: Any,
+    gold_blocks: Sequence[str],
+    sys_blocks: Sequence[str],
+    metrics: Sequence[str],
+) -> list[tuple[tuple[int, int], ...]] | None:
+    """Pre-score each aligned sentence pair once with ``conll18_ud_eval``.
+
+    Under sentence-aligned tokenization (where each sentence's character stream matches
+    between gold and system), ``conll18_ud_eval.evaluate`` counts ``correct`` and
+    ``gold_total + system_total`` additively across sentences. Returns ``None`` if any
+    sentence pair fails individual evaluation so callers can fall back to whole-text
+    scoring.
+    """
+    import io
+
+    metric_keys = [_METRIC_KEY[m] for m in metrics]
+    ud_error = getattr(ev, "UDError", None)
+    out: list[tuple[tuple[int, int], ...]] = []
+    for g_block, s_block in zip(gold_blocks, sys_blocks, strict=True):
+        try:
+            gold_ud = ev.load_conllu(io.StringIO(g_block))
+            system_ud = ev.load_conllu(io.StringIO(s_block))
+            scores = ev.evaluate(gold_ud, system_ud)
+        except Exception as exc:
+            if ud_error is not None and isinstance(exc, ud_error):
+                return None
+            raise
+        out.append(
+            tuple(
+                (int(scores[k].correct), int(scores[k].gold_total + scores[k].system_total))
+                for k in metric_keys
+            )
+        )
+    return out
+
+
+def _f1_from_counts(
+    sample: Sequence[tuple[tuple[int, int], ...]],
+    metrics: Sequence[str],
+) -> dict[str, float]:
+    """Combine precomputed per-sentence ``(correct, gold + system)`` counts into exact F1."""
+    out: dict[str, float] = {}
+    for idx, metric in enumerate(metrics):
+        correct = 0
+        denom = 0
+        for row in sample:
+            c, d = row[idx]
+            correct += c
+            denom += d
+        out[metric] = (2 * correct / denom) if denom else 0.0
+    return out
+
+
 def _bootstrap_conllu(
     gold_text: str,
     system_text: str,
@@ -1588,6 +1626,23 @@ def bootstrap_ud(
     gold_text = gold_path.read_text(encoding="utf-8-sig")
     wanted = [m for m in metrics if parse or m not in ("uas", "las")]
     ev = _eval_module()
+    gold_blocks = _split_conllu_sentences(gold_text)
+    sys_blocks = _split_conllu_sentences(system_text)
+    if len(gold_blocks) != len(sys_blocks):
+        raise ValueError(
+            f"gold/system sentence-count mismatch: {len(gold_blocks)} vs {len(sys_blocks)}"
+        )
+    per_sent = _score_sentence_counts(ev, gold_blocks, sys_blocks, wanted)
+    if per_sent is not None:
+        from ..analysis.stats import bootstrap_dict_seq
+
+        return bootstrap_dict_seq(
+            per_sent,
+            lambda sample: _f1_from_counts(sample, wanted),
+            n_resamples=n_resamples,
+            level=level,
+            seed=seed,
+        )
     return _bootstrap_conllu(
         gold_text,
         system_text,
@@ -1646,48 +1701,63 @@ def evaluate_by_genre(
             f"{len(sentences)}"
         )
 
-    buckets: dict[str, list[tuple[str, str]]] = {}
+    ev = _eval_module()
+    all_counts = _score_sentence_counts(ev, gold_blocks, sys_blocks, wanted)
+    buckets: dict[str, list[tuple[str, str, int, tuple[tuple[int, int], ...] | None]]] = {}
     authors: dict[str, set[str]] = {}
     unmapped: set[str] = set()
-    for sent, g, s in zip(sentences, gold_blocks, sys_blocks):
+    for idx, (sent, g, s) in enumerate(zip(sentences, gold_blocks, sys_blocks)):
         author, genre = _sent_genre(sent.sent_id)
-        buckets.setdefault(genre, []).append((g, s))
+        cnt = all_counts[idx] if all_counts is not None else None
+        buckets.setdefault(genre, []).append((g, s, len(sent.tokens), cnt))
         authors.setdefault(genre, set()).add(author)
         if genre == "other":
             unmapped.add(author)
 
-    ev = _eval_module()
+    from ..analysis.stats import bootstrap_dict_seq
+
     out: dict[str, dict[str, Any]] = {}
-    for genre, pairs in buckets.items():
-        gold_text = "".join(g for g, _ in pairs)
-        sys_text = "".join(s for _, s in pairs)
-        n_words = sum(
-            1
-            for line in gold_text.splitlines()
-            if "\t" in line
-            and (row_id := line.split("\t", 1)[0])
-            and _WORD_ID_RE.fullmatch(row_id)
-            and int(row_id) > 0
-        )
+    for genre, items in buckets.items():
+        n_words = sum(item[2] for item in items)
         entry: dict[str, Any] = {
-            "n_sentences": len(pairs),
+            "n_sentences": len(items),
             "n_words": n_words,
             "authors": sorted(authors[genre]),
-            "thin": len(pairs) < min_sentences,
+            "thin": len(items) < min_sentences,
         }
-        if bootstrap and len(pairs) >= 2:
-            entry.update(
-                _bootstrap_conllu(
-                    gold_text, sys_text,
-                    lambda gg, ss: _score_conllu_text(ev, gg, ss, wanted),
-                    n_resamples=n_resamples, level=level, seed=seed,
+        if all_counts is not None:
+            genre_counts = [item[3] for item in items if item[3] is not None]
+            if bootstrap and len(genre_counts) >= 2:
+                entry.update(
+                    bootstrap_dict_seq(
+                        genre_counts,
+                        lambda sample: _f1_from_counts(sample, wanted),
+                        n_resamples=n_resamples,
+                        level=level,
+                        seed=seed,
+                    )
                 )
-            )
+            else:
+                entry.update(_f1_from_counts(genre_counts, wanted))
         else:
-            # A 1-sentence bucket cannot be resampled (bootstrap needs >= 2 items); fall back
-            # to the point scores rather than aborting every healthy bucket with it — the
-            # bucket is already flagged thin above.
-            entry.update(_score_conllu_text(ev, gold_text, sys_text, wanted))
+            gold_text = "".join(item[0] for item in items)
+            sys_text = "".join(item[1] for item in items)
+            if bootstrap and len(items) >= 2:
+                entry.update(
+                    _bootstrap_conllu(
+                        gold_text,
+                        sys_text,
+                        lambda gg, ss: _score_conllu_text(ev, gg, ss, wanted),
+                        n_resamples=n_resamples,
+                        level=level,
+                        seed=seed,
+                    )
+                )
+            else:
+                # A 1-sentence bucket cannot be resampled (bootstrap needs >= 2 items); fall back
+                # to the point scores rather than aborting every healthy bucket with it — the
+                # bucket is already flagged thin above.
+                entry.update(_score_conllu_text(ev, gold_text, sys_text, wanted))
         out[genre] = entry
     out["_unmapped"] = {"authors": sorted(unmapped)}  # type: ignore[dict-item]
     return out

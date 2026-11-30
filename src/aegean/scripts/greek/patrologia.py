@@ -15,9 +15,18 @@ Use ``load_patrologia("PG073")`` to load a single volume in under a second, or
 from __future__ import annotations
 
 import unicodedata
+from collections import OrderedDict
 from typing import Any
 
-_PG_BUNDLE_CACHE: dict[str, Any] | None = None
+_PG_BUNDLE_CACHE_MAXSIZE: int = 2
+_PG_BUNDLE_CACHE: OrderedDict[tuple[str, int, int], dict[str, Any]] | None = OrderedDict()
+
+
+def clear_bundle_cache() -> None:
+    """Release cached Patrologia Graeca bundle payloads from memory."""
+    if _PG_BUNDLE_CACHE is not None:
+        _PG_BUNDLE_CACHE.clear()
+
 
 # Offline metadata for all 33 CGPG Patrologia Graeca volumes.
 PG_VOLUMES: tuple[dict[str, Any], ...] = (
@@ -84,8 +93,6 @@ def patrologia_volumes() -> list[dict[str, Any]]:
 
 def _load_bundle(*, allow_fetch: bool = True) -> dict[str, Any]:
     global _PG_BUNDLE_CACHE
-    if _PG_BUNDLE_CACHE is not None:
-        return _PG_BUNDLE_CACHE
     from ...data import _REMOTE, DataNotAvailableError, cache_dir, fetch, load_gzip_json, present_paths
 
     paths = present_paths(_REMOTE["patrologia-graeca-corpus"], cache_dir())
@@ -98,8 +105,22 @@ def _load_bundle(*, allow_fetch: bool = True) -> dict[str, Any]:
         path = fetch("patrologia-graeca-corpus")
     else:
         path = paths[0]
-    _PG_BUNDLE_CACHE = load_gzip_json(path)
-    return _PG_BUNDLE_CACHE
+
+    if _PG_BUNDLE_CACHE is None:
+        _PG_BUNDLE_CACHE = OrderedDict()
+
+    st = path.stat()
+    cache_key = (str(path.resolve()), st.st_mtime_ns, st.st_size)
+    if cache_key in _PG_BUNDLE_CACHE:
+        _PG_BUNDLE_CACHE.move_to_end(cache_key)
+        return _PG_BUNDLE_CACHE[cache_key]
+
+    data: dict[str, Any] = load_gzip_json(path)
+    _PG_BUNDLE_CACHE[cache_key] = data
+    _PG_BUNDLE_CACHE.move_to_end(cache_key)
+    while len(_PG_BUNDLE_CACHE) > _PG_BUNDLE_CACHE_MAXSIZE:
+        _PG_BUNDLE_CACHE.popitem(last=False)
+    return data
 
 
 def _volume_to_doc(vol_id: str, entry: dict[str, Any]) -> Any:
@@ -109,21 +130,29 @@ def _volume_to_doc(vol_id: str, entry: dict[str, Any]) -> Any:
     info = entry.get("_info", {})
     tokens: list[Token] = []
     lines: list[list[int]] = []
+    raw_lines: list[str] = []
     for page_obj in entry.get("pages", ()):
         page_label = str(page_obj.get("page", ""))
         for raw_line in str(page_obj.get("text", "")).splitlines():
+            stripped = unicodedata.normalize("NFC", raw_line.strip())
+            if stripped:
+                raw_lines.append(stripped)
             line_no = len(lines)
             idxs: list[int] = []
             for tok in tokenize(raw_line):
-                if not any(ch.isalpha() for ch in tok.text):
+                norm = unicodedata.normalize("NFC", tok.text)
+                if tok.kind is TokenKind.PUNCT:
+                    kind = TokenKind.PUNCT
+                elif any(ch.isalpha() for ch in norm):
+                    kind = TokenKind.WORD
+                else:
                     continue
-                word = unicodedata.normalize("NFC", tok.text)
                 pos = len(tokens)
                 tokens.append(
                     Token(
-                        text=word,
-                        kind=TokenKind.WORD,
-                        glyphs=word,
+                        text=norm,
+                        kind=kind,
+                        glyphs=norm,
                         line_no=line_no,
                         position=pos,
                         annotations={"page": page_label} if page_label else {},
@@ -142,6 +171,7 @@ def _volume_to_doc(vol_id: str, entry: dict[str, Any]) -> Any:
         script_id="greek",
         tokens=tokens,
         lines=lines,
+        transcription="\n".join(raw_lines),
         meta=DocumentMeta(
             name=f"{author}: {title}" if author else title,
             period=info.get("period", "Patristic / Byzantine"),

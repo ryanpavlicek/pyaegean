@@ -17,6 +17,7 @@ import hashlib
 import json
 import math
 from dataclasses import dataclass
+from functools import lru_cache
 from types import MappingProxyType
 from typing import Any, Literal, Mapping, cast
 
@@ -828,7 +829,12 @@ class AnalysisProfile:
 
     @property
     def sha256(self) -> str:
-        return _canonical_sha256(self.to_dict())
+        return _analysis_profile_sha256(self)
+
+
+@lru_cache(maxsize=256)
+def _analysis_profile_sha256(profile: AnalysisProfile) -> str:
+    return _canonical_sha256(profile.to_dict())
 
 
 def _evidence(evidence_id: str, source: str, scope: str, *, kind: str = "claims-registry") -> ProfileEvidence:
@@ -1069,6 +1075,7 @@ def get_domain_profile(profile_id: str) -> DomainProfile:
         raise ProfileError(f"unknown domain profile {profile_id!r}") from exc
 
 
+@lru_cache(maxsize=1)
 def canonical_analysis_profile() -> AnalysisProfile:
     """Return the canonical no-postprocessing composed analysis profile."""
 

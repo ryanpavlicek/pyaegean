@@ -340,9 +340,10 @@ def predict(form: str) -> str:
     """Lemmatize a form with the active model (raises if none is active). Conditions on POS
     from the trained tagger when active (see `aegean.greek.use_tagger`) — best
     results come from activating both; otherwise a rule-based POS guess is used."""
-    if _ACTIVE is None:
+    model = active()
+    if model is None:
         raise LemmatizerNotLoadedError("lemmatizer not loaded — call aegean.greek.use_lemmatizer() first")
-    return lemmatize_one(form, _ACTIVE, _pos_for(form))
+    return lemmatize_one(form, model, _pos_for(form))
 
 
 def evaluate_lemmatizer(

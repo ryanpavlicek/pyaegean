@@ -684,18 +684,18 @@ def content_glosses(
     except Exception:  # pragma: no cover - defensive
         sj = None
     if sj is not None:
-        words = tokenize_words(text)
         try:
-            sa = _joint.analyze_sentence(words)
-            pairs = list(zip(words, sa.upos, sa.lemma))
+            from ..greek import pipeline as _pipeline
+
+            recs = _pipeline(text, parse=False, long_input="windowed")
         except Exception:  # pragma: no cover - defensive
-            pairs = []
-        if pairs:
-            for w, upos, lemma in pairs:
+            recs = []
+        if recs:
+            for record in recs:
                 if len(out) >= limit:
                     break
-                if upos not in _FUNCTION_POS:
-                    add(w, lemma)
+                if record.upos not in _FUNCTION_POS and record.upos != "PUNCT":
+                    add(record.text, record.lemma)
             return out
 
     # Default per-word path (seed / treebank / neural lemmatizer).

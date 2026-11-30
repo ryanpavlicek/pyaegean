@@ -19,6 +19,7 @@ import os
 import pathlib
 import threading
 import uuid
+import warnings
 from typing import Any, Literal
 
 from .._locking import FileLock
@@ -79,6 +80,8 @@ class ResponseCache:
         self._write_lock = threading.Lock()  # serialize in-process persists
         self._sqlite_conn: Any = None
         self._sqlite3: Any = None
+        self._sqlite_error: Exception | None = None
+        self._cached_stat: tuple[int, int, int] | None = None
         if self.backend == "sqlite":
             self._init_sqlite()
             self._store: dict[str, str] = {}
@@ -115,8 +118,16 @@ class ResponseCache:
             )
             conn.commit()
             self._sqlite_conn = conn
-        except (OSError, sqlite3.Error):
+            self._sqlite_error = None
+        except (OSError, sqlite3.Error) as exc:
             self._sqlite_conn = None
+            self._sqlite_error = exc
+            warnings.warn(
+                f"ResponseCache SQLite initialization failed for {self.path} ({exc}); "
+                "degrading to memory-only cache",
+                RuntimeWarning,
+                stacklevel=3,
+            )
 
     def close(self) -> None:
         """Close the underlying SQLite connection, if open."""
@@ -129,6 +140,15 @@ class ResponseCache:
                 except Exception:
                     pass
 
+    def _stat_key(self) -> tuple[int, int, int] | None:
+        if self.path is None:
+            return None
+        try:
+            st = self.path.stat()
+        except OSError:
+            return None
+        return (st.st_ino, st.st_mtime_ns, st.st_size)
+
     def _load(self) -> dict[str, str]:
         """Read the persisted JSON store, treating any unreadable/malformed file as empty.
 
@@ -139,12 +159,19 @@ class ResponseCache:
         empty store rather than propagating, and only a well-formed JSON object of string
         values is trusted (a malformed entry cannot masquerade as a cached completion).
         """
-        if not self.path or not self.path.exists():
+        if not self.path:
+            self._cached_stat = None
+            return {}
+        stat_key = self._stat_key()
+        if stat_key is None:
+            self._cached_stat = None
             return {}
         try:
             raw = json.loads(self.path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
+            self._cached_stat = stat_key
             return {}
+        self._cached_stat = stat_key
         if not isinstance(raw, dict):
             return {}
         return {k: v for k, v in raw.items() if isinstance(k, str) and isinstance(v, str)}
@@ -178,11 +205,13 @@ class ResponseCache:
                 return None
         if self.path is not None:
             # os.replace makes this lock-free read see either complete generation.
-            # Refreshing here also lets two live clients share newly cached responses,
-            # instead of both paying for a completion because their startup snapshots differ.
+            # Refreshing only when (st_ino, st_mtime_ns, st_size) changes avoids
+            # re-reading and re-parsing the full JSON file on every lookup while still
+            # letting two live clients share newly persisted responses.
             with self._write_lock:
-                self._store.update(self._load())
-                self._store.update(self._dirty)  # an unpersisted paid response wins locally
+                if self._stat_key() != self._cached_stat:
+                    self._store.update(self._load())
+                    self._store.update(self._dirty)  # an unpersisted paid response wins locally
                 return self._store.get(key)
         return self._store.get(key)
 
@@ -268,6 +297,7 @@ class ResponseCache:
                     pass
                 raise
             self._store = merged
+            self._cached_stat = self._stat_key()
             for key, value in updates.items():
                 if self._dirty.get(key) == value:
                     del self._dirty[key]

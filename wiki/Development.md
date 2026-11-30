@@ -124,7 +124,7 @@ untyped optional libraries sit under `ignore_missing_imports`:
 
 ```bash
 mypy
-# Success: no issues found in 237 source files
+# Success: no issues found in 243 source files
 ```
 
 **3. Tests (pytest).** Run the full suite or a focused file:
@@ -182,9 +182,10 @@ and a 7 MiB uncompressed wheel ceiling:
 
 Watched modules: `pandas`, `numpy`, `scipy`, `lxml`, `anthropic`, `openai`,
 `google`, `torch`, `onnxruntime`, `tokenizers`, `transformers`, `geopandas`,
-`shapely`, `textual`, `markdown_it`, plus stdlib `sqlite3` (unvendored by
-Pyodide; a top-level `import sqlite3` breaks the browser demo). Import all of
-these lazily inside functions.
+`shapely`, `textual`, `markdown_it`, `pyarrow`, `matplotlib`, `plotly`, `spacy`,
+`stanza`, `cltk`, `mcp`, `typer`, `rich`, `prompt_toolkit`, plus stdlib
+`sqlite3` (unvendored by Pyodide; a top-level `import sqlite3` breaks the
+browser demo). Import all of these lazily inside functions.
 
 ### What CI runs
 
@@ -195,10 +196,10 @@ these lazily inside functions.
 | **quality** | `ruff` → `mypy` → `scripts/check_api.py` on Python 3.12 |
 | **test** | parallel `pytest -n auto --dist loadgroup` across Python 3.10–3.15, with `sysmon` coverage on Python 3.12 |
 | **cross-platform** | storage, locking, Unicode, SQLite, and review tests natively on Windows and macOS |
-| **extras-ai-viz** | installs `[dev,ai,viz-interactive]` and runs offline AI SDK and Plotly tests without skips |
+| **extras-ai-viz** | installs `[dev,ai,viz-interactive]` and runs offline AI SDK and Plotly tests with `-rs` skip reporting |
 | **geo** | installs `[dev,geo,parquet]` and runs the geo and Parquet test modules with `-rs` |
 | **interop** | installs `[dev,interop]` on Python 3.14 and runs real spaCy, Stanza, and CLTK adapter tests |
-| **neural-integration** | provisions the pinned neural model and runs bounded CPU integration tests without skips |
+| **neural-integration** | provisions the pinned neural model and runs bounded CPU integration, error-message, and joint batch parity tests |
 | **demo-released-wheel** | verifies `docs/demo` against the published PyPI wheel |
 | **notebooks** | executes notebooks under `notebooks/` via `nbmake` |
 | **build** | `python -m build`, `twine check`, wheel + sdist footprint checks, and candidate-wheel demo check |
@@ -543,10 +544,12 @@ src/aegean/
   io/          text epidoc tabular workbench rdf review interop
   bundle.py    zero-dep portable SHA-256 research bundles (aegean-research-bundle/1)
   library.py   unified pack/corpus/work/model library manager
+  browser/     `aegean browse` zero-dep loopback Greek visual corpus browser
   cli/         `aegean` CLI + REPL ([cli] extra; typer + rich + prompt_toolkit)
   tui/         `aegean tui` terminal UI ([tui] extra; textual), including
                tui/screens/review.py and tui/_review_data.py
   db.py        SQLite corpus persistence + FTS5 search (+ db_jobs.py resumable jobs)
+  search.py    unified FTS5 Greek search across cached corpora
   geo/         Pleiades-aligned gazetteer (GeoDataFrames require [geo])
   viz.py       plotting ([viz] matplotlib; [viz-interactive] plotly)
   cache.py     opt-in analysis cache

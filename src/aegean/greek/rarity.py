@@ -19,13 +19,21 @@ from __future__ import annotations
 
 import math
 import unicodedata
-from collections import Counter
+from collections import Counter, OrderedDict
 from dataclasses import dataclass
+from threading import Lock
 from typing import Any
 
 from ..core.model import Document, TokenKind
 
 __all__ = ["RarityResult", "WordRarity", "terminology_rarity"]
+
+_FREQ_CACHE_MAXSIZE = 8
+_FREQ_CACHE_LOCK = Lock()
+_FREQ_CACHE: OrderedDict[
+    tuple[tuple[tuple[int, str, int], ...], tuple[int, int, int, int, int]],
+    tuple[tuple[Document, ...], Counter[str]],
+] = OrderedDict()
 
 
 @dataclass(frozen=True, slots=True)
@@ -91,35 +99,115 @@ def _reference_documents(corpus: object) -> list[Document]:
     return out
 
 
+def _backend_signature() -> tuple[int, int, int, int, int]:
+    from . import joint, lemmatizer, neural_lemmatizer, paradigms, treebank
+
+    return (
+        id(joint.active()),
+        id(treebank.active()),
+        id(neural_lemmatizer.active()),
+        id(lemmatizer.active()),
+        id(paradigms.active()),
+    )
+
+
+def _compute_corpus_lemma_freqs(docs: list[Document]) -> Counter[str]:
+    from . import joint
+    from .lemmatize import lemmatize
+
+    neural_active = joint.active() is not None
+    freqs: Counter[str] = Counter()
+    for doc in docs:
+        if neural_active:
+            missing_indices: list[int] = []
+            for idx, tok in enumerate(doc.tokens):
+                if tok.kind is not TokenKind.WORD:
+                    continue
+                ann = getattr(tok, "annotations", None) or {}
+                gold = ann.get("lemma")
+                if gold:
+                    freqs[_norm(gold)] += 1
+                else:
+                    missing_indices.append(idx)
+            if missing_indices:
+                forms = [t.text for t in doc.tokens]
+                try:
+                    ana = joint.analyze_sentence(forms)
+                except joint.NeuralInputTooLongError:
+                    ana = joint.analyze_sentence(forms, long_input="windowed")
+                for idx in missing_indices:
+                    lemma = ana.lemma[idx] or doc.tokens[idx].text
+                    if lemma:
+                        freqs[_norm(lemma)] += 1
+        else:
+            for tok in doc.tokens:
+                if tok.kind is not TokenKind.WORD:
+                    continue
+                ann = getattr(tok, "annotations", None) or {}
+                lemma = ann.get("lemma") or lemmatize(tok.text)
+                if lemma:
+                    freqs[_norm(lemma)] += 1
+    return freqs
+
+
+def _cached_corpus_lemma_freqs(corpus: object) -> Counter[str]:
+    docs = _reference_documents(corpus)
+    doc_sig = tuple((id(d), d.id, len(d.tokens)) for d in docs)
+    key = (doc_sig, _backend_signature())
+    with _FREQ_CACHE_LOCK:
+        hit = _FREQ_CACHE.get(key)
+        if hit is not None:
+            _FREQ_CACHE.move_to_end(key)
+            return hit[1]
+    freqs = _compute_corpus_lemma_freqs(docs)
+    with _FREQ_CACHE_LOCK:
+        _FREQ_CACHE[key] = (tuple(docs), freqs)
+        _FREQ_CACHE.move_to_end(key)
+        while len(_FREQ_CACHE) > _FREQ_CACHE_MAXSIZE:
+            _FREQ_CACHE.popitem(last=False)
+    return freqs
+
+
 def _corpus_lemma_freqs(corpus: object) -> Counter[str]:
     """Lemma frequencies of a reference corpus: gold lemma from a token's annotation when
     present, else the active lemmatizer."""
-    from .lemmatize import lemmatize
-
-    freqs: Counter[str] = Counter()
-    for doc in _reference_documents(corpus):
-        for tok in doc.tokens:
-            if tok.kind is not TokenKind.WORD:
-                continue
-            ann = getattr(tok, "annotations", None) or {}
-            lemma = ann.get("lemma") or lemmatize(tok.text)
-            if lemma:
-                freqs[_norm(lemma)] += 1
-    return freqs
+    return Counter(_cached_corpus_lemma_freqs(corpus))
 
 
 def _rarity_from_freqs(text: str, freqs: Counter[str]) -> RarityResult:
     """Score the terminology rarity of ``text`` from precomputed lemma frequencies."""
+    from . import joint
     from .lemmatize import lemmatize
-    from .tokenize import tokenize_words
+    from .tokenize import tokenize, tokenize_words
 
     total = sum(freqs.values())
     max_count = max(freqs.values(), default=0)
     denom = math.log1p(max_count) or 1.0
 
+    word_lemmas: list[tuple[str, str]] = []
+    if joint.active() is not None:
+        if text.strip():
+            from .pipeline import pipeline
+
+            toks = tokenize(text)
+            recs = pipeline(text, parse=False, long_input="windowed")
+            if len(recs) == len(toks):
+                word_lemmas = [
+                    (tok.text, rec.lemma or tok.text)
+                    for tok, rec in zip(toks, recs)
+                    if tok.kind is TokenKind.WORD
+                ]
+            else:
+                word_lemmas = [
+                    (rec.text, rec.lemma or rec.text)
+                    for rec in recs
+                    if rec.upos != "PUNCT"
+                ]
+    else:
+        word_lemmas = [(w, lemmatize(w) or w) for w in tokenize_words(text)]
+
     out: list[WordRarity] = []
-    for w in tokenize_words(text):
-        lemma = lemmatize(w) or w
+    for w, lemma in word_lemmas:
         count = freqs.get(_norm(lemma), 0)
         rarity = 1.0 - math.log1p(count) / denom  # count==0 -> 1.0, max_count -> 0.0
         out.append(WordRarity(word=w, lemma=lemma, count=count, rarity=rarity, label=_label(count)))
@@ -138,4 +226,4 @@ def terminology_rarity(text: str, corpus: object) -> RarityResult:
     that material's register and a queried subset scores against the subset. Returns the
     overall score plus a per-word breakdown (use ``.hardest()`` to surface the rare terms).
     """
-    return _rarity_from_freqs(text, _corpus_lemma_freqs(corpus))
+    return _rarity_from_freqs(text, _cached_corpus_lemma_freqs(corpus))

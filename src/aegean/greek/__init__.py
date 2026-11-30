@@ -41,7 +41,8 @@ Opt-in backends layer on richer data and models:
 - ``use_neural_lemmatizer`` (the ``[neural]`` extra) is a GreTa T5 seq2seq model
   served as int8 ONNX without torch; it pairs a gold lookup with seq2seq decoding and
   reaches 76.3% on unseen forms. ``lemmatize`` cascades neural pipeline ->
-  treebank -> neural -> edit-tree -> paradigm -> seed table -> generalizing ending rules.
+  treebank -> neural -> edit-tree -> seed table -> generalizing ending rules ->
+  paradigm.
 
 Every stage is a plain function so it can be used standalone::
 

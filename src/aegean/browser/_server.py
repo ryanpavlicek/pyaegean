@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import http.server
 import json
+import re
 import socket
 import threading
 import urllib.parse
@@ -17,6 +18,10 @@ from . import _service
 __all__ = ["BrowserServer", "create_server", "serve"]
 
 _LOOPBACK_HOSTS: frozenset[str] = frozenset({"localhost", "127.0.0.1", "::1"})
+_LOOPBACK_HOST_HEADER_RE = re.compile(
+    r"^(?:localhost|127\.0\.0\.1|\[::1\])(?::(\d{1,5}))?$",
+    re.IGNORECASE,
+)
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 _STATIC_FILES: dict[str, tuple[str, str]] = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -25,6 +30,27 @@ _STATIC_FILES: dict[str, tuple[str, str]] = {
     "/app.js": ("app.js", "application/javascript; charset=utf-8"),
 }
 _MAX_POST_BYTES = 2 * 1024 * 1024
+
+
+class _ThreadingHTTPServerV6(http.server.ThreadingHTTPServer):
+    """ThreadingHTTPServer bound to IPv6 (used for ``::1`` loopback)."""
+
+    address_family = socket.AF_INET6
+
+
+def _is_loopback_host(host: str | None) -> bool:
+    """Return True iff the HTTP ``Host`` header strictly names a loopback address."""
+    if not host:
+        return False
+    m = _LOOPBACK_HOST_HEADER_RE.fullmatch(host.strip())
+    if not m:
+        return False
+    port_str = m.group(1)
+    if port_str is not None:
+        port_num = int(port_str)
+        if not 1 <= port_num <= 65535:
+            return False
+    return True
 
 
 def _is_loopback_origin(origin: str | None) -> bool:
@@ -40,14 +66,15 @@ def _is_loopback_origin(origin: str | None) -> bool:
 
 def _pick_port(host: str, port: int, *, auto_port: bool) -> int:
     """Return ``port`` if bindable, or the next free loopback port when ``auto_port=True``."""
+    family = socket.AF_INET6 if ":" in host else socket.AF_INET
     if port == 0:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        with socket.socket(family, socket.SOCK_STREAM) as s:
             s.bind((host, 0))
             return int(s.getsockname()[1])
     candidates = [port] + (list(range(port + 1, port + 40)) if auto_port else [])
     last_err: OSError | None = None
     for cand in candidates:
-        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        with socket.socket(family, socket.SOCK_STREAM) as s:
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             try:
                 s.bind((host, cand))
@@ -127,7 +154,9 @@ def _make_handler(
                 length = int(raw_len)
             except ValueError as exc:
                 raise ValueError("invalid Content-Length header") from exc
-            if length < 0 or length > _MAX_POST_BYTES:
+            if length < 0:
+                raise ValueError("Content-Length header must be non-negative")
+            if length > _MAX_POST_BYTES:
                 raise OverflowError(f"request body exceeds {_MAX_POST_BYTES} bytes")
             raw = self.rfile.read(length) if length > 0 else b"{}"
             parsed = json.loads(raw.decode("utf-8"))
@@ -151,7 +180,22 @@ def _make_handler(
                 return default
             return raw in ("1", "true", "yes", "on")
 
+        def _effective_offline(
+            self, qs: dict[str, list[str]], *, default: bool | None = None
+        ) -> bool:
+            if offline:
+                return True
+            return self._qs_bool(qs, "offline", offline if default is None else default)
+
         def do_GET(self) -> None:  # noqa: N802
+            if not _is_loopback_host(self.headers.get("Host")):
+                self._send_error_json(
+                    403,
+                    "non-loopback Host header is forbidden on the loopback server",
+                    kind="Forbidden",
+                )
+                return
+
             parsed = urllib.parse.urlparse(self.path)
             route = parsed.path
             qs = urllib.parse.parse_qs(parsed.query, keep_blank_values=False)
@@ -223,12 +267,16 @@ def _make_handler(
                             numbering=self._qs_first(qs, "numbering", "lxx"),
                             max_tokens=self._qs_int(qs, "limit", 500),
                             offset=self._qs_int(qs, "offset", 0),
-                            offline=self._qs_bool(qs, "offline", offline),
+                            offline=self._effective_offline(qs),
                         ),
                     )
                     return
 
                 if route == "/api/word":
+                    raw_tidx = self._qs_first(qs, "token_index") or self._qs_first(
+                        qs, "sentence_token_index"
+                    )
+                    tok_idx = int(raw_tidx) if raw_tidx else None
                     self._send_json(
                         200,
                         _service.analyze_word_payload(
@@ -240,6 +288,7 @@ def _make_handler(
                             robinson=self._qs_first(qs, "robinson") or None,
                             strongs=self._qs_first(qs, "strongs") or None,
                             sentence_text=self._qs_first(qs, "sentence") or None,
+                            token_index=tok_idx,
                             book=self._qs_first(qs, "book") or None,
                             include_study=self._qs_bool(qs, "include_study", True),
                         ),
@@ -253,7 +302,7 @@ def _make_handler(
                             self._qs_first(qs, "q"),
                             target=self._qs_first(qs, "target", "bible"),
                             limit=self._qs_int(qs, "limit", 30),
-                            offline=self._qs_bool(qs, "offline", True),
+                            offline=self._effective_offline(qs, default=offline),
                         ),
                     )
                     return
@@ -263,7 +312,7 @@ def _make_handler(
                         200,
                         _service.word_study_payload(
                             self._qs_first(qs, "q"),
-                            offline=self._qs_bool(qs, "offline", True),
+                            offline=self._effective_offline(qs, default=offline),
                         ),
                     )
                     return
@@ -274,7 +323,7 @@ def _make_handler(
                         _service.bible_editions_payload(
                             self._qs_first(qs, "book", "John"),
                             self._qs_first(qs, "ref", "1.1-5"),
-                            offline=self._qs_bool(qs, "offline", offline),
+                            offline=self._effective_offline(qs),
                         ),
                     )
                     return
@@ -285,7 +334,7 @@ def _make_handler(
                         _service.bible_witnesses_payload(
                             self._qs_first(qs, "book", "John"),
                             self._qs_first(qs, "ref", "1.1-5"),
-                            offline=self._qs_bool(qs, "offline", offline),
+                            offline=self._effective_offline(qs),
                         ),
                     )
                     return
@@ -309,6 +358,7 @@ def _make_handler(
                             query=self._qs_first(qs, "q") or None,
                             ref=self._qs_first(qs, "ref") or None,
                             limit=self._qs_int(qs, "limit", 5),
+                            offline=self._effective_offline(qs),
                         ),
                     )
                     return
@@ -332,14 +382,34 @@ def _make_handler(
                     return
 
                 self._send_error_json(404, f"unknown route: {route}")
+            except PermissionError as exc:
+                self._send_error_json(403, str(exc), kind="OfflineError")
             except (ValueError, KeyError) as exc:
                 self._send_error_json(400, str(exc), kind=type(exc).__name__)
             except Exception as exc:
                 self._send_error_json(500, str(exc), kind=type(exc).__name__)
 
         def do_POST(self) -> None:  # noqa: N802
+            if not _is_loopback_host(self.headers.get("Host")):
+                self._send_error_json(
+                    403,
+                    "non-loopback Host header is forbidden on the loopback server",
+                    kind="Forbidden",
+                )
+                return
             if not _is_loopback_origin(self.headers.get("Origin")):
-                self._send_error_json(403, "cross-origin POST requests are forbidden on the loopback server")
+                self._send_error_json(
+                    403,
+                    "cross-origin POST requests are forbidden on the loopback server",
+                    kind="Forbidden",
+                )
+                return
+            if (self.headers.get("Sec-Fetch-Site") or "").strip().lower() == "cross-site":
+                self._send_error_json(
+                    403,
+                    "cross-site POST requests are forbidden on the loopback server",
+                    kind="Forbidden",
+                )
                 return
 
             route = urllib.parse.urlparse(self.path).path
@@ -383,14 +453,28 @@ def _make_handler(
                     return
 
                 if route == "/api/engine":
-                    self._send_json(200, _service.configure_engine_payload(body))
+                    self._send_json(
+                        200, _service.configure_engine_payload(body, offline=offline)
+                    )
                     return
 
                 if route == "/api/lexicon/activate":
-                    self._send_json(200, _service.activate_lexicon_payload(str(body.get("id") or "")))
+                    self._send_json(
+                        200,
+                        _service.activate_lexicon_payload(
+                            str(body.get("id") or ""), offline=offline
+                        ),
+                    )
                     return
 
                 if route == "/api/library/fetch":
+                    if offline:
+                        self._send_error_json(
+                            403,
+                            "remote downloads are disabled because the server was started with --offline",
+                            kind="OfflineError",
+                        )
+                        return
                     target_name = str(body.get("dataset") or body.get("target") or "")
                     self._send_json(200, _service.library_fetch_payload(target_name))
                     return
@@ -401,11 +485,29 @@ def _make_handler(
                     return
 
                 if route == "/api/export":
+                    raw_sentences = body.get("sentences")
+                    raw_blocks = body.get("blocks")
+                    if raw_sentences is None:
+                        sentences_list: list[dict[str, Any]] = []
+                    elif isinstance(raw_sentences, list) and all(
+                        isinstance(item, dict) for item in raw_sentences
+                    ):
+                        sentences_list = raw_sentences
+                    else:
+                        raise ValueError("'sentences' must be a list of objects")
+                    if raw_blocks is None:
+                        blocks_list: list[dict[str, Any]] = []
+                    elif isinstance(raw_blocks, list) and all(
+                        isinstance(item, dict) for item in raw_blocks
+                    ):
+                        blocks_list = raw_blocks
+                    else:
+                        raise ValueError("'blocks' must be a list of objects")
                     content, ctype, filename = _service.export_payload(
                         fmt=str(body.get("format") or "json"),
                         title=str(body.get("title") or "passage"),
-                        sentences=list(body.get("sentences") or []),
-                        blocks=list(body.get("blocks") or []),
+                        sentences=sentences_list,
+                        blocks=blocks_list,
                     )
                     self._send_bytes(
                         200,
@@ -416,6 +518,8 @@ def _make_handler(
                     return
 
                 self._send_error_json(404, f"unknown route: {route}")
+            except PermissionError as exc:
+                self._send_error_json(403, str(exc), kind="OfflineError")
             except (ValueError, KeyError) as exc:
                 self._send_error_json(400, str(exc), kind=type(exc).__name__)
             except Exception as exc:
@@ -442,9 +546,7 @@ def create_server(
             f"Greek visual browser binds strictly to loopback ({', '.join(sorted(_LOOPBACK_HOSTS))}), got {host!r}"
         )
     if neural:
-        from ..greek import use_neural_pipeline
-
-        use_neural_pipeline()
+        _service.configure_engine_payload({"neural": True}, offline=bool(offline))
 
     chosen_port = _pick_port(host, port, auto_port=auto_port)
     handler_cls = _make_handler(
@@ -453,10 +555,13 @@ def create_server(
         initial_edition=(edition or "nestle1904").strip(),
         offline=bool(offline),
     )
-    httpd = http.server.ThreadingHTTPServer((host, chosen_port), handler_cls)
+    server_cls: type[http.server.ThreadingHTTPServer] = (
+        _ThreadingHTTPServerV6 if host == "::1" else http.server.ThreadingHTTPServer
+    )
+    httpd = server_cls((host, chosen_port), handler_cls)
     httpd.daemon_threads = True
     actual_port = int(httpd.server_address[1])
-    url = f"http://localhost:{actual_port}/"
+    url = f"http://[::1]:{actual_port}/" if host == "::1" else f"http://localhost:{actual_port}/"
 
     thread = threading.Thread(target=httpd.serve_forever, name="aegean-browser-http", daemon=True)
     thread.start()

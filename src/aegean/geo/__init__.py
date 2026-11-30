@@ -29,6 +29,7 @@ from __future__ import annotations
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import TYPE_CHECKING, Any
 
 from ..data import load_bundled_json
@@ -68,10 +69,15 @@ class SiteCoord:
         return self.contested is not None
 
 
+@lru_cache(maxsize=1)
+def _load_site_coordinates() -> tuple[tuple[str, SiteCoord], ...]:
+    raw = load_bundled_json("geo", "site_coordinates.json")
+    return tuple((key, SiteCoord(**val)) for key, val in raw.items())
+
+
 def site_coordinates() -> dict[str, SiteCoord]:
     """The bundled site→coordinate gazetteer, keyed by the corpus's ``meta.site`` label."""
-    raw = load_bundled_json("geo", "site_coordinates.json")
-    return {key: SiteCoord(**val) for key, val in raw.items()}
+    return dict(_load_site_coordinates())
 
 
 def unmapped_sites(corpus: Corpus) -> list[tuple[str, int]]:
@@ -197,7 +203,10 @@ def to_geodataframe(corpus: Corpus, *, level: str = "inscription"):  # type: ign
     coords = site_coordinates()
     if level == "inscription":
         index = _site_index(coords)
-        cols = ["id", "site", "label", "region", "period", "pleiades", "contested", "geometry"]
+        cols = [
+            "id", "site", "label", "region", "period", "pleiades",
+            "precision", "contested", "geometry",
+        ]
         rows = []
         for d in documents:
             sc = _resolve_site(index, d.meta.site)
@@ -206,12 +215,16 @@ def to_geodataframe(corpus: Corpus, *, level: str = "inscription"):  # type: ign
             rows.append({
                 "id": d.id, "site": d.meta.site, "label": sc.name,
                 "region": sc.region, "period": d.meta.period,
-                "pleiades": sc.pleiades, "contested": sc.contested,
+                "pleiades": sc.pleiades, "precision": sc.precision,
+                "contested": sc.contested,
                 "geometry": point(sc.lon, sc.lat),
             })
     elif level == "site":
         keys = _key_index(coords)
-        cols = ["site", "label", "region", "pleiades", "inscriptions", "contested", "geometry"]
+        cols = [
+            "site", "label", "region", "pleiades", "precision",
+            "inscriptions", "contested", "geometry",
+        ]
         counts: Counter[str] = Counter()
         for d in documents:
             key = keys.get(_normalize_site(d.meta.site))
@@ -222,7 +235,8 @@ def to_geodataframe(corpus: Corpus, *, level: str = "inscription"):  # type: ign
             sc = coords[key]
             rows.append({
                 "site": key, "label": sc.name, "region": sc.region,
-                "pleiades": sc.pleiades, "inscriptions": n, "contested": sc.contested,
+                "pleiades": sc.pleiades, "precision": sc.precision,
+                "inscriptions": n, "contested": sc.contested,
                 "geometry": point(sc.lon, sc.lat),
             })
     else:

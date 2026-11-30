@@ -328,7 +328,7 @@ def search(path: str | Path, query: str, *, limit: int = 50, mode: str = "token"
     database behind."""
     if mode not in {"token", "substring"}:
         raise ValueError(f"mode must be 'token' or 'substring', got {mode!r}")
-    from .core.word_views import normalize_word, reading_statuses, token_selected, validate_view, word_key
+    from .core.word_views import normalize_word, reading_statuses, validate_view
 
     if view is not None:
         view = validate_view(view)
@@ -350,22 +350,64 @@ def search(path: str | Path, query: str, *, limit: int = 50, mode: str = "token"
                 return [(str(d), p, str(t)) for d, p, t in conn.execute(
                     _lexical_search_sql(view), (target, mask, limit if limit > 0 else -1),
                 )]
-            form_column = "form_state_json" if _has_column(conn, "tokens", "form_state_json") else "NULL"
+            need_annotations = view == "lemma"
+            ann_column = "annotations" if need_annotations else "NULL"
+            has_form_col = _has_column(conn, "tokens", "form_state_json")
+            form_column = "form_state_json" if has_form_col else "NULL"
             hits: list[tuple[str, int | None, str]] = []
             for doc_id, position, text, kind, status, annotations, raw_form in conn.execute(
-                "SELECT doc_id, position, text, kind, status, annotations, "
-                + form_column + " FROM tokens ORDER BY rowid"
+                "SELECT doc_id, position, text, kind, status, "
+                + ann_column + ", " + form_column + " FROM tokens ORDER BY rowid"
             ):
-                token = _lexical_token(doc_id, position, text, kind, status, annotations, raw_form)
-                if not token_selected(token, selected):
+                tok_kind = TokenKind(kind)
+                if view is not None and tok_kind is not TokenKind.WORD:
                     continue
-                key = word_key(token, view) if view is not None else _fold(token.text)
+                tok_status = ReadingStatus(status or "certain")
+                if tok_status not in selected:
+                    continue
+                text_str = str(text)
+                key: str | None
+                if view is None:
+                    key = _fold(text_str)
+                elif view == "surface":
+                    key = text_str
+                elif view == "normalized":
+                    key = normalize_word(text_str)
+                else:  # view == "lemma"
+                    if not annotations or annotations == "{}":
+                        continue
+                    context = f"document {doc_id!r} token {position!r}"
+                    try:
+                        values = json.loads(annotations)
+                    except (TypeError, ValueError, RecursionError) as exc:
+                        raise ValueError(
+                            f"malformed token annotations in {context}: invalid JSON"
+                        ) from exc
+                    if not isinstance(values, dict):
+                        raise ValueError(
+                            f"malformed token annotations in {context}: expected a JSON object"
+                        )
+                    lemma = values.get("lemma")
+                    key = normalize_word(lemma) if isinstance(lemma, str) and lemma.strip() else None
                 if key is None:
                     continue
-                if (key == target if mode == "token" else target in key):
-                    hits.append((str(doc_id), position, token.text))
-                    if 0 < limit <= len(hits):
-                        break
+                if not (key == target if mode == "token" else target in key):
+                    continue
+                if raw_form is not None and raw_form != "":
+                    context = f"document {doc_id!r} token {position!r}"
+                    try:
+                        form = _form_state_from_json(raw_form, context=context)
+                    except RecursionError as exc:
+                        raise ValueError(
+                            f"malformed token form_state in {context}: invalid JSON"
+                        ) from exc
+                    if form is not None and not all(
+                        segment.status in selected for segment in form.segments
+                    ):
+                        continue
+                hits.append((str(doc_id), position, text_str))
+                if 0 < limit <= len(hits):
+                    break
             return hits
         target = _fold(query)
         out: list[tuple[str, int | None, str]] = []
@@ -398,16 +440,19 @@ def search(path: str | Path, query: str, *, limit: int = 50, mode: str = "token"
                     "SELECT doc_id, position, text FROM tokens_fts WHERE tokens_fts MATCH ?",
                     (phrase,),
                 )
-                rows = cur.fetchall()
+                for doc_id, position, text in cur:
+                    if _fold(str(text)) == target:  # FTS only narrows; confirm an exact token match
+                        out.append((str(doc_id), position, str(text)))
+                        if 0 < limit <= len(out):
+                            break
+                return out
             except sqlite3.OperationalError:
                 # A concurrent append rebuilds the FTS index by dropping and recreating
                 # it; a reader landing in that window cannot construct the vtable. The
                 # exact-match paths below answer the same question, just slower.
-                fts_usable = False
-        if fts_usable:
-            source: Any = rows
-        elif query.isascii():  # NOCASE folds ASCII, which is all this query needs
-            source = conn.execute(
+                out.clear()
+        if query.isascii():  # NOCASE folds ASCII, which is all this query needs
+            source: Any = conn.execute(
                 "SELECT doc_id, position, text FROM tokens WHERE text = ? COLLATE NOCASE",
                 (query,),
             )

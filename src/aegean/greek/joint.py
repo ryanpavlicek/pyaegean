@@ -221,8 +221,7 @@ class _JointModel:
             _prep.validate_manifest_contract(self.manifest)
         except ValueError as exc:
             raise ModelBundleError(str(exc)) from exc
-        opts = ort.SessionOptions()
-        opts.log_severity_level = 3
+        opts = _ort.configure_session_options(ort.SessionOptions())
         # Provider policy lives in one place (_ort.resolve_providers): the published
         # numbers are measured on CPU; a GPU provider is a throughput convenience.
         # (Resolve providers before the session so a bad PYAEGEAN_ORT_PROVIDERS value
@@ -311,21 +310,85 @@ class _JointModel:
             list(alignment.kept_indices),
         )
 
-    def _run(self, words: list[str]) -> dict[str, Any]:
-        """One encoder pass over a pre-tokenized sentence → raw arrays + word bookkeeping."""
+    def _reuse_untruncated_encoding(
+        self, forms: list[str], enc: Any
+    ) -> tuple[list[int], list[int], list[int]] | None:
+        """Convert an untruncated measurement encoding into ``_encode`` triples when safe."""
+        if enc is None:
+            return None
+        if getattr(enc, "ids", None) is None:
+            return None
+        try:
+            alignment = _prep._alignment_from_encoding(
+                enc, self.max_subwords, input_word_count=len(forms)
+            )
+        except Exception:
+            return None
+        if (
+            len(alignment.input_ids) > self.max_subwords
+            or len(alignment.kept_indices) != len(forms)
+        ):
+            return None
+        return (
+            list(alignment.input_ids),
+            list(alignment.first_subword_positions),
+            list(alignment.kept_indices),
+        )
+
+    def _run_encoded(
+        self, ids: list[int], word_pos: list[int], kept: list[int]
+    ) -> dict[str, Any]:
+        """Run one encoder pass from pre-aligned subword IDs without re-tokenizing."""
         np = self._np
+        feed = {
+            "input_ids": np.array([ids], dtype=np.int64),
+            "attention_mask": np.ones((1, len(ids)), dtype=np.int64),
+            "word_pos": np.array([word_pos or [0]], dtype=np.int64),
+        }
+        names = self._session_output_names()
         with self._inference_guard():
-            ids, word_pos, kept = self._encode(words)
-            feed = {
-                "input_ids": np.array([ids], dtype=np.int64),
-                "attention_mask": np.ones((1, len(ids)), dtype=np.int64),
-                "word_pos": np.array([word_pos or [0]], dtype=np.int64),
-            }
-            names = self._session_output_names()
             outs = dict(zip(names, self._sess.run(None, feed)))
         outs["_word_pos"] = word_pos
         outs["_kept"] = kept
         return outs
+
+    def _run(self, words: list[str]) -> dict[str, Any]:
+        """One encoder pass over a pre-tokenized sentence → raw arrays + word bookkeeping."""
+        with self._inference_guard():
+            ids, word_pos, kept = self._encode(words)
+            return self._run_encoded(ids, word_pos, kept)
+
+    def _run_batch_encoded(
+        self, encoded: list[tuple[list[int], list[int], list[int]]]
+    ) -> list[dict[str, Any]]:
+        """Run one padded encoder pass from pre-aligned sentences without re-tokenizing."""
+        np = self._np
+        max_len = max(len(ids) for ids, _, _ in encoded)
+        max_words = max(max((len(wp) for _, wp, _ in encoded), default=0), 1)
+        n = len(encoded)
+        input_ids = np.zeros((n, max_len), dtype=np.int64)
+        attention_mask = np.zeros((n, max_len), dtype=np.int64)
+        word_pos = np.zeros((n, max_words), dtype=np.int64)
+        for b, (ids, wp, _kept) in enumerate(encoded):
+            input_ids[b, : len(ids)] = ids
+            attention_mask[b, : len(ids)] = 1
+            row = wp or [0]  # mirror _run's empty-word_pos feed fallback
+            word_pos[b, : len(row)] = row
+        feed = {
+            "input_ids": input_ids,
+            "attention_mask": attention_mask,
+            "word_pos": word_pos,
+        }
+        names = self._session_output_names()
+        with self._inference_guard():
+            outs = dict(zip(names, self._sess.run(None, feed)))
+        results: list[dict[str, Any]] = []
+        for b, (_ids, wp, kept) in enumerate(encoded):
+            one: dict[str, Any] = {name: arr[b : b + 1] for name, arr in outs.items()}
+            one["_word_pos"] = wp
+            one["_kept"] = kept
+            results.append(one)
+        return results
 
     def _run_batch(self, batch: list[list[str]]) -> list[dict[str, Any]]:
         """One padded encoder pass over several non-empty sentences → per-sentence
@@ -337,34 +400,9 @@ class _JointModel:
         ``:nw`` slice of every array. Padding changes float reduction order in the
         batched matmuls, so batched logits can differ from the single pass at machine
         precision — batching is a throughput convenience, never the recorded protocol."""
-        np = self._np
         with self._inference_guard():
             encoded = [self._encode(words) for words in batch]
-            max_len = max(len(ids) for ids, _, _ in encoded)
-            max_words = max(max((len(wp) for _, wp, _ in encoded), default=0), 1)
-            n = len(batch)
-            input_ids = np.zeros((n, max_len), dtype=np.int64)
-            attention_mask = np.zeros((n, max_len), dtype=np.int64)
-            word_pos = np.zeros((n, max_words), dtype=np.int64)
-            for b, (ids, wp, _kept) in enumerate(encoded):
-                input_ids[b, : len(ids)] = ids
-                attention_mask[b, : len(ids)] = 1
-                row = wp or [0]  # mirror _run's empty-word_pos feed fallback
-                word_pos[b, : len(row)] = row
-            feed = {
-                "input_ids": input_ids,
-                "attention_mask": attention_mask,
-                "word_pos": word_pos,
-            }
-            names = self._session_output_names()
-            outs = dict(zip(names, self._sess.run(None, feed)))
-        results: list[dict[str, Any]] = []
-        for b, (_ids, wp, kept) in enumerate(encoded):
-            one: dict[str, Any] = {name: arr[b : b + 1] for name, arr in outs.items()}
-            one["_word_pos"] = wp
-            one["_kept"] = kept
-            results.append(one)
-        return results
+            return self._run_batch_encoded(encoded)
 
     @property
     def max_subwords(self) -> int:
@@ -479,6 +517,35 @@ class _JointModel:
                 )
         return tuple(per_tok)
 
+    def _measure_for_window(
+        self, forms: list[str]
+    ) -> tuple[list[int], tuple[list[int], list[int], list[int]] | None]:
+        """Validate safety caps, measure subword lengths, and return optional reusable alignment."""
+        # Refuse pathological input before cloning/tokenizing the complete sentence or
+        # allocating any dense model/global-arc arrays.
+        char_count = sum(len(form) for form in forms)
+        if len(forms) > 4096 or char_count > 1_000_000:
+            raise NeuralWindowingError(
+                "windowed neural analysis refuses inputs above its safety cap "
+                f"(4096 tokens and 1,000,000 characters; got {len(forms)} tokens and "
+                f"{char_count} characters)"
+            )
+        if (
+            "_full_word_lengths" in self.__dict__
+            or type(self)._full_word_lengths is not _JointModel._full_word_lengths
+        ):
+            return self._full_word_lengths(forms), None
+        lengths, enc = _windowing.measure_words_and_encoding(self, forms)
+        reusable = (
+            self._reuse_untruncated_encoding(forms, enc)
+            if (
+                "_encode" not in self.__dict__
+                and type(self)._encode is _JointModel._encode
+            )
+            else None
+        )
+        return lengths, reusable
+
     def analyze(
         self,
         words: list[str],
@@ -521,20 +588,18 @@ class _JointModel:
                 ),
             )
         if mode == "windowed":
-            # Refuse pathological input before cloning/tokenizing the complete sentence or
-            # allocating any dense model/global-arc arrays.
-            char_count = sum(len(form) for form in forms)
-            if len(forms) > 4096 or char_count > 1_000_000:
-                raise NeuralWindowingError(
-                    "windowed neural analysis refuses inputs above its safety cap "
-                    f"(4096 tokens and 1,000,000 characters; got {len(forms)} tokens and "
-                    f"{char_count} characters)"
-                )
+            lengths, reusable = self._measure_for_window(forms)
             budget = self._window_body_budget()
-            lengths = self._full_word_lengths(forms)
             if sum(lengths) <= budget:
                 # Preserve ordinary in-limit output and receipt bytes exactly.
-                raw = self._run(forms)
+                if (
+                    reusable is not None
+                    and "_run" not in self.__dict__
+                    and type(self)._run is _JointModel._run
+                ):
+                    raw = self._run_encoded(*reusable)
+                else:
+                    raw = self._run(forms)
                 if edit_capture is not None:
                     edit_capture[1].append(
                         self._extract_sentence_top_edits(forms, raw, edit_capture[0])
@@ -577,16 +642,10 @@ class _JointModel:
         batching is a throughput convenience, and how much its results move depends on
         the batch size and on how far the sentence lengths in a batch spread.
         ``with_probs`` behaves as in `analyze` (calibration required).
-        Windowed mode is always sequential and delegates to ``analyze`` so chunk size
-        cannot change owner or tree reconciliation."""
+        In windowed mode, sentences that fit inside the single-pass subword budget are
+        batched together while over-limit sentences run sequential window reconciliation
+        so chunk size cannot change owner or global-tree reconciliation."""
         mode = _long_input_mode(long_input)
-        if mode == "windowed":
-            # Window reconciliation is intentionally sequential: chunking must never alter
-            # owner assignment, global arc candidates, or the resulting tree.
-            return [
-                self.analyze(words, with_probs=with_probs, long_input="windowed", domain=domain, policy=policy)
-                for words in sentences
-            ]
         context = _confidence_context(with_probs, domain=domain, policy=policy)
         calibration = None if context is None else context.get("legacy")
         edit_capture = _TOP_LEMMA_EDIT_STATE.get()
@@ -609,6 +668,103 @@ class _JointModel:
             [() for _ in norm] if edit_capture is not None else None
         )
         live = [i for i, forms in enumerate(norm) if forms]
+        if mode == "windowed":
+            if live:
+                budget = self._window_body_budget()
+                in_limit: list[
+                    tuple[int, list[str], tuple[list[int], list[int], list[int]] | None]
+                ] = []
+                over_limit: list[
+                    tuple[int, list[str], list[int], list[tuple[int, int]]]
+                ] = []
+                for idx in live:
+                    forms = norm[idx]
+                    lengths, reusable = self._measure_for_window(forms)
+                    if sum(lengths) <= budget:
+                        in_limit.append((idx, forms, reusable))
+                    else:
+                        windows = self._pack_windows(lengths, budget)
+                        over_limit.append((idx, forms, lengths, windows))
+
+                can_batch = (
+                    "_run_batch" in self.__dict__
+                    or type(self)._run_batch is not _JointModel._run_batch
+                    or callable(getattr(getattr(self, "_sess", None), "run", None))
+                )
+                default_run = (
+                    "_run" not in self.__dict__
+                    and type(self)._run is _JointModel._run
+                )
+                default_run_batch = (
+                    "_run_batch" not in self.__dict__
+                    and type(self)._run_batch is _JointModel._run_batch
+                )
+                if in_limit:
+                    if len(in_limit) > 1 and can_batch:
+                        if default_run_batch and all(
+                            item[2] is not None for item in in_limit
+                        ):
+                            results = self._run_batch_encoded(
+                                [
+                                    cast(tuple[list[int], list[int], list[int]], item[2])
+                                    for item in in_limit
+                                ]
+                            )
+                        else:
+                            results = self._run_batch([item[1] for item in in_limit])
+                        if len(results) != len(in_limit):
+                            raise RuntimeError(
+                                "joint batch backend returned "
+                                f"{len(results)} result(s) for {len(in_limit)} non-empty sentence(s)"
+                            )
+                        for (idx, forms, _reusable), res in zip(in_limit, results):
+                            if len(res["_kept"]) != len(forms):
+                                raise NeuralWindowingError(
+                                    "windowed tokenizer failed to return every complete word"
+                                )
+                            if batch_edits is not None and edit_capture is not None:
+                                batch_edits[idx] = self._extract_sentence_top_edits(
+                                    forms, res, edit_capture[0]
+                                )
+                            out[idx] = self._decode(
+                                forms, res, calibration=calibration, context=context
+                            )
+                    else:
+                        for idx, forms, reusable in in_limit:
+                            if reusable is not None and default_run:
+                                res = self._run_encoded(*reusable)
+                            else:
+                                res = self._run(forms)
+                            if batch_edits is not None and edit_capture is not None:
+                                batch_edits[idx] = self._extract_sentence_top_edits(
+                                    forms, res, edit_capture[0]
+                                )
+                            out[idx] = self._decode(
+                                forms, res, calibration=calibration, context=context
+                            )
+
+                for idx, forms, lengths, windows in over_limit:
+                    if batch_edits is not None and edit_capture is not None:
+                        with _capture_top_lemma_edits(edit_capture[0]) as sub_edits:
+                            out[idx] = self._analyze_windowed(
+                                forms,
+                                lengths,
+                                windows,
+                                calibration=calibration,
+                                context=context,
+                            )
+                        batch_edits[idx] = sub_edits[0] if sub_edits else ()
+                    else:
+                        out[idx] = self._analyze_windowed(
+                            forms,
+                            lengths,
+                            windows,
+                            calibration=calibration,
+                            context=context,
+                        )
+            if edit_capture is not None and batch_edits is not None:
+                edit_capture[1].extend(batch_edits)
+            return out
         if live:
             results = self._run_batch([norm[i] for i in live])
             if len(results) != len(live):
@@ -1239,9 +1395,10 @@ def analyze_sentences(
     Every argument keeps its meaning there, ``batch_size`` included: the default of one
     encoder pass per sentence is the sequential path the published numbers are measured
     on, and a positive int trades prediction-identity for throughput. Passing
-    ``length_bucket=True`` with ``batch_size > 1`` (and non-windowed ``long_input``)
-    groups similarly sized sentences into each padded batch to reduce padding waste and
-    restores the exact original input order before returning.
+    ``length_bucket=True`` with ``batch_size > 1`` groups similarly sized sentences
+    into each padded batch to reduce padding waste (in windowed mode, over-limit
+    sentences still run sequential window reconciliation) and restores the exact
+    original input order before returning.
     """
     return analyze_sentences_impl(
         sentences,
@@ -1259,7 +1416,8 @@ def neural_backend_info() -> dict[str, Any]:
     """Which ONNX Runtime execution providers the neural pipeline can and does use.
 
     Returns provider facts plus the stable available/default/active runtime labels. ``model`` is the
-    joint model's dataset name (the pinned ``grc-joint`` release asset);
+    active bundle manifest's ``model_id`` when a manifest-backed neural model is loaded
+    (otherwise the pinned ``grc-joint`` dataset name);
     ``available_providers`` is what the installed onnxruntime offers (``None`` when the
     ``[neural]`` extra is not installed); ``active_providers`` is what the live joint
     session actually runs on (``session.get_providers()``), or ``None`` when the
@@ -1278,13 +1436,24 @@ def neural_backend_info() -> dict[str, Any]:
         available = list(ort.get_available_providers())
     active_providers: list[str] | None = None
     active_variant: str | None = None
-    model = active()
+    model_name = _DATASET
+    model: Any = active()
     if model is not None:
         active_providers = list(model._sess.get_providers())
         selected = getattr(model, "runtime_variant", None)
         active_variant = selected.label if selected is not None else None
+        seen: set[int] = set()
+        cur: Any = model
+        while cur is not None and id(cur) not in seen:
+            seen.add(id(cur))
+            manifest = getattr(cur, "manifest", None)
+            manifest_model_id = getattr(manifest, "model_id", None)
+            if isinstance(manifest_model_id, str) and manifest_model_id.strip():
+                model_name = manifest_model_id.strip()
+                break
+            cur = getattr(cur, "inner", None)
     return {
-        "model": _DATASET,
+        "model": model_name,
         "default_variant": "default",
         "available_variants": [item.label for item in neural_variants(available_only=True)],
         "active_variant": active_variant,

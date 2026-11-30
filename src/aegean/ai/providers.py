@@ -15,9 +15,11 @@ model ids are ``vendor/model`` (e.g. ``anthropic/claude-3.5-sonnet``); set
 
 from __future__ import annotations
 
-import os
 import hashlib
+import os
+from typing import Any
 
+from .cache import ResponseCache
 from .client import (
     LLMClient,
     LLMResponse,
@@ -25,7 +27,12 @@ from .client import (
     ProviderNotInstalled,
     register_provider,
 )
-from .cache import ResponseCache
+
+
+def _close_sdk_client(client: Any) -> None:
+    close_fn = getattr(client, "close", None)
+    if callable(close_fn):
+        close_fn()
 
 
 def _endpoint_identity(provider: str, endpoint: str) -> str:
@@ -46,6 +53,13 @@ class AnthropicClient(LLMClient):
                  cache: ResponseCache | None = None) -> None:
         super().__init__(model, api_key=api_key, cache=cache)
         self.base_url = os.environ.get("ANTHROPIC_BASE_URL") or "https://api.anthropic.com"
+        self._client: Any = None
+
+    def close(self) -> None:
+        """Close and release the underlying SDK client, if initialized."""
+        client = self._client
+        self._client = None
+        _close_sdk_client(client)
 
     def _cache_id(self) -> str:
         return _endpoint_identity(self.provider, self.base_url)
@@ -57,7 +71,11 @@ class AnthropicClient(LLMClient):
             raise ProviderNotInstalled(
                 "Anthropic SDK not installed — pip install 'pyaegean[anthropic]'"
             ) from e
-        client = anthropic.Anthropic(api_key=self._require_key(), base_url=self.base_url)
+        if self._client is None:
+            self._client = anthropic.Anthropic(
+                api_key=self._require_key(), base_url=self.base_url
+            )
+        client = self._client
         kwargs: dict[str, object] = {
             "model": self.model,
             "max_tokens": max_tokens,
@@ -66,7 +84,7 @@ class AnthropicClient(LLMClient):
         if system:
             kwargs["system"] = system
         try:
-            msg = client.messages.create(**kwargs)  # type: ignore[call-overload]
+            msg = client.messages.create(**kwargs)
         except anthropic.APIError as e:
             raise ProviderCallError(
                 f"anthropic request failed (model {self.model!r}): {e}"
@@ -91,6 +109,13 @@ class _OpenAICompatibleClient(LLMClient):
         # None lets the SDK reread OPENAI_BASE_URL later, while the cache still
         # thinks it called the same provider. Fixed gateways keep their route.
         self.base_url = self.base_url or os.environ.get("OPENAI_BASE_URL") or "https://api.openai.com/v1"
+        self._client: Any = None
+
+    def close(self) -> None:
+        """Close and release the underlying SDK client, if initialized."""
+        client = self._client
+        self._client = None
+        _close_sdk_client(client)
 
     def _cache_id(self) -> str:
         assert self.base_url is not None
@@ -103,14 +128,18 @@ class _OpenAICompatibleClient(LLMClient):
             raise ProviderNotInstalled(
                 f"OpenAI SDK not installed — pip install 'pyaegean[{self.provider}]'"
             ) from e
-        client = openai.OpenAI(api_key=self._require_key(), base_url=self.base_url)
+        if self._client is None:
+            self._client = openai.OpenAI(
+                api_key=self._require_key(), base_url=self.base_url
+            )
+        client = self._client
         messages: list[dict[str, str]] = []
         if system:
             messages.append({"role": "system", "content": system})
         messages.append({"role": "user", "content": prompt})
         try:
             resp = client.chat.completions.create(
-                model=self.model, max_tokens=max_tokens, messages=messages  # type: ignore[arg-type]
+                model=self.model, max_tokens=max_tokens, messages=messages
             )
         except openai.APIError as e:
             raise ProviderCallError(
@@ -217,6 +246,13 @@ class GeminiClient(LLMClient):
                  cache: ResponseCache | None = None) -> None:
         super().__init__(model, api_key=api_key, cache=cache)
         self.base_url = os.environ.get("GOOGLE_GEMINI_BASE_URL") or "https://generativelanguage.googleapis.com"
+        self._client: Any = None
+
+    def close(self) -> None:
+        """Close and release the underlying SDK client, if initialized."""
+        client = self._client
+        self._client = None
+        _close_sdk_client(client)
 
     def _cache_id(self) -> str:
         return _endpoint_identity(self.provider, self.base_url)
@@ -230,12 +266,14 @@ class GeminiClient(LLMClient):
             raise ProviderNotInstalled(
                 "Google GenAI SDK not installed — pip install 'pyaegean[gemini]'"
             ) from e
-        # This adapter supports the Gemini developer API with an API key, not
-        # implicit Vertex routing from ambient GOOGLE_GENAI_USE_VERTEXAI state.
-        client = genai.Client(
-            api_key=self._require_key(), vertexai=False,
-            http_options=types.HttpOptions(base_url=self.base_url),
-        )
+        if self._client is None:
+            # This adapter supports the Gemini developer API with an API key, not
+            # implicit Vertex routing from ambient GOOGLE_GENAI_USE_VERTEXAI state.
+            self._client = genai.Client(
+                api_key=self._require_key(), vertexai=False,
+                http_options=types.HttpOptions(base_url=self.base_url),
+            )
+        client = self._client
         config = types.GenerateContentConfig(
             system_instruction=system or None, max_output_tokens=max_tokens
         )

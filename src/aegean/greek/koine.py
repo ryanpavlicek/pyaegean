@@ -144,6 +144,9 @@ def disable_dodson() -> None:
     """Deactivate Dodson glossing."""
     global _ACTIVE
     _ACTIVE = None
+    from . import lexicons
+
+    lexicons._ACTIVE.pop("dodson", None)
 
 
 def active() -> DodsonLexicon | None:

@@ -51,7 +51,8 @@ More runnable examples are in [Try it](#try-it) below. Then pick your path:
   are end-to-end scholarly workflows, each ending in a citation;
   [Greek NLP](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-NLP) is the full pipeline reference.
 - **Epigrapher or papyrologist**: [Using Critical Editions](https://github.com/ryanpavlicek/pyaegean/wiki/Using-Critical-Editions)
-  covers the six fetchable inscription and papyrus corpora, per-token reading statuses, and
+  covers the eight fetchable inscription and papyrus corpora (I.Sicily, IIP, IOSPE,
+  IGCyr, Aphrodisias, Crete, EDH, and DDbDP), per-token reading statuses, and
   edition fidelity.
 - **Aegean-script researcher**: [Linear A](https://github.com/ryanpavlicek/pyaegean/wiki/Linear-A)
   is the per-script handbook (Linear B, Cypriot, and Cypro-Minoan have siblings);
@@ -255,9 +256,8 @@ from proposed follow-ons; their order reflects dependencies rather than release 
 
 ### Following those foundations
 
-- [ ] **Expanded lexical, spatial, and packaging resources:** add license-clean
-  dictionaries, source-cited Cypriot lexical entries, verified gazetteer/Pleiades
-  coverage, and conda-forge packaging.
+- [ ] **Expanded lexical resources:** add additional license-clean dictionaries
+  and domain-specific lexica where upstream terms allow clean redistribution.
 - [ ] **Independently evaluated models and runtime variants:** evaluate a separately
   versioned Greek-model successor when a new supervised dataset or stronger backbone
   passes predeclared cross-domain development gates; offer calibrated `fast`, `compact`,
@@ -313,7 +313,9 @@ Linear B / Cypriot / Cypro-Minoan sign data is from the Unicode Character Databa
 prebuilt artifacts derived from the Perseus AGDT (CC BY-SA 3.0) and LSJ (CC BY-SA 4.0) to cache,
 falling back to building from upstream. The DAMOS and SigLA corpora are CC BY-NC-SA 4.0, hosted as
 clearly-labeled release assets and fetched to cache: NC data is never bundled inside the wheel.
-The Greek epigraphic and papyrus corpora (I.Sicily CC BY 4.0, IIP CC BY-NC 4.0, IOSPE CC BY,
-IGCyr/GVCyr CC BY-NC-SA 4.0, EDH CC BY-SA 4.0, DDbDP CC BY 3.0) are likewise project-hosted
+The Greek epigraphic, papyrus, and scholia corpora (I.Sicily CC BY 4.0, IIP CC BY-NC 4.0,
+IOSPE CC BY, IGCyr/GVCyr CC BY-NC-SA 4.0, Aphrodisias / IAph2007 CC BY 2.5,
+Crete CC BY-NC-SA 4.0, EDH CC BY-SA 4.0, DDbDP CC BY 3.0, and Homer Multitext
+Venetus A *Iliad* & *Scholia* CC BY-NC 4.0) are likewise project-hosted
 release assets fetched on demand, with attribution in each corpus's provenance.
 See [`NOTICE`](https://github.com/ryanpavlicek/pyaegean/blob/main/NOTICE).

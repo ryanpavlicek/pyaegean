@@ -200,8 +200,15 @@ def _tense_interpretation_note(feats: str | None) -> str:
     return "; ".join(notes)
 
 
-def _dependency_children(rt: TokenRecord, recs: list[TokenRecord]) -> list[TokenRecord]:
+def _dependency_children(
+    rt: TokenRecord,
+    recs: list[TokenRecord],
+    *,
+    children_by_head: dict[tuple[int, int], list[TokenRecord]] | None = None,
+) -> list[TokenRecord]:
     """Direct supplied dependents, scoped to the predicate's own sentence."""
+    if children_by_head is not None:
+        return children_by_head.get((rt.sentence, rt.index), [])
     return sorted(
         (r for r in recs if r.sentence == rt.sentence and r.head == rt.index and r.relation),
         key=lambda r: r.index,
@@ -212,7 +219,12 @@ def _relation_base(record: TokenRecord) -> str:
     return (record.relation or "").split(":", 1)[0]
 
 
-def _coordinated_role(role: TokenRecord, recs: list[TokenRecord]) -> str:
+def _coordinated_role(
+    role: TokenRecord,
+    recs: list[TokenRecord],
+    *,
+    children_by_head: dict[tuple[int, int], list[TokenRecord]] | None = None,
+) -> str:
     """Display explicit conjuncts without inventing shared or controlled subjects."""
     members: list[TokenRecord] = []
     pending = [role]
@@ -224,7 +236,9 @@ def _coordinated_role(role: TokenRecord, recs: list[TokenRecord]) -> str:
         seen.add(member.index)
         members.append(member)
         pending.extend(
-            r for r in _dependency_children(member, recs) if _relation_base(r) == "conj"
+            r
+            for r in _dependency_children(member, recs, children_by_head=children_by_head)
+            if _relation_base(r) == "conj"
         )
     members.sort(key=lambda r: r.index)
     shown = members[:_MAX_ROLE_TOKENS]
@@ -233,7 +247,9 @@ def _coordinated_role(role: TokenRecord, recs: list[TokenRecord]) -> str:
         result += f" + … ({len(members) - len(shown)} coordinated tokens omitted)"
     markers = sorted(
         (
-            r for member in shown for r in _dependency_children(member, recs)
+            r
+            for member in shown
+            for r in _dependency_children(member, recs, children_by_head=children_by_head)
             if _relation_base(r) == "cc"
         ),
         key=lambda r: r.index,
@@ -246,13 +262,19 @@ def _coordinated_role(role: TokenRecord, recs: list[TokenRecord]) -> str:
     return result
 
 
-def _root_skeleton(rt: TokenRecord, recs: list[TokenRecord]) -> str:
+def _root_skeleton(
+    rt: TokenRecord,
+    recs: list[TokenRecord],
+    *,
+    children_by_head: dict[tuple[int, int], list[TokenRecord]] | None = None,
+    by_pos: dict[tuple[int, int], TokenRecord] | None = None,
+) -> str:
     """Summarize one supplied predicate and its explicit dependency links.
 
     Copular predication retains the copula plus predicate nominal/adjective,
     including for nested clauses. No subject is moved, inherited, or inferred.
     """
-    kids = _dependency_children(rt, recs)
+    kids = _dependency_children(rt, recs, children_by_head=children_by_head)
     copulas = [r for r in kids if _relation_base(r) == "cop"]
     cop = copulas[0] if copulas else None
     parts: list[str] = []
@@ -268,9 +290,12 @@ def _root_skeleton(rt: TokenRecord, recs: list[TokenRecord]) -> str:
             label = "coordinated predicate" if _relation_base(rt) == "conj" else "paratactic predicate"
         parts.append(f"{label} '{rt.text}' ({rt.lemma}{', ' + pred if pred else ''})")
     if rt.head != 0:
-        governor = next(
-            (r for r in recs if r.sentence == rt.sentence and r.index == rt.head), None
-        )
+        if by_pos is not None:
+            governor = by_pos.get((rt.sentence, rt.head)) if rt.head is not None else None
+        else:
+            governor = next(
+                (r for r in recs if r.sentence == rt.sentence and r.index == rt.head), None
+            )
         attachment = f"'{governor.text}'" if governor is not None else f"unavailable token {rt.head}"
         parts.append(f"dependency {rt.relation} → {attachment}")
     markers = [r for r in kids if _relation_base(r) == "mark"]
@@ -283,14 +308,17 @@ def _root_skeleton(rt: TokenRecord, recs: list[TokenRecord]) -> str:
     if subjects:
         for subj in subjects[:_MAX_ROLE_TOKENS]:
             label = "clausal subject" if _relation_base(subj) == "csubj" else "subject"
-            parts.append(f"{label} {_coordinated_role(subj, recs)}")
+            parts.append(f"{label} {_coordinated_role(subj, recs, children_by_head=children_by_head)}")
         if len(subjects) > _MAX_ROLE_TOKENS:
             parts.append(f"… ({len(subjects) - _MAX_ROLE_TOKENS} subject links omitted)")
     else:
         parts.append("no explicit subject in supplied parse")
     for relation, label in (("obj", "object"), ("iobj", "indirect object")):
         objects = [r for r in kids if _relation_base(r) == relation]
-        parts.extend(f"{label} {_coordinated_role(obj, recs)}" for obj in objects[:_MAX_ROLE_TOKENS])
+        parts.extend(
+            f"{label} {_coordinated_role(obj, recs, children_by_head=children_by_head)}"
+            for obj in objects[:_MAX_ROLE_TOKENS]
+        )
         if len(objects) > _MAX_ROLE_TOKENS:
             parts.append(f"… ({len(objects) - _MAX_ROLE_TOKENS} {label} links omitted)")
     note = _tense_interpretation_note((cop or rt).feats)
@@ -305,9 +333,18 @@ def _clause_skeleton(recs: list[TokenRecord]) -> str:
     A dependency relation licenses inclusion; lexical knowledge never repairs
     the parse. All token/head comparisons stay within the token's sentence.
     """
+    children_by_head: dict[tuple[int, int], list[TokenRecord]] = {}
+    by_pos: dict[tuple[int, int], TokenRecord] = {}
+    for r in recs:
+        by_pos.setdefault((r.sentence, r.index), r)
+        if r.head is not None and r.relation:
+            children_by_head.setdefault((r.sentence, r.head), []).append(r)
+    for kids in children_by_head.values():
+        kids.sort(key=lambda r: r.index)
+
     predicates: list[TokenRecord] = []
     for rt in sorted(recs, key=lambda r: (r.sentence, r.head != 0, r.index)):
-        kids = _dependency_children(rt, recs)
+        kids = _dependency_children(rt, recs, children_by_head=children_by_head)
         has_cop = any(_relation_base(r) == "cop" for r in kids)
         has_subject = any(_relation_base(r) in {"nsubj", "csubj"} for r in kids)
         is_predicate = rt.upos in {"VERB", "AUX", "ADJ", "NOUN", "PROPN"} or has_cop
@@ -319,7 +356,10 @@ def _clause_skeleton(recs: list[TokenRecord]) -> str:
                 relation == "conj" and (rt.upos in {"VERB", "AUX"} or has_cop or has_subject)
             ):
                 predicates.append(rt)
-    clauses = [_root_skeleton(rt, recs) for rt in predicates[:_MAX_CLAUSE_PREDICATES]]
+    clauses = [
+        _root_skeleton(rt, recs, children_by_head=children_by_head, by_pos=by_pos)
+        for rt in predicates[:_MAX_CLAUSE_PREDICATES]
+    ]
     if len(predicates) > len(clauses):
         clauses.append(f"… ({len(predicates) - len(clauses)} further predicates omitted)")
     return " | ".join(clauses)
@@ -845,7 +885,7 @@ def translate(
     source/translation spans, findings and literal coverage gaps are retained;
     literal alignment does not establish semantic completeness or correctness.
     ``lexical_evidence='contextual'`` adds bounded dictionary excerpts as described
-    in `grounding_for`; checking uses full mode regardless of ``mode``.
+    in `grounding_for`; checking uses full mode unless ``mode='none'``.
 
     Strict grounding failures stop before either provider call. Best-effort
     degradation and limited baseline coverage are reported through warnings,
@@ -859,7 +899,9 @@ def translate(
     _validate_check_policy(check_policy)
     if check_policy == "clauses" and (not verify or script != "greek"):
         raise ValueError("check_policy='clauses' requires verify=True and script='greek'")
-    effective_mode: GroundingMode = "full" if verify and script == "greek" else mode
+    effective_mode: GroundingMode = (
+        "none" if mode == "none" else ("full" if verify and script == "greek" else mode)
+    )
     outcome = _build_grounding(
         text,
         script,

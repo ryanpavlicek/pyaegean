@@ -156,11 +156,13 @@ def pos_tags(text: str) -> list[tuple[str, str]]:
     from ..core.model import TokenKind
     from . import joint, tagger, treebank
 
-    toks = list(tokenize(text))
     if joint.active() is not None:  # tag sentence-by-sentence in context, preserving flat order
-        if not toks:
-            return []
         from .sentence_segmentation import segment_text
+        from .tokenize import _token_spans
+
+        spans = _token_spans(text)
+        if not spans:
+            return []
 
         def _tag_words(words: list[str]) -> tuple[str, ...]:
             try:
@@ -169,19 +171,31 @@ def pos_tags(text: str) -> list[tuple[str, str]]:
                 return joint.analyze_sentence(words, long_input="windowed").upos
 
         seg = segment_text(text)
-        sent_toks = [
-            list(tokenize(text[b.start : b.end]))
-            for b in seg.boundaries
-            if b.start < b.end
-        ]
-        sent_toks = [s for s in sent_toks if s]
-        flat_seg = [t.text for s in sent_toks for t in s]
-        if flat_seg == [t.text for t in toks]:
+        boundaries = [b for b in seg.boundaries if b.start < b.end]
+        sent_words: list[list[str]] = []
+        idx = 0
+        n_spans = len(spans)
+        aligned = True
+        for b in boundaries:
+            group: list[str] = []
+            while idx < n_spans and spans[idx][3] <= b.end:
+                if spans[idx][2] < b.start:
+                    aligned = False
+                    break
+                group.append(spans[idx][0])
+                idx += 1
+            if not aligned:
+                break
+            if group:
+                sent_words.append(group)
+        if aligned and idx == n_spans and sent_words:
             tagged: list[tuple[str, str]] = []
-            for s in sent_toks:
-                tagged.extend(zip((t.text for t in s), _tag_words([t.text for t in s])))
+            for words in sent_words:
+                tagged.extend(zip(words, _tag_words(words)))
             return tagged
-        return [(t.text, u) for t, u in zip(toks, _tag_words([t.text for t in toks]))]
+        all_words = [tok_text for tok_text, _kind, _start, _end in spans]
+        return list(zip(all_words, _tag_words(all_words)))
+    toks = tokenize(text)
     if tagger.active() is None:
         return [
             (t.text, "PUNCT" if t.kind is TokenKind.PUNCT else pos_tag(t.text))

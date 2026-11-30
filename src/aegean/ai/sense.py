@@ -62,23 +62,46 @@ def _strip(text: str) -> str:
     return "".join(c for c in nfd if not unicodedata.combining(c))
 
 
-def _context_lemmas(context: str) -> set[str]:
-    """Accent-stripped content lemmas of the context window.
+def _word_lemmas(text: str) -> list[tuple[str, str]]:
+    """Return ``(surface, lemma)`` pairs for non-punctuation tokens of ``text``.
 
-    Uses the active `greek.lemmatize` cascade, falling back to the rule-based
-    morphology engine's lemma hint and finally the surface form; function words
-    are dropped. Degrades to an empty set without any backend only if tokenizing
-    fails (it does not require one)."""
+    Uses ``greek.pipeline(text, parse=False, long_input="windowed")`` when the
+    joint neural pipeline is active so sentence boundaries are preserved instead
+    of issuing per-word neural ``lemmatize`` calls, falling back to
+    ``tokenize_words`` + ``lemmatize``."""
+    try:
+        from ..greek import joint as _joint
+
+        if _joint.active() is not None:
+            from ..greek import pipeline as _pipeline
+
+            recs = _pipeline(text, parse=False, long_input="windowed")
+            if recs:
+                return [(r.text, r.lemma or r.text) for r in recs if r.upos != "PUNCT"]
+    except Exception:  # pragma: no cover - defensive
+        pass
     try:
         from ..greek import lemmatize, tokenize_words
     except Exception:  # pragma: no cover - greek always importable, defensive
-        return set()
-    out: set[str] = set()
-    for w in tokenize_words(context):
+        return []
+    out: list[tuple[str, str]] = []
+    for w in tokenize_words(text):
         try:
             lemma = lemmatize(w) or w
         except Exception:  # pragma: no cover - defensive
             lemma = w
+        out.append((w, lemma))
+    return out
+
+
+def _context_lemmas(context: str) -> set[str]:
+    """Accent-stripped content lemmas of the context window.
+
+    Uses ``greek.pipeline`` when the joint neural pipeline is active, otherwise
+    the active ``greek.lemmatize`` cascade; function words are dropped. Degrades
+    to an empty set without any backend only if tokenizing fails."""
+    out: set[str] = set()
+    for _w, lemma in _word_lemmas(context):
         norm = unicodedata.normalize("NFC", lemma).lower()
         if norm in _FUNCTION_LEMMAS:
             continue
@@ -211,9 +234,10 @@ _HURT = "hurt"
 class RegimeSignal:
     """An estimate of whether lexical grounding helps this text (EXPLORATORY).
 
-    ``regime`` is ``"help"`` / ``"neutral"`` / ``"hurt"``; ``rarity``,
-    ``polysemy``, and ``markedness`` are the three component signals (each
-    0..1-ish), and ``content_words`` is how many content words fed the estimate.
+    ``regime`` is ``"help"`` / ``"neutral"`` / ``"hurt"``; ``rarity`` (0..1) and
+    ``markedness`` (0..1) are bounded fractions, ``polysemy`` is the unbounded mean
+    LSJ sense count per content word (``>= 0``, with ``>= 4.0`` flagged as
+    polysemous), and ``content_words`` is how many content words fed the estimate.
     A difficulty *signal*, not a measured accuracy."""
 
     regime: str
@@ -244,42 +268,48 @@ def _heuristic_rarity(content: list[str]) -> float:
 def grounding_regime(text: str, *, corpus: object | None = None) -> RegimeSignal:
     """Estimate whether lexical grounding helps ``text`` (EXPLORATORY, offline).
 
-    Combines three deterministic signals: **rarity** (corpus-relative via
-    `greek.terminology_rarity` when ``corpus`` is given, else a length/charset
-    heuristic), **polysemy load** (mean LSJ senses over the content words, when
-    `greek.use_lsj()` is active; else 0), and **register markedness** (share of
-    content words LSJ tags as dialectal/poetic/technical). High rarity favours
-    grounding (``help``); high polysemy without rarity favours ``hurt`` (the
-    dominant-gloss trap); little of either is ``neutral``.
+    Combines three deterministic signals over content words: **rarity**
+    (corpus-relative via `greek.terminology_rarity` frequencies when ``corpus``
+    is given, else a length/charset heuristic), **polysemy load** (mean LSJ
+    senses over the content words, when `greek.use_lsj()` is active; else 0),
+    and **register markedness** (share of content words LSJ tags as
+    dialectal/poetic/technical). High rarity favours grounding (``help``); high
+    polysemy without rarity favours ``hurt`` (the dominant-gloss trap); little
+    of either is ``neutral``.
 
     A best-effort heuristic: it never raises on missing backends, returning the
     signals it can compute. The label is exploratory — a guide for when to apply
     grounding, not a measured accuracy.
     """
-    try:
-        from ..greek import lemmatize, tokenize_words
-    except Exception:  # pragma: no cover - greek always importable, defensive
-        return RegimeSignal(_NEUTRAL, 0.0, 0.0, 0.0, 0)
-
-    content: list[str] = []
-    for w in tokenize_words(text):
-        try:
-            lemma = lemmatize(w) or w
-        except Exception:  # pragma: no cover - defensive
-            lemma = w
-        if unicodedata.normalize("NFC", lemma).lower() not in _FUNCTION_LEMMAS:
-            content.append(w)
-    n = len(content)
+    content_pairs = [
+        (w, lemma)
+        for w, lemma in _word_lemmas(text)
+        if unicodedata.normalize("NFC", lemma).lower() not in _FUNCTION_LEMMAS
+    ]
+    n = len(content_pairs)
     if n == 0:
         return RegimeSignal(_NEUTRAL, 0.0, 0.0, 0.0, 0)
+    content = [w for w, _lemma in content_pairs]
 
-    # Rarity.
+    # Rarity over content words only (consistent with polysemy and markedness,
+    # avoiding dilution by high-frequency function words).
     rarity: float
     if corpus is not None:
         try:
-            from ..greek import terminology_rarity
+            import math
 
-            rarity = float(terminology_rarity(text, corpus).overall)
+            from ..greek.rarity import _corpus_lemma_freqs, _norm
+
+            freqs = _corpus_lemma_freqs(corpus)
+            max_count = max(freqs.values(), default=0)
+            denom = math.log1p(max_count) or 1.0
+            rarity = (
+                sum(
+                    1.0 - math.log1p(freqs.get(_norm(lemma), 0)) / denom
+                    for _w, lemma in content_pairs
+                )
+                / n
+            )
         except Exception:  # pragma: no cover - defensive corpus shapes
             rarity = _heuristic_rarity(content)
     else:
@@ -307,7 +337,6 @@ def _lexical_load(content: Iterable[str]) -> tuple[float, float]:
     try:
         from ..greek import lexicon as _lexicon
         from ..greek import lookup
-        from ..greek import usage as _usage
     except Exception:  # pragma: no cover - greek always importable, defensive
         return 0.0, 0.0
     if _lexicon.active() is None:
@@ -325,11 +354,11 @@ def _lexical_load(content: Iterable[str]) -> tuple[float, float]:
             continue
         seen += 1
         sense_counts.append(len(entry.senses))
-        try:
-            if _usage(w):
-                marked += 1
-        except Exception:  # pragma: no cover - defensive
-            pass
+        dialects, registers = _sense_markers(
+            " ".join([entry.lead, *(s.text for s in entry.senses)])
+        )
+        if dialects or registers:
+            marked += 1
     if not sense_counts:
         return 0.0, 0.0
     mean_senses = sum(sense_counts) / len(sense_counts)

@@ -49,6 +49,7 @@ from __future__ import annotations
 import hashlib
 import json
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import replace
 from threading import RLock
 from typing import TYPE_CHECKING, Any
@@ -462,6 +463,7 @@ def _documentary_analysis_profile(
     aggressive: bool,
     paradigm_lexicon: Any | None,
     inference_annotation_profile: str = "pyaegean-canonical-v1",
+    existing_steps: Sequence[Any] = (),
 ) -> Any | None:
     """Compose the frozen documentary profile for one wrapper snapshot.
 
@@ -482,9 +484,9 @@ def _documentary_analysis_profile(
     domain_profile = get_domain_profile("papygreek-regularized-v1")
     evidence = domain_profile.evidence
 
-    steps: list[Any] = []
+    doc_steps: list[Any] = []
     if reconcile:
-        steps.append(
+        doc_steps.append(
             step_type(
                 step_id="pyaegean-documentary-reconciliation-v1",
                 parameters=(("mode", "aggressive" if aggressive else "conservative"),),
@@ -500,7 +502,7 @@ def _documentary_analysis_profile(
             "resource_sha256": _seed_resource_sha256(),
             "evidence": evidence,
         }
-        steps.append(
+        doc_steps.append(
             step_type(
                 step_id="pyaegean-documentary-lemma-rescue-v1",
                 parameters=(
@@ -512,13 +514,13 @@ def _documentary_analysis_profile(
                 evidence=evidence,
             )
         )
-        steps.append(step_type(step_id="pyaegean-seed-lemma-table-v1", **seed_kwargs))
+        doc_steps.append(step_type(step_id="pyaegean-seed-lemma-table-v1", **seed_kwargs))
         if paradigm_lexicon is not None:
             resource_id = getattr(paradigm_lexicon, "resource_id", None)
             resource_sha = getattr(paradigm_lexicon, "resource_sha256", None)
             if not resource_id or not resource_sha:
                 raise ValueError("active paradigm lexicon is missing its resource identity")
-            steps.append(
+            doc_steps.append(
                 step_type(
                     step_id="pyaegean-paradigm-lexicon-v1",
                     resource_id=resource_id,
@@ -526,6 +528,9 @@ def _documentary_analysis_profile(
                     evidence=evidence,
                 )
             )
+    doc_ids = {s.step_id for s in doc_steps}
+    preserved = [s for s in existing_steps if getattr(s, "step_id", None) not in doc_ids]
+    steps = [*preserved, *doc_steps]
     # ``AnalysisProfile`` is immutable.  Preserve the receipt's actual inference
     # convention for custom/future backends instead of mislabelling it canonical.
     # Reconciliation deliberately changes the output convention to PapyGreek;
@@ -599,12 +604,16 @@ class _DocumentaryModel:
             # differ from the resource identity recorded below.
             ana = _rescue_analysis_with_paradigms(ana, paradigm_lexicon)
         if ana.receipt is not None and (reconcile or rescue):
+            from .neural_contract import _existing_analysis_profile
+
+            existing_profile = _existing_analysis_profile(ana.receipt)
             profile = _documentary_analysis_profile(
                 reconcile=reconcile,
                 rescue=rescue,
                 aggressive=aggressive,
                 paradigm_lexicon=paradigm_lexicon,
                 inference_annotation_profile=ana.receipt.annotation_profile,
+                existing_steps=existing_profile.postprocessing,
             )
             if profile is not None:
                 ana = replace(ana, receipt=ana.receipt.with_analysis_profile(profile))
@@ -661,6 +670,27 @@ class _DocumentaryModel:
         return getattr(self.inner, name)
 
 
+def _has_documentary_wrapper(backend: Any) -> bool:
+    cur = backend
+    seen: set[int] = set()
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, _DocumentaryModel):
+            return True
+        cur = getattr(cur, "inner", None)
+    return False
+
+
+def _strip_documentary_wrapper(backend: Any) -> Any:
+    """Remove any ``_DocumentaryModel`` layer anywhere in a wrapper chain."""
+    if isinstance(backend, _DocumentaryModel):
+        return _strip_documentary_wrapper(backend.inner)
+    inner = getattr(backend, "inner", None)
+    if inner is not None and _has_documentary_wrapper(inner):
+        backend.inner = _strip_documentary_wrapper(inner)
+    return backend
+
+
 def _require_active() -> Any:
     """The active raw joint model, unwrapping our own wrapper; raise if none is active."""
     from . import joint
@@ -682,14 +712,14 @@ def _sync() -> None:
         active: Any = joint.active()  # Any: wrapper composes outside joint's declared type
         if active is None:
             return
-        wrapped = isinstance(active, _DocumentaryModel)
+        wrapped = _has_documentary_wrapper(active)
         want = _RECONCILE or _RESCUE
         if want and not wrapped:
             # Install the composition wrapper on the default facade. Explicit
             # GreekPipeline instances remain isolated from module-level toggles.
             joint._replace_active_backend(_DocumentaryModel(active))
         elif not want and wrapped:
-            joint._replace_active_backend(active.inner)
+            joint._replace_active_backend(_strip_documentary_wrapper(active))
 
 
 def use_documentary_reconciliation(*, aggressive: bool = False) -> None:

@@ -24,19 +24,20 @@ view over the adapter: it imports nothing from the library directly.
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from textual import work
 from textual.app import ComposeResult
 from textual.containers import Horizontal, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Header, ProgressBar, Static
+from textual.worker import Worker, WorkerCancelled, get_current_worker
 
 from .. import data as adapter
 from ..widgets import KeyValueTable
 
 if TYPE_CHECKING:
-    from textual.worker import Worker
+    pass
 
 __all__ = ["DataStoreScreen"]
 
@@ -90,14 +91,46 @@ class DataStoreScreen(Screen[None]):
             yield Static("", id="data-status")
         yield Footer()
 
-    def on_mount(self) -> None:
-        self._render_report()
-        self._render_datasets()
+    async def _await_if_headless(self, worker: Worker[Any] | None) -> None:
+        if worker is not None and self.app.is_headless:
+            try:
+                await worker.wait()
+            except WorkerCancelled:
+                pass
+
+    async def on_mount(self) -> None:
+        await self._await_if_headless(self._refresh_worker())
+
+    @work(thread=True, exclusive=True, group="data-refresh")
+    def _refresh_worker(self, *, status_message: str | None = None) -> None:
+        """Read the doctor report and dataset rows off the UI thread."""
+        worker = get_current_worker()
+        report = adapter.doctor_report()
+        rows = adapter.dataset_rows()
+        if not worker.is_cancelled and self.app.is_running:
+            try:
+                self.app.call_from_thread(self._apply_snapshot, report, rows, status_message)
+            except RuntimeError:
+                pass
+
+    def _apply_snapshot(
+        self,
+        report: dict[str, Any],
+        rows: list[adapter.DatasetRow],
+        status_message: str | None = None,
+    ) -> None:
+        if not self.is_attached:
+            return
+        self._render_report(report)
+        self._render_datasets(rows)
+        if status_message is not None:
+            self._set_status(status_message)
 
     # ── rendering ─────────────────────────────────────────────────────────────
-    def _render_report(self) -> None:
+    def _render_report(self, report: dict[str, Any] | None = None) -> None:
         """Populate the five doctor key/value tables from the adapter report."""
-        report = adapter.doctor_report()
+        if report is None:
+            report = adapter.doctor_report()
 
         versions = report["versions"]
         self.query_one("#data-versions", KeyValueTable).set_pairs(
@@ -157,8 +190,10 @@ class DataStoreScreen(Screen[None]):
             "analysis cache", "state", [("analysis cache", cache_state)]
         )
 
-    def _render_datasets(self) -> None:
+    def _render_datasets(self, rows: list[adapter.DatasetRow] | None = None) -> None:
         """Populate the dataset table (row key = dataset name)."""
+        if rows is None:
+            rows = adapter.dataset_rows()
         table = self.query_one("#data-datasets", DataTable)
         table.clear(columns=True)
         table.cursor_type = "row"
@@ -168,7 +203,7 @@ class DataStoreScreen(Screen[None]):
         table.add_column("state", key="state")
         table.add_column("size", key="size")
         table.add_column("license", key="license")
-        for row in adapter.dataset_rows():
+        for row in rows:
             state = "downloaded" if row.downloaded else "not downloaded"
             table.add_row(
                 row.name,
@@ -178,10 +213,12 @@ class DataStoreScreen(Screen[None]):
                 key=row.name,
             )
 
-    def _refresh_dataset_row(self, name: str) -> None:
+    def _refresh_dataset_row(
+        self, name: str, rows: list[adapter.DatasetRow] | None = None
+    ) -> None:
         """Re-read one dataset's state and update its row in place."""
         table = self.query_one("#data-datasets", DataTable)
-        by_name = {r.name: r for r in adapter.dataset_rows()}
+        by_name = {r.name: r for r in (rows if rows is not None else adapter.dataset_rows())}
         row = by_name.get(name)
         if row is None:
             return
@@ -206,13 +243,13 @@ class DataStoreScreen(Screen[None]):
         return any(r.name == name and r.downloaded for r in adapter.dataset_rows())
 
     # ── fetch / remove actions ────────────────────────────────────────────────
-    def on_button_pressed(self, event: Button.Pressed) -> None:
+    async def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "data-fetch":
             self.action_fetch()
         elif event.button.id == "data-remove":
-            self.action_remove_selected()
+            await self.action_remove_selected()
 
-    def action_remove_selected(self) -> None:
+    async def action_remove_selected(self) -> None:
         """Delete the highlighted downloaded dataset from the local store."""
         name = self._selected_dataset()
         if name is None:
@@ -227,15 +264,15 @@ class DataStoreScreen(Screen[None]):
             self._set_status(str(exc))
             self.app.notify(str(exc), severity="error")
             return
-        self._refresh_dataset_row(name)
-        self._render_report()
-        self._set_status(f"removed {name} ({_human_size(reclaimed)} reclaimed)")
+        await self._await_if_headless(
+            self._refresh_worker(
+                status_message=f"removed {name} ({_human_size(reclaimed)} reclaimed)"
+            )
+        )
 
-    def action_refresh_store(self) -> None:
+    async def action_refresh_store(self) -> None:
         """Re-read the environment report and dataset table from disk."""
-        self._render_report()
-        self._render_datasets()
-        self._set_status("refreshed")
+        await self._await_if_headless(self._refresh_worker(status_message="refreshed"))
 
     def action_fetch(self) -> None:
         """Fetch the highlighted dataset on a worker (a no-op if it is already
@@ -266,8 +303,6 @@ class DataStoreScreen(Screen[None]):
         thread-worker cancel is cooperative), so quitting the app or cancelling
         the worker interrupts the download within one chunk instead of blocking
         shutdown until the file completes; the partial download stays resumable."""
-        from textual.worker import get_current_worker
-
         worker = get_current_worker()
 
         def progress(message: str) -> None:
@@ -287,13 +322,21 @@ class DataStoreScreen(Screen[None]):
             return
         finally:
             self._fetching = None
-        self.app.call_from_thread(self._fetch_done, name)
+        report = adapter.doctor_report()
+        rows = adapter.dataset_rows()
+        if not worker.is_cancelled and self.app.is_running:
+            self.app.call_from_thread(self._fetch_done, name, report, rows)
 
     # ── worker callbacks (run on the UI thread) ───────────────────────────────
-    def _fetch_done(self, name: str) -> None:
+    def _fetch_done(
+        self,
+        name: str,
+        report: dict[str, Any] | None = None,
+        rows: list[adapter.DatasetRow] | None = None,
+    ) -> None:
         self._stop_progress(finished=True)
-        self._refresh_dataset_row(name)
-        self._render_report()  # store size / total changed
+        self._refresh_dataset_row(name, rows)
+        self._render_report(report)  # store size / total changed
         self._set_status(f"stored {name}")
 
     def _fetch_failed(self, name: str, message: str) -> None:

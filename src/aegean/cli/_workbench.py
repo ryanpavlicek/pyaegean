@@ -25,6 +25,8 @@ from __future__ import annotations
 import json
 import os
 import posixpath
+import re
+import threading
 import urllib.parse
 from pathlib import Path
 from typing import Any
@@ -33,6 +35,10 @@ import typer
 
 _MAX_BACKUP_BYTES = 25 * 1024 * 1024  # 25 MiB guard for PUT /api/local/backup
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+_LOOPBACK_HOST_RE = re.compile(
+    r"^(?:localhost|127\.0\.0\.1|\[::1\])(?::(\d{1,5}))?$",
+    re.IGNORECASE,
+)
 
 
 def register(app: typer.Typer) -> None:
@@ -71,15 +77,20 @@ def _prepare_images(*, fetch_images: bool) -> Path | None:
 
 
 def _damos_file(*, fetch_if_missing: bool = False) -> Path | None:
-    """Return the cached ``damos-corpus.json`` path, optionally fetching it first."""
-    from ..data import cache_dir, fetch
+    """Return the cached ``damos-corpus`` JSON path, optionally fetching it first."""
+    from ..data import _REMOTE, cache_dir, fetch, present_paths
 
-    candidate = cache_dir() / "damos-corpus.json"
+    root = cache_dir()
+    candidate = root / "damos-corpus.json"
     if candidate.is_file():
         return candidate
+    if "damos-corpus" in _REMOTE:
+        for p in present_paths(_REMOTE["damos-corpus"], root):
+            if p.is_file():
+                return p
     if fetch_if_missing:
         print("Fetching DAMOS Linear B corpus (~3 MB, first time only)...")
-        return fetch("damos")
+        return fetch("damos-corpus")
     return None
 
 
@@ -164,6 +175,19 @@ def _build_launch_url(
     return f"http://localhost:{port}/{qs}{hash_part}"
 
 
+def _is_loopback_host(host: str | None) -> bool:
+    """Return True only if the HTTP ``Host`` header names a loopback host."""
+    if not host:
+        return False
+    m = _LOOPBACK_HOST_RE.match(host.strip())
+    if not m:
+        return False
+    if m.group(1) is not None:
+        port = int(m.group(1))
+        return 1 <= port <= 65535
+    return True
+
+
 def _is_loopback_origin(origin: str | None) -> bool:
     """Return True if ``Origin`` is absent (non-CORS same-origin/curl) or a loopback origin."""
     if not origin:
@@ -224,6 +248,8 @@ def _make_handler(
 
     from ..io.workbench import load_workbench_backup, save_workbench_backup
 
+    backup_lock = threading.Lock()
+
     class _Handler(http.server.SimpleHTTPRequestHandler):
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             super().__init__(*args, directory=str(static_dir), **kwargs)
@@ -246,7 +272,20 @@ def _make_handler(
             if payload:
                 self.wfile.write(payload)
 
+        def _check_loopback_host(self) -> bool:
+            if not _is_loopback_host(self.headers.get("Host")):
+                self._send_bytes(403, b'{"error":"forbidden host"}')
+                return False
+            return True
+
+        def do_HEAD(self) -> None:  # noqa: N802
+            if not self._check_loopback_host():
+                return
+            super().do_HEAD()
+
         def do_GET(self) -> None:  # noqa: N802
+            if not self._check_loopback_host():
+                return
             route = self.path.split("?", 1)[0]
             if route == "/api/local/corpus.json":
                 if corpus_bytes is None:
@@ -263,21 +302,25 @@ def _make_handler(
             if route == "/api/local/backup":
                 if state_path is None:
                     self._send_bytes(404, b'{"error":"local state not enabled"}')
-                elif not state_path.is_file():
-                    self.send_response(204)
-                    self.send_header("Cache-Control", "no-store")
-                    self.end_headers()
                 else:
-                    try:
-                        data = state_path.read_bytes()
-                    except OSError:
-                        self._send_bytes(500, b'{"error":"could not read state file"}')
-                    else:
-                        self._send_bytes(200, data)
+                    with backup_lock:
+                        if not state_path.is_file():
+                            self.send_response(204)
+                            self.send_header("Cache-Control", "no-store")
+                            self.end_headers()
+                            return
+                        try:
+                            data = state_path.read_bytes()
+                        except OSError:
+                            self._send_bytes(500, b'{"error":"could not read state file"}')
+                            return
+                    self._send_bytes(200, data)
                 return
             super().do_GET()
 
         def do_PUT(self) -> None:  # noqa: N802
+            if not self._check_loopback_host():
+                return
             route = self.path.split("?", 1)[0]
             if route != "/api/local/backup" or state_path is None:
                 self._send_bytes(404, b'{"error":"endpoint not enabled"}')
@@ -297,7 +340,8 @@ def _make_handler(
             try:
                 parsed = json.loads(raw.decode("utf-8"))
                 backup = load_workbench_backup(parsed)
-                save_workbench_backup(backup, state_path)
+                with backup_lock:
+                    save_workbench_backup(backup, state_path)
             except (UnicodeDecodeError, ValueError) as exc:
                 msg = json.dumps({"error": str(exc)}).encode("utf-8")
                 self._send_bytes(400, msg)
@@ -312,6 +356,17 @@ def _make_handler(
             pass
 
     return _Handler
+
+
+def _create_tcp_server(bind_port: int, handler: Any) -> Any:
+    """Create a loopback ThreadingTCPServer with ``allow_reuse_address`` enabled."""
+    import socketserver
+
+    class _WorkbenchServer(socketserver.ThreadingTCPServer):
+        allow_reuse_address = True
+        daemon_threads = True
+
+    return _WorkbenchServer(("127.0.0.1", bind_port), handler)
 
 
 def workbench(
@@ -370,7 +425,6 @@ def workbench(
     at ``http://localhost:<port>/`` until interrupted (Ctrl+C). Use ``--corpus``, ``--site``,
     ``--module``, ``--doc``, ``--damos``, and ``--state`` to bridge Python corpora and local
     workspace files directly into the browser UI."""
-    import socketserver
     import webbrowser
 
     from ._common import fail
@@ -419,11 +473,10 @@ def workbench(
         state_path=state_path,
     )
     try:
-        server = socketserver.ThreadingTCPServer(("127.0.0.1", bind_port), handler)
         # Ctrl+C must stop the server even when a client holds an in-flight request it
         # has stopped reading (a handler blocked in sendall would otherwise be joined
         # forever by server_close): handler threads are daemons, shutdown never waits.
-        server.daemon_threads = True
+        server = _create_tcp_server(bind_port, handler)
     except OSError as exc:
         raise fail(f"could not bind port {bind_port} ({exc}); try --port <n> or --auto-port") from exc
 

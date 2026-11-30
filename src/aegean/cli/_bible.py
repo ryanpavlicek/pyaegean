@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import typer
+from rich.markup import escape as _escape
 
 from ._common import console, emit_json, fail, write_corpus
 from ._complete import (
@@ -198,12 +199,13 @@ def read_cmd(
     from rich.table import Table
 
     title = getattr(corp.provenance, "citation", "") or f"{book} {selection or ''}".strip()
-    c.print(f"[bold cyan]{title}[/bold cyan]")
+    c.print(f"[bold cyan]{_escape(title)}[/bold cyan]")
     if use_lxx and interlinear:
         c.print("[dim]Interlinear annotations: automatic offline lemmatizer + Dodson/Strong's lexicon (auto-lexicon).[/dim]")
     for doc in corp:
+        doc_label = doc.meta.name or doc.id
         if interlinear:
-            table = Table(title=doc.meta.name or doc.id, show_lines=False)
+            table = Table(title=_escape(doc_label), show_lines=False)
             table.add_column("Ref", style="dim")
             table.add_column("Surface", style="bold")
             table.add_column("Lemma", style="green")
@@ -213,24 +215,24 @@ def read_cmd(
             for tok in doc.tokens:
                 ann = tok.annotations
                 table.add_row(
-                    str(ann.get("mt_ref") or ann.get("ref") or tok.line_no or ""),
-                    tok.text,
-                    str(ann.get("lemma", "")),
-                    str(ann.get("morph", "")),
-                    str(ann.get("strongs", "")),
-                    str(ann.get("gloss", "")),
+                    _escape(str(ann.get("mt_ref") or ann.get("ref") or tok.line_no or "")),
+                    _escape(tok.text),
+                    _escape(str(ann.get("lemma", ""))),
+                    _escape(str(ann.get("morph", ""))),
+                    _escape(str(ann.get("strongs", ""))),
+                    _escape(str(ann.get("gloss", ""))),
                 )
             c.print(table)
         else:
-            c.print(f"\n[bold]{doc.meta.name or doc.id}[/bold]")
+            c.print(f"\n[bold]{_escape(doc_label)}[/bold]")
             by_ref_txt: dict[str, list[str]] = {}
             for tok in doc.tokens:
                 vkey = str(tok.annotations.get("ref") or tok.line_no or "")
                 vlabel = vkey.rpartition(".")[2] if "." in vkey else vkey
                 by_ref_txt.setdefault(vlabel, []).append(tok.text)
             for vlabel, words in by_ref_txt.items():
-                prefix = f"[dim]{vlabel}[/dim] " if vlabel else ""
-                c.print(f"  {prefix}{' '.join(words)}")
+                prefix = f"[dim]{_escape(vlabel)}[/dim] " if vlabel else ""
+                c.print(f"  {prefix}{_escape(' '.join(words))}")
 
 
 @bible_app.command("compare")
@@ -267,18 +269,21 @@ def compare_cmd(
 
     c = console()
     c.print(
-        f"[bold cyan]{cmp.book} {cmp.ref}[/bold cyan] — "
+        f"[bold cyan]{_escape(cmp.book)} {_escape(cmp.ref)}[/bold cyan] — "
         f"{len(cmp.verses)} verse(s), {cmp.variant_verse_count} with textual variants"
     )
     for v in cmp.verses:
         status = "[green]identical[/green]" if v.identical else f"[yellow]{len(v.variants)} variant(s)[/yellow]"
-        c.print(f"\n[bold]{v.ref}[/bold]  ({status})")
+        c.print(f"\n[bold]{_escape(v.ref)}[/bold]  ({status})")
         for ed, txt in v.texts.items():
-            c.print(f"  [cyan]{ed:10s}[/cyan]  {txt}")
+            c.print(f"  [cyan]{_escape(f'{ed:10s}')}[/cyan]  {_escape(txt)}")
         for diff in v.variants:
             lhs = " ".join(diff.base_words) or "∅"
             rhs = " ".join(diff.edition_words) or "∅"
-            c.print(f"    [yellow]Δ {diff.edition}[/yellow] ({diff.kind}): {lhs} → {rhs}")
+            c.print(
+                f"    [yellow]Δ {_escape(diff.edition)}[/yellow] ({_escape(diff.kind)}): "
+                f"{_escape(lhs)} → {_escape(rhs)}"
+            )
 
 
 @bible_app.command("witnesses")
@@ -325,16 +330,22 @@ def witnesses_cmd(
 
     c = console()
     for vc in rows:
-        c.print(f"\n[bold cyan]{vc.ref}[/bold cyan] ({len(vc.witnesses)} extant early witness(es), hand={hand})")
+        c.print(
+            f"\n[bold cyan]{_escape(vc.ref)}[/bold cyan] "
+            f"({len(vc.witnesses)} extant early witness(es), hand={_escape(hand)})"
+        )
         for w in vc.witnesses:
             text = w.reading.diplomatic if diplomatic else w.reading.readable
-            c.print(f"  [bold]{w.siglum:4s}[/bold] [dim]({w.alias}, {w.century})[/dim]  {text}")
+            c.print(
+                f"  [bold]{_escape(f'{w.siglum:4s}')}[/bold] "
+                f"[dim]({_escape(w.alias)}, {_escape(w.century)})[/dim]  {_escape(text)}"
+            )
             if w.reading.nomina_sacra and not diplomatic:
                 ns = ", ".join(f"{a}→{e}" for a, e in w.reading.nomina_sacra)
-                c.print(f"       [dim]nomina sacra: {ns}[/dim]")
+                c.print(f"       [dim]nomina sacra: {_escape(ns)}[/dim]")
             if w.reading.corrections:
                 corrs = ", ".join(f"{o or '∅'} → {n or '∅'}" for o, n in w.reading.corrections)
-                c.print(f"       [dim]corrections: {corrs}[/dim]")
+                c.print(f"       [dim]corrections: {_escape(corrs)}[/dim]")
 
 
 @bible_app.command("strongs")
@@ -360,13 +371,18 @@ def strongs_cmd(
             c = console()
             from rich.table import Table
 
-            table = Table(title=f"Strong's search: {query!r} ({len(hits)} hit(s))")
+            table = Table(title=f"Strong's search: {_escape(repr(query))} ({len(hits)} hit(s))")
             table.add_column("Strong's", style="cyan")
             table.add_column("Lemma", style="bold")
             table.add_column("Translit", style="dim")
             table.add_column("Gloss")
             for h in hits:
-                table.add_row(h.strongs, h.lemma, h.translit, h.gloss)
+                table.add_row(
+                    _escape(h.strongs),
+                    _escape(h.lemma),
+                    _escape(h.translit),
+                    _escape(h.gloss),
+                )
             c.print(table)
             return
 
@@ -387,21 +403,25 @@ def strongs_cmd(
         return
 
     c = console()
-    c.print(f"[bold cyan]{entry.strongs}[/bold cyan]  [bold]{entry.lemma}[/bold]  [dim]{entry.translit}  {entry.morph}[/dim]")
-    c.print(f"  [green]Gloss:[/green] {entry.gloss}")
+    c.print(
+        f"[bold cyan]{_escape(entry.strongs)}[/bold cyan]  "
+        f"[bold]{_escape(entry.lemma)}[/bold]  "
+        f"[dim]{_escape(entry.translit)}  {_escape(entry.morph)}[/dim]"
+    )
+    c.print(f"  [green]Gloss:[/green] {_escape(entry.gloss)}")
     if entry.definition and entry.definition != entry.gloss:
-        c.print(f"  [bold]Definition:[/bold] {entry.definition[:600]}")
+        c.print(f"  [bold]Definition:[/bold] {_escape(entry.definition[:600])}")
     if entry.derivation:
-        c.print(f"  [bold]Derivation:[/bold] {entry.derivation}")
+        c.print(f"  [bold]Derivation:[/bold] {_escape(entry.derivation)}")
     if entry.hebrew:
-        c.print(f"  [bold]Hebrew eq.:[/bold] {', '.join(entry.hebrew)}")
+        c.print(f"  [bold]Hebrew eq.:[/bold] {_escape(', '.join(entry.hebrew))}")
     if entry.kjv_def:
-        c.print(f"  [dim]KJV usage: {entry.kjv_def}[/dim]")
-    c.print(f"  [dim]Source: {entry.source}[/dim]")
+        c.print(f"  [dim]KJV usage: {_escape(entry.kjv_def)}[/dim]")
+    c.print(f"  [dim]Source: {_escape(entry.source)}[/dim]")
     if tree is not None:
         c.print("\n[bold]Root family tree:[/bold]")
         for line in _format_root_lines(tree):
-            c.print(f"  {line}")
+            c.print(f"  {_escape(line)}")
 
 
 @bible_app.command("word-study")
@@ -425,36 +445,44 @@ def word_study_cmd(
         return
 
     c = console()
-    c.print(f"[bold cyan]Word Study: {ws.lemma}[/bold cyan]  [dim]({ws.strongs or 'no Strongs'} · {ws.scope})[/dim]")
+    c.print(
+        f"[bold cyan]Word Study: {_escape(ws.lemma)}[/bold cyan]  "
+        f"[dim]({_escape(ws.strongs or 'no Strongs')} · {_escape(ws.scope)})[/dim]"
+    )
     if ws.entry is not None:
-        c.print(f"  [green]Gloss:[/green] {ws.entry.gloss}")
+        c.print(f"  [green]Gloss:[/green] {_escape(ws.entry.gloss)}")
         if ws.entry.derivation:
-            c.print(f"  [bold]Derivation:[/bold] {ws.entry.derivation}")
+            c.print(f"  [bold]Derivation:[/bold] {_escape(ws.entry.derivation)}")
     if ws.roots and ws.roots.get("roots"):
         c.print("  [bold]Roots:[/bold]")
         for line in _format_root_lines(ws.roots):
-            c.print(f"    {line}")
+            c.print(f"    {_escape(line)}")
     if ws.lexicon_entries:
         for lname, gloss in ws.lexicon_entries.items():
-            c.print(f"  [magenta]{lname}:[/magenta] {gloss}")
+            c.print(f"  [magenta]{_escape(lname)}:[/magenta] {_escape(gloss)}")
     c.print(f"\n  [bold]NT Occurrences:[/bold] {ws.total_occurrences}")
     if ws.by_book:
         top_books = ", ".join(f"{k} ({v})" for k, v in list(ws.by_book.items())[:10])
-        c.print(f"  [bold]By book:[/bold] {top_books}")
+        c.print(f"  [bold]By book:[/bold] {_escape(top_books)}")
     if ws.by_morph:
         top_morph = ", ".join(f"{k} ({v})" for k, v in list(ws.by_morph.items())[:8])
-        c.print(f"  [bold]Morphology:[/bold] {top_morph}")
+        c.print(f"  [bold]Morphology:[/bold] {_escape(top_morph)}")
     if ws.occurrences:
         c.print(f"\n  [bold]Sample NT concordance ({len(ws.occurrences)} of {ws.total_occurrences}):[/bold]")
         for hit in ws.occurrences:
-            c.print(f"    [cyan]{hit.ref:12s}[/cyan] [{hit.morph}] {hit.verse_text}")
+            c.print(
+                f"    [cyan]{_escape(f'{hit.ref:12s}')}[/cyan] "
+                f"{_escape(f'[{hit.morph}]')} {_escape(hit.verse_text)}"
+            )
     if ws.lxx_total > 0:
-        c.print(f"\n  [bold]LXX Occurrences:[/bold] {ws.lxx_total}  [dim]({ws.lxx_scope})[/dim]")
+        c.print(f"\n  [bold]LXX Occurrences:[/bold] {ws.lxx_total}  [dim]({_escape(ws.lxx_scope)})[/dim]")
         if ws.lxx_by_book:
             top_lxx = ", ".join(f"{k} ({v})" for k, v in list(ws.lxx_by_book.items())[:10])
-            c.print(f"  [bold]LXX by book:[/bold] {top_lxx}")
+            c.print(f"  [bold]LXX by book:[/bold] {_escape(top_lxx)}")
         for lhit in ws.lxx_occurrences[: max(1, min(limit, 8))]:
-            c.print(f"    [cyan]{lhit.ref:12s}[/cyan] {lhit.verse_text[:110]}")
+            c.print(
+                f"    [cyan]{_escape(f'{lhit.ref:12s}')}[/cyan] {_escape(lhit.verse_text[:110])}"
+            )
 
 
 @bible_app.command("search")
@@ -504,12 +532,18 @@ def search_cmd(
         c = console()
         from rich.table import Table
 
-        table = Table(title=f"Septuagint (LXX) Concordance: {query!r} ({len(lxx_hits)} hit(s))")
+        table = Table(
+            title=f"Septuagint (LXX) Concordance: {_escape(repr(query))} ({len(lxx_hits)} hit(s))"
+        )
         table.add_column("Ref", style="cyan")
         table.add_column("Matched", style="bold green")
         table.add_column("Verse")
         for lh in lxx_hits:
-            table.add_row(lh.ref, ", ".join(lh.matched_words[:3]), lh.verse_text[:110])
+            table.add_row(
+                _escape(lh.ref),
+                _escape(", ".join(lh.matched_words[:3])),
+                _escape(lh.verse_text[:110]),
+            )
         c.print(table)
         return
 
@@ -534,14 +568,22 @@ def search_cmd(
     from rich.table import Table
 
     label = "Greek NT + LXX Concordance" if scope == "both" else "Greek NT Concordance"
-    table = Table(title=f"{label}: {by}={query!r} ({len(hits)} hit(s))")
+    table = Table(
+        title=f"{label}: {_escape(by)}={_escape(repr(query))} ({len(hits)} hit(s))"
+    )
     table.add_column("Ref", style="cyan")
     table.add_column("Form", style="bold")
     table.add_column("Lemma", style="green")
     table.add_column("Morph", style="magenta")
     table.add_column("Verse")
     for h in hits:
-        table.add_row(h.ref, h.surface, h.lemma, h.morph, h.verse_text[:100])
+        table.add_row(
+            _escape(h.ref),
+            _escape(h.surface),
+            _escape(h.lemma),
+            _escape(h.morph),
+            _escape(h.verse_text[:100]),
+        )
     c.print(table)
 
 
@@ -661,10 +703,17 @@ def commentary_cmd(
                 c.print("[dim]No matching commentary sections found.[/dim]")
                 return
             first = excerpts[0]
-            c.print(f"[bold cyan]{first.author} — {first.title}[/bold cyan]  [dim]({first.work_id})[/dim]")
+            c.print(
+                f"[bold cyan]{_escape(first.author)} — {_escape(first.title)}[/bold cyan]  "
+                f"[dim]({_escape(first.work_id)})[/dim]"
+            )
             for ex in excerpts:
-                tag = f"  [green](matched: {', '.join(ex.matched_words)})[/green]" if ex.matched_words else ""
-                c.print(f"\n[bold]§ {ex.section_id}[/bold]{tag}\n  {ex.text}")
+                tag = (
+                    f"  [green](matched: {_escape(', '.join(ex.matched_words))})[/green]"
+                    if ex.matched_words
+                    else ""
+                )
+                c.print(f"\n[bold]§ {_escape(ex.section_id)}[/bold]{tag}\n  {_escape(ex.text)}")
             return
 
         rows = bib.patristic_commentaries(book, kind=kind)
@@ -686,13 +735,18 @@ def commentary_cmd(
     table.add_column("Author", style="green")
     table.add_column("Title")
     for r in rows:
-        table.add_row(r["book"], r["work_id"], r["author"], r["title"])
+        table.add_row(
+            _escape(r["book"]),
+            _escape(r["work_id"]),
+            _escape(r["author"]),
+            _escape(r["title"]),
+        )
     c.print(table)
     if rows:
         sample = rows[0]["work_id"]
         c.print(
-            f"[dim]Read:  aegean bible commentary read {rows[0]['book']}   "
-            f"or   aegean bible commentary {sample}[/dim]"
+            f"[dim]Read:  aegean bible commentary read {_escape(rows[0]['book'])}   "
+            f"or   aegean bible commentary {_escape(sample)}[/dim]"
         )
 
 
@@ -757,7 +811,7 @@ def books_cmd(
         table.add_column("OSIS", style="cyan")
         table.add_column("Aliases")
         for r in rows:
-            table.add_row(r["name"], ", ".join(r["aliases"]))
+            table.add_row(_escape(r["name"]), _escape(", ".join(r["aliases"])))
         c.print(table)
         c.print("[dim]Read one:  aegean bible read John 1.1-18[/dim]")
     elif col == "lxx":
@@ -767,7 +821,12 @@ def books_cmd(
         table.add_column("Section", style="green")
         table.add_column("Work ID", style="dim")
         for r in rows:
-            table.add_row(r["name"], r["title"], r["section"], r["work_id"])
+            table.add_row(
+                _escape(r["name"]),
+                _escape(r["title"]),
+                _escape(r["section"]),
+                _escape(r["work_id"]),
+            )
         c.print(table)
         c.print("[dim]Read one:  aegean bible read Gen 1:1-5   |   MT Psalm:  aegean bible read Ps 23 --mt[/dim]")
     elif col == "editions":
@@ -776,7 +835,7 @@ def books_cmd(
         table.add_column("Edition", style="bold")
         table.add_column("License", style="dim")
         for r in rows:
-            table.add_row(r["id"], r["name"], r["license"])
+            table.add_row(_escape(r["id"]), _escape(r["name"]), _escape(r["license"]))
         c.print(table)
     else:
         table = Table(title=f"Early Greek NT Manuscript Witnesses ({len(rows)})")
@@ -786,7 +845,13 @@ def books_cmd(
         table.add_column("Date", style="green")
         table.add_column("Text Type", style="dim")
         for r in rows:
-            table.add_row(r["siglum"], r["alias"], r["name"], r["century"], r["text_type"])
+            table.add_row(
+                _escape(r["siglum"]),
+                _escape(r["alias"]),
+                _escape(r["name"]),
+                _escape(r["century"]),
+                _escape(r["text_type"]),
+            )
         c.print(table)
 
 
@@ -859,7 +924,7 @@ def status_cmd(
     for it in bundle_rows:
         st = "[green]installed[/green]" if it.installed else "[yellow]not installed[/yellow]"
         sz = format_size(it.bytes) if it.installed and it.bytes else it.size_hint
-        tbl.add_row(it.id, st, sz, it.title)
+        tbl.add_row(_escape(it.id), st, _escape(sz), _escape(it.title))
     c.print(tbl)
     c.print(f"[dim]Patristic commentaries available locally: {len(comms_installed)} of {total_comms}[/dim]")
     if pack.missing_ids:
@@ -910,15 +975,15 @@ def install_cmd(
     for r in results:
         if r.status == "installed":
             sz = f" ({format_size(r.bytes)})" if r.bytes else ""
-            c.print(f"[green]installed[/green] {r.id}{sz} — {r.title}")
+            c.print(f"[green]installed[/green] {_escape(r.id)}{_escape(sz)} — {_escape(r.title)}")
         elif r.status == "already_installed":
             sz = f" ({format_size(r.bytes)})" if r.bytes else ""
-            c.print(f"[dim]already installed[/dim] {r.id}{sz}")
+            c.print(f"[dim]already installed[/dim] {_escape(r.id)}{_escape(sz)}")
         elif r.status == "bundled":
-            c.print(f"[dim]bundled[/dim] {r.id}")
+            c.print(f"[dim]bundled[/dim] {_escape(r.id)}")
         else:
             failed += 1
-            c.print(f"[red]failed[/red] {r.id}: {r.error}")
+            c.print(f"[red]failed[/red] {_escape(r.id)}: {_escape(str(r.error or ''))}")
     if failed:
         raise typer.Exit(1)
 

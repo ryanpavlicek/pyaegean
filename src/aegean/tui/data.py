@@ -259,6 +259,8 @@ def list_corpora() -> list[CorpusEntry]:
     epigraphy corpora I.Sicily/IIP/IOSPE/IGCyr/EDH) are reported downloaded only
     when their release asset is in the local store, so a screen can mark which
     need a fetch. Offline: nothing is loaded or downloaded."""
+    from ..data import _REMOTE, is_downloaded
+
     root = _store_root()
     entries: list[CorpusEntry] = []
     for cid in CORPUS_IDS:
@@ -268,6 +270,8 @@ def list_corpora() -> list[CorpusEntry]:
             downloaded = True
         elif root is None:
             downloaded = False
+        elif asset in _REMOTE:
+            downloaded = is_downloaded(_REMOTE[asset], root)
         else:
             downloaded = (root / asset).exists()
         entries.append(
@@ -824,40 +828,65 @@ def _greek_neural(text: str, *, use_oov: bool = False) -> AnalysisResult:
     if not text:
         return AnalysisResult(ok=True, title=title)
     from ..greek import (
+        calibrate as _cal,
+        disable_neural_pipeline,
         disable_oov_lemma_reranker,
+        joint as _joint,
         oov_lemma_reranker_active,
         pipeline,
         use_calibration_registry,
         use_neural_pipeline,
         use_oov_lemma_reranker,
     )
-    from ..greek import calibrate as _cal
 
-    try:
-        use_neural_pipeline()
-    except Exception as exc:
-        return AnalysisResult(ok=False, error=f"neural pipeline unavailable: {exc}")
-
-    # Load bundled Schema-2 calibration if none is active so scholars see calibrated
-    # confidence alongside predictions (raw softmax is never exposed).
-    if _cal.active_registry() is None and _cal.active() is None:
-        try:
-            use_calibration_registry()
-        except Exception:
-            pass
-
+    was_neural = _joint.active() is not None
+    was_cal = _cal.active_registry() is not None or _cal.active() is not None
     was_oov = oov_lemma_reranker_active()
     try:
+        if not was_neural:
+            try:
+                use_neural_pipeline()
+            except Exception as exc:
+                return AnalysisResult(ok=False, error=f"neural pipeline unavailable: {exc}")
+
+        # Load bundled Schema-2 calibration if none is active so scholars see calibrated
+        # confidence alongside predictions (raw softmax is never exposed).
+        if not was_cal:
+            try:
+                use_calibration_registry()
+            except Exception:
+                pass
+
         if use_oov and not was_oov:
             use_oov_lemma_reranker(config="weighted")
         has_conf = _cal.active_registry() is not None or _cal.active() is not None
-        recs = pipeline(text, parse=True, with_confidence=has_conf)
+        conf_domain = (
+            "literary"
+            if _cal.active_registry() is not None and _cal.active() is None
+            else None
+        )
+        recs = pipeline(
+            text,
+            parse=True,
+            with_confidence=has_conf,
+            confidence_domain=conf_domain,
+        )
     except Exception as exc:
         return AnalysisResult(ok=False, error=f"{type(exc).__name__}: {exc}")
     finally:
         if use_oov and not was_oov:
             try:
                 disable_oov_lemma_reranker()
+            except Exception:
+                pass
+        if not was_cal:
+            try:
+                _cal.disable_calibration()
+            except Exception:
+                pass
+        if not was_neural:
+            try:
+                disable_neural_pipeline()
             except Exception:
                 pass
 

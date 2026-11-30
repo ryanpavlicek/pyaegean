@@ -96,16 +96,20 @@ def _enum_value(enum_cls: type[_EnumT], value: Any, what: str) -> _EnumT:
         raise ValueError(f"{what} is {_shown(value)}, which is not one of: {allowed}") from None
 
 
-def _read_json_text(path: Path) -> str:
+_MAX_GZIP_DECOMPRESS_BYTES: int = 512 * 1024 * 1024  # 512 MiB cap for gzipped JSON corpora
+
+
+def _read_json_text(path: Path, *, max_bytes: int = _MAX_GZIP_DECOMPRESS_BYTES) -> str:
     """Read a JSON file (plain or gzip-compressed) as ``utf-8-sig``.
 
     A leading UTF-8 BOM is stripped so BOM-less UTF-8 reads identically. Gzip-compressed
-    corpus files (magic bytes ``\\x1f\\x8b``) are decompressed transparently, so
-    ``Corpus.from_json`` accepts both ``.json`` and ``.json.gz`` assets. A path the OS
-    cannot even name — a JSON string that reached this branch, or one longer than the
-    filesystem allows — is reported as such."""
+    corpus files (magic bytes ``\\x1f\\x8b``) are decompressed transparently under a hard
+    uncompressed byte cap, so ``Corpus.from_json`` accepts both ``.json`` and ``.json.gz``
+    assets safely. A path the OS cannot even name — a JSON string that reached this branch,
+    or one longer than the filesystem allows — is reported as such."""
     try:
-        raw = path.read_bytes()
+        with open(path, "rb") as fh:
+            magic = fh.read(2)
     except FileNotFoundError:
         raise
     except OSError as exc:
@@ -113,10 +117,26 @@ def _read_json_text(path: Path) -> str:
             f"cannot read a corpus from {_shown(str(path))}: {exc.strerror or exc}. Pass a path to a "
             "JSON corpus file, a JSON string starting with '{', or a dict to Corpus.from_dict"
         ) from None
-    if raw[:2] == b"\x1f\x8b":
+    if magic == b"\x1f\x8b":
         import gzip
 
-        raw = gzip.decompress(raw)
+        chunks: list[bytes] = []
+        total = 0
+        with gzip.open(path, "rb") as gz:
+            while True:
+                chunk = gz.read(65536)
+                if not chunk:
+                    break
+                total += len(chunk)
+                if total > max_bytes:
+                    raise ValueError(
+                        f"gzipped corpus {_shown(str(path))} decompresses to more than "
+                        f"{max_bytes:,} bytes; refusing oversized payload"
+                    )
+                chunks.append(chunk)
+        raw = b"".join(chunks)
+    else:
+        raw = path.read_bytes()
     return raw.decode("utf-8-sig")
 
 

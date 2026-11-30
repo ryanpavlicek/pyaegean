@@ -362,8 +362,8 @@ d.provenance.source          # 'DAMOS — Database of Mycenaean at Oslo (F. Auro
 
 #### Reading status on the epigraphy and papyri corpora
 
-Six fetched inscription and papyrus corpora (`isicily`, `iip`, `iospe`, `igcyr`,
-`edh`, `ddbdp`) preserve editorial apparatus on every token as `Token.status`
+Eight fetched inscription and papyrus corpora (`isicily`, `iip`, `iospe`, `igcyr`,
+`aphrodisias`, `crete`, `edh`, `ddbdp`) preserve editorial apparatus on every token as `Token.status`
 (`CERTAIN`, `UNCLEAR`, `RESTORED`, or `LOST`) and stamp `edition_fidelity` in
 corpus provenance (`apparatus-preserved,normalized`, or
 `apparatus-preserved,epichoric` for IGCyr's archaic Cyrenaean orthography). See

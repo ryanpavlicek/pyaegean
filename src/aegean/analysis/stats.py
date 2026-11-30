@@ -35,6 +35,7 @@ into a number.
 
 from __future__ import annotations
 
+import bisect
 import math
 import random as _random
 from collections import Counter
@@ -565,18 +566,13 @@ def bootstrap_counts_ci(
     n = int(acc)
     length = len(counts)
     stats: list[float] = []
+    bisect_right = bisect.bisect_right
+    hi_bound = length - 1
     for _ in range(iters):
         resampled = [0] * length
         for _d in range(n):
             u = rand() * n
-            lo, hi = 0, length - 1
-            while lo < hi:
-                mid = (lo + hi) >> 1
-                if cum[mid] > u:
-                    hi = mid
-                else:
-                    lo = mid + 1
-            resampled[lo] += 1
+            resampled[bisect_right(cum, u, 0, hi_bound)] += 1
         stats.append(stat(resampled))
     stats.sort()
 
@@ -720,14 +716,12 @@ class ZipfMandelbrotFit:
 
 
 def _zm_log_lik(freqs: Sequence[float], s: float, beta: float) -> float:
-    z = 0.0
-    for r in range(1, len(freqs) + 1):
-        z += (r + beta) ** (-s)
+    log_rb = [math.log(r + beta) for r in range(1, len(freqs) + 1)]
+    z = sum(math.exp(-s * lrb) for lrb in log_rb)
     log_z = math.log(z)
-    ll = 0.0
-    for r in range(1, len(freqs) + 1):
-        ll += freqs[r - 1] * (-s * math.log(r + beta) - log_z)
-    return ll
+    n = sum(freqs)
+    weighted = sum(f * lrb for f, lrb in zip(freqs, log_rb, strict=True))
+    return -s * weighted - n * log_z
 
 
 def fit_zipf_mandelbrot_mle(freqs: Sequence[float]) -> ZipfMandelbrotFit | None:
@@ -735,13 +729,40 @@ def fit_zipf_mandelbrot_mle(freqs: Sequence[float]) -> ZipfMandelbrotFit | None:
     multinomial log-likelihood over a coarse ``(s, β)`` grid refined twice
     around the optimum. ``freqs`` are rank-ordered frequencies (rank 1 first);
     returns ``None`` for fewer than five ranks."""
-    if len(freqs) < 5:
+    n_ranks = len(freqs)
+    if n_ranks < 5:
         return None
+    n = 0.0
+    for f in freqs:
+        n += f
+    if n <= 0:
+        return None
+
+    _log = math.log
+    _exp = math.exp
+    beta_cache: dict[float, tuple[list[float], float]] = {}
+
+    def beta_terms(beta: float) -> tuple[list[float], float]:
+        cached = beta_cache.get(beta)
+        if cached is None:
+            log_rb = [_log(r + beta) for r in range(1, n_ranks + 1)]
+            weighted = 0.0
+            for f, lrb in zip(freqs, log_rb, strict=True):
+                weighted += f * lrb
+            cached = (log_rb, weighted)
+            beta_cache[beta] = cached
+        return cached
+
     best_s, best_beta, best_ll = 1.0, 0.0, -math.inf
 
     def evaluate(s: float, beta: float) -> None:
         nonlocal best_s, best_beta, best_ll
-        ll = _zm_log_lik(freqs, s, beta)
+        log_rb, weighted = beta_terms(beta)
+        neg_s = -s
+        z = 0.0
+        for lrb in log_rb:
+            z += _exp(neg_s * lrb)
+        ll = neg_s * weighted - n * _log(z)
         if ll > best_ll:
             best_s, best_beta, best_ll = s, beta, ll
 
@@ -767,31 +788,27 @@ def fit_zipf_mandelbrot_mle(freqs: Sequence[float]) -> ZipfMandelbrotFit | None:
             s += s_step
 
     s, beta = best_s, best_beta
-    z = 0.0
-    for r in range(1, len(freqs) + 1):
-        z += (r + beta) ** (-s)
-    log_z = math.log(z)
+    log_rb, _ = beta_terms(beta)
+    weights = [_exp(-s * lrb) for lrb in log_rb]
+    z = sum(weights)
+    log_z = _log(z)
 
-    n = 0.0
-    for f in freqs:
-        n += f
-    if n <= 0:
-        return None
     cum_emp = cum_fit = ks = 0.0
-    for r in range(1, len(freqs) + 1):
-        cum_emp += freqs[r - 1] / n
-        cum_fit += ((r + beta) ** (-s)) / z
+    for f, w in zip(freqs, weights, strict=True):
+        cum_emp += f / n
+        cum_fit += w / z
         d = abs(cum_emp - cum_fit)
         if d > ks:
             ks = d
 
+    log_n = _log(n)
     sy = syy = ss_res = 0.0
     m = 0
-    for r in range(1, len(freqs) + 1):
-        if freqs[r - 1] <= 0:
+    for f, lrb in zip(freqs, log_rb, strict=True):
+        if f <= 0:
             continue
-        obs = math.log(freqs[r - 1])
-        fit = math.log(n) - s * math.log(r + beta) - log_z
+        obs = _log(f)
+        fit = log_n - s * lrb - log_z
         sy += obs
         syy += obs * obs
         ss_res += (obs - fit) * (obs - fit)

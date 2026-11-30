@@ -6,10 +6,11 @@ no startup cost, and usable offline with seamless upgrades to SHA-256-pinned
 fetch-on-demand release assets:
 
 1. **Multi-edition Greek New Testament** (:func:`load_nt`, :func:`compare_editions`,
-   :func:`nt_editions`, :func:`nt_books`): Nestle 1904 (gold lemma, Robinson
-   morphology, Strong's, UD UPOS; John 1 & Philemon 1 bundled offline),
-   SBLGNT, Statistical Restoration GNT, Robinson–Pierpont Byzantine Majority
-   Text, and Textus Receptus, with word-level textual variant diffing.
+   :func:`nt_editions`, :func:`nt_books`): all 9 editions — Nestle 1904 (gold lemma,
+   Robinson morphology, Strong's, UD UPOS; John 1 & Philemon 1 bundled offline),
+   SBLGNT, Statistical Restoration GNT, Bunning Heuristic Prototype, Tischendorf
+   8th, Westcott–Hort, Robinson–Pierpont Byzantine Majority Text, Antoniades
+   Patriarchal Text, and Textus Receptus, with word-level textual variant diffing.
 2. **Early Greek NT Manuscript Witnesses** (:func:`witnesses`, :func:`load_witness`,
    :func:`compare_witnesses`, :func:`parse_mes`, :func:`expand_nomen_sacrum`):
    13 landmark 2nd–5th c. CE uncials and papyri (Sinaiticus ``01``/ℵ,

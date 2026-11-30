@@ -12,7 +12,7 @@ import json
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from threading import RLock
 from typing import TYPE_CHECKING, Any, Literal
@@ -38,6 +38,8 @@ __all__ = ["GreekPipeline", "GreekPipelineConfig", "default_pipeline"]
 
 _CONFIG_SCHEMA = 2
 _VARIANT_LABELS = {"default", "fast", "compact", "balanced"}
+_OOV_MODES = {"unique", "weighted", "custom"}
+_CALIBRATION_MODES = {"inherit", "disabled", "legacy", "registry"}
 _V3_MODEL_ID = "grc-joint-v3"
 _V3_DATASET = "grc-joint"
 _OPT_UNSET: Any = object()
@@ -46,7 +48,9 @@ _OPT_UNSET: Any = object()
 def _config_sha256(value: str | None, field: str) -> str | None:
     if value is None:
         return None
-    if len(value) != 64 or any(char not in "0123456789abcdef" for char in value):
+    if not isinstance(value, str) or len(value) != 64 or any(
+        char not in "0123456789abcdef" for char in value
+    ):
         raise TypeError(f"{field} must be a lowercase SHA-256 string or null")
     return value
 
@@ -70,6 +74,14 @@ class GreekPipelineConfig:
     segmentation: str
     preprocessing_version: str
     execution_providers: tuple[str, ...]
+    oov_reranker: str | None = None
+    oov_reranker_sha256: str | None = None
+    oov_reranker_config_json: str | None = None
+    documentary_reconciliation: bool = False
+    documentary_reconciliation_aggressive: bool = False
+    documentary_lemma_rescue: bool = False
+    calibration_mode: Literal["inherit", "disabled", "legacy", "registry"] = "inherit"
+    calibration_sha256: str | None = None
 
     def __post_init__(self) -> None:
         """Normalize and validate values so direct construction stays immutable and typed."""
@@ -109,6 +121,8 @@ class GreekPipelineConfig:
             "variant_award_sha256",
             "qualification_sha256",
             "bundle_manifest_sha256",
+            "oov_reranker_sha256",
+            "calibration_sha256",
         ):
             _config_sha256(getattr(self, field), field)
         required = (
@@ -121,9 +135,49 @@ class GreekPipelineConfig:
             value = getattr(self, field)
             if not isinstance(value, str) or not value:
                 raise TypeError(f"{field} must be a non-empty string")
+        if self.oov_reranker is not None and self.oov_reranker not in _OOV_MODES:
+            raise ValueError(f"invalid oov_reranker mode {self.oov_reranker!r}")
+        if self.oov_reranker_config_json is not None and (
+            not isinstance(self.oov_reranker_config_json, str)
+            or not self.oov_reranker_config_json.strip()
+        ):
+            raise TypeError("oov_reranker_config_json must be a non-empty string or null")
+        if self.oov_reranker == "custom" and self.oov_reranker_config_json is None:
+            raise ValueError("custom oov_reranker requires oov_reranker_config_json")
+        if self.oov_reranker is None and (
+            self.oov_reranker_sha256 is not None or self.oov_reranker_config_json is not None
+        ):
+            raise ValueError("oov_reranker metadata requires an active oov_reranker mode")
+        for bool_field in (
+            "documentary_reconciliation",
+            "documentary_reconciliation_aggressive",
+            "documentary_lemma_rescue",
+        ):
+            if not isinstance(getattr(self, bool_field), bool):
+                raise TypeError(f"{bool_field} must be a bool")
+        if self.documentary_reconciliation_aggressive and not self.documentary_reconciliation:
+            raise ValueError(
+                "documentary_reconciliation_aggressive=True requires "
+                "documentary_reconciliation=True"
+            )
+        if self.calibration_mode not in _CALIBRATION_MODES:
+            raise ValueError(f"invalid calibration_mode {self.calibration_mode!r}")
+        if self.calibration_mode in ("inherit", "disabled") and self.calibration_sha256 is not None:
+            raise ValueError(
+                f"calibration_mode={self.calibration_mode!r} cannot declare calibration_sha256"
+            )
         if self.backend == "baseline":
             if any(getattr(self, field) is not None for field in optional) or providers:
                 raise ValueError("a baseline pipeline cannot declare a model or execution provider")
+            if (
+                self.oov_reranker is not None
+                or self.documentary_reconciliation
+                or self.documentary_reconciliation_aggressive
+                or self.documentary_lemma_rescue
+            ):
+                raise ValueError(
+                    "a baseline pipeline cannot declare neural post-processing options"
+                )
         else:
             if (
                 self.model_id is None
@@ -151,7 +205,7 @@ class GreekPipelineConfig:
 
     def to_dict(self) -> dict[str, Any]:
         """Return a stable JSON-compatible representation."""
-        return {
+        out: dict[str, Any] = {
             "schema_version": self.schema_version,
             "backend": self.backend,
             "model_id": self.model_id,
@@ -168,6 +222,23 @@ class GreekPipelineConfig:
             "preprocessing_version": self.preprocessing_version,
             "execution_providers": list(self.execution_providers),
         }
+        if self.oov_reranker is not None:
+            out["oov_reranker"] = self.oov_reranker
+        if self.oov_reranker_sha256 is not None:
+            out["oov_reranker_sha256"] = self.oov_reranker_sha256
+        if self.oov_reranker_config_json is not None:
+            out["oov_reranker_config_json"] = self.oov_reranker_config_json
+        if self.documentary_reconciliation:
+            out["documentary_reconciliation"] = True
+        if self.documentary_reconciliation_aggressive:
+            out["documentary_reconciliation_aggressive"] = True
+        if self.documentary_lemma_rescue:
+            out["documentary_lemma_rescue"] = True
+        if self.calibration_mode != "inherit":
+            out["calibration_mode"] = self.calibration_mode
+        if self.calibration_sha256 is not None:
+            out["calibration_sha256"] = self.calibration_sha256
+        return out
 
     def to_json(self) -> str:
         """Serialize canonically for storage or comparison."""
@@ -175,7 +246,7 @@ class GreekPipelineConfig:
 
     @classmethod
     def from_dict(cls, value: Mapping[str, Any]) -> GreekPipelineConfig:
-        """Validate and deserialize configuration schema 1."""
+        """Validate and deserialize configuration schema 2."""
         if not isinstance(value, Mapping):
             raise ValueError("invalid Greek pipeline configuration: expected an object")
         keys = set(value)
@@ -198,8 +269,18 @@ class GreekPipelineConfig:
             "preprocessing_version",
             "execution_providers",
         }
+        optional_keys = {
+            "oov_reranker",
+            "oov_reranker_sha256",
+            "oov_reranker_config_json",
+            "documentary_reconciliation",
+            "documentary_reconciliation_aggressive",
+            "documentary_lemma_rescue",
+            "calibration_mode",
+            "calibration_sha256",
+        }
         missing = expected - keys
-        extra = keys - expected
+        extra = keys - (expected | optional_keys)
         if missing or extra:
             raise ValueError(
                 f"invalid Greek pipeline configuration keys: missing={sorted(missing)}, "
@@ -223,7 +304,7 @@ class GreekPipelineConfig:
             raise ValueError("execution_providers must be a list of non-empty strings")
 
         def optional_string(name: str) -> str | None:
-            item = value[name]
+            item = value.get(name)
             if item is None:
                 return None
             if not isinstance(item, str) or not item:
@@ -235,6 +316,16 @@ class GreekPipelineConfig:
             if not isinstance(item, str) or not item:
                 raise ValueError(f"{name} must be a non-empty string")
             return item
+
+        def optional_bool(name: str) -> bool:
+            item = value.get(name, False)
+            if not isinstance(item, bool):
+                raise ValueError(f"{name} must be a boolean")
+            return item
+
+        cal_mode = value.get("calibration_mode", "inherit")
+        if not isinstance(cal_mode, str) or cal_mode not in _CALIBRATION_MODES:
+            raise ValueError(f"invalid calibration_mode {cal_mode!r}")
 
         config = cls(
             schema_version=_CONFIG_SCHEMA,
@@ -252,6 +343,16 @@ class GreekPipelineConfig:
             segmentation=required_string("segmentation"),
             preprocessing_version=required_string("preprocessing_version"),
             execution_providers=tuple(providers),
+            oov_reranker=optional_string("oov_reranker"),
+            oov_reranker_sha256=optional_string("oov_reranker_sha256"),
+            oov_reranker_config_json=optional_string("oov_reranker_config_json"),
+            documentary_reconciliation=optional_bool("documentary_reconciliation"),
+            documentary_reconciliation_aggressive=optional_bool(
+                "documentary_reconciliation_aggressive"
+            ),
+            documentary_lemma_rescue=optional_bool("documentary_lemma_rescue"),
+            calibration_mode=cal_mode,  # type: ignore[arg-type]
+            calibration_sha256=optional_string("calibration_sha256"),
         )
         if config.backend == "baseline":
             if any(
@@ -402,6 +503,96 @@ def _compose_backend(
     return effective
 
 
+def _config_with_options(
+    base_config: GreekPipelineConfig,
+    *,
+    oov_reranker: tuple[bool, Any],
+    documentary_reconciliation: bool,
+    documentary_reconciliation_aggressive: bool,
+    documentary_lemma_rescue: bool,
+    calibration_override: tuple[Any, Any] | None,
+) -> GreekPipelineConfig:
+    """Attach active instance-scoped post-processing and calibration metadata to a config."""
+    oov_mode: str | None = None
+    oov_sha: str | None = None
+    oov_json: str | None = None
+    if oov_reranker[0]:
+        cfg = oov_reranker[1]
+        if cfg is None:
+            oov_mode = "unique"
+        else:
+            from .lemma_rerank import LemmaRerankerConfig
+
+            bundled = LemmaRerankerConfig.bundled()
+            oov_sha = cfg.sha256
+            if cfg == bundled:
+                oov_mode = "weighted"
+            else:
+                oov_mode = "custom"
+                oov_json = json.dumps(
+                    cfg.to_dict(), sort_keys=True, ensure_ascii=False, separators=(",", ":")
+                )
+
+    cal_mode: Literal["inherit", "disabled", "legacy", "registry"] = "inherit"
+    cal_sha: str | None = None
+    if calibration_override is not None:
+        legacy_cal, reg_cal = calibration_override
+        if legacy_cal is None and reg_cal is None:
+            cal_mode = "disabled"
+        elif reg_cal is not None:
+            cal_mode = "registry"
+            cal_sha = reg_cal.sha256
+        elif legacy_cal is not None:
+            from .confidence import canonical_sha256
+
+            cal_mode = "legacy"
+            cal_sha = canonical_sha256(legacy_cal.to_dict())
+
+    return replace(
+        base_config,
+        oov_reranker=oov_mode,
+        oov_reranker_sha256=oov_sha,
+        oov_reranker_config_json=oov_json,
+        documentary_reconciliation=bool(documentary_reconciliation),
+        documentary_reconciliation_aggressive=bool(documentary_reconciliation_aggressive),
+        documentary_lemma_rescue=bool(documentary_lemma_rescue),
+        calibration_mode=cal_mode,
+        calibration_sha256=cal_sha,
+    )
+
+
+def _options_from_config(config: GreekPipelineConfig) -> dict[str, Any]:
+    """Translate persisted option fields on ``GreekPipelineConfig`` back to constructor kwargs."""
+    oov_opt: Any = None
+    if config.oov_reranker == "unique":
+        oov_opt = "unique"
+    elif config.oov_reranker == "weighted":
+        oov_opt = "weighted"
+    elif config.oov_reranker == "custom":
+        from .lemma_rerank import LemmaRerankerConfig
+
+        assert config.oov_reranker_config_json is not None
+        oov_opt = LemmaRerankerConfig.from_dict(json.loads(config.oov_reranker_config_json))
+
+    cal_opt: Any = None
+    reg_opt: Any = None
+    if config.calibration_mode == "disabled":
+        cal_opt = False
+    elif config.calibration_mode == "legacy":
+        cal_opt = True
+    elif config.calibration_mode == "registry":
+        reg_opt = True
+
+    return {
+        "oov_reranker": oov_opt,
+        "documentary_reconciliation": config.documentary_reconciliation,
+        "documentary_reconciliation_aggressive": config.documentary_reconciliation_aggressive,
+        "documentary_lemma_rescue": config.documentary_lemma_rescue,
+        "calibration": cal_opt,
+        "calibration_registry": reg_opt,
+    }
+
+
 class GreekPipeline:
     """An isolated Greek analysis pipeline with explicit backend ownership.
 
@@ -478,10 +669,18 @@ class GreekPipeline:
             documentary_reconciliation_aggressive=bool(documentary_reconciliation_aggressive),
             documentary_lemma_rescue=bool(documentary_lemma_rescue),
         )
+        base_config = config if config is not None else _config_for_backend(backend)
         instance = cls.__new__(cls)
         instance._base_backend = backend
         instance._backend = effective
-        instance._config = config if config is not None else _config_for_backend(backend)
+        instance._config = _config_with_options(
+            base_config,
+            oov_reranker=oov_state,
+            documentary_reconciliation=bool(documentary_reconciliation),
+            documentary_reconciliation_aggressive=bool(documentary_reconciliation_aggressive),
+            documentary_lemma_rescue=bool(documentary_lemma_rescue),
+            calibration_override=cal_override,
+        )
         instance._oov_reranker = oov_state
         instance._documentary_reconciliation = bool(documentary_reconciliation)
         instance._documentary_reconciliation_aggressive = bool(
@@ -599,7 +798,14 @@ class GreekPipeline:
         clone = type(self).__new__(type(self))
         clone._base_backend = self._base_backend
         clone._backend = effective
-        clone._config = self._config
+        clone._config = _config_with_options(
+            self._config,
+            oov_reranker=new_oov,
+            documentary_reconciliation=new_rec,
+            documentary_reconciliation_aggressive=new_agg,
+            documentary_lemma_rescue=new_rescue,
+            calibration_override=new_cal,
+        )
         clone._oov_reranker = new_oov
         clone._documentary_reconciliation = new_rec
         clone._documentary_reconciliation_aggressive = new_agg
@@ -614,10 +820,31 @@ class GreekPipeline:
         """Recreate a pipeline and require its live configuration to match exactly."""
         if not isinstance(config, GreekPipelineConfig):
             raise TypeError("config must be a GreekPipelineConfig")
+        opts = _options_from_config(config)
         if config.backend == "baseline":
-            if config != _BASELINE_CONFIG:
+            base_part = replace(
+                config,
+                calibration_mode="inherit",
+                calibration_sha256=None,
+            )
+            if base_part != _BASELINE_CONFIG:
                 raise ValueError("baseline configuration does not match this runtime")
-            return cls()
+            base = cls()
+            if config.calibration_mode == "inherit":
+                return base
+            candidate = base.with_options(
+                calibration=opts["calibration"],
+                calibration_registry=opts["calibration_registry"],
+            )
+            if candidate.config != config:
+                mismatches = [
+                    f"{field}: expected {getattr(config, field)!r}, "
+                    f"got {getattr(candidate.config, field)!r}"
+                    for field in config.__dataclass_fields__
+                    if getattr(config, field) != getattr(candidate.config, field)
+                ]
+                raise ValueError("Greek pipeline configuration mismatch: " + "; ".join(mismatches))
+            return candidate
         assert config.runtime_variant is not None
         selected = neural_variant(config.runtime_variant)
         registry_sha = variant_registry_sha256()
@@ -648,7 +875,16 @@ class GreekPipeline:
             raise ValueError(
                 "neural pipeline configuration mismatch: " + "; ".join(early_mismatches)
             )
-        candidate = cls.neural(variant=config.runtime_variant, force=force)
+        candidate = cls.neural(
+            variant=config.runtime_variant,
+            force=force,
+            oov_reranker=opts["oov_reranker"],
+            documentary_reconciliation=opts["documentary_reconciliation"],
+            documentary_reconciliation_aggressive=opts["documentary_reconciliation_aggressive"],
+            documentary_lemma_rescue=opts["documentary_lemma_rescue"],
+            calibration=opts["calibration"],
+            calibration_registry=opts["calibration_registry"],
+        )
         if candidate.config != config:
             mismatches = [
                 f"{field}: expected {getattr(config, field)!r}, "
@@ -827,6 +1063,7 @@ class GreekPipeline:
         sentences: Iterable[Iterable[str]],
         *,
         batch_size: int | None = None,
+        length_bucket: bool = False,
         with_probs: bool = False,
         long_input: LongInputMode = "strict",
         confidence_domain: str | None = None,
@@ -844,6 +1081,7 @@ class GreekPipeline:
                 return analyze_sentences(
                     sentences,
                     batch_size=batch_size,
+                    length_bucket=length_bucket,
                     with_probs=with_probs,
                     long_input=long_input,
                     domain=confidence_domain,
@@ -852,6 +1090,7 @@ class GreekPipeline:
             return analyze_sentences(
                 sentences,
                 batch_size=batch_size,
+                length_bucket=length_bucket,
                 with_probs=with_probs,
                 long_input=long_input,
             )
@@ -916,6 +1155,26 @@ def _bind(pipeline: GreekPipeline) -> Iterator[None]:
         _BOUND.reset(token)
 
 
+@contextmanager
+def _bind_backend(
+    backend: Any,
+    *,
+    calibration_override: tuple[Any, Any] | None = None,
+) -> Iterator[None]:
+    """Temporarily bind one snapshotted backend without touching module-level defaults."""
+    ephemeral = GreekPipeline.__new__(GreekPipeline)
+    ephemeral._base_backend = backend
+    ephemeral._backend = backend
+    ephemeral._config = _BASELINE_CONFIG
+    ephemeral._oov_reranker = (False, None)
+    ephemeral._documentary_reconciliation = False
+    ephemeral._documentary_reconciliation_aggressive = False
+    ephemeral._documentary_lemma_rescue = False
+    ephemeral._calibration_override = calibration_override
+    with _bind(ephemeral):
+        yield
+
+
 def _active_backend() -> _JointModel | None:
     bound = _BOUND.get()
     pipeline = bound if bound is not None else _DEFAULT
@@ -941,13 +1200,12 @@ def _legacy_backends_allowed() -> bool:
     """Whether a legacy module-level backend may participate in this call.
 
     The default facade intentionally keeps the historical cascade of treebank,
-    tagger, lemmatizer, and parser globals. An explicitly constructed baseline
-    pipeline, however, must be self-contained: consulting those globals would
-    make its baseline configuration misleading. Explicit neural instances are
-    allowed because their joint backend is the instance-owned source of truth.
+    tagger, lemmatizer, paradigm, and parser globals. Any explicitly constructed
+    isolated `GreekPipeline` (baseline or neural) must remain self-contained and
+    never borrow ambient module-level legacy backends.
     """
     bound = _BOUND.get()
-    return bound is None or bound is _DEFAULT or bound._backend is not None
+    return bound is None or bound is _DEFAULT
 
 
 def _set_default_pipeline(pipeline: GreekPipeline) -> None:

@@ -31,8 +31,8 @@ def test_conda_forge_recipe_matches_pyproject() -> None:
 
     assert recipe["schema_version"] == 1
     assert recipe["context"]["name"] == _pyproject_field(pyproject_text, "name")
-    # Recipe pins a published PyPI sdist + real SHA-256, so it tracks <= current source version.
-    assert _semver(recipe["context"]["version"]) <= _semver(_pyproject_field(pyproject_text, "version"))
+    # Recipe pins the current release version matching pyproject.toml.
+    assert _semver(recipe["context"]["version"]) == _semver(_pyproject_field(pyproject_text, "version"))
     assert recipe["context"]["python_min"] == "3.10"
 
     assert recipe["build"]["noarch"] == "python"

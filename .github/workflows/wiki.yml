@@ -33,11 +33,19 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          wiki_url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git"
+          wiki_url="https://github.com/${GITHUB_REPOSITORY}.wiki.git"
+          auth_header="AUTHORIZATION: basic $(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 | tr -d '\n')"
           tmp="$(mktemp -d)"
-          if ! git clone --depth 1 "$wiki_url" "$tmp" 2>/dev/null; then
-            echo "::warning::Could not clone ${GITHUB_REPOSITORY}.wiki.git — enable Wikis in Settings and create one initial page, then re-run."
-            exit 0
+          clone_err="$(mktemp)"
+          trap 'rm -rf "$tmp" "$clone_err"' EXIT
+          if ! git -c "http.extraheader=${auth_header}" clone --depth 1 "$wiki_url" "$tmp" 2>"$clone_err"; then
+            cat "$clone_err" >&2
+            if gh api "repos/${GITHUB_REPOSITORY}" --jq '.has_wiki' 2>/dev/null | grep -qx 'false'; then
+              echo "::warning::Wikis are disabled on ${GITHUB_REPOSITORY} — enable Wikis in Settings and create one initial page, then re-run."
+              exit 0
+            fi
+            echo "::error::Failed to clone ${wiki_url} (see git stderr above)." >&2
+            exit 1
           fi
           # Replace the managed Markdown pages; preserve the wiki's .git.
           find "$tmp" -maxdepth 1 -type f -name '*.md' -delete
@@ -50,6 +58,6 @@ jobs:
             echo "Wiki already up to date."
           else
             git commit -m "Sync wiki from ${GITHUB_SHA}"
-            git push
+            git -c "http.extraheader=${auth_header}" push
             echo "Wiki published."
           fi

@@ -292,11 +292,11 @@ def open_corpus(
 
         return from_epidoc(p)
 
-    # CTS work id with optional ref/edition
+    # CTS work id with optional ref/edition/offline
     if _WORK_ID_RE.match(raw):
         from ..greek import load_work
 
-        kwargs: dict[str, object] = {}
+        kwargs: dict[str, object] = {"offline": offline}
         if ref is not None:
             kwargs["ref"] = ref
         if edition is not None:
@@ -307,7 +307,7 @@ def open_corpus(
     if _PG_ID_RE.match(raw):
         from ..scripts.greek.patrologia import load_patrologia
 
-        pg_corp: Corpus = load_patrologia(raw)
+        pg_corp: Corpus = load_patrologia(raw, offline=offline)
         return pg_corp
 
     # Open Greek Corpus work id or <collection>:<work> spec
@@ -323,6 +323,51 @@ def open_corpus(
         if head in COLLECTION_IDS:
             col_corp: Corpus = load_collection_work(raw, offline=offline)
             return col_corp
+
+    # Full-NT and full-LXX specs with edition/ref/offline options
+    raw_low = raw.lower()
+    if raw_low == "nt" and (edition is not None or ref is not None or offline):
+        from ..greek.bible import load_nt as _load_bible_nt
+
+        full_nt: Corpus = _load_bible_nt(
+            None,
+            ref=ref,
+            edition=edition or "nestle1904",
+            offline=offline,
+        )
+        return full_nt
+    if raw_low == "lxx" and (ref is not None or offline):
+        from ..greek.bible import load_lxx as _load_bible_lxx
+
+        full_lxx: Corpus = _load_bible_lxx(None, ref=ref, offline=offline)
+        return full_lxx
+
+    # Enforce offline=True for downloadable registered corpora before read_corpus()
+    if offline:
+        from .catalog import CORPUS_BY_ID
+
+        cat_entry = CORPUS_BY_ID.get(raw_low)
+        if cat_entry is not None and not cat_entry.bundled:
+            if cat_entry.id == "patrologia":
+                from ..scripts.greek.patrologia import load_patrologia
+
+                full_pg: Corpus = load_patrologia(offline=True)
+                return full_pg
+            from ..scripts.greek._collections import COLLECTION_IDS, load_collection
+
+            if cat_entry.id in COLLECTION_IDS:
+                full_col: Corpus = load_collection(cat_entry.id, offline=True)
+                return full_col
+            if cat_entry.asset_name:
+                from ..data import _REMOTE, DataNotAvailableError, cache_dir, is_downloaded
+
+                remote_spec = _REMOTE.get(cat_entry.asset_name)
+                if remote_spec is not None and not is_downloaded(remote_spec, cache_dir()):
+                    raise DataNotAvailableError(
+                        f"corpus {cat_entry.id!r} ({cat_entry.asset_name}) is not cached locally "
+                        f"(offline=True) — run `aegean library install {cat_entry.asset_name}` "
+                        "or omit offline=True"
+                    )
 
     # Registered corpus id, stdin, inline JSON, or .json/.json.gz/.db file
     try:

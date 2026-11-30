@@ -203,17 +203,25 @@ def _serialize_signs_and_phonetics(
         phon = s.phonetic or None
         if phon:
             phonetic_map[s.label] = phon
+        conf = attrs.get("confidence")
+        alt_glyphs = attrs.get("altGlyphs")
+        if alt_glyphs is None:
+            alt_glyphs = attrs.get("alt_glyphs", ())
         signs_out.append(
             {
                 "label": s.label,
                 "glyph": glyph,
                 "codepoint": cp,
                 "phonetic": phon,
-                "sharedWithLinearB": bool(attrs.get("shared_with_linearb", False)),
-                "linearAOnly": bool(attrs.get("linear_a_only", False)),
+                "sharedWithLinearB": bool(
+                    attrs.get("sharedWithLinearB", attrs.get("shared_with_linearb", False))
+                ),
+                "linearAOnly": bool(
+                    attrs.get("linearAOnly", attrs.get("linear_a_only", False))
+                ),
                 "total": int(attrs.get("total", 0) or 0),
-                "confidence": float(attrs.get("confidence", 1.0) or 1.0),
-                "altGlyphs": list(attrs.get("alt_glyphs", ())),
+                "confidence": float(1.0 if conf is None else conf),
+                "altGlyphs": list(alt_glyphs),
             }
         )
     return (signs_out, phonetic_map)

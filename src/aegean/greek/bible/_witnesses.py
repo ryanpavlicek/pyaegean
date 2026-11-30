@@ -190,6 +190,7 @@ def load_witness(
                                 "ref": f"{osis}.{chap}.{vno}",
                                 "witness": canon,
                                 "hand": hand,
+                                "diplomatic_verse": reading.diplomatic,
                             },
                         )
                     )

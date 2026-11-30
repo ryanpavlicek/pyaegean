@@ -230,7 +230,6 @@ def analyze_sentences_impl(
         length_bucket
         and type(batch_size) is int
         and batch_size > 1
-        and long_input != "windowed"
     ):
         if isinstance(sentences, (str, bytes, bytearray)):
             raise TypeError("sentences must be an iterable of token sequences, not a single string")

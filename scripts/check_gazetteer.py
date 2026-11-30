@@ -35,14 +35,19 @@ import argparse
 import json
 import math
 import sys
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 
+from aegean.data import _urlopen_verified
 from aegean.geo import SiteCoord, site_coordinates
 
 _UA = "pyaegean-gazetteer-check (+https://github.com/ryanpavlicek/pyaegean)"
 _TIMEOUT = 60
+_RETRIES = 3
+_RETRY_BACKOFF_S = 1.0
+_RETRYABLE_HTTP = frozenset({429, 500, 502, 503, 504})
 _PINS = Path(__file__).resolve().parent / "gazetteer_pins.json"
 
 
@@ -55,14 +60,40 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2 * r * math.asin(math.sqrt(a))
 
 
-def _pleiades_reprpoint(pid: int) -> tuple[float, float, str]:
+def _pleiades_reprpoint(
+    pid: int,
+    *,
+    retries: int = _RETRIES,
+    backoff: float = _RETRY_BACKOFF_S,
+) -> tuple[float, float, str]:
     """``(lat, lon, title)`` for a Pleiades place id, via its public JSON endpoint.
 
-    Pleiades ``reprPoint`` is GeoJSON order ``[lon, lat]``."""
+    Uses ``aegean.data._urlopen_verified`` with basic retry for transient network /
+    5xx / 429 failures. Pleiades ``reprPoint`` is GeoJSON order ``[lon, lat]``."""
     url = f"https://pleiades.stoa.org/places/{pid}/json"
     req = urllib.request.Request(url, headers={"User-Agent": _UA})
-    with urllib.request.urlopen(req, timeout=_TIMEOUT) as r:  # noqa: S310 (fixed host)
-        data = json.loads(r.read())
+    last_exc: Exception | None = None
+    attempts = max(1, retries)
+    for attempt in range(attempts):
+        try:
+            with _urlopen_verified(req, timeout=_TIMEOUT) as r:
+                data = json.loads(r.read())
+            break
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if exc.code not in _RETRYABLE_HTTP or attempt + 1 >= attempts:
+                raise
+            if backoff > 0:
+                time.sleep(backoff * (attempt + 1))
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last_exc = exc
+            if attempt + 1 >= attempts:
+                raise
+            if backoff > 0:
+                time.sleep(backoff * (attempt + 1))
+    else:  # pragma: no cover - defensive
+        assert last_exc is not None
+        raise last_exc
     rp = data.get("reprPoint")
     if not rp or len(rp) < 2:
         raise ValueError("place has no reprPoint")
@@ -76,26 +107,79 @@ def _load_pins() -> dict[int, tuple[float, float]]:
 
 
 def _run_offline(linked: list[tuple[str, SiteCoord]], fail_km: float, warn_km: float) -> int:
-    """Validate stored coords against the pinned reprPoints (no network). Returns failure count."""
+    """Validate stored coords against the pinned reprPoints (no network). Returns exit code."""
     pins = _load_pins()
     print(f"== offline: validating {len(linked)} Pleiades-linked find-sites against "
           f"{len(pins)} pinned points (fail > {fail_km} km) ==")
-    failures = no_pin = 0
+    failures = 0
+    unpinned: list[str] = []
     for name, sc in linked:
         pin = pins.get(int(sc.pleiades))  # type: ignore[arg-type]
         if pin is None:
             print(f"  [skip] {name:34} Pleiades {sc.pleiades}: no pin (network-only)")
-            no_pin += 1
+            unpinned.append(f"{name} ({sc.pleiades})")
             continue
         km = _haversine_km(sc.lat, sc.lon, pin[0], pin[1])
         tag = "FAIL" if km > fail_km else ("warn" if km > warn_km else "OK ")
         print(f"  [{tag}] {name:34} {km:6.2f} km  (Pleiades {sc.pleiades})")
         failures += km > fail_km
+    if unpinned:
+        preview = ", ".join(unpinned[:10])
+        suffix = f", ... (+{len(unpinned) - 10} more)" if len(unpinned) > 10 else ""
+        print(
+            f"\nWARNING: {len(unpinned)} Pleiades-linked find-site(s) have no offline pin "
+            f"and were skipped: {preview}{suffix}"
+        )
     if failures:
         print(f"\n{failures} pinned site(s) off by more than {fail_km} km — fix the coordinate or the pin")
         return 1
     print(f"\nOK  every pinned find-site is within {fail_km} km of its pin "
-          f"({no_pin} network-only site(s) skipped offline)")
+          f"({len(unpinned)} network-only site(s) skipped offline)")
+    return 0
+
+
+def _run_online(
+    linked: list[tuple[str, SiteCoord]],
+    fail_km: float,
+    warn_km: float,
+    skipped: int,
+) -> int:
+    """Validate stored coords against live Pleiades points, deduplicating shared Pleiades IDs."""
+    print(f"== validating {len(linked)} Pleiades-linked find-sites "
+          f"(fail > {fail_km} km; {skipped} unmapped sites skipped) ==")
+
+    coord_failures = 0
+    fetch_errors = 0
+    cache: dict[int, tuple[float, float, str] | Exception] = {}
+
+    for name, sc in linked:
+        pid = int(sc.pleiades)  # type: ignore[arg-type]
+        cached = cache.get(pid)
+        if cached is None:
+            try:
+                cached = _pleiades_reprpoint(pid)
+            except Exception as exc:  # pragma: no cover - network
+                cached = exc
+            cache[pid] = cached
+        if isinstance(cached, Exception):
+            print(f"  [ERR ] {name:22} Pleiades {pid}: cannot fetch ({type(cached).__name__})")
+            fetch_errors += 1
+            continue
+        plat, plon, title = cached
+        km = _haversine_km(sc.lat, sc.lon, plat, plon)
+        tag = "FAIL" if km > fail_km else ("warn" if km > warn_km else "OK ")
+        print(f"  [{tag}] {name:22} {km:6.2f} km  (Pleiades {pid} '{title}')")
+        coord_failures += km > fail_km
+
+    if coord_failures or fetch_errors:
+        parts: list[str] = []
+        if coord_failures:
+            parts.append(f"{coord_failures} coordinate failure(s) > {fail_km} km")
+        if fetch_errors:
+            parts.append(f"{fetch_errors} network/fetch error(s)")
+        print("\nFAIL  " + "; ".join(parts))
+        return 1
+    print(f"\nOK  every linked find-site is within {fail_km} km of its Pleiades point")
     return 0
 
 
@@ -117,28 +201,7 @@ def main() -> int:
 
     if args.offline:
         return _run_offline(linked, args.fail_km, args.warn_km)
-
-    print(f"== validating {len(linked)} Pleiades-linked find-sites "
-          f"(fail > {args.fail_km} km; {skipped} unmapped sites skipped) ==")
-
-    failures = 0
-    for name, sc in linked:
-        try:
-            plat, plon, title = _pleiades_reprpoint(int(sc.pleiades))  # type: ignore[arg-type]
-        except Exception as e:  # pragma: no cover - network
-            print(f"  [FAIL] {name:22} Pleiades {sc.pleiades}: cannot fetch ({type(e).__name__})")
-            failures += 1
-            continue
-        km = _haversine_km(sc.lat, sc.lon, plat, plon)
-        tag = "FAIL" if km > args.fail_km else ("warn" if km > args.warn_km else "OK ")
-        print(f"  [{tag}] {name:22} {km:6.2f} km  (Pleiades {sc.pleiades} '{title}')")
-        failures += km > args.fail_km
-
-    if failures:
-        print(f"\n{failures} site(s) off by more than {args.fail_km} km — fix the coordinate or the id")
-        return 1
-    print(f"\nOK  every linked find-site is within {args.fail_km} km of its Pleiades point")
-    return 0
+    return _run_online(linked, args.fail_km, args.warn_km, skipped)
 
 
 if __name__ == "__main__":

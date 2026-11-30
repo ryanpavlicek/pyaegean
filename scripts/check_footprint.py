@@ -25,6 +25,8 @@ HEAVY = [
     "pandas", "numpy", "scipy", "lxml", "anthropic", "openai", "google",
     "torch", "onnxruntime", "tokenizers", "transformers", "geopandas", "shapely",
     "textual", "markdown_it",
+    "pyarrow", "matplotlib", "plotly", "spacy", "stanza", "cltk",
+    "mcp", "typer", "rich", "prompt_toolkit",
 ]
 # Stdlib modules Pyodide unvendors (must be loadPackage'd separately). `import aegean` must
 # not pull these at import time, or the package fails to import in the browser demo. sqlite3
@@ -92,19 +94,25 @@ def check_import_fast() -> None:
 
 
 def check_wheel(pattern: str) -> None:
-    matches = glob.glob(pattern)
+    matches = sorted(glob.glob(pattern))
     if not matches:
         raise SystemExit(f"FAIL: no wheel matching {pattern}")
-    whl = matches[0]
-    with zipfile.ZipFile(whl) as z:
-        infos = z.infolist()
-    heavy = [i.filename for i in infos if i.filename.lower().endswith(HEAVY_EXT)]
-    total = sum(i.file_size for i in infos)
-    print(f"wheel {whl}: {total // 1024} KB uncompressed, {len(infos)} files")
-    if heavy:
-        raise SystemExit("FAIL nothing-heavy-bundled — wheel contains binaries:\n  " + "\n  ".join(heavy))
-    if total > WHEEL_SOFT_BYTES:
-        raise SystemExit(f"FAIL: wheel {total // 1024} KB over the {WHEEL_SOFT_BYTES // 1024} KB accident tripwire")
+    for whl in matches:
+        with zipfile.ZipFile(whl) as z:
+            infos = z.infolist()
+        heavy = [i.filename for i in infos if i.filename.lower().endswith(HEAVY_EXT)]
+        total = sum(i.file_size for i in infos)
+        print(f"wheel {whl}: {total // 1024} KB uncompressed, {len(infos)} files")
+        if heavy:
+            raise SystemExit(
+                f"FAIL nothing-heavy-bundled — wheel {whl} contains binaries:\n  "
+                + "\n  ".join(heavy)
+            )
+        if total > WHEEL_SOFT_BYTES:
+            raise SystemExit(
+                f"FAIL: wheel {whl} {total // 1024} KB over the "
+                f"{WHEEL_SOFT_BYTES // 1024} KB accident tripwire"
+            )
     print("OK  nothing-heavy-bundled")
 
 
@@ -112,22 +120,22 @@ def check_sdist(pattern: str) -> None:
     matches = sorted(glob.glob(pattern))
     if not matches:
         raise SystemExit(f"FAIL: no sdist matching {pattern}")
-    sdist = matches[0]
-    with tarfile.open(sdist, "r:gz") as tf:
-        members = tf.getmembers()
-    leaked = [
-        m.name
-        for m in members
-        if "/training/sources/" in f"/{m.name.lstrip('./')}/"
-        or m.name.lower().endswith(HEAVY_EXT)
-    ]
-    total = sum(m.size for m in members if m.isfile())
-    print(f"sdist {sdist}: {total // 1024} KB uncompressed, {len(members)} entries")
-    if leaked:
-        raise SystemExit(
-            "FAIL sdist-clean — sdist contains excluded archives or training/sources:\n  "
-            + "\n  ".join(leaked[:20])
-        )
+    for sdist in matches:
+        with tarfile.open(sdist, "r:gz") as tf:
+            members = tf.getmembers()
+        leaked = [
+            m.name
+            for m in members
+            if "/training/sources/" in f"/{m.name.lstrip('./')}/"
+            or m.name.lower().endswith(HEAVY_EXT)
+        ]
+        total = sum(m.size for m in members if m.isfile())
+        print(f"sdist {sdist}: {total // 1024} KB uncompressed, {len(members)} entries")
+        if leaked:
+            raise SystemExit(
+                f"FAIL sdist-clean — sdist {sdist} contains excluded archives or training/sources:\n  "
+                + "\n  ".join(leaked[:20])
+            )
     print("OK  sdist-clean")
 
 

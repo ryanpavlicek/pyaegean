@@ -21,12 +21,16 @@ can point at their own mirror before an official release is pinned.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import hashlib
 import json
 import os
 import pathlib
 import re
-from collections.abc import Callable
+import threading
+from collections import OrderedDict
+from collections.abc import Callable, Iterator
 from importlib.resources import files
 from typing import IO, TYPE_CHECKING, Any
 
@@ -136,11 +140,33 @@ def load_gzip_json(path: str | pathlib.Path, *, max_bytes: int = _MAX_GZIP_JSON_
     return json.loads(_read_gzip_capped(path, max_bytes))
 
 
+_STORE_ROOT_OVERRIDE: contextvars.ContextVar[pathlib.Path | None] = contextvars.ContextVar(
+    "_STORE_ROOT_OVERRIDE", default=None
+)
+
+
+@contextlib.contextmanager
+def _use_store_root(root: pathlib.Path | None) -> Iterator[None]:
+    """Temporarily redirect ``cache_dir()`` to ``root`` within the current execution context."""
+    if root is None:
+        yield
+        return
+    token = _STORE_ROOT_OVERRIDE.set(pathlib.Path(root))
+    try:
+        yield
+    finally:
+        _STORE_ROOT_OVERRIDE.reset(token)
+
+
 def cache_dir() -> pathlib.Path:
     """Where fetched datasets are stored (override with ``PYAEGEAN_CACHE``).
 
     A permanent local store, not an evicting cache: entries stay until
     explicitly removed (``aegean data remove``, or deleting this directory)."""
+    override = _STORE_ROOT_OVERRIDE.get()
+    if override is not None:
+        override.mkdir(parents=True, exist_ok=True)
+        return override
     base = (
         os.environ.get("PYAEGEAN_CACHE")
         or os.environ.get("XDG_CACHE_HOME")
@@ -973,6 +999,69 @@ class _DatasetLock(FileLock):
         )
 
 
+# Bounded, thread-safe in-process verification cache keyed on resolved path and
+# (size, mtime_ns, ctime_ns, ino, dev) so repeated warm fetch() calls on large
+# .json.gz assets do not re-hash 50 MB or acquire an exclusive flock on every query.
+_VERIFIED_LOCK = threading.Lock()
+_VERIFIED_MAXSIZE = 256
+_VERIFIED_CACHE: OrderedDict[str, tuple[tuple[int, int, int, int, int], str]] = OrderedDict()
+
+
+def _stat_sig(path: pathlib.Path) -> tuple[int, int, int, int, int] | None:
+    try:
+        st = path.stat()
+    except OSError:
+        return None
+    return (st.st_size, st.st_mtime_ns, st.st_ctime_ns, st.st_ino, st.st_dev)
+
+
+def _warm_verified_hit(path: pathlib.Path, expected_sha: str) -> bool:
+    if not path.is_file():
+        return False
+    sig = _stat_sig(path)
+    if sig is None:
+        return False
+    key = str(path.resolve())
+    with _VERIFIED_LOCK:
+        entry = _VERIFIED_CACHE.get(key)
+        if entry is None:
+            return False
+        cached_sig, cached_sha = entry
+        if cached_sig != sig:
+            _VERIFIED_CACHE.pop(key, None)
+            return False
+        if expected_sha and cached_sha != expected_sha:
+            return False
+        _VERIFIED_CACHE.move_to_end(key)
+        return True
+
+
+def _record_verified(path: pathlib.Path, verified_sha: str) -> None:
+    sig = _stat_sig(path)
+    if sig is None:
+        return
+    key = str(path.resolve())
+    with _VERIFIED_LOCK:
+        _VERIFIED_CACHE[key] = (sig, verified_sha)
+        _VERIFIED_CACHE.move_to_end(key)
+        while len(_VERIFIED_CACHE) > _VERIFIED_MAXSIZE:
+            _VERIFIED_CACHE.popitem(last=False)
+
+
+def _invalidate_verified(path: pathlib.Path) -> None:
+    try:
+        key = str(path.resolve())
+    except OSError:
+        key = str(path)
+    with _VERIFIED_LOCK:
+        _VERIFIED_CACHE.pop(key, None)
+
+
+def _clear_verified_cache() -> None:
+    with _VERIFIED_LOCK:
+        _VERIFIED_CACHE.clear()
+
+
 def fetch(
     name: str,
     *,
@@ -1032,6 +1121,22 @@ def fetch(
     # The pinned sha256 describes the pinned URL only. When the URL is overridden
     # via the env var (a user's own licensed copy), don't enforce it.
     sha256 = "" if os.environ.get(_env_url_var(name)) else spec.sha256
+
+    if not spec.extract:
+        dest = cache_dir() / name
+        final = (
+            cache_dir() / spec.on_disk[0]
+            if len(spec.on_disk) == 1 and spec.on_disk[0] != name
+            else dest
+        )
+        if force:
+            _invalidate_verified(final)
+            if dest != final:
+                _invalidate_verified(dest)
+        elif (final == dest or not dest.exists()) and _warm_verified_hit(final, sha256):
+            _LOG.debug("dataset %r warm cache hit at %s", name, final)
+            return final
+
     guarded = _guard_progress(progress)  # a raising observer never corrupts the transfer
 
     with _DatasetLock(name):
@@ -1051,12 +1156,17 @@ def fetch(
             if dest.exists():
                 if not final.exists() and (not sha256 or sha256_file(dest) == sha256):
                     os.replace(dest, final)
+                    _invalidate_verified(dest)
+                    _record_verified(final, sha256)
                 else:
                     dest.unlink()
+                    _invalidate_verified(dest)
         if final.exists() and not force:
             if not sha256 or sha256_file(final) == sha256:
+                _record_verified(final, sha256)
                 _LOG.debug("dataset %r already cached at %s", name, final)
                 return final  # present and valid → idempotent no-op
+        _invalidate_verified(final)
         _LOG.info("fetching dataset %r", name)
         tmp = dest.with_name(dest.name + ".part")  # raw-named .part: resume + orphan probes key on it
         _download(
@@ -1069,6 +1179,7 @@ def fetch(
         )
         _verify(tmp, sha256, name)
         tmp.replace(final)  # atomic within the cache dir
+        _record_verified(final, sha256)
         return final
 
 
@@ -1101,6 +1212,8 @@ def fetch_prebuilt(name: str, dest: pathlib.Path, *, member: str | None = None) 
             # override lists only the built-index name). For a member (an extract
             # dataset), cache_dir()/name is the tracked unpacked directory: copy, keep.
             os.replace(src, dest)
+            _invalidate_verified(src)
+            _invalidate_verified(dest)
         else:
             from .._atomic import atomic_path
 
@@ -1338,6 +1451,13 @@ def _fetch_versioned(
     so `fetch(name)` behaviour is unchanged."""
     url, sha256, extract, resolved = _resolve_version(name, version)
     store_name = f"{name}@{resolved}"
+    if not extract:
+        dest = cache_dir() / store_name
+        if force:
+            _invalidate_verified(dest)
+        elif _warm_verified_hit(dest, sha256):
+            _LOG.debug("dataset %r version %s warm cache hit at %s", name, resolved, dest)
+            return dest
     guarded = _guard_progress(progress)  # a raising observer never corrupts the transfer
     with _DatasetLock(store_name):
         if extract:
@@ -1347,8 +1467,10 @@ def _fetch_versioned(
         dest = cache_dir() / store_name
         if dest.exists() and not force:
             if not sha256 or sha256_file(dest) == sha256:
+                _record_verified(dest, sha256)
                 _LOG.debug("dataset %r version %s already cached at %s", name, resolved, dest)
                 return dest  # present and valid → idempotent no-op
+        _invalidate_verified(dest)
         _LOG.info("fetching dataset %r version %s", name, resolved)
         tmp = dest.with_name(dest.name + ".part")
         _download(
@@ -1361,6 +1483,7 @@ def _fetch_versioned(
         )
         _verify(tmp, sha256, store_name)
         tmp.replace(dest)  # atomic within the cache dir
+        _record_verified(dest, sha256)
         return dest
 
 
@@ -1508,6 +1631,7 @@ def remove_dataset(
     size = sum(_dir_bytes(p) for p in targets)
     try:
         for p in targets:
+            _invalidate_verified(p)
             if p.is_dir():
                 shutil.rmtree(p)
             else:

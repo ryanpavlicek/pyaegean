@@ -95,13 +95,23 @@ def _resolve_manifest() -> dict[str, Any]:
 def _resolve_model_id() -> str | None:
     """A stable id for the active neural model, or ``None`` if none is active.
 
-    ``joint.active()`` returns an opaque loaded-model handle with no public id, so
-    the dataset asset name (the thing that is pinned, fetched, and versioned) is the
-    stable identifier; ``None`` is itself meaningful (the non-neural cascade)."""
+    Prefers the loaded bundle manifest's ``model_id`` (walking any post-processing
+    wrapper chain via ``.inner``) and falls back to the pinned dataset name when a
+    minimal stub without a manifest is active; ``None`` denotes the non-neural cascade."""
     from . import joint
 
-    if joint.active() is None:
+    model: Any = joint.active()
+    if model is None:
         return None
+    seen: set[int] = set()
+    cur: Any = model
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        manifest = getattr(cur, "manifest", None)
+        model_id = getattr(manifest, "model_id", None)
+        if isinstance(model_id, str) and model_id.strip():
+            return model_id.strip()
+        cur = getattr(cur, "inner", None)
     return str(joint._DATASET)
 
 

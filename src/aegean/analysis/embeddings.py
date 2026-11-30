@@ -28,7 +28,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ..core.model import Document, TokenKind
+from ..core.model import Document, ReadingStatus, TokenKind
 
 __all__ = [
     "SignEmbeddings",
@@ -64,15 +64,16 @@ def _documents(corpus: Any) -> list[Document]:
 
 def _signs_of(token: Any) -> list[str]:
     """The sign labels of one token — same convention as ``aegean stats``."""
-    return list(token.signs) or (token.text.split("-") if "-" in token.text else [token.text])
+    labels = token.signs or (token.text.split("-") if "-" in token.text else [token.text])
+    return [s for s in labels if s]
 
 
 def _words_as_signs(docs: Sequence[Document]) -> list[list[str]]:
-    """Every WORD token as its list of sign labels (multi-sign words only)."""
+    """Every preserved WORD token as its list of sign labels (multi-sign words only)."""
     out: list[list[str]] = []
     for d in docs:
         for t in d.tokens:
-            if t.kind is not TokenKind.WORD:
+            if t.kind is not TokenKind.WORD or t.status == ReadingStatus.LOST:
                 continue
             parts = _signs_of(t)
             if len(parts) >= 2:

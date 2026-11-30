@@ -96,7 +96,30 @@ _CALIBRATED_PHRASE = (
 )
 
 
-def _confidence_note(rec: object) -> str:
+def _confidence_phrase(rec: object, *, confidence_domain: str | None = None) -> str:
+    """Pick accurate calibration provenance wording for Schema-2 registry vs legacy Schema-1."""
+    tc = getattr(rec, "token_confidence", None)
+    if tc is not None:
+        available = [
+            cres
+            for cres in (getattr(tc, "upos", None), getattr(tc, "lemma", None))
+            if cres is not None and getattr(cres, "available", False)
+        ]
+        if available:
+            domain = confidence_domain or next(
+                (cres.domain for cres in available if getattr(cres, "domain", None)),
+                None,
+            )
+            if domain:
+                return (
+                    f"calibrated confidence (Schema-2 calibration registry, "
+                    f"domain={domain}; see Benchmarks)"
+                )
+            return "calibrated confidence (Schema-2 calibration registry; see Benchmarks)"
+    return _CALIBRATED_PHRASE
+
+
+def _confidence_note(rec: object, *, confidence_domain: str | None = None) -> str:
     """The calibrated-confidence clause for a record that carries one, else ``""``.
 
     Reads only the record's already-computed ``upos_confidence`` / ``lemma_confidence``
@@ -110,10 +133,16 @@ def _confidence_note(rec: object) -> str:
         parts.append(f"lemma {lemma_c:.2f}")
     if not parts:
         return ""
-    return f"; {_CALIBRATED_PHRASE}: {', '.join(parts)}"
+    phrase = _confidence_phrase(rec, confidence_domain=confidence_domain)
+    return f"; {phrase}: {', '.join(parts)}"
 
 
-def explain_pipeline(text: str, *, with_confidence: bool = False) -> list[TokenExplanation]:
+def explain_pipeline(
+    text: str,
+    *,
+    with_confidence: bool = False,
+    confidence_domain: str | None = None,
+) -> list[TokenExplanation]:
     """Analyze ``text`` with `pipeline` and explain each token's record.
 
     Returns one `TokenExplanation` per token, in pipeline order: the surface
@@ -127,20 +156,30 @@ def explain_pipeline(text: str, *, with_confidence: bool = False) -> list[TokenE
     The evidence class is the honesty surface. ``with_confidence=True`` (opt-in)
     additionally appends each token's **calibrated** confidence to its note, and a
     raw softmax is never shown, so the flag adds a number only where a calibrated
-    one exists. Under the offline cascade there is none: the call succeeds and the
-    notes read exactly as they do by default. Under the neural pipeline it needs a
-    loaded calibration (`aegean.greek.use_calibration`) and raises
-    `UncalibratedConfidenceError` without one. With a calibration loaded, every
-    token's note carries a UPOS number, and a lemma number joins it wherever the
-    joint model produced the lemma (``neural_lookup`` / ``neural_edit``) but not
-    for an ``identity`` fall-through or punctuation."""
+    one exists. Pass ``confidence_domain`` (requires ``with_confidence=True``) to
+    request domain-scoped Schema-2 calibration (e.g. ``"literary"`` or
+    ``"documentary_native"``). Under the offline cascade there is none: the call
+    succeeds and the notes read exactly as they do by default. Under the neural
+    pipeline it needs a loaded calibration (`aegean.greek.use_calibration_registry`
+    or `aegean.greek.use_calibration`) and raises `UncalibratedConfidenceError`
+    without one. With a calibration loaded, every token's note carries a UPOS
+    number, and a lemma number joins it wherever the joint model produced the
+    lemma (``neural_lookup`` / ``neural_edit``) but not for an ``identity``
+    fall-through or punctuation."""
     from . import joint
     from .pipeline import pipeline
 
+    if confidence_domain is not None and not with_confidence:
+        raise ValueError("a confidence domain requires with_confidence=True")
     # The same backend check pipeline() itself makes; used only to word the notes.
     neural_active = joint.active() is not None
+    records = (
+        pipeline(text, with_confidence=with_confidence, confidence_domain=confidence_domain)
+        if confidence_domain is not None
+        else pipeline(text, with_confidence=with_confidence)
+    )
     explanations: list[TokenExplanation] = []
-    for rec in pipeline(text, with_confidence=with_confidence):
+    for rec in records:
         source = rec.lemma_source
         if source is LemmaSource.NEURAL:
             note = _NEURAL_JOINT if neural_active else _NEURAL_BACKEND
@@ -149,7 +188,7 @@ def explain_pipeline(text: str, *, with_confidence: bool = False) -> list[TokenE
         else:
             note = _NOTES[source]
         if with_confidence:
-            note += _confidence_note(rec)
+            note += _confidence_note(rec, confidence_domain=confidence_domain)
         explanations.append(
             TokenExplanation(
                 token=rec.text,

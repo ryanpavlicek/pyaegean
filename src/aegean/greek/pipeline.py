@@ -236,14 +236,15 @@ def pipeline_tokens(
     mark across a very long run of tokens, that run stays one sentence and the call
     warns rather than returning it silently.
     """
-    from .runtime import default_pipeline
+    from .runtime import _bound_pipeline, default_pipeline
 
     if confidence_policy is not None and not with_confidence:
         raise ValueError("a confidence policy requires with_confidence=True")
     if confidence_domain is not None and not with_confidence:
         raise ValueError("a confidence domain requires with_confidence=True")
+    target = _bound_pipeline() or default_pipeline()
     if confidence_domain is not None or confidence_policy is not None:
-        return default_pipeline().analyze_tokens(
+        return target.analyze_tokens(
             tokens,
             parse=parse,
             with_confidence=with_confidence,
@@ -254,7 +255,7 @@ def pipeline_tokens(
             sentence_policy=sentence_policy,
             segmenter=segmenter,
         )
-    return default_pipeline().analyze_tokens(
+    return target.analyze_tokens(
         tokens,
         parse=parse,
         with_confidence=with_confidence,

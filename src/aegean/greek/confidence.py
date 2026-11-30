@@ -16,6 +16,7 @@ import hashlib
 import json
 import math
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from types import MappingProxyType
 from typing import Any, Iterable, Mapping, Sequence
@@ -220,7 +221,7 @@ class CalibrationEntry:
     def calibration_id(self) -> str:
         """Stable identity of this entry's canonical payload."""
 
-        return canonical_sha256(self.to_dict(include_id=False))
+        return _calibration_entry_id(self)
 
     @property
     def sha256(self) -> str:
@@ -421,7 +422,7 @@ class CalibrationRegistry:
 
     @property
     def sha256(self) -> str:
-        return canonical_sha256(self.to_dict(include_hash=False))
+        return _calibration_registry_sha256(self)
 
     @property
     def canonical(self) -> str:
@@ -434,22 +435,7 @@ class CalibrationRegistry:
     def to_dict(self, *, include_hash: bool = True) -> dict[str, Any]:
         out: dict[str, Any] = {
             "schema_version": 2,
-            "entries": [
-                item.to_dict()
-                for item in sorted(
-                    self.entries,
-                    key=lambda item: (
-                        item.model,
-                        item.task,
-                        item.source is None,
-                        item.source or "",
-                        item.domain is None,
-                        item.domain or "",
-                        item.fallback,
-                        item.calibration_id,
-                    ),
-                )
-            ],
+            "entries": [item.to_dict() for item in self.entries],
         }
         if include_hash:
             out["sha256"] = self.sha256
@@ -1109,7 +1095,7 @@ class AbstentionPolicy:
 
     @property
     def threshold_map(self) -> Mapping[str, float]:
-        return MappingProxyType(dict(self.thresholds))
+        return _abstention_policy_threshold_map(self.thresholds)
 
     def to_dict(self, *, include_hash: bool = True) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -1127,7 +1113,7 @@ class AbstentionPolicy:
 
     @property
     def sha256(self) -> str:
-        return hashlib.sha256(self.canonical.encode("utf-8")).hexdigest()
+        return _abstention_policy_sha256(self)
 
     @property
     def policy_id(self) -> str:
@@ -1203,3 +1189,25 @@ class AbstentionPolicy:
             )
         action = "accept" if value >= threshold else "review"
         return PolicyDecision(normalized_task, action, value, threshold, None, self.sha256)
+
+
+@lru_cache(maxsize=2048)
+def _calibration_entry_id(entry: CalibrationEntry) -> str:
+    return canonical_sha256(entry.to_dict(include_id=False))
+
+
+@lru_cache(maxsize=128)
+def _calibration_registry_sha256(registry: CalibrationRegistry) -> str:
+    return canonical_sha256(registry.to_dict(include_hash=False))
+
+
+@lru_cache(maxsize=256)
+def _abstention_policy_sha256(policy: AbstentionPolicy) -> str:
+    return hashlib.sha256(policy.canonical.encode("utf-8")).hexdigest()
+
+
+@lru_cache(maxsize=256)
+def _abstention_policy_threshold_map(
+    thresholds: tuple[tuple[str, float], ...],
+) -> Mapping[str, float]:
+    return MappingProxyType(dict(thresholds))

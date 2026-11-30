@@ -564,9 +564,13 @@ def _century_numbers(s: str, *, bare: bool) -> set[int]:
         if re.search(rf"\b{word}\b", s):
             nums.add(n)
     for m in re.finditer(r"\b(\d+)(?:st|nd|rd|th)\b", s):
-        nums.add(int(m.group(1)))
+        v = int(m.group(1))
+        if 1 <= v <= _MAX_CENTURY:
+            nums.add(v)
     for m in re.finditer(r"\bc(\d+)\b", s):  # isicily "C3 AD" century abbreviation
-        nums.add(int(m.group(1)))
+        v = int(m.group(1))
+        if 1 <= v <= _MAX_CENTURY:
+            nums.add(v)
     # Roman numeral or plain integer immediately before a "century"/"cent." word.
     for m in re.finditer(r"\b([ivxlcdm]+)(?:th)?\s+cent", s):
         r = _roman_to_int(m.group(1))

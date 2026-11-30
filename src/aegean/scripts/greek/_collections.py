@@ -24,12 +24,14 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections import OrderedDict
 from typing import Any
 
 from ...core.corpus import register_loader
 
 __all__ = [
     "COLLECTION_IDS",
+    "clear_bundle_cache",
     "collection_works",
     "collections",
     "load_collection",
@@ -51,7 +53,13 @@ COLLECTION_IDS: tuple[str, ...] = (
 _OGC_ID_RE = re.compile(r"^ogc\d{4,}$", re.IGNORECASE)
 
 _INDEX_CACHE: dict[str, Any] | None = None
-_BUNDLE_CACHE: dict[str, dict[str, Any]] = {}
+_BUNDLE_CACHE_MAXSIZE: int = 2
+_BUNDLE_CACHE: OrderedDict[tuple[str, int, int], dict[str, Any]] = OrderedDict()
+
+
+def clear_bundle_cache() -> None:
+    """Release all cached collection bundle payloads from memory."""
+    _BUNDLE_CACHE.clear()
 
 
 def _fold(text: str) -> str:
@@ -264,8 +272,6 @@ def _load_bundle(collection_id: str, *, allow_fetch: bool = True, force: bool = 
         raise ValueError(
             f"unknown Greek collection {collection_id!r}; expected one of: " + ", ".join(COLLECTION_IDS)
         )
-    if cid in _BUNDLE_CACHE and not force:
-        return _BUNDLE_CACHE[cid]
 
     from ...data import _REMOTE, DataNotAvailableError, cache_dir, fetch, load_gzip_json, present_paths
 
@@ -280,8 +286,18 @@ def _load_bundle(collection_id: str, *, allow_fetch: bool = True, force: bool = 
         path = fetch(asset, force=force)
     else:
         path = paths[0]
+
+    st = path.stat()
+    cache_key = (str(path.resolve()), st.st_mtime_ns, st.st_size)
+    if not force and cache_key in _BUNDLE_CACHE:
+        _BUNDLE_CACHE.move_to_end(cache_key)
+        return _BUNDLE_CACHE[cache_key]
+
     data: dict[str, Any] = load_gzip_json(path)
-    _BUNDLE_CACHE[cid] = data
+    _BUNDLE_CACHE[cache_key] = data
+    _BUNDLE_CACHE.move_to_end(cache_key)
+    while len(_BUNDLE_CACHE) > _BUNDLE_CACHE_MAXSIZE:
+        _BUNDLE_CACHE.popitem(last=False)
     return data
 
 
@@ -292,23 +308,31 @@ def _work_entry_to_doc(wid: str, entry: dict[str, Any]) -> Any:
     info = entry.get("_info", {})
     tokens: list[Token] = []
     lines: list[list[int]] = []
+    raw_passages: list[str] = []
     for pair in entry.get("passages", ()):
         if not isinstance(pair, (list, tuple)) or len(pair) < 2:
             continue
         locus = str(pair[0] or "")
         text = str(pair[1] or "")
+        stripped = unicodedata.normalize("NFC", text.strip())
+        if stripped:
+            raw_passages.append(stripped)
         line_no = len(lines)
         idxs: list[int] = []
         for tok in tokenize(text):
-            if not any(ch.isalpha() for ch in tok.text):
+            norm = unicodedata.normalize("NFC", tok.text)
+            if tok.kind is TokenKind.PUNCT:
+                kind = TokenKind.PUNCT
+            elif any(ch.isalpha() for ch in norm):
+                kind = TokenKind.WORD
+            else:
                 continue
-            word = unicodedata.normalize("NFC", tok.text)
             pos = len(tokens)
             tokens.append(
                 Token(
-                    text=word,
-                    kind=TokenKind.WORD,
-                    glyphs=word,
+                    text=norm,
+                    kind=kind,
+                    glyphs=norm,
                     line_no=line_no,
                     position=pos,
                     annotations={"ref": locus} if locus else {},
@@ -342,6 +366,7 @@ def _work_entry_to_doc(wid: str, entry: dict[str, Any]) -> Any:
         script_id="greek",
         tokens=tokens,
         lines=lines,
+        transcription="\n".join(raw_passages),
         meta=DocumentMeta(
             name=f"{author}: {title}" if author else title,
             period=str(info.get("period", "") or ""),

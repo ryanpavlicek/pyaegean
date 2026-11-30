@@ -532,6 +532,28 @@ def search_text(
             "registered corpus IDs, lxx, nt-editions, PG volume IDs (e.g. PG073), "
             "or CTS work IDs (e.g. tlg0012.tlg001) only"
         }
+    t_clean = target.strip()
+    tl = t_clean.lower()
+    if tl in ("ddbdp", "ddbdp-corpus"):
+        from ..data import _REMOTE, cache_dir, is_downloaded
+
+        if not is_downloaded(_REMOTE["ddbdp-corpus"], cache_dir()):
+            return {
+                "error": "ddbdp-corpus is not downloaded in the local data store "
+                "(search_text is offline-only); run `aegean data fetch ddbdp-corpus` first"
+            }
+    else:
+        from ._common import _TLG_TARGET_RE
+
+        if _TLG_TARGET_RE.match(t_clean):
+            from ..greek import list_fetched_works
+
+            cached_ids = {str(w.get("id", "")).lower() for w in list_fetched_works()}
+            if tl not in cached_ids:
+                return {
+                    "error": f"work {target!r} is not cached in the local data store "
+                    "(search_text is offline-only); fetch it first before searching over MCP"
+                }
     try:
         hits = _search_text(
             q,

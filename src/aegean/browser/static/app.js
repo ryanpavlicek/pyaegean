@@ -6,6 +6,7 @@
   const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
   const state = {
+    offline: false,
     catalog: null,
     doc: null,
     tokensById: new Map(),
@@ -354,7 +355,10 @@
     if (!q) return;
     $("#search-meta").textContent = "Searching…";
     try {
-      const data = await apiGet(`/api/search?q=${encodeURIComponent(q)}&target=${encodeURIComponent(target)}&limit=35&offline=true`);
+      const offlineFlag = state.offline ? "1" : "0";
+      const data = await apiGet(
+        `/api/search?q=${encodeURIComponent(q)}&target=${encodeURIComponent(target)}&limit=35&offline=${offlineFlag}`
+      );
       $("#search-meta").textContent = `${data.count} hit${data.count === 1 ? "" : "s"} in ${data.target}`;
       const wrap = $("#search-results");
       if (!data.hits.length) {
@@ -376,7 +380,11 @@
       wrap.querySelectorAll("[data-hit]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const hit = data.hits[Number(btn.dataset.hit)];
-          openTarget(hit.open_target || target);
+          const openOpts = {};
+          if (hit.doc_index !== null && hit.doc_index !== undefined) {
+            openOpts.doc = Number(hit.doc_index);
+          }
+          openTarget(hit.open_target || target, openOpts);
         });
       });
     } catch (err) {
@@ -464,6 +472,10 @@
   }
 
   async function runLibraryInstall(target, btn, idleLabel) {
+    if (state.offline) {
+      showToast("Downloads are disabled in --offline mode", 4000);
+      return;
+    }
     btn.disabled = true;
     btn.textContent = "Installing…";
     try {
@@ -562,7 +574,7 @@
           <div class="lib-actions">
             ${
               p.missing_ids && p.missing_ids.length
-                ? `<button type="button" class="btn-primary btn-sm" data-pack-install="${esc(p.id)}">${esc(installLabel)}</button>`
+                ? `<button type="button" class="btn-primary btn-sm" data-pack-install="${esc(p.id)}"${state.offline ? ' disabled title="Disabled in --offline mode"' : ""}>${esc(installLabel)}</button>`
                 : ""
             }
             ${
@@ -623,7 +635,7 @@
         const actions = [];
         if (it.status === "available") {
           actions.push(
-            `<button type="button" class="btn-primary btn-sm" data-fetch-ds="${esc(it.id)}">Download</button>`
+            `<button type="button" class="btn-primary btn-sm" data-fetch-ds="${esc(it.id)}"${state.offline ? ' disabled title="Disabled in --offline mode"' : ""}>Download</button>`
           );
         }
         if (it.can_open && it.open_spec) {
@@ -872,6 +884,11 @@
     renderStatsTab(doc);
     if (state.showScansion) runScansion();
 
+    // Surface any non-fatal backend warnings (e.g., neural inference fallback)
+    if (doc.warnings && doc.warnings.length) {
+      showToast(doc.warnings[0], 6000);
+    }
+
     // Auto-select the first word so the parallel inspector is immediately alive and useful!
     if (state.orderedTokenIds.length > 0) {
       selectToken(state.orderedTokenIds[0], { scroll: false });
@@ -961,7 +978,8 @@
     // Immediate render from token payload while deep /api/word enriches
     renderGrammarTab(tok, null, sent);
 
-    const cacheKey = `${tok.text}|${tok.lemma}|${tok.strongs}|${sent ? sent.text : ""}`;
+    const tokIdxStr = tok.sentence_token_index != null ? String(tok.sentence_token_index) : "";
+    const cacheKey = `${tok.text}|${tok.lemma}|${tok.strongs}|${tokIdxStr}|${sent ? sent.text : ""}`;
     if (state.wordCache.has(cacheKey)) {
       const detail = state.wordCache.get(cacheKey);
       renderGrammarTab(tok, detail, sent);
@@ -980,6 +998,7 @@
       robinson: tok.robinson || "",
       strongs: tok.strongs || "",
       sentence: sent ? sent.text : "",
+      token_index: tokIdxStr,
       book: (state.doc && state.doc.context && state.doc.context.book) || "",
       include_study: "0",
     });
@@ -1281,7 +1300,7 @@
         loadWsBtn.disabled = true;
         loadWsBtn.textContent = "Scanning NT & LXX…";
         try {
-          const full = await apiGet(`/api/word-study?q=${encodeURIComponent(q)}&offline=1`);
+          const full = await apiGet(`/api/word-study?q=${encodeURIComponent(q)}&offline=${state.offline ? "1" : "0"}`);
           detail.word_study = {
             lemma: full.lemma,
             strongs: full.strongs,
@@ -2025,6 +2044,7 @@
 
     try {
       const [cfg, cat] = await Promise.all([apiGet("/api/config"), apiGet("/api/catalog")]);
+      state.offline = Boolean(cfg.offline);
       renderCatalog(cat);
       await openTarget(cfg.initial_target || "John 1:1-18", {
         doc: cfg.initial_doc_index || 0,

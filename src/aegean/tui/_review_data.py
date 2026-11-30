@@ -9,6 +9,7 @@ evidence, and saves back cleanly without mutating immutable snapshot columns.
 
 from __future__ import annotations
 
+import atexit
 import csv
 import json
 import shutil
@@ -50,6 +51,18 @@ __all__ = [
 
 REVIEW_FIELD_NAMES: tuple[str, ...] = ("lemma", "pos", "morph", "head", "deprel")
 FILTER_MODES: tuple[str, ...] = ("all", "unresolved", "conflicts", "flagged")
+
+_TEMP_DIRS: set[Path] = set()
+
+
+def _cleanup_temp_dirs() -> None:
+    """Remove any temporary review session directories created via ``from_corpus``."""
+    for path in list(_TEMP_DIRS):
+        _TEMP_DIRS.discard(path)
+        shutil.rmtree(path, ignore_errors=True)
+
+
+atexit.register(_cleanup_temp_dirs)
 
 
 @dataclass(frozen=True, slots=True)
@@ -324,6 +337,15 @@ class ReviewSession:
         self.is_merge = is_merge
         self._editable_fieldnames = editable_fieldnames
         self.dirty = False
+        self._temp_dir: Path | None = None
+
+    def cleanup(self) -> None:
+        """Delete any temporary directory owned by this review session."""
+        if self._temp_dir is not None:
+            tmp = self._temp_dir
+            self._temp_dir = None
+            _TEMP_DIRS.discard(tmp)
+            shutil.rmtree(tmp, ignore_errors=True)
 
     # ── constructors ─────────────────────────────────────────────────────────
 
@@ -483,8 +505,10 @@ class ReviewSession:
         budget: int | None = None,
         reviewer: str = "",
     ) -> "ReviewSession":
+        tmp_dir: Path | None = None
         if save_path is None:
             tmp_dir = Path(tempfile.mkdtemp(prefix="aegean-review-"))
+            _TEMP_DIRS.add(tmp_dir)
             target = tmp_dir / "review.csv"
         else:
             target = Path(save_path)
@@ -502,17 +526,25 @@ class ReviewSession:
             chosen_priority = "calibrated_risk" if has_cal else "document"
 
         effective_budget = budget if chosen_priority == "calibrated_risk" else None
-        to_review_table(
-            corpus,
-            target,
-            selection=selection,
-            reviewer=reviewer,
-            fields=fields,
-            layout="editable",
-            priority=chosen_priority,
-            budget=effective_budget,
-        )
-        return cls.from_csv(target, corpus=corpus, reviewer=reviewer)
+        try:
+            to_review_table(
+                corpus,
+                target,
+                selection=selection,
+                reviewer=reviewer,
+                fields=fields,
+                layout="editable",
+                priority=chosen_priority,
+                budget=effective_budget,
+            )
+            session = cls.from_csv(target, corpus=corpus, reviewer=reviewer)
+        except Exception:
+            if tmp_dir is not None:
+                _TEMP_DIRS.discard(tmp_dir)
+                shutil.rmtree(tmp_dir, ignore_errors=True)
+            raise
+        session._temp_dir = tmp_dir
+        return session
 
     # ── queries & navigation ─────────────────────────────────────────────────
 

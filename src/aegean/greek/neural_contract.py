@@ -17,9 +17,12 @@ import json
 import os
 import platform
 import tempfile
+from collections import OrderedDict
 from dataclasses import dataclass, replace
+from functools import lru_cache
 from importlib import metadata
 from pathlib import Path
+from threading import RLock
 from typing import TYPE_CHECKING, Any, Mapping
 
 if TYPE_CHECKING:
@@ -671,6 +674,7 @@ class ModelBundleManifest:
         }
 
 
+@lru_cache(maxsize=None)
 def _installed_version(distribution: str) -> str:
     try:
         return metadata.version(distribution)
@@ -1207,6 +1211,7 @@ class AnalysisReceipt:
         profile_sha = profile.sha256
         steps = profile.postprocessing
         step_ids = tuple(step.step_id for step in steps)
+        _remember_analysis_profile(profile_sha, profile)
         return replace(
             self,
             schema_version=max(self.schema_version, _PROFILE_RECEIPT_SCHEMA_VERSION),
@@ -1236,3 +1241,59 @@ class AnalysisReceipt:
             raise ReceiptMismatchError(
                 "analysis receipt does not match this analysis profile: " + "; ".join(mismatches)
             )
+
+
+_PROFILE_CACHE_LOCK = RLock()
+_PROFILE_CACHE: OrderedDict[str, Any] = OrderedDict()
+_PROFILE_CACHE_MAXSIZE = 256
+
+
+def _remember_analysis_profile(profile_sha256: str, profile: Any) -> None:
+    with _PROFILE_CACHE_LOCK:
+        _PROFILE_CACHE[profile_sha256] = profile
+        _PROFILE_CACHE.move_to_end(profile_sha256)
+        if len(_PROFILE_CACHE) > _PROFILE_CACHE_MAXSIZE:
+            _PROFILE_CACHE.popitem(last=False)
+
+
+def _lookup_analysis_profile(profile_sha256: str | None) -> Any | None:
+    if not profile_sha256:
+        return None
+    with _PROFILE_CACHE_LOCK:
+        hit = _PROFILE_CACHE.get(profile_sha256)
+        if hit is not None:
+            _PROFILE_CACHE.move_to_end(profile_sha256)
+        return hit
+
+
+def _existing_analysis_profile(receipt: AnalysisReceipt) -> Any:
+    """Recover the ``AnalysisProfile`` previously bound to ``receipt`` when stacking steps."""
+    from .annotation_profiles import (
+        AnalysisProfile,
+        PostprocessingStep,
+        canonical_analysis_profile,
+    )
+
+    cached = _lookup_analysis_profile(getattr(receipt, "output_profile_sha256", None))
+    if (
+        cached is not None
+        and cached.inference_annotation_profile == receipt.annotation_profile
+    ):
+        return cached
+    prior_ids = tuple(getattr(receipt, "postprocessing", ()) or ())
+    canonical = canonical_analysis_profile()
+    if (
+        not prior_ids
+        and receipt.annotation_profile == canonical.inference_annotation_profile
+        and (
+            receipt.output_profile_id is None
+            or receipt.output_profile_id == canonical.profile_id
+        )
+    ):
+        return canonical
+    return AnalysisProfile(
+        profile_id=receipt.output_profile_id or canonical.profile_id,
+        inference_annotation_profile=receipt.annotation_profile,
+        output_annotation_profile=receipt.annotation_profile,
+        postprocessing=tuple(PostprocessingStep(step_id=sid) for sid in prior_ids),
+    )

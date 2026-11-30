@@ -192,9 +192,10 @@ def active() -> dict[str, Any] | None:
 def tag_pos(forms: list[str]) -> list[str]:
     """Tag a whole sentence's forms with POS (uses left-to-right context). Requires an
     active model (see `use_tagger`)."""
-    if _ACTIVE is None:
+    model = active()
+    if model is None:
         raise TaggerNotLoadedError("POS tagger not loaded — call aegean.greek.use_tagger() first")
-    return _decode(forms, _ACTIVE["weights"], _ACTIVE["labels"])
+    return _decode(forms, model["weights"], model["labels"])
 
 
 def evaluate_tagger(

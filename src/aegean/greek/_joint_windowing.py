@@ -45,38 +45,39 @@ def window_body_budget(model: Any) -> int:
     return budget
 
 
-def full_word_lengths(model: Any, words: list[str]) -> list[int]:
-    """Measure every word with an untruncated clone of the active tokenizer."""
+def _get_untruncated_tokenizer(model: Any) -> Any:
+    """Return a cached untruncated clone of ``model._tok`` (caller must hold guard)."""
     tok = getattr(model, "_tok", None)
     if tok is None:
         raise NeuralWindowingError("windowed neural analysis has no tokenizer")
+    cached = getattr(model, "_untruncated_tok_cache", None)
+    if isinstance(cached, tuple) and len(cached) == 2 and cached[0] is tok:
+        return cached[1]
     clone: Any = None
     # Tokenizer.from_str is the tokenizers API's independent clone operation.  The
     # fallbacks keep the test/fake backend contract small without mutating the live
     # tokenizer, whose truncation policy is still used by ordinary inference.
-    guard = getattr(model, "_session_lock", None) or nullcontext()
-    with guard:
-        try:
-            from tokenizers import Tokenizer
+    try:
+        from tokenizers import Tokenizer
 
-            if hasattr(tok, "to_str"):
-                clone = Tokenizer.from_str(tok.to_str())
+        if hasattr(tok, "to_str"):
+            clone = Tokenizer.from_str(tok.to_str())
+    except Exception:
+        clone = None
+    if clone is None and hasattr(tok, "clone"):
+        try:
+            clone = tok.clone()
         except Exception:
             clone = None
-        if clone is None and hasattr(tok, "clone"):
-            try:
-                clone = tok.clone()
-            except Exception:
-                clone = None
-        if clone is None:
-            import copy
+    if clone is None:
+        import copy
 
-            try:
-                clone = copy.deepcopy(tok)
-            except Exception as exc:  # pragma: no cover - defensive fake/runtime guard
-                raise NeuralWindowingError(
-                    "could not clone the tokenizer for untruncated window measurement"
-                ) from exc
+        try:
+            clone = copy.deepcopy(tok)
+        except Exception as exc:  # pragma: no cover - defensive fake/runtime guard
+            raise NeuralWindowingError(
+                "could not clone the tokenizer for untruncated window measurement"
+            ) from exc
     try:
         no_truncation = getattr(clone, "no_truncation")
         no_truncation()
@@ -85,11 +86,23 @@ def full_word_lengths(model: Any, words: list[str]) -> list[int]:
             "tokenizer cannot disable truncation for whole-word window measurement"
         ) from exc
     try:
-        enc = clone.encode(words, is_pretokenized=True)
-    except TypeError:
-        # Small deterministic fakes often omit the keyword while preserving the
-        # same pretokenized semantics.
-        enc = clone.encode(words)
+        model._untruncated_tok_cache = (tok, clone)
+    except (AttributeError, TypeError):
+        pass
+    return clone
+
+
+def measure_words_and_encoding(model: Any, words: list[str]) -> tuple[list[int], Any]:
+    """Measure every word with a cached untruncated clone and return ``(lengths, enc)``."""
+    guard = getattr(model, "_session_lock", None) or nullcontext()
+    with guard:
+        clone = _get_untruncated_tokenizer(model)
+        try:
+            enc = clone.encode(words, is_pretokenized=True)
+        except TypeError:
+            # Small deterministic fakes often omit the keyword while preserving the
+            # same pretokenized semantics.
+            enc = clone.encode(words)
     word_ids = getattr(enc, "word_ids", None)
     if callable(word_ids):
         word_ids = word_ids()
@@ -107,6 +120,12 @@ def full_word_lengths(model: Any, words: list[str]) -> list[int]:
             "windowed neural analysis cannot preserve a complete word boundary: "
             "the untruncated tokenizer produced no subwords for an input token"
         )
+    return lengths, enc
+
+
+def full_word_lengths(model: Any, words: list[str]) -> list[int]:
+    """Measure every word with an untruncated clone of the active tokenizer."""
+    lengths, _enc = measure_words_and_encoding(model, words)
     return lengths
 
 
@@ -206,6 +225,11 @@ def analyze_windowed(
             "windowed neural analysis cannot compact a relation map larger than int16"
         )
     rel_ids = np.full((n, n + 1), -1, dtype=np.int16)
+    deprel_map = model.inv["deprel"]
+    non_root_ids = [
+        idx for idx in range(relation_count) if deprel_map.get(idx) != "root"
+    ]
+    non_root_idx_arr = np.array(non_root_ids, dtype=np.intp)
     window_relation_entry, window_relation_reason, window_relation_resolution = (
         _resolve_confidence_entry(model, context, "relation")
         if context is not None
@@ -218,14 +242,24 @@ def analyze_windowed(
         and window_relation_entry.temperature is not None
     ):
         window_relation_temperature = window_relation_entry.temperature
+    max_window_len = max((we - ws for ws, we in windows), default=0)
+    # Defer relation softmax until after global MST chooses one head per token whenever
+    # the compact per-owned-token logit buffer fits inside 32 MiB (covers normal and long
+    # real sentences without computing softmax over all N candidate heads).
+    defer_rel_softmax = (
+        context is not None
+        and n * max(max_window_len, 1) * max(relation_count, 1) <= 8_000_000
+    )
+    owned_rel_logits: list[Any] | None = [None] * n if defer_rel_softmax else None
     rel_raw_probs = (
         np.full((n, n + 1), np.nan, dtype=np.float32)
-        if context is not None
+        if context is not None and not defer_rel_softmax
         else None
     )
     rel_cal_probs = (
         np.full((n, n + 1), np.nan, dtype=np.float32)
         if context is not None
+        and not defer_rel_softmax
         and window_relation_temperature is not None
         else None
     )
@@ -248,6 +282,7 @@ def analyze_windowed(
             )
         local_arc = np.asarray(raw["arc"][0], dtype=np.float32)
         local_rel = np.asarray(raw["rel"][0])
+        local_w = min(int(local_arc.shape[1]) - 1, n - ws)
         for local_i, token in enumerate(range(ws, we)):
             if owners[token] != wi:
                 continue
@@ -298,33 +333,68 @@ def analyze_windowed(
                 token_confidences[token] = replace(
                     local.token_confidences[local_i], index=token
                 )
-            for local_head, score in enumerate(local_arc[local_i]):
-                global_head = 0 if local_head == 0 else ws + local_head
-                if global_head < 0 or global_head > n:
-                    continue
-                arc[token, global_head] = score
-                rel_vector = np.asarray(local_rel[:, local_i, local_head])
-                if np.isfinite(rel_vector).any():
-                    # Only the word attached to the artificial ROOT (head 0) may be
-                    # labelled root, so the label for any other arc is chosen from
-                    # the non-root labels. See _best_non_root_relation.
-                    chosen_rel = (
-                        int(rel_vector.argmax())
-                        if global_head == 0
-                        else _best_non_root_relation(rel_vector, model.inv["deprel"])
-                    )
-                    rel_ids[token, global_head] = np.int16(chosen_rel)
-                    if context is not None and rel_raw_probs is not None:
-                        safe_rel = np.where(np.isfinite(rel_vector), rel_vector, -1.0e30)
-                        rel_raw_probs[token, global_head] = float(
-                            calibrate.temperature_softmax(safe_rel, 1.0, np=np)[chosen_rel]
-                        )
-                        if rel_cal_probs is not None and window_relation_temperature is not None:
-                            rel_cal_probs[token, global_head] = float(
-                                calibrate.temperature_softmax(
-                                    safe_rel, window_relation_temperature, np=np
-                                )[chosen_rel]
+            arc[token, 0] = local_arc[local_i, 0]
+            if local_w > 0:
+                arc[token, ws + 1 : ws + 1 + local_w] = local_arc[local_i, 1 : 1 + local_w]
+                # Only non-root arcs read rel_ids and relation confidence; head 0 is
+                # always labelled "root" with forced_root confidence.
+                rel_mat = np.asarray(local_rel[:, local_i, 1 : 1 + local_w])
+                finite_cols = np.isfinite(rel_mat).any(axis=0)
+                if finite_cols.any():
+                    if non_root_idx_arr.size:
+                        nr_mat = rel_mat[non_root_idx_arr]
+                        if not np.isnan(nr_mat).any():
+                            rev_arg = np.argmax(nr_mat[::-1], axis=0)
+                            chosen_vec = non_root_idx_arr[
+                                non_root_idx_arr.size - 1 - rev_arg
+                            ]
+                        else:
+                            chosen_vec = np.array(
+                                [
+                                    _best_non_root_relation(rel_mat[:, c], deprel_map)
+                                    for c in range(local_w)
+                                ],
+                                dtype=np.intp,
                             )
+                    else:
+                        if not np.isnan(rel_mat).any():
+                            rev_arg = np.argmax(rel_mat[::-1], axis=0)
+                            chosen_vec = relation_count - 1 - rev_arg
+                        else:
+                            chosen_vec = np.array(
+                                [
+                                    _best_non_root_relation(rel_mat[:, c], deprel_map)
+                                    for c in range(local_w)
+                                ],
+                                dtype=np.intp,
+                            )
+                    rel_ids[token, ws + 1 : ws + 1 + local_w] = np.where(
+                        finite_cols, chosen_vec, -1
+                    ).astype(np.int16)
+                    if owned_rel_logits is not None:
+                        owned_rel_logits[token] = np.asarray(
+                            rel_mat, dtype=np.float32
+                        ).copy()
+                    elif context is not None and rel_raw_probs is not None:
+                        from . import calibrate
+
+                        valid_cols = np.flatnonzero(finite_cols)
+                        sub = rel_mat[:, valid_cols].T  # [K_valid, R]
+                        safe_sub = np.where(np.isfinite(sub), sub, -1.0e30)
+                        chosen_valid = chosen_vec[valid_cols]
+                        row_idx = np.arange(valid_cols.size)
+                        global_cols = ws + 1 + valid_cols
+                        raw_probs = calibrate.temperature_softmax(safe_sub, 1.0, np=np)
+                        rel_raw_probs[token, global_cols] = raw_probs[
+                            row_idx, chosen_valid
+                        ].astype(np.float32)
+                        if rel_cal_probs is not None and window_relation_temperature is not None:
+                            cal_probs = calibrate.temperature_softmax(
+                                safe_sub, window_relation_temperature, np=np
+                            )
+                            rel_cal_probs[token, global_cols] = cal_probs[
+                                row_idx, chosen_valid
+                            ].astype(np.float32)
         # Explicitly release the large per-window arrays before the next encoder pass.
         del raw, local, local_arc, local_rel
 
@@ -348,16 +418,23 @@ def analyze_windowed(
             raise NeuralWindowingError(
                 "global windowed decoder selected an unobserved or non-finite arc"
             )
-    # The MST decoder promises an arborescence; retain a cheap explicit cycle check as
+    # The MST decoder promises an arborescence; retain an O(N) explicit cycle check as
     # a safety assertion because malformed all--inf candidate matrices must never leak.
-    for start in range(n):
-        seen: set[int] = set()
-        node = start + 1
-        while node:
-            if node in seen:
-                raise NeuralWindowingError("global windowed dependency tree contains a cycle")
-            seen.add(node)
+    visit_state = [0] * (n + 1)  # 0=unvisited, 1=visiting, 2=verified acyclic
+    visit_state[0] = 2
+    for start in range(1, n + 1):
+        if visit_state[start] == 2:
+            continue
+        path: list[int] = []
+        node = start
+        while visit_state[node] == 0:
+            visit_state[node] = 1
+            path.append(node)
             node = heads[node - 1]
+        if visit_state[node] == 1:
+            raise NeuralWindowingError("global windowed dependency tree contains a cycle")
+        for visited in path:
+            visit_state[visited] = 2
 
     deprel: list[str] = ["dep"] * n
     for dep, head_value in enumerate(heads):
@@ -369,10 +446,13 @@ def analyze_windowed(
             raise NeuralWindowingError(
                 "global windowed decoder selected an arc without an observed relation"
             )
-        deprel[dep] = model.inv["deprel"][relation_id]
+        deprel[dep] = deprel_map[relation_id]
     if context is not None:
         from . import calibrate
 
+        head_entry, head_reason, head_resolution = _resolve_confidence_entry(
+            model, context, "head"
+        )
         for dep, head_value in enumerate(heads):
             arc_row = arc[dep]
             safe_arc = np.where(np.isfinite(arc_row), arc_row, -1.0e30)
@@ -380,8 +460,27 @@ def analyze_windowed(
                 calibrate.temperature_softmax(safe_arc, 1.0, np=np)[head_value]
             )
             raw_components[dep]["head"] = raw_head
+            chosen_rel_logits: Any = None
+            chosen_rel_id: int | None = None
             if head_value == 0:
                 raw_components[dep]["forced_root"] = 1.0
+            elif owned_rel_logits is not None:
+                owner_wi = owners[dep]
+                assert owner_wi is not None
+                local_col = head_value - windows[owner_wi][0] - 1
+                rel_slice = owned_rel_logits[dep]
+                if rel_slice is None or local_col < 0 or local_col >= rel_slice.shape[1]:
+                    raise NeuralWindowingError(
+                        "windowed confidence relation logits unavailable for chosen head"
+                    )
+                chosen_rel_id = int(rel_ids[dep, head_value])
+                rel_vec = rel_slice[:, local_col]
+                chosen_rel_logits = np.where(np.isfinite(rel_vec), rel_vec, -1.0e30)
+                raw_components[dep]["relation"] = float(
+                    calibrate.temperature_softmax(chosen_rel_logits, 1.0, np=np)[
+                        chosen_rel_id
+                    ]
+                )
             else:
                 if rel_raw_probs is None:
                     raise NeuralWindowingError(
@@ -391,7 +490,6 @@ def analyze_windowed(
             existing = token_confidences[dep]
             if existing is None:
                 continue
-            head_entry, head_reason, head_resolution = _resolve_confidence_entry(model, context, "head")
             head_value_cal = _entry_probability(
                 head_entry, safe_arc, raw_head, np=np, selected_index=head_value
             )
@@ -407,15 +505,22 @@ def analyze_windowed(
                 relation_entry = window_relation_entry
                 relation_reason = window_relation_reason
                 relation_resolution = window_relation_resolution
-                relation_value = (
-                    float(rel_cal_probs[dep, head_value])
-                    if rel_cal_probs is not None
-                    else _entry_probability(
+                if chosen_rel_logits is not None and chosen_rel_id is not None:
+                    relation_value = _entry_probability(
+                        relation_entry,
+                        chosen_rel_logits,
+                        raw_components[dep]["relation"],
+                        np=np,
+                        selected_index=chosen_rel_id,
+                    )
+                elif rel_cal_probs is not None:
+                    relation_value = float(rel_cal_probs[dep, head_value])
+                else:
+                    relation_value = _entry_probability(
                         relation_entry,
                         raw_probability=raw_components[dep]["relation"],
                         np=np,
                     )
-                )
                 relation_result = _confidence_result(
                     model,
                     context,

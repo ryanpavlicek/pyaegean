@@ -132,6 +132,11 @@ class JointParser(nn.Module):
         arc = self.arc_attn(self.arc_dep(parser_words), self.arc_head(parser_cands)).squeeze(
             1
         )  # [B, W, W+1]
+        cand_valid = torch.cat(
+            (torch.ones((word_pos.size(0), 1), dtype=torch.bool, device=word_pos.device), word_pos.ne(0)),
+            dim=1,
+        )
+        arc = arc.masked_fill(~cand_valid.unsqueeze(1), -1e4)
         rel = self.rel_attn(
             self.rel_dep(parser_words), self.rel_head(parser_cands)
         )  # [B, R, W, W+1]

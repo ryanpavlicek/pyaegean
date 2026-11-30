@@ -355,6 +355,9 @@ def disable_lsj() -> None:
     """Deactivate the LSJ lexicon."""
     global _ACTIVE
     _ACTIVE = None
+    from . import lexicons
+
+    lexicons._ACTIVE.pop("lsj", None)
 
 
 def active() -> LSJLexicon | None:

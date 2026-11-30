@@ -623,9 +623,23 @@ class Corpus:
                 if dedupe == "last":
                     out[at[d.id]] = d
                 elif dedupe == "suffix":
-                    seen_count[d.id] += 1
-                    renamed = replace(d, id=f"{d.id}#{seen_count[d.id]}")
-                    at[renamed.id] = len(out)
+                    n = seen_count.get(d.id, 1) + 1
+                    while f"{d.id}#{n}" in at:
+                        n += 1
+                    seen_count[d.id] = n
+                    new_id = f"{d.id}#{n}"
+                    if any(t.alignment is not None for t in d.tokens):
+                        new_tokens = [
+                            replace(t, alignment=replace(t.alignment, document_id=new_id))
+                            if t.alignment is not None
+                            else t
+                            for t in d.tokens
+                        ]
+                        renamed = replace(d, id=new_id, tokens=new_tokens)
+                    else:
+                        renamed = replace(d, id=new_id)
+                    at[new_id] = len(out)
+                    seen_count.setdefault(new_id, 1)
                     out.append(renamed)
         if dedupe == "error" and collisions:
             uniq = sorted(set(collisions))

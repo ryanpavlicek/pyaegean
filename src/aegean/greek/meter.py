@@ -920,7 +920,10 @@ _SCANNERS: dict[str, Callable[[str], LineScansion]] = {
 
 
 def scan_line(line: str, meter: str = "hexameter") -> LineScansion:
-    """Scan ``line`` against ``meter`` (``"hexameter"`` or ``"pentameter"``)."""
+    """Scan ``line`` against one of the 10 supported metres: ``"hexameter"``,
+    ``"pentameter"``, ``"trimeter"``, ``"glyconic"``, ``"pherecratean"``,
+    ``"sapphic_hendecasyllable"``, ``"adonean"``, ``"alcaic_hendecasyllable"``,
+    ``"alcaic_enneasyllable"``, or ``"alcaic_decasyllable"``."""
     try:
         scanner = _SCANNERS[meter]
     except KeyError:
@@ -1003,7 +1006,7 @@ def score_scansion(line: str, meter: str = "hexameter") -> ScansionScore:
             dactyl_ratio=None,
             spondaic_fifth=False,
             resolved_count=0,
-            synizesis_used=tuple(synizesis_hits),
+            synizesis_used=(),
             long_by_nature_used=tuple(long_hits),
             error=str(exc),
         )

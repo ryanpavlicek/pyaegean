@@ -358,7 +358,7 @@ Septuagint (LXX) — Swete Greek Old Testament + Ecclesiastes (Genesis 1:1-5 and
   src/aegean/greek/bible/_lxx.py is public-domain text from Swete (1887-1894). Attribute
   OpenGreekAndLatin / First1KGreek and Greek Wikisource when using `lxx-corpus`.
 
-Categorized Ancient, Classical, Patristic & Byzantine Greek Library Collections (8 project-hosted release assets, fetched on demand, NOT bundled; 95 KB offline work index bundled)
+Categorized Ancient, Classical, Patristic & Byzantine Greek Library Collections (8 project-hosted release assets, fetched on demand, NOT bundled; ~293 KB uncompressed offline work index bundled)
   Eight categorized work-indexed corpus bundles (`chrysostom-corpus`, `church-fathers-early-corpus`,
   `church-fathers-late-corpus`, `classical-greek-corpus`, `hellenistic-greek-corpus`,
   `imperial-greek-corpus`, `late-antique-greek-corpus`, and `byzantine-lit-corpus`) covering
@@ -382,8 +382,9 @@ Categorized Ancient, Classical, Patristic & Byzantine Greek Library Collections 
     Greek Wikisource (CC BY-SA 4.0), Project Gutenberg, and Public Domain 19th-century
     print editions digitized via OCR (with explicit per-work OCR fidelity tags);
   - Open Greek Authority / OGA author and dating metadata (CC BY-SA 4.0).
-  The compact bundled offline discovery index (`src/aegean/data/bundled/greek/collections_index.json.gz`,
-  ~95 KB) stores only factual bibliographic catalogue metadata (work IDs, author names, titles,
+  The compact bundled offline discovery index (`src/aegean/data/bundled/greek/collections_index.json`,
+  ~293 KB uncompressed; stored plain JSON in the wheel, which compresses it to ~95 KB on PyPI)
+  stores only factual bibliographic catalogue metadata (work IDs, author names, titles,
   token counts, and license tags); all text bundles are fetched on demand and never bundled in
   the Apache-2.0 wheel. Attribute Open Greek Corpus and the underlying editions in academic work.
 

@@ -35,10 +35,11 @@ import gzip
 import hashlib
 import json
 import unicodedata
+import zlib
 from pathlib import Path
 from typing import Any
 
-from ..data import DataNotAvailableError, cache_dir, fetch_prebuilt, load_gzip_json, sha256_file
+from ..data import DataNotAvailableError, cache_dir, fetch_prebuilt
 from .morphology import Analysis
 
 __all__ = [
@@ -91,19 +92,34 @@ def _validate(data: Any, source: str) -> dict[str, list[dict[str, str]]]:
     return data
 
 
+def _load_json_gz_with_sha256(path: Path) -> tuple[dict[str, list[dict[str, str]]], str]:
+    """Read, SHA-256 hash, parse, and validate a paradigm index in a single file read."""
+    try:
+        raw = path.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        if path.suffix == ".gz" or path.name.endswith(".json.gz"):
+            data = json.loads(gzip.decompress(raw).decode("utf-8"))
+        else:
+            data = json.loads(raw.decode("utf-8"))
+    except DataNotAvailableError:
+        raise
+    except (
+        OSError,
+        EOFError,
+        zlib.error,
+        gzip.BadGzipFile,
+        UnicodeDecodeError,
+        ValueError,
+        json.JSONDecodeError,
+    ) as exc:
+        raise DataNotAvailableError(f"{path}: could not read paradigm index ({exc})") from exc
+    return _validate(data, str(path)), digest
+
+
 def _load_json_gz(path: Path) -> dict[str, list[dict[str, str]]]:
     """Load a ``.json.gz`` (or plain ``.json``) index, turning any corruption into a clean
     `DataNotAvailableError` rather than leaking a raw gzip/JSON traceback."""
-    try:
-        if path.suffix == ".gz" or path.name.endswith(".json.gz"):
-            data = load_gzip_json(path)
-        else:
-            data = json.loads(path.read_text(encoding="utf-8"))
-    except DataNotAvailableError:
-        raise
-    except (OSError, gzip.BadGzipFile, ValueError, json.JSONDecodeError) as exc:
-        raise DataNotAvailableError(f"{path}: could not read paradigm index ({exc})") from exc
-    return _validate(data, str(path))
+    return _load_json_gz_with_sha256(path)[0]
 
 
 class ParadigmLexicon:
@@ -115,11 +131,15 @@ class ParadigmLexicon:
         *,
         resource_id: str = _PREBUILT,
         resource_sha256: str | None = None,
+        _trusted: bool = False,
     ) -> None:
-        # Keep a private snapshot: callers often build fixture dictionaries and then
-        # reuse/mutate them, but an active lexicon's behavior and identity must remain
-        # bound to the bytes that were loaded.
-        self._data = copy.deepcopy(_validate(data, "ParadigmLexicon data"))
+        if _trusted:
+            self._data = data
+        else:
+            # Keep a private snapshot: callers often build fixture dictionaries and then
+            # reuse/mutate them, but an active lexicon's behavior and identity must remain
+            # bound to the bytes that were loaded.
+            self._data = copy.deepcopy(_validate(data, "ParadigmLexicon data"))
         self._resource_id = resource_id
         # Directly constructed test/fixture lexicons have no source file.  Derive
         # a deterministic content hash so they still produce an auditable receipt;
@@ -148,10 +168,12 @@ class ParadigmLexicon:
             raise DataNotAvailableError(
                 f"no paradigm index at {p}; call use_paradigms() first (fetches grc-paradigms)"
             )
+        data, digest = _load_json_gz_with_sha256(p)
         return cls(
-            _load_json_gz(p),
+            data,
             resource_id=_PREBUILT,
-            resource_sha256=sha256_file(p),
+            resource_sha256=digest,
+            _trusted=True,
         )
 
     @property

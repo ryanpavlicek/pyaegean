@@ -8,6 +8,11 @@ name: Build Ancient, Classical, Patristic & Byzantine Greek Library assets
 
 on:
   workflow_dispatch:
+    inputs:
+      allow_clobber:
+        description: "Allow overwriting assets on an existing release tag (breaks immutability)"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -42,6 +47,7 @@ jobs:
       - name: Publish asset-hosting GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ALLOW_CLOBBER: ${{ inputs.allow_clobber }}
         run: |
           publish_asset() {
             local tag="$1"
@@ -51,6 +57,10 @@ jobs:
             local sha
             sha="$(sha256sum "$file" | awk '{print $1}')"
             if gh release view "$tag" >/dev/null 2>&1; then
+              if [ "${ALLOW_CLOBBER:-false}" != "true" ]; then
+                echo "::error::Refusing to overwrite existing immutable release tag '${tag}'. Bump the release tag or re-run with allow_clobber=true." >&2
+                exit 1
+              fi
               gh release upload "$tag" "$file" --clobber
             else
               gh release create "$tag" "$file" --latest=false --title "$title" --notes "${notes} (SHA-256: ${sha})"

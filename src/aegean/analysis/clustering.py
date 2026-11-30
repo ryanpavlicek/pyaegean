@@ -262,56 +262,136 @@ def induce_classes(corpus: Any, *, n_classes: int) -> SignClasses:
     rng = mulberry32(0)
     active = list(range(n))  # mergeable class ids (signs only), in sorted order
 
-    def merge_loss(a: int, b: int) -> float:
-        """MI given up by merging classes ``a`` and ``b`` (lower is cheaper)."""
-        before = (
-            _xlogx_terms(a, succ, pred, left, right, total)
-            + _xlogx_terms(b, succ, pred, left, right, total)
-            - _shared_term(a, b, pair, left, right, total)
-        )
-        # Merged class: pool the marginals and the directed counts, then the
-        # self-loop folds the four a/b interactions into one.
-        ml = left[a] + left[b]
-        mr = right[a] + right[b]
-        out_counts: dict[int, int] = defaultdict(int)
-        for d, c in succ.get(a, {}).items():
-            out_counts[d if d not in (a, b) else -1] += c
-        for d, c in succ.get(b, {}).items():
-            out_counts[d if d not in (a, b) else -1] += c
-        in_counts: dict[int, int] = defaultdict(int)
-        for d, c in pred.get(a, {}).items():
-            in_counts[d if d not in (a, b) else -1] += c
-        for d, c in pred.get(b, {}).items():
-            in_counts[d if d not in (a, b) else -1] += c
-        after = 0.0
-        for d, c in out_counts.items():
-            if d == -1:
-                after += _term(c, ml, mr, total)  # self-loop of the merged class
-            else:
-                after += _term(c, ml, right[d], total)
-        for d, c in in_counts.items():
-            if d == -1:
-                continue  # already counted as the self-loop above
-            after += _term(c, left[d], mr, total)
-        return before - after
+    if len(active) > target:
+        active_set = set(active)
+        xlogx: dict[int, float] = {
+            c: _xlogx_terms(c, succ, pred, left, right, total) for c in active
+        }
 
-    # Greedy agglomeration: until the target class count, find the pair whose
-    # merge loses the least MI and merge it.
-    while len(active) > target:
-        best: tuple[float, float, int, int] | None = None
+        def merge_loss(a: int, b: int) -> float:
+            """MI given up by merging classes ``a`` and ``b`` (lower is cheaper)."""
+            before = xlogx[a] + xlogx[b] - _shared_term(a, b, pair, left, right, total)
+            # Merged class: pool the marginals and the directed counts, then the
+            # self-loop folds the four a/b interactions into one.
+            ml = left[a] + left[b]
+            mr = right[a] + right[b]
+            out_counts: dict[int, int] = defaultdict(int)
+            for d, c in succ.get(a, {}).items():
+                out_counts[d if d not in (a, b) else -1] += c
+            for d, c in succ.get(b, {}).items():
+                out_counts[d if d not in (a, b) else -1] += c
+            in_counts: dict[int, int] = defaultdict(int)
+            for d, c in pred.get(a, {}).items():
+                in_counts[d if d not in (a, b) else -1] += c
+            for d, c in pred.get(b, {}).items():
+                in_counts[d if d not in (a, b) else -1] += c
+            after = 0.0
+            for d, c in out_counts.items():
+                if d == -1:
+                    after += _term(c, ml, mr, total)  # self-loop of the merged class
+                else:
+                    after += _term(c, ml, right[d], total)
+            for d, c in in_counts.items():
+                if d == -1:
+                    continue  # already counted as the self-loop above
+                after += _term(c, left[d], mr, total)
+            return before - after
+
+        def _pair_marginal_delta(cx: int, cy: int, mx: int, my: int) -> float:
+            if cx == 0 and cy == 0:
+                return 0.0
+            s = 0.0
+            if cx > 0:
+                s += cx * math.log2(cx / mx)
+            if cy > 0:
+                s += cy * math.log2(cy / my)
+            cxy = cx + cy
+            s -= cxy * math.log2(cxy / (mx + my))
+            return s / total
+
+        loss_cache: dict[tuple[int, int], float] = {}
         for i in range(len(active)):
-            a = active[i]
+            ai = active[i]
             for j in range(i + 1, len(active)):
-                b = active[j]
-                loss = merge_loss(a, b)
-                jitter = rng() * 1e-12
-                key = (loss, jitter, a, b)
-                if best is None or key < best:
-                    best = key
-        assert best is not None
-        _, _, a, b = best
-        _apply_merge(a, b, members, succ, pred, pair, left, right)
-        active.remove(b)
+                aj = active[j]
+                loss_cache[(ai, aj)] = merge_loss(ai, aj)
+
+        # Greedy agglomeration: until the target class count, find the pair whose
+        # merge loses the least MI and merge it, updating only affected pairs.
+        while len(active) > target:
+            best: tuple[float, float, int, int] | None = None
+            num_active = len(active)
+            for i in range(num_active):
+                a = active[i]
+                for j in range(i + 1, num_active):
+                    b = active[j]
+                    loss = loss_cache[(a, b)]
+                    jitter = rng() * 1e-12
+                    key = (loss, jitter, a, b)
+                    if best is None or key < best:
+                        best = key
+            assert best is not None
+            _, _, a, b = best
+
+            # Pairs (x, y) disjoint from {a, b} only change loss when one
+            # endpoint links to a and the other links to b (same direction).
+            pred_a = [c for c in pred.get(a, ()) if c in active_set and c != a and c != b]
+            pred_b = [c for c in pred.get(b, ()) if c in active_set and c != a and c != b]
+            out_pairs: set[tuple[int, int]] = set()
+            for u in pred_a:
+                for v in pred_b:
+                    if u != v:
+                        out_pairs.add((u, v) if u < v else (v, u))
+            succ_a = [c for c in succ.get(a, ()) if c in active_set and c != a and c != b]
+            succ_b = [c for c in succ.get(b, ()) if c in active_set and c != a and c != b]
+            in_pairs: set[tuple[int, int]] = set()
+            for u in succ_a:
+                for v in succ_b:
+                    if u != v:
+                        in_pairs.add((u, v) if u < v else (v, u))
+
+            for x, y in out_pairs:
+                lx, ly = left[x], left[y]
+                loss_cache[(x, y)] -= (
+                    _pair_marginal_delta(succ[x].get(a, 0), succ[y].get(a, 0), lx, ly)
+                    + _pair_marginal_delta(succ[x].get(b, 0), succ[y].get(b, 0), lx, ly)
+                )
+            for x, y in in_pairs:
+                rx, ry = right[x], right[y]
+                loss_cache[(x, y)] -= (
+                    _pair_marginal_delta(pred[x].get(a, 0), pred[y].get(a, 0), rx, ry)
+                    + _pair_marginal_delta(pred[x].get(b, 0), pred[y].get(b, 0), rx, ry)
+                )
+
+            _apply_merge(a, b, members, succ, pred, pair, left, right)
+            active.remove(b)
+            active_set.remove(b)
+            xlogx.pop(b, None)
+            for u in active:
+                loss_cache.pop((b, u) if b < u else (u, b), None)
+
+            if len(active) <= target:
+                break
+
+            for x, y in out_pairs:
+                loss_cache[(x, y)] += _pair_marginal_delta(
+                    succ[x].get(a, 0), succ[y].get(a, 0), left[x], left[y]
+                )
+            for x, y in in_pairs:
+                loss_cache[(x, y)] += _pair_marginal_delta(
+                    pred[x].get(a, 0), pred[y].get(a, 0), right[x], right[y]
+                )
+
+            affected = (
+                {a}
+                | (set(succ.get(a, ())) & active_set)
+                | (set(pred.get(a, ())) & active_set)
+            )
+            for c in affected:
+                xlogx[c] = _xlogx_terms(c, succ, pred, left, right, total)
+            for u in active:
+                if u != a:
+                    loss_cache[(a, u) if a < u else (u, a)] = merge_loss(a, u)
 
     final_mi = _average_mutual_information(dict(left), dict(right), dict(pair), total)
     perplexity = 2.0 ** _conditional_entropy(succ, left, right, total)

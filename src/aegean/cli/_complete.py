@@ -290,10 +290,6 @@ def _option_value_choices(
             return [
                 ("perseus", "UD Ancient Greek Perseus"),
                 ("proiel", "UD Ancient Greek PROIEL"),
-                ("papygreek", "PapyGreek regularized fold"),
-                ("papygreek-orig", "PapyGreek diplomatic ORIG fold"),
-                ("verse", "Euripides Bacchae verse fold"),
-                ("dbbe", "DBBE Byzantine book epigrams"),
             ], False
         if opt == "--target":
             return [("spacy", "spaCy Doc"), ("stanza", "Stanza Document"), ("cltk", "CLTK Doc")], False
@@ -306,17 +302,19 @@ def _option_value_choices(
 
     # Cross-cutting CLI options
     if opt in ("-f", "--format") and cmd_path == ("export",):
-        return [
-            ("json", "lossless corpus JSON"),
-            ("csv", "tabular CSV"),
-            ("tsv", "tab-separated values"),
-            ("epidoc", "EpiDoc TEI XML"),
-            ("conllu", "Universal Dependencies CoNLL-U"),
-            ("parquet", "Apache Parquet"),
-            ("turtle", "RDF Turtle"),
-            ("jsonld", "RDF JSON-LD"),
-            ("workbench", "Linear A Research Workbench JSON"),
-        ], False
+        from aegean.io import EXPORT_FORMATS
+
+        descs = {
+            "json": "lossless corpus JSON",
+            "csv": "tabular CSV",
+            "parquet": "Apache Parquet",
+            "epidoc": "EpiDoc TEI XML",
+            "sqlite": "SQLite corpus database",
+            "workbench": "Linear A Research Workbench JSON",
+            "ttl": "RDF Turtle",
+            "jsonld": "RDF JSON-LD",
+        }
+        return [(fmt, descs.get(fmt, fmt)) for fmt in EXPORT_FORMATS], False
     if opt == "--style" and cmd_path == ("cite",):
         return [("plain", "plain-text citation"), ("bibtex", "BibTeX entry"), ("apa", "APA style")], False
     if opt == "--layout" and cmd_path[:1] == ("review",):
@@ -326,9 +324,8 @@ def _option_value_choices(
         ], False
     if opt == "--priority" and cmd_path[:1] == ("review",):
         return [
+            ("document", "natural document order"),
             ("calibrated-risk", "highest calibrated error risk first"),
-            ("review-recommended", "unverified/fallback lemmas first"),
-            ("document-order", "natural document order"),
         ], False
     if opt == "--provider" and cmd_path[:1] == ("ai",):
         return [

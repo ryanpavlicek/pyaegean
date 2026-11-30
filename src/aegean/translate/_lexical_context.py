@@ -244,12 +244,25 @@ def _excerpt_span(body: str, start: int, end: int, reason: str) -> dict[str, Any
     }
 
 
-def _spans(candidate: _Candidate, budget: int) -> tuple[list[dict[str, Any]], str | None]:
+def _spans(
+    candidate: _Candidate,
+    budget: int,
+    *,
+    match_cache: dict[int, tuple[int | None, str, str | None]] | None = None,
+) -> tuple[list[dict[str, Any]], str | None]:
     original = candidate.entry.body or candidate.entry.gloss
     if len(original) <= budget:
         return [_excerpt_span(original, 0, len(original), "complete-cached-entry")], None
     scanned = original[:_MAX_SCAN_CHARS]
-    offset, reason, cue = _match(candidate, scanned)
+    if match_cache is not None:
+        key = id(candidate)
+        matched = match_cache.get(key)
+        if matched is None:
+            matched = _match(candidate, scanned)
+            match_cache[key] = matched
+    else:
+        matched = _match(candidate, scanned)
+    offset, reason, cue = matched
     opening = min(160, budget // 5)
     other = min(240, budget // 5)
     main = budget - opening - other
@@ -274,9 +287,14 @@ def _spans(candidate: _Candidate, budget: int) -> tuple[list[dict[str, Any]], st
             for span in merged], cue
 
 
-def _item(candidate: _Candidate, budget: int) -> GroundingItem:
+def _item(
+    candidate: _Candidate,
+    budget: int,
+    *,
+    match_cache: dict[int, tuple[int | None, str, str | None]] | None = None,
+) -> GroundingItem:
     body = candidate.entry.body or candidate.entry.gloss
-    spans, cue = _spans(candidate, budget)
+    spans, cue = _spans(candidate, budget, match_cache=match_cache)
     selected = sum(span["end"] - span["start"] for span in spans)
     fragments = [body[span["start"]:span["end"]] for span in spans]
     record = candidate.record
@@ -443,17 +461,20 @@ def contextual_lexical_evidence(
 
     # Allocate equally across the fair request/source order. If even a bounded
     # contextual excerpt cannot fit, reduce entry count and redistribute.
+    # Cache _match(candidate, scanned) across budget-shrink retries so large
+    # entries are tokenized/scanned at most once per candidate.
     items: list[GroundingItem] = []
+    match_cache: dict[int, tuple[int | None, str, str | None]] = {}
     remaining = total_budget - _SUMMARY_RESERVE
     while selected:
         allowance = remaining // len(selected)
         items = []
         for candidate in selected:
             budget = entry_budget
-            item = _item(candidate, budget)
+            item = _item(candidate, budget, match_cache=match_cache)
             while len(item.render()) > allowance and budget > _MIN_EXCERPT_CHARS:
                 budget = max(_MIN_EXCERPT_CHARS, budget - (len(item.render()) - allowance))
-                item = _item(candidate, budget)
+                item = _item(candidate, budget, match_cache=match_cache)
             if len(item.render()) > allowance:
                 break
             items.append(item)

@@ -34,11 +34,11 @@ def _status_badge(status: str, nbytes: int | None, size_hint: str) -> str:
     from aegean.library import format_size
 
     if status == "bundled":
-        return "[green]bundled[/green]"
+        return "bundled"
     if status == "installed":
         sz = format_size(nbytes) if nbytes else ""
-        return f"[green]installed[/green] ({sz})" if sz else "[green]installed[/green]"
-    return f"[dim]available[/dim] ({size_hint})" if size_hint else "[dim]available[/dim]"
+        return f"installed ({sz})" if sz else "installed"
+    return f"available ({size_hint})" if size_hint else "available"
 
 
 def _render_status(json_out: bool = False) -> None:
@@ -91,7 +91,7 @@ def _render_status(json_out: bool = False) -> None:
     pack_rows: list[list[str]] = []
     for p in snap["packs"]:
         prog = f"{p['installed_count']}/{p['total_count']}"
-        state = "[green]complete[/green]" if p["complete"] else f"{prog} installed"
+        state = "complete" if p["complete"] else f"{prog} installed"
         pack_rows.append([p["id"], p["title"], state, p["size_hint"]])
     table(
         "Installable packs  (`aegean library install <pack>`)",
@@ -134,7 +134,7 @@ def packs_cmd(json_out: bool = JSON_OPT) -> None:
     for st in packs:
         p = st.pack
         state = (
-            "[green]complete[/green]"
+            "complete"
             if st.complete
             else f"{st.installed_count}/{st.total_count} installed"
         )

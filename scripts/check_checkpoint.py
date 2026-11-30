@@ -274,12 +274,31 @@ def _pytest(name: str, paths: Sequence[str], python_executable: str) -> CommandS
     )
 
 
+def _normalize_workers(workers: str | int) -> str:
+    """Validate and normalize pytest-xdist worker count ('auto' or positive int)."""
+
+    if isinstance(workers, bool):
+        raise ValueError("workers must be 'auto' or a positive integer")
+    if isinstance(workers, int):
+        if workers <= 0:
+            raise ValueError("workers must be 'auto' or a positive integer")
+        return str(workers)
+    if isinstance(workers, str):
+        cleaned = workers.strip().lower()
+        if cleaned == "auto":
+            return "auto"
+        if cleaned.isdigit() and int(cleaned) > 0:
+            return str(int(cleaned))
+    raise ValueError(f"invalid workers value {workers!r}; expected 'auto' or a positive integer")
+
+
 def build_commands(
     profile: str = "code",
     tests: Iterable[str] = (),
     full: bool = False,
     *,
     python_executable: str | None = None,
+    workers: str | int = "4",
 ) -> list[CommandSpec]:
     """Build an ordered cheap-to-expensive plan for ``profile``.
 
@@ -290,6 +309,7 @@ def build_commands(
 
     if profile not in PROFILES:
         raise ValueError(f"unknown risk profile {profile!r}; choose one of {', '.join(PROFILES)}")
+    worker_arg = _normalize_workers(workers)
     py = _python(python_executable)
     plan = [CommandSpec("diff-check", ("git", "diff", "--check", "HEAD"))]
     plan.append(CommandSpec("compile-checkpoint", (py, "-m", "compileall", "-q", "scripts/check_checkpoint.py")))
@@ -305,6 +325,7 @@ def build_commands(
             "tests/test_surface_parity.py",
             "tests/test_benchmark_claims.py",
             "tests/test_corpus_facts.py",
+            "tests/test_packaging_conda_forge.py",
             "tests/test_independent_review.py",
         ),
         "code": (),
@@ -314,6 +335,7 @@ def build_commands(
             "tests/test_corpus_framework.py",
             "tests/test_db.py",
             "tests/test_db_append.py",
+            "tests/test_db_resumable_jobs.py",
         ),
     }
     if profile == "docs":
@@ -339,6 +361,7 @@ def build_commands(
                         "tests",
                         "scripts/check_checkpoint.py",
                         "scripts/reproduce_review.py",
+                        "training/a17_colab.py",
                         "training/reproducibility.py",
                         "training/validate_reproducibility.py",
                         "training/artifact_command.py",
@@ -360,7 +383,7 @@ def build_commands(
             plan.append(_pytest(f"profile-{profile}", profile_tests[profile], py))
 
     if full:
-        plan.append(CommandSpec("full-suite", (py, "-m", "pytest", "-n", "4", "--dist", "loadgroup")))
+        plan.append(CommandSpec("full-suite", (py, "-m", "pytest", "-n", worker_arg, "--dist", "loadgroup")))
     return plan
 
 
@@ -398,6 +421,7 @@ def run_checkpoint(
     tests: Iterable[str] = (),
     full: bool = False,
     *,
+    workers: str | int = "4",
     receipt_path: Path | str | None = None,
     full_log_path: Path | str | None = None,
     command_runner: Callable[..., subprocess.CompletedProcess[str]] | None = None,
@@ -408,8 +432,10 @@ def run_checkpoint(
     receipt = _receipt_path(root, receipt_path)
     log = _receipt_path(root, full_log_path or DEFAULT_FULL_LOG)
     test_paths = tuple(str(item) for item in tests)
-    commands = build_commands(profile, test_paths, full)
+    worker_arg = _normalize_workers(workers)
+    commands = build_commands(profile, test_paths, full, workers=worker_arg)
     start = worktree_fingerprint(root)
+    end = start
     results: list[CommandResult] = []
     tree_mutated = False
     runner = command_runner or subprocess.run
@@ -444,14 +470,14 @@ def run_checkpoint(
         if command.name == "full-suite":
             log.parent.mkdir(parents=True, exist_ok=True)
             log.write_text(output, encoding="utf-8")
-        changed = worktree_fingerprint(root) != start
+        end = worktree_fingerprint(root)
+        changed = end != start
         if changed:
             tree_mutated = True
             print("[FAIL] public worktree changed during the checkpoint; later gates were skipped")
         if returncode != 0 or changed:
             break
 
-    end = worktree_fingerprint(root)
     failed = any(item.returncode != 0 for item in results)
     status = "mutated" if tree_mutated else "failed" if failed else "passed"
     payload: dict[str, object] = {
@@ -460,6 +486,7 @@ def run_checkpoint(
         "profile": profile,
         "tests": list(test_paths),
         "full": full,
+        "workers": worker_arg,
         "fingerprint": end,
         "fingerprint_start": start,
         "fingerprint_end": end,
@@ -498,6 +525,10 @@ def verify_receipt(receipt_path: Path | str | None = None, root: Path = ROOT) ->
         full = payload.get("full")
         if type(full) is not bool:
             return False
+        raw_workers = payload.get("workers", "4")
+        if not isinstance(raw_workers, (str, int)) or isinstance(raw_workers, bool):
+            return False
+        worker_arg = _normalize_workers(raw_workers)
         expected = payload.get("fingerprint")
         if not isinstance(expected, str) or len(expected) != 64:
             return False
@@ -508,7 +539,7 @@ def verify_receipt(receipt_path: Path | str | None = None, root: Path = ROOT) ->
         commands = payload.get("commands")
         if not isinstance(commands, list) or not commands:
             return False
-        plan = build_commands(profile, tuple(recorded_tests), full)
+        plan = build_commands(profile, tuple(recorded_tests), full, workers=worker_arg)
         if len(commands) != len(plan):
             return False
         recorded_specs: list[tuple[str, tuple[str, ...]]] = []
@@ -544,26 +575,36 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--profile", choices=PROFILES, default="code", help="risk profile to run")
     parser.add_argument("--test", dest="tests", action="append", metavar="PATH", help="focused pytest path; repeatable")
     parser.add_argument("--full", action="store_true", help="run the final parallel full suite")
+    parser.add_argument(
+        "--workers",
+        default="4",
+        help="pytest-xdist worker count for --full ('auto' or a positive integer; default: 4)",
+    )
     parser.add_argument("--dry-run", action="store_true", help="print the plan without executing commands")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--verify-receipt", nargs="?", const="", metavar="PATH", help="verify a receipt (default: build/checkpoint-receipt.json)")
     args = parser.parse_args(argv)
 
     if args.verify_receipt is not None:
-        if args.profile != "code" or args.tests or args.full or args.dry_run:
+        if args.profile != "code" or args.tests or args.full or args.dry_run or args.workers != "4":
             parser.error("--verify-receipt cannot be combined with a run option")
         ok = verify_receipt(args.verify_receipt or None)
         print("receipt valid" if ok else "receipt invalid")
         return 0 if ok else 1
 
+    try:
+        worker_arg = _normalize_workers(args.workers)
+    except ValueError as exc:
+        parser.error(str(exc))
+
     tests = tuple(args.tests or ())
-    commands = build_commands(args.profile, tests, args.full)
+    commands = build_commands(args.profile, tests, args.full, workers=worker_arg)
     if args.dry_run:
         print(f"profile: {args.profile}")
         print(f"fingerprint: {worktree_fingerprint(ROOT)}")
         _print_plan(commands)
         return 0
-    result = run_checkpoint(ROOT, args.profile, tests, args.full)
+    result = run_checkpoint(ROOT, args.profile, tests, args.full, workers=worker_arg)
     print(f"checkpoint {result.status}; receipt: {result.receipt_path}")
     return result.exit_code
 

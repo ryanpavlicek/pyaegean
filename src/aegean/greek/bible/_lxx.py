@@ -360,6 +360,7 @@ def enrich_lxx_interlinear(corpus: Any, *, allow_fetch: bool = False) -> Any:
     """
     from ..lemmatize import lemmatize
     from ..pos import pos_tag
+    from ..runtime import GreekPipeline, _bind
     from ._strongs import strongs_entry, use_strongs
 
     if allow_fetch:
@@ -369,43 +370,44 @@ def enrich_lxx_interlinear(corpus: Any, *, allow_fetch: bool = False) -> Any:
             pass
 
     entry_cache: dict[str, Any] = {}
-    for doc in corpus:
-        for tok in doc.tokens:
-            ann = tok.annotations
-            if ann.get("lemma") and ann.get("gloss"):
-                continue
-            surface = tok.text
-            lem = ann.get("lemma") or lemmatize(surface)
-            key = _fold(lem)
-            if key not in entry_cache:
-                ent = strongs_entry(lem, allow_fetch=False)
-                if ent is None and _fold(surface) != key:
-                    ent = strongs_entry(surface, allow_fetch=False)
-                entry_cache[key] = ent
-            ent = entry_cache[key]
-            resolved_lemma = ent.lemma if ent is not None else lem
-            pos = ann.get("morph") or ann.get("pos")
-            if not pos:
-                # Prefer Strong's curated lexicon POS when available (avoids suffix-heuristic
-                # traps like ἐπάνω 'above' ending in -ω -> VERB, or unaccented ΕΝ -> NOUN).
-                strongs_pos = _strongs_morph_to_upos(ent.morph) if ent is not None else None
-                if strongs_pos:
-                    pos = strongs_pos
-                elif _fold(resolved_lemma) in _LXX_IMPROPER_PREPS or _fold(surface) in _LXX_IMPROPER_PREPS:
-                    pos = "ADP"
-                else:
-                    pos = pos_tag(surface)
-                    if pos == "NOUN" and resolved_lemma != surface:
-                        lem_pos = pos_tag(resolved_lemma)
-                        if lem_pos != "NOUN":
-                            pos = lem_pos
-            ann["lemma"] = resolved_lemma
-            if pos:
-                ann.setdefault("morph", pos)
-            if ent is not None:
-                ann.setdefault("strongs", ent.strongs)
-                ann.setdefault("gloss", ent.gloss)
-            ann["annotation_source"] = "auto-lexicon"
+    with _bind(GreekPipeline()):
+        for doc in corpus:
+            for tok in doc.tokens:
+                ann = tok.annotations
+                if ann.get("lemma") and ann.get("gloss"):
+                    continue
+                surface = tok.text
+                lem = ann.get("lemma") or lemmatize(surface)
+                key = _fold(lem)
+                if key not in entry_cache:
+                    ent = strongs_entry(lem, allow_fetch=False)
+                    if ent is None and _fold(surface) != key:
+                        ent = strongs_entry(surface, allow_fetch=False)
+                    entry_cache[key] = ent
+                ent = entry_cache[key]
+                resolved_lemma = ent.lemma if ent is not None else lem
+                pos = ann.get("morph") or ann.get("pos")
+                if not pos:
+                    # Prefer Strong's curated lexicon POS when available (avoids suffix-heuristic
+                    # traps like ἐπάνω 'above' ending in -ω -> VERB, or unaccented ΕΝ -> NOUN).
+                    strongs_pos = _strongs_morph_to_upos(ent.morph) if ent is not None else None
+                    if strongs_pos:
+                        pos = strongs_pos
+                    elif _fold(resolved_lemma) in _LXX_IMPROPER_PREPS or _fold(surface) in _LXX_IMPROPER_PREPS:
+                        pos = "ADP"
+                    else:
+                        pos = pos_tag(surface)
+                        if pos == "NOUN" and resolved_lemma != surface:
+                            lem_pos = pos_tag(resolved_lemma)
+                            if lem_pos != "NOUN":
+                                pos = lem_pos
+                ann["lemma"] = resolved_lemma
+                if pos:
+                    ann.setdefault("morph", pos)
+                if ent is not None:
+                    ann.setdefault("strongs", ent.strongs)
+                    ann.setdefault("gloss", ent.gloss)
+                ann["annotation_source"] = "auto-lexicon"
     return corpus
 
 
@@ -723,8 +725,13 @@ def commentary_excerpt(
     # Build (section_id, words) chunks: page-by-page for PG, locus-by-locus for OGC, doc-by-doc for First1K.
     chunks: list[tuple[str, list[str]]] = []
     if wid.upper().startswith("PG"):
-        from ...scripts.greek.patrologia import load_patrologia
+        from ...scripts.greek.patrologia import clear_bundle_cache, load_patrologia
 
+        if force:
+            from ...data import fetch
+
+            fetch("patrologia-graeca-corpus", force=True)
+            clear_bundle_cache()
         corp = load_patrologia(wid)
         for doc in corp:
             by_page: dict[str, list[str]] = {}

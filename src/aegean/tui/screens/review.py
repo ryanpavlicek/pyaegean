@@ -20,11 +20,15 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from rich.markup import escape as _escape
+from rich.text import Text
+from textual import work
 from textual.app import ComposeResult
 from textual.binding import Binding
 from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, DataTable, Footer, Header, Input, Static
+from textual.worker import Worker, WorkerCancelled, get_current_worker
 
 from .._review_data import (
     FILTER_MODES,
@@ -185,30 +189,34 @@ class ReviewScreen(Screen[None]):
                         yield Button("Reject (x)", id="review-reject-btn", variant="error")
         yield Footer()
 
-    def on_mount(self) -> None:
+    async def _await_if_headless(self, worker: Worker[Any] | None) -> None:
+        if worker is not None and self.app.is_headless:
+            try:
+                await worker.wait()
+            except WorkerCancelled:
+                pass
+
+    async def on_mount(self) -> None:
         table = self.query_one("#review-table", DataTable)
         table.add_columns("Status", "Ref", "Token", "Lemma", "Conf")
-        self._sync_from_app_state()
+        await self._await_if_headless(self._sync_from_app_state())
 
-    def on_screen_resume(self) -> None:
-        self._sync_from_app_state()
+    async def on_screen_resume(self) -> None:
+        await self._await_if_headless(self._sync_from_app_state())
 
     # ── loading & state sync ─────────────────────────────────────────────────
 
-    def _sync_from_app_state(self) -> None:
+    def _sync_from_app_state(self) -> Worker[Any] | None:
         state = getattr(self.app, "state", None)
         if state is None:
-            return
+            return None
         paths = tuple(getattr(state, "review_paths", ()) or ())
         corpus_id = getattr(state, "selected_corpus", None)
         sig = (paths, corpus_id)
         if not paths or sig == self._loaded_signature:
-            return
+            return None
         self._loaded_signature = sig
-        try:
-            self.load_paths(paths, corpus_id=corpus_id)
-        except Exception as exc:
-            self.notify(f"Could not open review: {exc}", severity="error")
+        return self._load_paths_worker(paths, corpus_id=corpus_id, notify_loaded=False)
 
     def _resolve_corpus(self, corpus_id: str | None) -> "Corpus | None":
         if not corpus_id:
@@ -225,6 +233,32 @@ class ReviewScreen(Screen[None]):
             return Corpus.from_json(p)
         return load(corpus_id)
 
+    def _build_session(
+        self,
+        paths: tuple[str, ...] | list[str],
+        *,
+        corpus: "Corpus | None" = None,
+        corpus_id: str | None = None,
+        reviewer: str = "",
+    ) -> ReviewSession | None:
+        resolved_corpus = corpus or self._resolve_corpus(corpus_id)
+        clean = [p.strip() for p in paths if p and p.strip()]
+        if not clean:
+            return None
+        if len(clean) == 1 and not Path(clean[0]).is_file():
+            # Treat a non-file single token as a corpus id for a live review queue.
+            c = self._resolve_corpus(clean[0])
+            if c is None:
+                raise ValueError(f"could not load corpus or review file: {clean[0]}")
+            return ReviewSession.from_corpus(c, reviewer=reviewer)
+        if len(clean) == 1:
+            return ReviewSession.from_csv(clean[0], corpus=resolved_corpus, reviewer=reviewer)
+        if resolved_corpus is None:
+            raise ValueError(
+                "multi-reviewer merge requires a corpus (pass --corpus <id-or-path>)"
+            )
+        return ReviewSession.from_merge(clean, resolved_corpus, reviewer=reviewer)
+
     def load_paths(
         self,
         paths: tuple[str, ...] | list[str],
@@ -234,25 +268,55 @@ class ReviewScreen(Screen[None]):
         reviewer: str = "",
     ) -> None:
         """Load one review CSV, multiple CSVs to adjudicate, or a corpus id."""
-        resolved_corpus = corpus or self._resolve_corpus(corpus_id)
-        clean = [p.strip() for p in paths if p and p.strip()]
-        if not clean:
+        session = self._build_session(paths, corpus=corpus, corpus_id=corpus_id, reviewer=reviewer)
+        if session is not None:
+            self.load_session(session)
+
+    @work(thread=True, exclusive=True, group="review-load")
+    def _load_paths_worker(
+        self,
+        paths: tuple[str, ...] | list[str],
+        *,
+        corpus_id: str | None = None,
+        reviewer: str = "",
+        notify_loaded: bool = False,
+    ) -> None:
+        worker = get_current_worker()
+        try:
+            session = self._build_session(paths, corpus_id=corpus_id, reviewer=reviewer)
+        except Exception as exc:
+            if not worker.is_cancelled and self.app.is_running:
+                try:
+                    self.app.call_from_thread(
+                        self._apply_loaded_session, None, str(exc), notify_loaded
+                    )
+                except RuntimeError:
+                    pass
             return
-        if len(clean) == 1 and not Path(clean[0]).is_file():
-            # Treat a non-file single token as a corpus id for a live review queue.
-            c = self._resolve_corpus(clean[0])
-            if c is None:
-                raise ValueError(f"could not load corpus or review file: {clean[0]}")
-            session = ReviewSession.from_corpus(c, reviewer=reviewer)
-        elif len(clean) == 1:
-            session = ReviewSession.from_csv(clean[0], corpus=resolved_corpus, reviewer=reviewer)
-        else:
-            if resolved_corpus is None:
-                raise ValueError(
-                    "multi-reviewer merge requires a corpus (pass --corpus <id-or-path>)"
+        if not worker.is_cancelled and self.app.is_running:
+            try:
+                self.app.call_from_thread(
+                    self._apply_loaded_session, session, None, notify_loaded
                 )
-            session = ReviewSession.from_merge(clean, resolved_corpus, reviewer=reviewer)
-        self.load_session(session)
+            except RuntimeError:
+                pass
+
+    def _apply_loaded_session(
+        self,
+        session: ReviewSession | None,
+        error: str | None,
+        notify_loaded: bool,
+    ) -> None:
+        if not self.is_attached:
+            return
+        if error is not None:
+            prefix = "Load failed" if notify_loaded else "Could not open review"
+            self.notify(f"{prefix}: {error}", severity="error")
+            return
+        if session is not None:
+            self.load_session(session)
+            if notify_loaded:
+                self.notify(f"Loaded {len(session.items)} review rows")
 
     def load_session(self, session: ReviewSession) -> None:
         """Attach an already-constructed :class:`ReviewSession` and render it."""
@@ -290,10 +354,10 @@ class ReviewScreen(Screen[None]):
             else " · 0 conflicts"
         )
         status.update(
-            f"[b]{src}[/b]{dirty}  |  "
+            f"[b]{_escape(src)}[/b]{dirty}  |  "
             f"resolved [green]{counts['resolved']}[/green]/{counts['total']} · "
             f"flagged {counts['flagged']}{conflict_txt}  |  "
-            f"filter: [cyan]{self.filter_mode}[/cyan]"
+            f"filter: [cyan]{_escape(self.filter_mode)}[/cyan]"
         )
 
     def _refresh_table(self, *, select_first: bool = False) -> None:
@@ -309,11 +373,11 @@ class ReviewScreen(Screen[None]):
             conf_s = f"{it.confidence:.2f}" if it.confidence is not None else "—"
             lemma_s = it.effective_value("lemma") or "—"
             table.add_row(
-                it.status_tag,
-                it.ref[:14],
-                it.token[:16],
-                lemma_s[:16],
-                conf_s,
+                Text(it.status_tag),
+                Text(it.ref[:14]),
+                Text(it.token[:16]),
+                Text(lemma_s[:16]),
+                Text(conf_s),
                 key=str(idx),
             )
         if not self._visible_indices:
@@ -344,30 +408,30 @@ class ReviewScreen(Screen[None]):
             ctx_w.update(
                 _EMPTY_DETAIL
                 if self.session is None
-                else f"No tokens match filter [b]{self.filter_mode}[/b]. Press [b]f[/b] to cycle filters."
+                else f"No tokens match filter [b]{_escape(self.filter_mode)}[/b]. Press [b]f[/b] to cycle filters."
             )
             fld_w.update("")
             cnf_w.update("")
             evd_w.update("")
             return
 
-        # 1. Token header & sentence context
+        # 1. Token header & sentence context (escape all untrusted manuscript/epigraphic text)
         form_bits: list[str] = []
         if item.form_diplomatic:
-            form_bits.append(f"diplomatic: {item.form_diplomatic}")
+            form_bits.append(f"diplomatic: {_escape(item.form_diplomatic)}")
         if item.form_regularized and item.form_regularized != item.form_diplomatic:
-            form_bits.append(f"regularized: {item.form_regularized}")
+            form_bits.append(f"regularized: {_escape(item.form_regularized)}")
         if item.form_editorial_status:
-            form_bits.append(f"status: {item.form_editorial_status}")
+            form_bits.append(f"status: {_escape(item.form_editorial_status)}")
         if item.form_has_damage:
             form_bits.append("[yellow]damaged[/yellow]")
         if item.form_has_uncertainty:
             form_bits.append("[yellow]uncertain[/yellow]")
         conf_txt = f"{item.confidence:.3f}" if item.confidence is not None else "n/a"
         ctx_lines = [
-            f"[b]{item.token}[/b]  [dim]({item.ref} · pos {item.position} · {item.status_tag})[/dim]",
-            f"Context: {item.sentence_context or item.token}",
-            f"Evidence class: {item.evidence_class or '—'} · Confidence: {conf_txt}"
+            f"[b]{_escape(item.token)}[/b]  [dim]({_escape(item.ref)} · pos {item.position} · {_escape(item.status_tag)})[/dim]",
+            f"Context: {_escape(item.sentence_context or item.token)}",
+            f"Evidence class: {_escape(item.evidence_class or '—')} · Confidence: {conf_txt}"
             + (" · [yellow]needs review[/yellow]" if item.needs_review else ""),
         ]
         if form_bits:
@@ -381,9 +445,12 @@ class ReviewScreen(Screen[None]):
             dec = item.decisions.get(fname, "") or "open"
             corr = item.corrections.get(fname, "")
             marker = "*" if fname in item.active_fields else " "
-            val_part = f" → [green]{corr}[/green]" if corr else ""
-            conflict_flag = " [red][CONFLICT][/red]" if fname in item.unresolved_conflicts else ""
-            field_lines.append(f" {marker} {fname:<6}  pred={pred:<18}  [{dec}]{val_part}{conflict_flag}")
+            val_part = f" → [green]{_escape(corr)}[/green]" if corr else ""
+            conflict_flag = " [red]\\[CONFLICT][/red]" if fname in item.unresolved_conflicts else ""
+            field_lines.append(
+                f" {marker} {_escape(f'{fname:<6}')}  pred={_escape(f'{pred:<18}')}  "
+                f"{_escape(f'[{dec}]')}{val_part}{conflict_flag}"
+            )
         fld_w.update("\n".join(field_lines))
 
         # 3. Reviewer conflicts (when present)
@@ -391,10 +458,10 @@ class ReviewScreen(Screen[None]):
         if unresolved:
             clines = ["[b][red]Reviewer disagreements[/red][/b]  (press 1 / 2 / 3 to resolve)"]
             for fname, opts in unresolved.items():
-                clines.append(f"  Field [b]{fname}[/b]:")
+                clines.append(f"  Field [b]{_escape(fname)}[/b]:")
                 for i, opt in enumerate(opts, 1):
-                    note_s = f" — {opt.note}" if opt.note else ""
-                    clines.append(f"    [{i}] {opt.label}{note_s}")
+                    note_s = f" — {_escape(opt.note)}" if opt.note else ""
+                    clines.append(f"    {_escape(f'[{i}]')} {_escape(opt.label)}{note_s}")
             cnf_w.update("\n".join(clines))
         else:
             cnf_w.update("")
@@ -403,13 +470,13 @@ class ReviewScreen(Screen[None]):
         lex = ReviewSession.lexicon_summary(item.effective_value("lemma") or item.token)
         ev_lines: list[str] = []
         if lex:
-            ev_lines.append(f"[b]Lexicon:[/b] {lex}")
+            ev_lines.append(f"[b]Lexicon:[/b] {_escape(lex)}")
         if item.reviewer:
-            ev_lines.append(f"[b]Reviewer:[/b] {item.reviewer}")
+            ev_lines.append(f"[b]Reviewer:[/b] {_escape(item.reviewer)}")
         if item.note:
-            ev_lines.append(f"[b]Note:[/b] {item.note}")
+            ev_lines.append(f"[b]Note:[/b] {_escape(item.note)}")
         if item.evidence:
-            ev_lines.append(f"[b]Evidence:[/b] {item.evidence}")
+            ev_lines.append(f"[b]Evidence:[/b] {_escape(item.evidence)}")
         evd_w.update("\n".join(ev_lines))
 
         # 5. Populate inline edit inputs for this token
@@ -435,10 +502,10 @@ class ReviewScreen(Screen[None]):
             self._selected_item_index = idx
             self._refresh_detail()
 
-    def on_button_pressed(self, event: Button.Pressed) -> None:
+    async def on_button_pressed(self, event: Button.Pressed) -> None:
         bid = event.button.id
         if bid == "review-load-btn":
-            self._load_from_input()
+            await self._await_if_headless(self._load_from_input())
         elif bid == "review-filter-btn":
             self.action_cycle_filter()
         elif bid == "review-save-btn":
@@ -452,23 +519,19 @@ class ReviewScreen(Screen[None]):
         elif bid == "review-reject-btn":
             self._reject_current()
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
+    async def on_input_submitted(self, event: Input.Submitted) -> None:
         if event.input.id == "review-open-input":
-            self._load_from_input()
+            await self._await_if_headless(self._load_from_input())
         elif (event.input.id or "").startswith("edit-"):
             self._commit_editor_fields()
 
-    def _load_from_input(self) -> None:
+    def _load_from_input(self) -> Worker[Any] | None:
         raw = self.query_one("#review-open-input", Input).value.strip()
         if not raw:
-            return
+            return None
         parts = [p.strip() for p in raw.split(",") if p.strip()]
         corpus_id = getattr(getattr(self.app, "state", None), "selected_corpus", None)
-        try:
-            self.load_paths(parts, corpus_id=corpus_id)
-            self.notify(f"Loaded {len(self.session.items) if self.session else 0} review rows")
-        except Exception as exc:
-            self.notify(f"Load failed: {exc}", severity="error")
+        return self._load_paths_worker(parts, corpus_id=corpus_id, notify_loaded=True)
 
     def _commit_editor_fields(self) -> None:
         item = self._current_item()

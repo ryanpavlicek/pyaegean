@@ -27,9 +27,10 @@ The command tree mirrors the public API:
   bundles (``create``, ``inspect``, ``verify``, ``extract``, ``hydrate``);
 - ``aegean data …``: the fetch-to-store data layer (``fetch``, ``list``,
   ``store``, ``versions``, ``remove``);
-- ``aegean db …``: SQLite persistence (``build``, ``add``, ``search``);
+- ``aegean db …``: SQLite persistence and background annotation jobs
+  (``build``, ``add``, ``index``, ``search``, ``annotate``, ``job-status``);
 - ``aegean review …``: the human-in-the-loop round-trip (``export`` a
-  reviewable table, ``apply`` the corrections back);
+  reviewable table, ``merge`` multi-reviewer copies, ``apply`` corrections back);
 - ``aegean ai …``: the generative layer (exploratory-labeled, key-gated).
 
 Conventions: ``--json`` on every data-producing command for machine-readable

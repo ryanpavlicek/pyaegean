@@ -55,6 +55,10 @@ def _word_tokens(corpus: Any) -> list[Any]:
     its ``inscriptions``, so a queried subset is profiled as itself. Anything else that
     yields documents (a `Corpus`, a plain list) is taken as it comes; anything that does
     not raises a ``TypeError`` naming what arrived."""
+    from collections.abc import Mapping
+
+    if isinstance(corpus, (str, bytes, Mapping)):
+        raise TypeError(f"expected a corpus or documents, got {type(corpus).__name__}")
     docs = getattr(corpus, "inscriptions", None)
     if docs is None:
         docs = getattr(corpus, "documents", corpus)
@@ -64,8 +68,9 @@ def _word_tokens(corpus: Any) -> list[Any]:
         raise TypeError(
             f"expected a corpus or documents, got {type(corpus).__name__}"
         ) from None
-    if out and not isinstance(out[0], Document):
-        raise TypeError(f"expected a corpus or documents, got {type(out[0]).__name__}")
+    for element in out:
+        if not isinstance(element, Document):
+            raise TypeError(f"expected a corpus or documents, got {type(element).__name__}")
     return [t for d in out for t in d.tokens if t.kind is TokenKind.WORD]
 
 

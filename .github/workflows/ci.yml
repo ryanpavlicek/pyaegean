@@ -217,6 +217,10 @@ jobs:
         env:
           PYAEGEAN_CACHE: ${{ runner.temp }}/neural-integration
         run: python scripts/check_neural_integration.py --provision
+      - name: Neural error-message and joint batch tests
+        env:
+          PYAEGEAN_CACHE: ${{ runner.temp }}/neural-integration
+        run: pytest -rs tests/test_fix_error_messages.py tests/test_joint_batch.py
 
   # docs/demo/index.html installs pyaegean from PyPI with no version pin, so the published
   # page runs docs/demo/demo.py against the released wheel while every other test runs it

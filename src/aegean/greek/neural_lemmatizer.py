@@ -23,6 +23,7 @@ from __future__ import annotations
 import re
 import threading
 import unicodedata
+from collections import OrderedDict
 from contextlib import nullcontext
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -45,6 +46,7 @@ __all__ = [
 _DATASET = "grc-lemma-neural"
 _MAX_LEN = 32
 _PAD_ID, _EOS_ID = 0, 1  # GreTa/T5: decoder starts at pad, stops at eos
+_GENERATE_CACHE_MAXSIZE = 4096
 
 
 class NeuralLemmatizerNotLoadedError(RuntimeError):
@@ -71,8 +73,7 @@ class _NeuralModel:
                 "pip install 'pyaegean[neural]'"
             ) from e
         self._np = np
-        opts = ort.SessionOptions()
-        opts.log_severity_level = 3  # quiet
+        opts = _ort.configure_session_options(ort.SessionOptions())
         # Provider policy lives in one place (_ort.resolve_providers): the published
         # numbers are measured on CPU; a GPU provider is a throughput convenience.
         # (Resolve providers before the sessions so a bad PYAEGEAN_ORT_PROVIDERS value
@@ -106,6 +107,7 @@ class _NeuralModel:
             ) from e
         self._lookup: Mapping[str, str] = load_gzip_json(model_dir / "lookup.json.gz")
         self._session_lock = threading.RLock()
+        self._gen_cache: OrderedDict[str, str] = OrderedDict()
 
     def _generate(self, form: str) -> str:
         """Greedy-decode the lemma for one form (torch-free)."""
@@ -132,7 +134,23 @@ class _NeuralModel:
         hit = self._lookup.get(nf)
         if hit is not None:
             return hit
-        return _clean(self._generate(nf)) or nf
+        guard = getattr(self, "_session_lock", None) or nullcontext()
+        with guard:
+            cache: OrderedDict[str, str] | None = getattr(self, "_gen_cache", None)
+            if cache is not None and nf in cache:
+                cache.move_to_end(nf)
+                return cache[nf]
+            generated = _clean(self._generate(nf)) or nf
+            if cache is None:
+                cache = OrderedDict()
+                try:
+                    self._gen_cache = cache
+                except (AttributeError, TypeError):
+                    return generated
+            cache[nf] = generated
+            if len(cache) > _GENERATE_CACHE_MAXSIZE:
+                cache.popitem(last=False)
+            return generated
 
 
 _ACTIVE: _NeuralModel | None = None
@@ -193,8 +211,9 @@ def active() -> _NeuralModel | None:
 
 def predict(form: str) -> str:
     """Lemmatize a form with the active neural model (raises if none is active)."""
-    if _ACTIVE is None:
+    model = active()
+    if model is None:
         raise NeuralLemmatizerNotLoadedError(
             "neural lemmatizer not loaded — call aegean.greek.use_neural_lemmatizer() first"
         )
-    return _ACTIVE.predict(form)
+    return model.predict(form)

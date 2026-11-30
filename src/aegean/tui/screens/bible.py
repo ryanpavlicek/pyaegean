@@ -26,6 +26,8 @@ terminal workspace with inline one-click downloads when an optional dataset
 
 from __future__ import annotations
 
+from typing import Any
+
 from textual import work
 from textual.app import ComposeResult
 from textual.binding import Binding
@@ -41,11 +43,13 @@ from textual.widgets import (
     TabbedContent,
     TabPane,
 )
-from textual.worker import get_current_worker
+from textual.worker import Worker, WorkerCancelled, get_current_worker
 
 from .. import data as adapter
 
 __all__ = ["BiblicalScreen"]
+
+_DEBOUNCE_SECONDS = 0.12
 
 _EDITIONS: tuple[tuple[str, str], ...] = (
     ("Nestle 1904 (annotated)", "nestle1904"),
@@ -134,6 +138,8 @@ class BiblicalScreen(Screen[None]):
         super().__init__()
         self._missing_ids: list[str] = []
         self._fetching: bool = False
+        self._lxx_timer: Any = None
+        self._patristics_timer: Any = None
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -190,12 +196,19 @@ class BiblicalScreen(Screen[None]):
                     yield Static("", id="bible-patristics", markup=False)
         yield Footer()
 
-    def on_mount(self) -> None:
-        self._refresh_all()
+    async def _await_if_headless(self, worker: Worker[Any] | None) -> None:
+        if worker is not None and self.app.is_headless:
+            try:
+                await worker.wait()
+            except WorkerCancelled:
+                pass
 
-    def on_screen_resume(self) -> None:
+    async def on_mount(self) -> None:
+        await self._await_if_headless(self._refresh_all())
+
+    async def on_screen_resume(self) -> None:
         """Refresh views on return (e.g., after installing assets in Library Manager)."""
-        self._refresh_all()
+        await self._await_if_headless(self._refresh_all())
 
     @property
     def _edition(self) -> str:
@@ -212,46 +225,167 @@ class BiblicalScreen(Screen[None]):
         tabs = self.query_one("#bible-tabs", TabbedContent)
         return _TAB_TO_KIND.get(str(tabs.active or ""), "interlinear")
 
-    def _refresh_all(self) -> None:
-        self._refresh_passage_views()
-        self._refresh_study()
-        self._refresh_lxx()
-        self._refresh_patristics()
-        self._update_fetch_bar()
-
-    def _refresh_passage_views(self) -> None:
+    def _refresh_all(self) -> Worker[Any]:
         passage = self.query_one("#bible-passage", Input).value or "John 1.1-5"
-        self.query_one("#bible-interlinear", Static).update(
-            adapter.bible_read_text(passage, edition=self._edition, offline=True)
+        study_q = self.query_one("#bible-study-input", Input).value
+        lxx_flt = self.query_one("#bible-lxx-filter", Input).value
+        pat_flt = self.query_one("#bible-patristics-filter", Input).value
+        return self._refresh_all_worker(
+            passage, self._edition, self._hand, study_q, lxx_flt, pat_flt, self._active_tab_kind
         )
-        self.query_one("#bible-editions", Static).update(
-            adapter.bible_compare_text(passage, offline=True)
-        )
-        self.query_one("#bible-witnesses", Static).update(
-            adapter.bible_witnesses_text(passage, hand=self._hand, offline=True)
-        )
-        self._update_fetch_bar()
 
-    def _refresh_study(self) -> None:
+    @work(exclusive=True, thread=True, group="bible-refresh")
+    def _refresh_all_worker(
+        self,
+        passage: str,
+        edition: str,
+        hand: str,
+        study_q: str,
+        lxx_flt: str,
+        pat_flt: str,
+        tab_kind: str,
+    ) -> None:
+        worker = get_current_worker()
+        interlinear = adapter.bible_read_text(passage, edition=edition, offline=True)
+        editions = adapter.bible_compare_text(passage, offline=True)
+        witnesses = adapter.bible_witnesses_text(passage, hand=hand, offline=True)
+        study = adapter.bible_word_study_text(study_q, offline=True)
+        lxx = adapter.bible_lxx_text(lxx_flt)
+        patristics = adapter.bible_patristics_text(pat_flt)
+        missing = adapter.missing_bible_items(tab=tab_kind, edition=edition, passage=passage)
+        if not worker.is_cancelled and self.app.is_running:
+            try:
+                self.app.call_from_thread(
+                    self._apply_all_views,
+                    interlinear,
+                    editions,
+                    witnesses,
+                    study,
+                    lxx,
+                    patristics,
+                    missing,
+                )
+            except RuntimeError:
+                pass
+
+    def _apply_all_views(
+        self,
+        interlinear: str,
+        editions: str,
+        witnesses: str,
+        study: str,
+        lxx: str,
+        patristics: str,
+        missing: list[Any],
+    ) -> None:
+        if not self.is_attached:
+            return
+        self.query_one("#bible-interlinear", Static).update(interlinear)
+        self.query_one("#bible-editions", Static).update(editions)
+        self.query_one("#bible-witnesses", Static).update(witnesses)
+        self.query_one("#bible-study", Static).update(study)
+        self.query_one("#bible-lxx", Static).update(lxx)
+        self.query_one("#bible-patristics", Static).update(patristics)
+        self._apply_fetch_bar(missing)
+
+    def _refresh_passage_views(self) -> Worker[Any]:
+        passage = self.query_one("#bible-passage", Input).value or "John 1.1-5"
+        return self._refresh_passage_worker(
+            passage, self._edition, self._hand, self._active_tab_kind
+        )
+
+    @work(exclusive=True, thread=True, group="bible-passage")
+    def _refresh_passage_worker(
+        self, passage: str, edition: str, hand: str, tab_kind: str
+    ) -> None:
+        worker = get_current_worker()
+        interlinear = adapter.bible_read_text(passage, edition=edition, offline=True)
+        editions = adapter.bible_compare_text(passage, offline=True)
+        witnesses = adapter.bible_witnesses_text(passage, hand=hand, offline=True)
+        missing = adapter.missing_bible_items(tab=tab_kind, edition=edition, passage=passage)
+        if not worker.is_cancelled and self.app.is_running:
+            try:
+                self.app.call_from_thread(
+                    self._apply_passage_views, interlinear, editions, witnesses, missing
+                )
+            except RuntimeError:
+                pass
+
+    def _apply_passage_views(
+        self, interlinear: str, editions: str, witnesses: str, missing: list[Any]
+    ) -> None:
+        if not self.is_attached:
+            return
+        self.query_one("#bible-interlinear", Static).update(interlinear)
+        self.query_one("#bible-editions", Static).update(editions)
+        self.query_one("#bible-witnesses", Static).update(witnesses)
+        self._apply_fetch_bar(missing)
+
+    def _refresh_study(self) -> Worker[Any]:
         query = self.query_one("#bible-study-input", Input).value
-        self.query_one("#bible-study", Static).update(
-            adapter.bible_word_study_text(query, offline=True)
-        )
-        self._update_fetch_bar()
+        passage = self.query_one("#bible-passage", Input).value or "John 1.1-5"
+        return self._refresh_study_worker(query, passage, self._edition, self._active_tab_kind)
 
-    def _refresh_lxx(self) -> None:
+    @work(exclusive=True, thread=True, group="bible-study")
+    def _refresh_study_worker(
+        self, query: str, passage: str, edition: str, tab_kind: str
+    ) -> None:
+        worker = get_current_worker()
+        text = adapter.bible_word_study_text(query, offline=True)
+        missing = adapter.missing_bible_items(tab=tab_kind, edition=edition, passage=passage)
+        if not worker.is_cancelled and self.app.is_running:
+            try:
+                self.app.call_from_thread(self._apply_single_view, "#bible-study", text, missing)
+            except RuntimeError:
+                pass
+
+    def _refresh_lxx(self) -> Worker[Any]:
         flt = self.query_one("#bible-lxx-filter", Input).value
-        self.query_one("#bible-lxx", Static).update(adapter.bible_lxx_text(flt))
-        self._update_fetch_bar()
+        passage = self.query_one("#bible-passage", Input).value or "John 1.1-5"
+        return self._refresh_lxx_worker(flt, passage, self._edition, self._active_tab_kind)
 
-    def _refresh_patristics(self) -> None:
+    @work(exclusive=True, thread=True, group="bible-lxx")
+    def _refresh_lxx_worker(
+        self, flt: str, passage: str, edition: str, tab_kind: str
+    ) -> None:
+        worker = get_current_worker()
+        text = adapter.bible_lxx_text(flt)
+        missing = adapter.missing_bible_items(tab=tab_kind, edition=edition, passage=passage)
+        if not worker.is_cancelled and self.app.is_running:
+            try:
+                self.app.call_from_thread(self._apply_single_view, "#bible-lxx", text, missing)
+            except RuntimeError:
+                pass
+
+    def _refresh_patristics(self) -> Worker[Any]:
         flt = self.query_one("#bible-patristics-filter", Input).value
-        self.query_one("#bible-patristics", Static).update(adapter.bible_patristics_text(flt))
-        self._update_fetch_bar()
+        passage = self.query_one("#bible-passage", Input).value or "John 1.1-5"
+        return self._refresh_patristics_worker(flt, passage, self._edition, self._active_tab_kind)
+
+    @work(exclusive=True, thread=True, group="bible-patristics")
+    def _refresh_patristics_worker(
+        self, flt: str, passage: str, edition: str, tab_kind: str
+    ) -> None:
+        worker = get_current_worker()
+        text = adapter.bible_patristics_text(flt)
+        missing = adapter.missing_bible_items(tab=tab_kind, edition=edition, passage=passage)
+        if not worker.is_cancelled and self.app.is_running:
+            try:
+                self.app.call_from_thread(
+                    self._apply_single_view, "#bible-patristics", text, missing
+                )
+            except RuntimeError:
+                pass
+
+    def _apply_single_view(self, widget_id: str, text: str, missing: list[Any]) -> None:
+        if not self.is_attached:
+            return
+        self.query_one(widget_id, Static).update(text)
+        self._apply_fetch_bar(missing)
 
     def _update_fetch_bar(self) -> None:
         """Show the inline download bar whenever the active view needs an uninstalled bundle."""
-        if self._fetching or not self.is_mounted:
+        if self._fetching or not self.is_attached:
             return
         passage = self.query_one("#bible-passage", Input).value or "John 1.1-5"
         missing = adapter.missing_bible_items(
@@ -259,6 +393,11 @@ class BiblicalScreen(Screen[None]):
             edition=self._edition,
             passage=passage,
         )
+        self._apply_fetch_bar(missing)
+
+    def _apply_fetch_bar(self, missing: list[Any]) -> None:
+        if self._fetching or not self.is_attached:
+            return
         bar = self.query_one("#bible-fetch-bar", Horizontal)
         self._missing_ids = [it.id for it in missing]
         if not missing:
@@ -282,8 +421,8 @@ class BiblicalScreen(Screen[None]):
     def action_focus_passage(self) -> None:
         self.query_one("#bible-passage", Input).focus()
 
-    def action_refresh_passage(self) -> None:
-        self._refresh_all()
+    async def action_refresh_passage(self) -> None:
+        await self._await_if_headless(self._refresh_all())
 
     def action_fetch_missing(self) -> None:
         """Download the missing dataset(s) needed by the active view (key ``f``)."""
@@ -368,34 +507,46 @@ class BiblicalScreen(Screen[None]):
             self.notify(f"Installed {names}", severity="information")
         self._refresh_all()
 
-    def on_button_pressed(self, event: Button.Pressed) -> None:
+    async def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "bible-load":
-            self._refresh_passage_views()
+            await self._await_if_headless(self._refresh_passage_views())
         elif event.button.id == "bible-fetch-one":
             self.action_fetch_missing()
         elif event.button.id == "bible-fetch-pack":
             if not self._fetching:
                 self._start_download(["biblical"])
 
-    def on_input_submitted(self, event: Input.Submitted) -> None:
+    async def on_input_submitted(self, event: Input.Submitted) -> None:
         if event.input.id == "bible-passage":
-            self._refresh_passage_views()
+            await self._await_if_headless(self._refresh_passage_views())
         elif event.input.id == "bible-study-input":
-            self._refresh_study()
+            await self._await_if_headless(self._refresh_study())
         elif event.input.id == "bible-lxx-filter":
-            self._refresh_lxx()
+            await self._await_if_headless(self._refresh_lxx())
         elif event.input.id == "bible-patristics-filter":
-            self._refresh_patristics()
+            await self._await_if_headless(self._refresh_patristics())
 
-    def on_input_changed(self, event: Input.Changed) -> None:
+    async def on_input_changed(self, event: Input.Changed) -> None:
         if event.input.id == "bible-lxx-filter":
-            self._refresh_lxx()
+            if self.app.is_headless:
+                await self._await_if_headless(self._refresh_lxx())
+            else:
+                if self._lxx_timer is not None:
+                    self._lxx_timer.stop()
+                self._lxx_timer = self.set_timer(_DEBOUNCE_SECONDS, self._refresh_lxx)
         elif event.input.id == "bible-patristics-filter":
-            self._refresh_patristics()
+            if self.app.is_headless:
+                await self._await_if_headless(self._refresh_patristics())
+            else:
+                if self._patristics_timer is not None:
+                    self._patristics_timer.stop()
+                self._patristics_timer = self.set_timer(
+                    _DEBOUNCE_SECONDS, self._refresh_patristics
+                )
 
-    def on_select_changed(self, event: Select.Changed) -> None:
+    async def on_select_changed(self, event: Select.Changed) -> None:
         if event.select.id in ("bible-edition", "bible-hand"):
-            self._refresh_passage_views()
+            await self._await_if_headless(self._refresh_passage_views())
 
     def on_tabbed_content_tab_activated(self, _event: TabbedContent.TabActivated) -> None:
         self._update_fetch_bar()

@@ -81,23 +81,56 @@ def _capture_backend_identity(
             ),
         }
     if joint_model is not None:
-        manifest = getattr(joint_model, "manifest", None)
-        variant = getattr(joint_model, "runtime_variant", None)
-        from . import lemma_rerank
+        from . import documentary, lemma_rerank
 
-        oov_cfg = getattr(joint_model, "_oov_config", None)
-        if oov_cfg is None and lemma_rerank.oov_lemma_reranker_active():
-            oov_cfg = "active"
-        elif oov_cfg is not None:
-            oov_cfg = getattr(oov_cfg, "to_dict", lambda: repr(oov_cfg))()
-        doc_cfg = getattr(joint_model, "_documentary_config", None)
-        if doc_cfg is not None:
-            doc_cfg = getattr(doc_cfg, "to_dict", lambda: repr(doc_cfg))()
+        oov_cfg: Any = None
+        doc_cfg: Any = None
+        manifest: Any = None
+        variant: Any = None
+        base_model: Any = joint_model
+        seen: set[int] = set()
+        cur: Any = joint_model
+        while cur is not None and id(cur) not in seen:
+            seen.add(id(cur))
+            if isinstance(cur, lemma_rerank._OovRerankModel):
+                enabled, cfg = cur._state()
+                if enabled:
+                    oov_cfg = (
+                        cfg.to_dict()
+                        if cfg is not None and hasattr(cfg, "to_dict")
+                        else {"mode": "unique"}
+                    )
+            elif isinstance(cur, documentary._DocumentaryModel):
+                reconcile, rescue, aggressive = cur._state()
+                if reconcile or rescue:
+                    doc_cfg = {
+                        "reconciliation": bool(reconcile),
+                        "reconciliation_aggressive": bool(aggressive),
+                        "lemma_rescue": bool(rescue),
+                    }
+            else:
+                if oov_cfg is None:
+                    raw_oov = getattr(cur, "_oov_config", None)
+                    if raw_oov is not None:
+                        oov_cfg = getattr(raw_oov, "to_dict", lambda: repr(raw_oov))()
+                if doc_cfg is None:
+                    raw_doc = getattr(cur, "_documentary_config", None)
+                    if raw_doc is not None:
+                        doc_cfg = getattr(raw_doc, "to_dict", lambda: repr(raw_doc))()
+            if manifest is None:
+                manifest = getattr(cur, "manifest", None)
+            if variant is None:
+                variant = getattr(cur, "runtime_variant", None)
+            nxt = getattr(cur, "inner", None)
+            if nxt is None:
+                base_model = cur
+                break
+            cur = nxt
         return {
             "kind": "neural",
             "model_id": getattr(manifest, "model_id", None)
             if manifest is not None
-            else type(joint_model).__qualname__,
+            else type(base_model).__qualname__,
             "dataset": getattr(manifest, "dataset", None),
             "manifest_sha256": getattr(manifest, "manifest_sha256", None),
             "asset_sha256": getattr(manifest, "asset_sha256", None),
@@ -131,6 +164,7 @@ class _DocumentAnnotator:
         generation: str | None = None,
     ) -> None:
         from . import joint
+        from .runtime import _bound_pipeline
 
         self.tag_sentence = tag_sentence
         self.with_evidence = with_evidence
@@ -138,7 +172,14 @@ class _DocumentAnnotator:
         self.with_confidence = with_confidence
         self.confidence_domain = confidence_domain
         self.long_input = long_input
-        self._joint_model = None if tag_sentence is not None else joint.active()
+        active_joint = None if tag_sentence is not None else joint.active()
+        self._joint_model = (
+            joint._stream_backend(active_joint) if active_joint is not None else None
+        )
+        bound_pipe = _bound_pipeline()
+        self._calibration_override = (
+            bound_pipe._calibration_override if bound_pipe is not None else None
+        )
         self.use_joint = self._joint_model is not None
 
         if confidence_domain is not None and not with_confidence:
@@ -214,6 +255,7 @@ class _DocumentAnnotator:
         from .lemmatize import lemmatize_sourced
         from .pipeline import _select_token_form, pipeline_tokens
         from .pos import pos_tag
+        from .runtime import _bind_backend
 
         new_tokens = list(doc.tokens)
         groups: dict[int, list[int]] = {}
@@ -229,6 +271,7 @@ class _DocumentAnnotator:
             for i, tok in enumerate(doc.tokens):
                 if tok.kind is TokenKind.WORD:
                     groups.setdefault(tok.line_no if tok.line_no is not None else 0, []).append(i)
+        receipt_cache: dict[int, tuple[Any, str]] = {}
         for idxs in groups.values():
             selected = [_select_token_form(doc.tokens[i]) for i in idxs]
             forms = [form for form, _ in selected]
@@ -247,20 +290,24 @@ class _DocumentAnnotator:
                         doc.tokens[i], annotations=ann, form_state=form_state
                     )
             elif self.use_joint:
-                if self.with_confidence:
-                    analyzed = pipeline_tokens(
-                        [doc.tokens[i] for i in idxs],
-                        with_confidence=True,
-                        confidence_domain=self.confidence_domain,
-                        long_input=self.long_input,
-                        document_id=f"{doc.id}:line-{idxs[0] if idxs else 0}",
-                    )
-                else:
-                    analyzed = pipeline_tokens(
-                        [doc.tokens[i] for i in idxs],
-                        long_input=self.long_input,
-                        document_id=f"{doc.id}:line-{idxs[0] if idxs else 0}",
-                    )
+                with _bind_backend(
+                    self._joint_model,
+                    calibration_override=self._calibration_override,
+                ):
+                    if self.with_confidence:
+                        analyzed = pipeline_tokens(
+                            [doc.tokens[i] for i in idxs],
+                            with_confidence=True,
+                            confidence_domain=self.confidence_domain,
+                            long_input=self.long_input,
+                            document_id=f"{doc.id}:line-{idxs[0] if idxs else 0}",
+                        )
+                    else:
+                        analyzed = pipeline_tokens(
+                            [doc.tokens[i] for i in idxs],
+                            long_input=self.long_input,
+                            document_id=f"{doc.id}:line-{idxs[0] if idxs else 0}",
+                        )
                 if len(analyzed) != len(idxs):
                     raise ValueError(
                         "typed-token analysis returned a different token count than the input"
@@ -293,12 +340,17 @@ class _DocumentAnnotator:
                             f"{doc.id}:analysis-sentence:{rec.sentence}"
                         )
                         ann["dependency_index"] = str(rec.index)
-                    self._identity(
-                        ann,
-                        rec.analysis_receipt.to_json()
-                        if rec.analysis_receipt is not None
-                        else "unknown",
-                    )
+                    receipt_obj = rec.analysis_receipt
+                    if receipt_obj is None:
+                        receipt_json = "unknown"
+                    else:
+                        cached_receipt = receipt_cache.get(id(receipt_obj))
+                        if cached_receipt is not None and cached_receipt[0] is receipt_obj:
+                            receipt_json = cached_receipt[1]
+                        else:
+                            receipt_json = receipt_obj.to_json()
+                            receipt_cache[id(receipt_obj)] = (receipt_obj, receipt_json)
+                    self._identity(ann, receipt_json)
                     self._evidence(ann, rec.lemma_source)
                     if self.with_evidence and self.use_joint:
                         ann["neural_analyzed"] = (
@@ -335,6 +387,10 @@ class _DocumentAnnotator:
         """Persist calibrated per-field confidences and explicit unavailability reasons."""
         tc = getattr(rec, "token_confidence", None)
         cal_ids: dict[str, str] = {}
+        flat_fallbacks = {
+            "lemma": getattr(rec, "lemma_confidence", None),
+            "pos": getattr(rec, "upos_confidence", None),
+        }
         if tc is not None:
             pairs: list[tuple[str, Any]] = [
                 ("lemma", tc.lemma),
@@ -349,19 +405,24 @@ class _DocumentAnnotator:
                     ]
                 )
             for field_name, cres in pairs:
+                flat_val = flat_fallbacks.get(field_name)
                 if cres is None:
+                    if flat_val is not None:
+                        ann[f"confidence_{field_name}"] = f"{float(flat_val):.6f}"
                     continue
                 if cres.available and cres.value is not None:
                     ann[f"confidence_{field_name}"] = f"{float(cres.value):.6f}"
                     if cres.calibration_id:
                         cal_ids[field_name] = str(cres.calibration_id)
+                elif cres.reason == "missing_calibration" and flat_val is not None:
+                    ann[f"confidence_{field_name}"] = f"{float(flat_val):.6f}"
                 elif cres.reason:
                     ann[f"confidence_{field_name}_unavailable"] = str(cres.reason)
         else:
-            if rec.lemma_confidence is not None:
-                ann["confidence_lemma"] = f"{float(rec.lemma_confidence):.6f}"
-            if rec.upos_confidence is not None:
-                ann["confidence_pos"] = f"{float(rec.upos_confidence):.6f}"
+            if flat_fallbacks["lemma"] is not None:
+                ann["confidence_lemma"] = f"{float(flat_fallbacks['lemma']):.6f}"
+            if flat_fallbacks["pos"] is not None:
+                ann["confidence_pos"] = f"{float(flat_fallbacks['pos']):.6f}"
         if self.confidence_domain is not None:
             ann["confidence_domain"] = self.confidence_domain
         if cal_ids:

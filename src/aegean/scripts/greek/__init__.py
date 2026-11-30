@@ -40,12 +40,23 @@ if TYPE_CHECKING:
 
 def _load_lxx_registered() -> Any:
     """Load the 56-book Greek Septuagint (LXX) corpus, falling back to bundled sample offline."""
+    import warnings
+
     from ...data import DataNotAvailableError
     from ...greek.bible._lxx import load_lxx
+    from .nt import _is_integrity_or_abort_error
 
     try:
         return load_lxx(offline=False)
-    except DataNotAvailableError:
+    except DataNotAvailableError as exc:
+        if _is_integrity_or_abort_error(exc):
+            raise
+        warnings.warn(
+            f"Full 'lxx-corpus' unavailable ({exc}); falling back to the bundled 2-chapter "
+            "offline LXX sample (Gen 1 + Ps 22).",
+            UserWarning,
+            stacklevel=2,
+        )
         return load_lxx(offline=True)
 
 

@@ -22,7 +22,11 @@ from ..core.word_views import (
     CountUnit, WordView, count_words, normalize_word, reading_statuses,
     token_selected, validate_view, word_key,
 )
-from .patterns import word_matches_sign_pattern
+from .patterns import (
+    CompiledSignPattern,
+    compile_sign_pattern,
+    match_sign_pattern,
+)
 
 if TYPE_CHECKING:
     from ..core.corpus import Corpus
@@ -236,7 +240,11 @@ def inscription_matches(
 
 
 def _word_row_match(
-    word: str, f: FilterRow, cooccur_map: dict[str, set[str]], view: WordView | None = None,
+    word: str,
+    f: FilterRow,
+    cooccur_map: dict[str, set[str]],
+    view: WordView | None = None,
+    compiled_patterns: dict[str, CompiledSignPattern | None] | None = None,
 ) -> bool:
     v = f.value
     fld = f.field
@@ -267,7 +275,16 @@ def _word_row_match(
         target = str(v) if view in (None, "surface") else normalize_word(str(v))
         return not v or target in cooccur_map.get(word, set())
     if fld == "word-sign-pattern":
-        return not v or word_matches_sign_pattern(word, str(v))
+        if not v:
+            return True
+        if "-" not in word:
+            return False
+        raw = str(v)
+        if compiled_patterns is not None and raw in compiled_patterns:
+            compiled = compiled_patterns[raw]
+        else:
+            compiled = compile_sign_pattern(raw)
+        return compiled is not None and match_sign_pattern(parts, compiled)
     return True
 
 
@@ -317,9 +334,29 @@ def eval_query(
     explicit_selection = view is not None or statuses is not None
     if explicit_selection and any(f.field == "word-cooccurs-with" for f in filters):
         cooccur_map = build_cooccurrence_map(documents, view=view or "surface", statuses=selected)
-    matching = [d for d in documents if inscription_matches(
-        d, filters, annotated_ids, view=view, statuses=selected if statuses is not None else None,
-    )]
+    ins_rows = [f for f in filters if FIELDS[f.field].scope == "inscription"]
+    word_rows = [f for f in filters if FIELDS[f.field].scope == "word"]
+    compiled_patterns: dict[str, CompiledSignPattern | None] = {}
+    for f in word_rows:
+        if f.field == "word-sign-pattern" and f.value:
+            raw = str(f.value)
+            if raw not in compiled_patterns:
+                compiled_patterns[raw] = compile_sign_pattern(raw)
+    status_filter = selected if statuses is not None else None
+    matching = (
+        [
+            d
+            for d in documents
+            if _combine_rows(
+                ins_rows,
+                lambda f, _d=d: _inscription_row_match(
+                    _d, f, annotated_ids, view, status_filter
+                ),
+            )
+        ]
+        if ins_rows
+        else list(documents)
+    )
     frequencies, metadata = count_words(
         matching, view=view or "surface", count_unit=count_unit, statuses=selected,
     )
@@ -330,10 +367,15 @@ def eval_query(
     )
     if any(f.field == "word-cooccurs-with" for f in filters):
         metadata["cooccurrence_scope"] = "source corpus before inscription filters"
-    has_word_filters = any(FIELDS[f.field].scope == "word" for f in filters)
+
+    def _matches_word(w: str) -> bool:
+        return _combine_rows(
+            word_rows,
+            lambda f: _word_row_match(w, f, cooccur_map, view, compiled_patterns),
+        )
 
     if output == "inscriptions":
-        if not has_word_filters:
+        if not word_rows:
             return QueryResults(matching, [], metadata=metadata)
         kept = [
             d
@@ -341,7 +383,7 @@ def eval_query(
             if any(
                 token_selected(t, selected)
                 and (key := word_key(t, view or "surface")) is not None
-                and word_matches(key, filters, cooccur_map, view=view)
+                and _matches_word(key)
                 for t in d.tokens
             )
         ]
@@ -356,7 +398,7 @@ def eval_query(
         for word, entry in word_index.items()
     ]
     for w, cnt in candidates:
-        if not word_matches(w, filters, cooccur_map, view=view):
+        if word_rows and not _matches_word(w):
             continue
         if cnt > 0:
             word_counts[w] = cnt
@@ -477,11 +519,14 @@ def run_query(
     # (eval_query treats a missing word as no co-occurrences).
     needs_cooccur = any(f.field == "word-cooccurs-with" for f in filters)
     explicit_selection = view is not None or statuses is not None
+    needs_word_index = (
+        output != "inscriptions" and not explicit_selection and count_unit != "token"
+    )
     results = eval_query(
         filters,
         output,
         documents,
-        {} if explicit_selection or count_unit == "token" else build_word_index(documents),
+        build_word_index(documents) if needs_word_index else {},
         annotated_ids or set(),
         build_cooccurrence_map(documents) if needs_cooccur and not explicit_selection else {},
         view=view, count_unit=count_unit, statuses=selected if statuses is not None else None,

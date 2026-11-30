@@ -33,7 +33,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from ..core.model import Document, TokenKind
+from ..core.model import Document, ReadingStatus, TokenKind
 
 __all__ = [
     "DocumentSpan",
@@ -235,19 +235,8 @@ _sub = _operator.sub
 _dot: Any = getattr(math, "sumprod", _dot_py)
 
 
-def brainerd_robinson(matrix: Sequence[Sequence[float]]) -> list[list[float]]:
-    """The Brainerd-Robinson similarity matrix of an abundance table.
-
-    Each row of ``matrix`` (an assemblage's type counts) is first rescaled to sum to
-    100, then the similarity of two rows ``p`` and ``q`` is
-    ``BR = 200 - Σ_k |p_k - q_k|``: **200** for identical proportional profiles, **0**
-    for no shared types. The result is a symmetric ``n × n`` matrix with 200 on the
-    diagonal.
-
-    Raises ``ValueError`` on an empty or ragged matrix or negative counts. This is a
-    proportional-abundance similarity; on undeciphered material the "types" are signs
-    or word forms, so read it as compositional similarity, not chronology (EXPLORATORY)."""
-    pct = _row_percentages(_to_matrix(matrix))
+def _brainerd_robinson_from_pct(pct: Sequence[Sequence[float]]) -> list[list[float]]:
+    """Brainerd-Robinson similarity matrix from already-rescaled row percentages."""
     n = len(pct)
     sim = [[0.0] * n for _ in range(n)]
     _abs = abs
@@ -260,6 +249,21 @@ def brainerd_robinson(matrix: Sequence[Sequence[float]]) -> list[list[float]]:
             sim_i[j] = s
             sim[j][i] = s
     return sim
+
+
+def brainerd_robinson(matrix: Sequence[Sequence[float]]) -> list[list[float]]:
+    """The Brainerd-Robinson similarity matrix of an abundance table.
+
+    Each row of ``matrix`` (an assemblage's type counts) is first rescaled to sum to
+    100, then the similarity of two rows ``p`` and ``q`` is
+    ``BR = 200 - Σ_k |p_k - q_k|``: **200** for identical proportional profiles, **0**
+    for no shared types. The result is a symmetric ``n × n`` matrix with 200 on the
+    diagonal.
+
+    Raises ``ValueError`` on an empty or ragged matrix or negative counts. This is a
+    proportional-abundance similarity; on undeciphered material the "types" are signs
+    or word forms, so read it as compositional similarity, not chronology (EXPLORATORY)."""
+    return _brainerd_robinson_from_pct(_row_percentages(_to_matrix(matrix)))
 
 
 def _argsort(values: Sequence[float]) -> tuple[int, ...]:
@@ -730,10 +734,11 @@ def _abundance_from_corpus(
 
     Rows are documents (kept only if they carry at least one sign token), columns are
     the sign labels that occur **in sorted label order**, cells are per-document counts.
-    Sign labels come from each WORD/LOGOGRAM token's ``signs`` (the same convention as
-    ``aegean stats``). Sorting the columns keeps the table itself independent of the order
-    the documents arrived in; first-seen column order would make otherwise identical
-    corpora produce differently shaped rows."""
+    Sign labels come from each preserved WORD/LOGOGRAM token's ``signs`` (excluding
+    ``ReadingStatus.LOST`` lacuna placeholders and empty hyphen fragments). Sorting the
+    columns keeps the table itself independent of the order the documents arrived in;
+    first-seen column order would make otherwise identical corpora produce differently
+    shaped rows."""
     docs = _documents(corpus)
     type_index: dict[str, int] = {}
     rows: list[dict[int, float]] = []
@@ -743,10 +748,14 @@ def _abundance_from_corpus(
         for t in d.tokens:
             if t.kind not in (TokenKind.WORD, TokenKind.LOGOGRAM):
                 continue
-            signs = list(t.signs) or (
+            if t.status == ReadingStatus.LOST:
+                continue
+            raw_signs = t.signs or (
                 t.text.split("-") if "-" in t.text else [t.text]
             )
-            for s in signs:
+            for s in raw_signs:
+                if not s:
+                    continue
                 idx = type_index.setdefault(s, len(type_index))
                 counts[idx] = counts.get(idx, 0.0) + 1.0
         if counts:
@@ -894,11 +903,12 @@ def seriate(
             row_labels = tuple(labels)
         else:
             row_labels = None
-    sim = brainerd_robinson(matrix)
+    pct = _row_percentages(matrix)
+    sim = _brainerd_robinson_from_pct(pct)
     # Two identities per row: what the caller supplied, which orders anything they can tell
     # apart, and the proportional profile, which is all the similarity itself compares.
     keys: list[Key] = [tuple(row) for row in matrix]
-    profiles: list[Key] = [tuple(row) for row in _row_percentages(matrix)]
+    profiles: list[Key] = [tuple(row) for row in pct]
     solved = _seriation_order(sim, keys, profiles, max_iter)
     total = len(keys)
     if solved.undetermined:

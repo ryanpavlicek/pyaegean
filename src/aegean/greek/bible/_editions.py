@@ -92,7 +92,7 @@ class EditionComparison:
 
 
 def nt_editions() -> list[dict[str, Any]]:
-    """List the five supported Greek New Testament editions and their licenses."""
+    """List the nine supported Greek New Testament editions and their licenses."""
     return [dict(e) for e in NT_EDITIONS]
 
 
@@ -172,19 +172,21 @@ def load_nt(
     offline: bool = False,
     force: bool = False,
 ) -> Any:
-    """Load the Greek New Testament in any of the 5 supported editions.
+    """Load the Greek New Testament in any of the 9 supported editions.
 
     ``edition`` accepts ``'nestle1904'`` (default, full gold lemma/morph/Strong's,
-    offline sample John 1 & Philemon 1), ``'sblgnt'``, ``'srgnt'``, ``'byz'``,
-    or ``'tr'``. Returns a standard :class:`aegean.Corpus` with one
-    :class:`aegean.Document` per chapter and verse-aligned lines.
+    offline sample John 1 & Philemon 1), ``'sblgnt'``, ``'srgnt'``, ``'bhp'``,
+    ``'tisch'``, ``'wh'``, ``'byz'``, ``'antoniades'``, or ``'tr'``. Returns a
+    standard :class:`aegean.Corpus` with one :class:`aegean.Document` per chapter
+    and verse-aligned lines.
     """
     ed = resolve_edition(edition)
     if ed == "nestle1904":
-        from ...data import _REMOTE, cache_dir, is_downloaded
+        from ...data import _REMOTE, cache_dir, present_paths
         from ...scripts.greek.nt import (
             _bundled_payload,
             _provenance,
+            _read_nt_json,
             _select,
             _selection_scope,
         )
@@ -192,15 +194,21 @@ def load_nt(
             load_nt as _load_nestle,
         )
 
-        if not offline or is_downloaded(_REMOTE["nt-corpus"], cache_dir()):
+        if not offline:
             return _load_nestle(book, ref=ref, force=force)
         from ...core.corpus import Corpus
         from ...scripts.greek.inventory import greek_inventory
 
-        payload = _bundled_payload()
+        nt_paths = present_paths(_REMOTE["nt-corpus"], cache_dir())
+        if nt_paths:
+            payload = _read_nt_json(nt_paths[0])
+            is_sample = False
+        else:
+            payload = _bundled_payload()
+            is_sample = True
         docs = _select(payload["documents"], book, ref)
-        scope = _selection_scope(docs, book, ref, offline=True)
-        prov = _provenance(payload.get("_meta", {}), offline=True, scope=scope)
+        scope = _selection_scope(docs, book, ref, offline=is_sample)
+        prov = _provenance(payload.get("_meta", {}), offline=is_sample, scope=scope)
         return Corpus(docs, sign_inventory=greek_inventory(), provenance=prov, script_id="greek")
 
     if ref is not None and book is None:
@@ -326,10 +334,12 @@ def compare_editions(
 ) -> EditionComparison:
     """Compare a Greek NT passage side-by-side across editions with word-level variant diffs.
 
-    By default compares all five editions (``nestle1904``, ``sblgnt``,
-    ``srgnt``, ``byz``, ``tr``). Pure punctuation and orthographic/accent
-    differences are ignored when computing variants so genuine textual variants
-    (such as John 1:18 ``μονογενὴς θεός`` vs. ``ὁ μονογενὴς υἱός``) stand out.
+    By default compares five core editions (``nestle1904``, ``sblgnt``,
+    ``srgnt``, ``byz``, ``tr``); pass ``editions=`` to compare any subset of
+    all nine supported editions (including ``bhp``, ``tisch``, ``wh``,
+    ``antoniades``). Pure punctuation and orthographic/accent differences are
+    ignored when computing variants so genuine textual variants (such as John
+    1:18 ``μονογενὴς θεός`` vs. ``ὁ μονογενὴς υἱός``) stand out.
     """
     osis = _resolve_book(book)
     ed_ids = tuple(

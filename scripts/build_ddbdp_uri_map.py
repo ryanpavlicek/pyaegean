@@ -165,6 +165,14 @@ def verify(uri_map: dict[str, str]) -> tuple[int, int, list[str]]:
     return resolved, total, unresolved
 
 
+def write_uri_map(uri_map: dict[str, str], out: Path) -> None:
+    """Write ``uri_map`` as deterministic gzip-compressed JSON (``mtime=0``)."""
+    payload = json.dumps(dict(sorted(uri_map.items())), ensure_ascii=False).encode("utf-8")
+    with out.open("wb") as raw:
+        with gzip.GzipFile(filename="", mode="wb", fileobj=raw, mtime=0) as gz:
+            gz.write(payload)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("source", nargs="?", help="path to an existing papyri/idp.data clone")
@@ -181,8 +189,7 @@ def main() -> int:
     print(f"harvested {len(uri_map)} stem->hybrid entries")
 
     out = Path(args.output)
-    with gzip.open(out, "wt", encoding="utf-8") as f:
-        json.dump(dict(sorted(uri_map.items())), f, ensure_ascii=False)
+    write_uri_map(uri_map, out)
     print(f"wrote {out} ({out.stat().st_size} bytes gzip)")
 
     if not args.no_verify:

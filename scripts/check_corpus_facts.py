@@ -4,7 +4,7 @@ Corpus counts drift when an asset is rebuilt (a corpus re-extracted upstream, a 
 or when a bundled corpus is edited: the number in ``training/results/corpus-facts.json`` and
 the doc echoes pinned to it then no longer describe the data. ``tests/test_corpus_facts.py``
 re-measures the five bundled corpora offline on every PR and pins the docs to the registry;
-this script re-measures ALL fourteen loadable corpora (the nine fetched ones need the network
+this script re-measures all loadable corpora in the registry (fetched corpora need the network
 on first run) plus the five bundled sign inventories, so a rebuilt asset that moved a count is
 caught. Run it weekly in CI and at the pre-cut gate whenever a corpus asset or loader changed.
 
@@ -14,18 +14,22 @@ offline; this catches a registry/reality divergence for the fetched corpora the 
 load without the network.
 
 The DDbDP count is read straight from its SQLite tables (a ``COUNT(*)`` over ``documents`` and
-``tokens``), not by materialising the 4.4M-token corpus into memory, which would cost minutes and
-gigabytes of RAM; it equals what ``aegean.load("ddbdp")`` would build.
+``tokens``), and ``patrologia`` plus the eight Greek library collections are counted directly
+from their JSON/JSON.gz bundles without materialising tens of millions of ``Token`` objects
+into gigabytes of RAM; every lightweight counter matches what ``aegean.load(...)`` would build.
 
 Exit 0 = every re-measured count matches the registry; exit 1 = drift, with a per-row report.
 """
 
 from __future__ import annotations
 
+import gc
+import gzip
 import json
 import pathlib
 import sqlite3
 import sys
+import unicodedata
 from typing import Any
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -37,6 +41,96 @@ def _registry() -> dict[str, Any]:
         (ROOT / "training/results/corpus-facts.json").read_text(encoding="utf-8")
     )
     return data
+
+
+def _load_json_or_gz(path: pathlib.Path) -> dict[str, Any]:
+    if path.suffix.lower() == ".gz":
+        with gzip.open(path, "rt", encoding="utf-8") as fh:
+            data: dict[str, Any] = json.load(fh)
+        return data
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data
+
+
+def _count_text_tokens(text: str) -> tuple[int, int]:
+    """Count ``(tokens, words)`` matching ``_volume_to_doc`` / ``_work_entry_to_doc``
+    without retaining ``Token`` objects."""
+    from aegean.core.model import TokenKind
+    from aegean.greek.tokenize import tokenize
+
+    tok_count = 0
+    word_count = 0
+    for tok in tokenize(text):
+        norm = unicodedata.normalize("NFC", tok.text)
+        if tok.kind is TokenKind.PUNCT:
+            tok_count += 1
+        elif any(ch.isalpha() for ch in norm):
+            tok_count += 1
+            word_count += 1
+    return tok_count, word_count
+
+
+def _count_patrologia_bundle(bundle: dict[str, Any]) -> dict[str, int]:
+    volumes: dict[str, Any] = bundle.get("volumes", {})
+    documents = len(volumes)
+    tokens = 0
+    words = 0
+    for entry in volumes.values():
+        for page_obj in entry.get("pages", ()):
+            for raw_line in str(page_obj.get("text", "")).splitlines():
+                tc, wc = _count_text_tokens(raw_line)
+                tokens += tc
+                words += wc
+    return {"documents": documents, "tokens": tokens, "words": words}
+
+
+def _count_collection_bundle(bundle: dict[str, Any]) -> dict[str, int]:
+    works: dict[str, Any] = bundle.get("works", {})
+    documents = len(works)
+    tokens = 0
+    words = 0
+    for entry in works.values():
+        for pair in entry.get("passages", ()):
+            if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+                continue
+            tc, wc = _count_text_tokens(str(pair[1] or ""))
+            tokens += tc
+            words += wc
+    return {"documents": documents, "tokens": tokens, "words": words}
+
+
+def _asset_path(asset_name: str) -> pathlib.Path:
+    from aegean.data import _REMOTE, cache_dir, fetch, present_paths
+
+    paths = present_paths(_REMOTE[asset_name], cache_dir())
+    return paths[0] if paths else fetch(asset_name)
+
+
+def _measure_patrologia() -> dict[str, int]:
+    path = _asset_path("patrologia-graeca-corpus")
+    bundle = _load_json_or_gz(path)
+    try:
+        return _count_patrologia_bundle(bundle)
+    finally:
+        bundle.clear()
+
+
+def _measure_collection(collection_id: str) -> dict[str, int]:
+    path = _asset_path(f"{collection_id}-corpus")
+    bundle = _load_json_or_gz(path)
+    try:
+        return _count_collection_bundle(bundle)
+    finally:
+        bundle.clear()
+
+
+def _clear_module_caches() -> None:
+    """Release cached multi-million-token bundle dicts between corpora."""
+    from aegean.scripts.greek import _collections, patrologia
+
+    _collections.clear_bundle_cache()
+    patrologia.clear_bundle_cache()
+    gc.collect()
 
 
 def _measure_ddbdp() -> dict[str, int]:
@@ -58,6 +152,15 @@ def _measure_ddbdp() -> dict[str, int]:
 
 
 def _measure_corpus(corpus_id: str) -> dict[str, int]:
+    from aegean.scripts.greek._collections import COLLECTION_IDS
+
+    if corpus_id == "ddbdp":
+        return _measure_ddbdp()
+    if corpus_id == "patrologia":
+        return _measure_patrologia()
+    if corpus_id in COLLECTION_IDS:
+        return _measure_collection(corpus_id)
+
     import aegean
 
     corpus = aegean.load(corpus_id)
@@ -98,7 +201,8 @@ def main() -> int:
     failures: list[str] = []
 
     for corpus_id, row in reg["corpora"].items():
-        measured = _measure_ddbdp() if corpus_id == "ddbdp" else _measure_corpus(corpus_id)
+        measured = _measure_corpus(corpus_id)
+        _clear_module_caches()
         for field in _FIELDS:
             want = row[field]
             got = measured[field]

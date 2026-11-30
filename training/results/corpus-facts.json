@@ -144,10 +144,10 @@
     },
     "patrologia": {
       "documents": 33,
-      "tokens": 6787292,
-      "words": 6787292,
+      "tokens": 8078291,
+      "words": 6774743,
       "measured_from": "cached-asset",
-      "measured": "2026-11-25"
+      "measured": "2026-11-29"
     },
     "lxx": {
       "documents": 1149,
@@ -158,59 +158,59 @@
     },
     "chrysostom": {
       "documents": 155,
-      "tokens": 3738372,
-      "words": 3738372,
+      "tokens": 4549286,
+      "words": 3738292,
       "measured_from": "cached-asset",
-      "measured": "2026-11-26"
+      "measured": "2026-11-29"
     },
     "church-fathers-early": {
       "documents": 432,
-      "tokens": 6216570,
-      "words": 6216570,
+      "tokens": 7474917,
+      "words": 6215690,
       "measured_from": "cached-asset",
-      "measured": "2026-11-26"
+      "measured": "2026-11-29"
     },
     "church-fathers-late": {
       "documents": 280,
-      "tokens": 7962722,
-      "words": 7962722,
+      "tokens": 9794750,
+      "words": 7962827,
       "measured_from": "cached-asset",
-      "measured": "2026-11-26"
+      "measured": "2026-11-29"
     },
     "classical-greek": {
       "documents": 684,
-      "tokens": 5088194,
-      "words": 5088194,
+      "tokens": 6143181,
+      "words": 5090491,
       "measured_from": "cached-asset",
-      "measured": "2026-11-26"
+      "measured": "2026-11-29"
     },
     "hellenistic-greek": {
       "documents": 740,
-      "tokens": 4672040,
-      "words": 4672040,
+      "tokens": 5828606,
+      "words": 4683667,
       "measured_from": "cached-asset",
-      "measured": "2026-11-26"
+      "measured": "2026-11-29"
     },
     "imperial-greek": {
       "documents": 1078,
-      "tokens": 14662168,
-      "words": 14662168,
+      "tokens": 17889532,
+      "words": 14749535,
       "measured_from": "cached-asset",
-      "measured": "2026-11-26"
+      "measured": "2026-11-29"
     },
     "late-antique-greek": {
       "documents": 290,
-      "tokens": 11333916,
-      "words": 11333916,
+      "tokens": 14315621,
+      "words": 11360987,
       "measured_from": "cached-asset",
-      "measured": "2026-11-26"
+      "measured": "2026-11-29"
     },
     "byzantine-lit": {
       "documents": 185,
-      "tokens": 10676388,
-      "words": 10676388,
+      "tokens": 13498808,
+      "words": 10823850,
       "measured_from": "cached-asset",
-      "measured": "2026-11-26"
+      "measured": "2026-11-29"
     }
   },
   "sign_inventories": {

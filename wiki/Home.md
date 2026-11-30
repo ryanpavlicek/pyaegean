@@ -119,9 +119,8 @@ from proposed follow-ons; their order reflects dependencies rather than release 
 
 ### Following those foundations
 
-- [ ] **Expanded lexical, spatial, and packaging resources:** add license-clean
-  dictionaries, source-cited Cypriot lexical entries, verified gazetteer/Pleiades
-  coverage, and conda-forge packaging.
+- [ ] **Expanded lexical resources:** add additional license-clean dictionaries
+  and domain-specific lexica where upstream terms allow clean redistribution.
 - [ ] **Independently evaluated models and runtime variants:** evaluate a separately
   versioned Greek-model successor when a new supervised dataset or stronger backbone
   passes predeclared cross-domain development gates; offer calibrated `fast`, `compact`,

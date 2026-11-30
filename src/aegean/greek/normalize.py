@@ -342,6 +342,7 @@ def betacode_to_unicode(text: str) -> str:
             capital = True
             i += 1
         # Diacritics may appear between '*' and the capital letter.
+        mark_start = i
         pre_marks: list[str] = []
         while i < n and text[i] in _BETA_TO_MARK:
             pre_marks.append(_BETA_TO_MARK[text[i]])
@@ -349,13 +350,19 @@ def betacode_to_unicode(text: str) -> str:
         if i >= n:
             if capital:
                 out.append("*")
-            out.extend(_BETA_TO_MARK and pre_marks)
+                out.append(text[mark_start:i])
+            else:
+                out.extend(pre_marks)
             break
         c = text[i]
         low = c.lower()
         if low not in _BETA_TO_GREEK:
-            # Not a letter: emit any stray pre-marks then the char verbatim.
-            out.extend(pre_marks)
+            # Not a letter: emit any stray '*' and raw pre-mark characters verbatim.
+            if capital:
+                out.append("*")
+                out.append(text[mark_start:i])
+            else:
+                out.extend(pre_marks)
             out.append(c)
             i += 1
             continue

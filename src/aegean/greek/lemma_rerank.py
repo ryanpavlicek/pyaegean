@@ -77,6 +77,8 @@ FEATURE_NAMES: tuple[str, ...] = (
     "oov_x_edit_logp",
 )
 
+_EMPTY_LOOKUP: dict[str, str] = {}
+
 _PREVERBS: tuple[tuple[str, str], ...] = (
     ("κατα", "κατα"), ("κατ", "κατα"), ("καθ", "κατα"),
     ("μετα", "μετα"), ("μετ", "μετα"), ("μεθ", "μετα"),
@@ -243,11 +245,45 @@ class TrainOnlyLemmaIndex:
 
     @classmethod
     def from_model(cls, model: Any) -> "TrainOnlyLemmaIndex":
-        return cls.from_lookup_tables(
-            getattr(model, "lookup_form_upos", {}),
-            getattr(model, "lookup_form", {}),
-            getattr(model, "lookup_lower", {}),
+        base: Any = model
+        seen: set[int] = set()
+        while base is not None and id(base) not in seen:
+            seen.add(id(base))
+            nxt = getattr(base, "inner", None)
+            if nxt is None:
+                break
+            base = nxt
+        lookup_form_upos = getattr(base, "lookup_form_upos", _EMPTY_LOOKUP)
+        lookup_form = getattr(base, "lookup_form", _EMPTY_LOOKUP)
+        lookup_lower = getattr(base, "lookup_lower", _EMPTY_LOOKUP)
+        cache_key = (
+            id(lookup_form_upos),
+            len(lookup_form_upos),
+            id(lookup_form),
+            len(lookup_form),
+            id(lookup_lower),
+            len(lookup_lower),
         )
+        with _STATE_LOCK:
+            cached = getattr(base, "_cached_train_only_lemma_index", None)
+            if (
+                isinstance(cached, tuple)
+                and len(cached) == 2
+                and cached[0] == cache_key
+                and isinstance(cached[1], cls)
+            ):
+                return cached[1]
+        index = cls.from_lookup_tables(
+            lookup_form_upos,
+            lookup_form,
+            lookup_lower,
+        )
+        with _STATE_LOCK:
+            try:
+                base._cached_train_only_lemma_index = (cache_key, index)
+            except (AttributeError, TypeError):
+                pass
+        return index
 
 
 def preverb_candidates(form: str, upos: str, index: TrainOnlyLemmaIndex) -> list[str]:
@@ -698,7 +734,8 @@ def _reranker_receipt(
     top_k_edits: int = 0,
 ) -> Any:
     """Attach an explicit PostprocessingStep for the active OOV reranker mode."""
-    from .annotation_profiles import PostprocessingStep, canonical_analysis_profile
+    from .annotation_profiles import PostprocessingStep
+    from .neural_contract import _existing_analysis_profile
 
     params: list[tuple[str, str]] = [
         ("mode", "weighted_reranker" if config is not None else "unique_fold"),
@@ -715,9 +752,10 @@ def _reranker_receipt(
         step_kwargs["resource_sha256"] = config.sha256
     step = PostprocessingStep(**step_kwargs)
 
-    existing_profile = getattr(receipt, "analysis_profile", None)
-    base = existing_profile if existing_profile is not None else canonical_analysis_profile()
-    existing_steps = tuple(getattr(base, "postprocessing", ()))
+    base = _existing_analysis_profile(receipt)
+    existing_steps = tuple(
+        s for s in getattr(base, "postprocessing", ()) if getattr(s, "step_id", None) != step.step_id
+    )
     profile = replace(
         base,
         postprocessing=(*existing_steps, step),
@@ -739,7 +777,10 @@ def rerank_analysis(
     OOV candidate sets with ``rerank_candidates`` (optionally incorporating per-token
     ``top_edit_predictions`` from the neural edit-script head). Exact ``neural_lookup``
     tokens are preserved unchanged whenever ``config is None`` or ``config.oov_only``
-    is True.
+    is True. When a token's lemma changes, its pre-rerank ``lemma_script_prob`` is
+    cleared to ``None``, its typed lemma confidence is invalidated with reason
+    ``"post_rerank_override"``, and any sentence-level confidence aggregate is likewise
+    invalidated so pre-rerank probabilities are never attached to a reranked lemma.
     """
     n = len(ana.tokens)
     if n == 0:
@@ -761,6 +802,8 @@ def rerank_analysis(
         else [s.value for s in sources]
     )
     verified = list(ana.lemma_verified) if len(ana.lemma_verified) == n else [False] * n
+    lemma_probs = list(ana.lemma_script_prob) if len(ana.lemma_script_prob) == n else None
+    changed_indices: dict[int, str] = {}
     changed_any = False
     use_top_edits = top_edit_predictions is not None and len(top_edit_predictions) == n
 
@@ -796,7 +839,71 @@ def rerank_analysis(
             sources[i] = LemmaSource.NEURAL_LOOKUP
             paths[i] = f"oov_rerank:{decision.route}"
             verified[i] = False
+            if lemma_probs is not None:
+                lemma_probs[i] = None
+            changed_indices[i] = paths[i]
             changed_any = True
+
+    token_confidences = ana.token_confidences
+    sentence_confidence = ana.sentence_confidence
+    if changed_indices:
+        from .confidence import ConfidenceResult, PolicyDecision
+
+        if token_confidences:
+            updated_tc = []
+            for idx, tc in enumerate(token_confidences):
+                if idx not in changed_indices:
+                    updated_tc.append(tc)
+                    continue
+                prev = tc.lemma
+                invalid_lemma = ConfidenceResult(
+                    task="lemma",
+                    value=None,
+                    reason="post_rerank_override",
+                    model=prev.model if prev is not None else None,
+                    source=changed_indices[idx],
+                    domain=prev.domain if prev is not None else None,
+                )
+                updated_policy = tuple(
+                    PolicyDecision(
+                        task=dec.task,
+                        action="unavailable",
+                        confidence=None,
+                        threshold=dec.threshold,
+                        reason="post_rerank_override",
+                        policy_sha256=dec.policy_sha256,
+                    )
+                    if dec.task == "lemma"
+                    else dec
+                    for dec in tc.policy
+                )
+                updated_tc.append(
+                    replace(tc, lemma=invalid_lemma, policy=updated_policy)
+                )
+            token_confidences = tuple(updated_tc)
+        if sentence_confidence is not None:
+            prev_s = sentence_confidence.result
+            invalid_sent = ConfidenceResult(
+                task="sentence",
+                value=None,
+                reason="post_rerank_override",
+                model=prev_s.model,
+                source="post_rerank_override",
+                domain=prev_s.domain,
+            )
+            sent_pol = sentence_confidence.policy
+            if sent_pol is not None:
+                sent_pol = PolicyDecision(
+                    task="sentence",
+                    action="unavailable",
+                    confidence=None,
+                    threshold=sent_pol.threshold,
+                    reason="post_rerank_override",
+                    policy_sha256=sent_pol.policy_sha256,
+                )
+            sentence_confidence = replace(
+                sentence_confidence, result=invalid_sent, policy=sent_pol
+            )
 
     receipt = ana.receipt
     if receipt is not None:
@@ -815,6 +922,11 @@ def rerank_analysis(
         lemma_source=tuple(sources),
         lemma_source_path=tuple(paths),
         lemma_verified=tuple(verified),
+        lemma_script_prob=(
+            tuple(lemma_probs) if lemma_probs is not None else ana.lemma_script_prob
+        ),
+        token_confidences=token_confidences,
+        sentence_confidence=sentence_confidence,
         receipt=receipt,
     )
 

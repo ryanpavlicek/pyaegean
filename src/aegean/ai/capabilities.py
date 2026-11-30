@@ -80,9 +80,11 @@ def _run(
     system: str,
     prompt: str,
     grounding: Grounding = (),
+    max_tokens: int = 1024,
 ) -> ExploratoryResult:
+    max_tokens = _validate_translation_max_tokens(max_tokens)
     c = _client(client)
-    resp = c.complete(prompt, system=system)
+    resp = c.complete(prompt, system=system, max_tokens=max_tokens)
     return ExploratoryResult(
         text=resp.text,
         kind=kind,
@@ -571,6 +573,7 @@ def gloss(
     *,
     source: str = "Ancient Greek",
     grounding: Grounding = (),
+    max_tokens: int = 1024,
     client: LLMClient | None = None,
 ) -> ExploratoryResult:
     """Produce an interlinear, word-by-word gloss of the source text."""
@@ -585,6 +588,7 @@ def gloss(
         system=_BASE_SYSTEM,
         prompt=_compose(instruction, text, grounding),
         grounding=grounding,
+        max_tokens=max_tokens,
     )
 
 
@@ -592,6 +596,7 @@ def decipher_hypotheses(
     text: str,
     *,
     grounding: Grounding = (),
+    max_tokens: int = 1024,
     client: LLMClient | None = None,
 ) -> ExploratoryResult:
     """Offer decipherment hypotheses for an undeciphered (Linear A) sequence,
@@ -609,6 +614,7 @@ def decipher_hypotheses(
         system=_BASE_SYSTEM,
         prompt=_compose(instruction, text, grounding),
         grounding=grounding,
+        max_tokens=max_tokens,
     )
 
 
@@ -617,6 +623,7 @@ def nlp_assist(
     *,
     task: str = "lemma and POS disambiguation",
     grounding: Grounding = (),
+    max_tokens: int = 1024,
     client: LLMClient | None = None,
 ) -> ExploratoryResult:
     """Ask the model to disambiguate an NLP analysis (lemma/POS/parse) where the
@@ -632,6 +639,7 @@ def nlp_assist(
         system=_BASE_SYSTEM,
         prompt=_compose(instruction, text, grounding),
         grounding=grounding,
+        max_tokens=max_tokens,
     )
 
 
@@ -639,6 +647,7 @@ def ask(
     question: str,
     *,
     grounding: Grounding = (),
+    max_tokens: int = 1024,
     client: LLMClient | None = None,
 ) -> ExploratoryResult:
     """Answer a question over corpus/commentary grounding."""
@@ -651,13 +660,21 @@ def ask(
     ev = _grounded_block(grounding)
     if ev:
         prompt = f"{prompt}\n\n{ev}"
-    return _run(client, kind="ask", system=_BASE_SYSTEM, prompt=prompt, grounding=grounding)
+    return _run(
+        client,
+        kind="ask",
+        system=_BASE_SYSTEM,
+        prompt=prompt,
+        grounding=grounding,
+        max_tokens=max_tokens,
+    )
 
 
 def summarize(
     text: str,
     *,
     grounding: Grounding = (),
+    max_tokens: int = 1024,
     client: LLMClient | None = None,
 ) -> ExploratoryResult:
     """Summarize a corpus excerpt or commentary."""
@@ -669,6 +686,7 @@ def summarize(
         system=_BASE_SYSTEM,
         prompt=_compose(instruction, text, grounding),
         grounding=grounding,
+        max_tokens=max_tokens,
     )
 
 
@@ -713,6 +731,7 @@ def extract(
     instruction: str = "Extract the structured data from the following.",
     schema: Mapping[str, str] | str | None = None,
     grounding: Grounding = (),
+    max_tokens: int = 1024,
     client: LLMClient | None = None,
 ) -> ExploratoryResult:
     """Ask for **structured (JSON) output** and parse it into ``result.data`` so
@@ -730,6 +749,7 @@ def extract(
     >>> r.data                                            # doctest: +SKIP
     {'commodity': 'OLE', 'amount': 1}
     """
+    max_tokens = _validate_translation_max_tokens(max_tokens)
     grounding = list(grounding)
     shape = ""
     if isinstance(schema, Mapping):
@@ -739,7 +759,11 @@ def extract(
         shape = f"Return JSON of this shape: {schema}"
     full_instruction = f"{instruction}\n{shape}".strip()
     c = _client(client)
-    resp = c.complete(_compose(full_instruction, text, grounding), system=_JSON_SYSTEM)
+    resp = c.complete(
+        _compose(full_instruction, text, grounding),
+        system=_JSON_SYSTEM,
+        max_tokens=max_tokens,
+    )
     return ExploratoryResult(
         text=resp.text,
         kind="extract",

@@ -29,7 +29,7 @@ import sys
 import urllib.error
 import urllib.request
 
-from aegean.data import _REMOTE, _resolve_url, _urlopen_verified
+from aegean.data import _REMOTE, _REMOTE_HISTORY, _resolve_url, _urlopen_verified
 
 _UA = "pyaegean-asset-check (+https://github.com/ryanpavlicek/pyaegean)"
 _TIMEOUT = 60
@@ -40,19 +40,42 @@ _TIMEOUT = 60
 _UPSTREAM_REPOS: dict[str, str] = {
     "lsj source (PerseusDL/lexica)": "https://github.com/PerseusDL/lexica",
     "agdt source (PerseusDL/treebank_data)": "https://github.com/PerseusDL/treebank_data",
+    "Perseus canonical-greekLit": "https://github.com/PerseusDL/canonical-greekLit",
+    "OpenGreekAndLatin First1KGreek (LXX + literature)": "https://github.com/OpenGreekAndLatin/First1KGreek",
+    "Open Greek Corpus (8 library collections)": "https://github.com/open-greek/open-greek-corpus",
+    "Calfa-GREgORI Patrologia Graeca": "https://github.com/calfa-co/Patrologia-Graeca",
+    "Open Apostolic Fathers": "https://github.com/jtauber/apostolic-fathers",
+    "Online Critical Pseudepigrapha": "https://github.com/OnlineCriticalPseudepigrapha/Online-Critical-Pseudepigrapha",
+    "Cretan Institutional Inscriptions": "https://github.com/IreneVagionakis/CretanInscriptions",
+    "Byzantine and Early Modern Greek Corpus": "https://github.com/open-greek/byzantine-early-modern-corpus",
+    "Homer Multitext archive": "https://github.com/homermultitext/hmt-archive",
     "proiel-treebank": "https://github.com/proiel/proiel-treebank",
     "scaife atlas-data-prep (Middle Liddell / Cunliffe)": "https://github.com/scaife-viewer/atlas-data-prep",
     "abbott-smith source": "https://github.com/translatable-exegetical-tools/Abbott-Smith",
+    "Dodson Greek-English Lexicon": "https://github.com/biblicalhumanities/Dodson-Greek-Lexicon",
     "UD Ancient Greek-Perseus": "https://github.com/UniversalDependencies/UD_Ancient_Greek-Perseus",
     "UD Ancient Greek-PROIEL": "https://github.com/UniversalDependencies/UD_Ancient_Greek-PROIEL",
     "nestle1904 NT source": "https://github.com/biblicalhumanities/Nestle1904",
     "STEPBible Extended Strong's (TBESG)": "https://github.com/STEPBible/STEPBible-Data",
     "OpenScriptures Strong's Greek": "https://github.com/openscriptures/strongs",
     "SBLGNT / MorphGNT": "https://github.com/morphgnt/sblgnt",
+    "Tischendorf 8th GNT (MorphGNT)": "https://github.com/morphgnt/tischendorf-data",
     "CNTR Statistical Restoration GNT": "https://github.com/Center-for-New-Testament-Restoration/SR",
+    "CNTR Berean / BHP GNT": "https://github.com/Center-for-New-Testament-Restoration/BHP",
     "CNTR Textus Receptus (KJTR)": "https://github.com/Center-for-New-Testament-Restoration/KJTR",
     "CNTR early NT manuscript transcriptions": "https://github.com/Center-for-New-Testament-Restoration/transcriptions",
     "Robinson-Pierpont Byzantine Majority Text": "https://github.com/byztxt/byzantine-majority-text",
+    "Westcott-Hort 1881 GNT": "https://github.com/byztxt/greektext-westcott-hort",
+    "Antoniades 1904 Patriarchal GNT": "https://github.com/byztxt/greektext-antoniades",
+    "I.Sicily epigraphic corpus": "https://github.com/ISicily/ISicily",
+    "Inscriptions of Israel/Palestine (IIP)": "https://github.com/Brown-University-Library/iip-texts",
+    "IOSPE3 Northern Black Sea inscriptions": "https://github.com/kingsdigitallab/iospe",
+    "Epigraphic Database Heidelberg (EDH)": "https://github.com/epigraphic-database-heidelberg/data",
+    "Integrating Digital Papyrology (DDbDP / idp.data)": "https://github.com/papyri/idp.data",
+    "UniMorph Ancient Greek paradigms": "https://github.com/unimorph/grc",
+    "PapyGreek treebanks": "https://github.com/ezhenrik/papygreek-treebanks",
+    "UNESP Ancient Greek verse treebanks": "https://github.com/perseids-publications/unesp-trees",
+    "DBBE Byzantine Greek Datasets": "https://github.com/coswaele/ByzantineGreekDatasets",
     "lineara.xyz source": "https://github.com/mwenge/lineara.xyz",
 }
 
@@ -65,6 +88,18 @@ def release_assets() -> list[tuple[str, str, str]]:
         url = _resolve_url(spec)
         if url:
             out.append((name, url, spec.sha256))
+    return out
+
+
+def historical_assets() -> list[tuple[str, str, str]]:
+    """``(label, url, sha256)`` for every pinned historical asset in ``_REMOTE_HISTORY``."""
+    out: list[tuple[str, str, str]] = []
+    for name, pins in sorted(_REMOTE_HISTORY.items()):
+        for pin in pins:
+            if pin.url:
+                ver = getattr(pin, "version", "") or ""
+                label = f"{name}@{ver}" if ver else name
+                out.append((label, pin.url, pin.sha256))
     return out
 
 
@@ -101,6 +136,11 @@ def check_urls() -> int:
         ok, status = _resolves(url)
         print(f"  [{'OK ' if ok else 'FAIL'}] {name:24} {status:8} {url}")
         failures += not ok
+    print("== historical release assets (_REMOTE_HISTORY; reproducibility pins) ==")
+    for label, url, _ in historical_assets():
+        ok, status = _resolves(url)
+        print(f"  [{'OK ' if ok else 'FAIL'}] {label:32} {status:8} {url}")
+        failures += not ok
     print("== upstream sources (commit-pinned; probing repo existence) ==")
     for label, url in _UPSTREAM_REPOS.items():
         ok, status = _resolves(url)
@@ -115,7 +155,8 @@ def verify_hashes() -> int:
     print("== verifying release-asset sha256 (downloading; this is slow) ==")
     for name, url, sha in release_assets():
         if not sha:
-            print(f"  [skip] {name:24} (no pinned sha256)")
+            print(f"  [FAIL] {name:24} missing pinned sha256")
+            failures += 1
             continue
         try:
             got = _sha256_of_url(url)

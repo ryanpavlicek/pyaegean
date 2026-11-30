@@ -184,6 +184,7 @@ class DetailPane(Static):
         self._token_cursor = 0
         self._show_interlinear = False
         self._header_rows = 0
+        self._line_row_offsets: list[int] = []
 
     def show_document(
         self, detail: "DocDetail", balances: "list[BalanceRow] | None" = None
@@ -232,10 +233,16 @@ class DetailPane(Static):
         header.append(
             f"{detail.n_words} words · {detail.n_tokens} tokens · structure: {detail.structure}"
         )
+        if detail.undeciphered:
+            header.append(
+                "undeciphered script — conventional sign-value labels; structural classification is exploratory"
+            )
         header.append("")
         out = [escape(row) for row in header]
         self._header_rows = len(header)
+        self._line_row_offsets = []
         for i, line in enumerate(detail.lines):
+            self._line_row_offsets.append(len(out))
             cells = [_reader_token_text(tok) for tok in line.tokens]
             if i == self._cursor and cells:
                 t_idx = max(0, min(len(cells) - 1, self._token_cursor))
@@ -313,7 +320,10 @@ class DetailPane(Static):
         scroll_to = getattr(parent, "scroll_to", None)
         if scroll_to is None:
             return
-        y = self._header_rows + self._cursor
+        if 0 <= self._cursor < len(self._line_row_offsets):
+            y = self._line_row_offsets[self._cursor]
+        else:
+            y = self._header_rows + self._cursor
         top = getattr(parent, "scroll_offset", None)
         top_y = top.y if top is not None else 0
         height = getattr(parent, "size", None)
@@ -340,6 +350,7 @@ class DetailPane(Static):
     def action_toggle_interlinear(self) -> None:
         self._show_interlinear = not self._show_interlinear
         self._rebuild()
+        self._scroll_to_cursor()
 
     def action_cursor_page_up(self) -> None:
         self._move_cursor(-10)

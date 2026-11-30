@@ -588,20 +588,20 @@ def _rule_lemma(word: str) -> str | None:
             and not (ending == "οι" and _last_n_have(word, len(ending), frozenset({_CIRCUMFLEX})))
             # -ον is also the augmented thematic aorist/imperfect (εἶπον, ἦλθον): a verb, not
             # an accusative noun. Do not fabricate a -ος noun for the common such forms.
-            and not (ending == "ον" and _bare(word) in _AORIST_2ND_ON)
+            and not (ending == "ον" and bare in _AORIST_2ND_ON)
             # The genitive/dative of a common 2nd-declension neuter (ἔργου, δώρου) is not a
             # masculine -ος: block the strip rather than fabricate ἔργος/δώρος.
-            and not (ending in ("ου", "οισ") and _bare(word)[: -len(ending)] in _NEUTER_2ND_STEMS)
+            and not (ending in ("ου", "οισ") and bare[: -len(ending)] in _NEUTER_2ND_STEMS)
             # A first-declension MASCULINE -ης genitive (προφήτου, Ἰωάνου) is homographic with the
             # 2nd-decl -ος genitive but its lemma is the -ης nominative: block the strip (honest
             # miss) rather than fabricate *προφήτος (Smyth §222). Curated stems only, so a genuine
             # 2nd-decl -ος genitive on the same shape (πλούτου → πλοῦτος) is untouched.
-            and not (ending == "ου" and _bare(word)[:-2] in _MASC_1ST_ES_STEMS)
+            and not (ending == "ου" and bare[:-2] in _MASC_1ST_ES_STEMS)
             # A contracted -οῦς noun's genitive (Ἰησοῦ) carries a circumflex on the ending like the
             # oxytone -ός genitive (Χριστοῦ) but yields the -οῦς nominative, not -ός: block the strip
             # (honest miss) rather than fabricate *Ἰησός (Smyth §235). Curated stems only; the
             # frequent forms are resolved correctly by the seed table, which is consulted first.
-            and not (ending == "ου" and _bare(word)[:-2] in _CONTRACT_2ND_STEMS)
+            and not (ending == "ου" and bare[:-2] in _CONTRACT_2ND_STEMS)
             and (best is None or len(ending) > best[0])
         ):
             best = (len(ending), citation)

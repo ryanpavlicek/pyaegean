@@ -364,6 +364,17 @@ cd pyaegean
 pip install -e ".[dev]"
 ```
 
+### conda-forge recipe
+
+A staged conda-forge / `rattler-build` v1 recipe lives in the repository at
+`packaging/conda-forge/recipe.yaml` (noarch Python, matching `pyproject.toml`'s
+zero-dependency core and console entry points). To build a local conda package
+from the recipe:
+
+```bash
+rattler-build build -r packaging/conda-forge/recipe.yaml
+```
+
 ## Notes & limitations
 
 - **Core install never downloads models or datasets.** Nothing is fetched until

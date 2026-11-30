@@ -82,13 +82,19 @@ def _power_iterate(
                 vec[i] -= dot * u[i]
 
     value = 0.0
-    for _ in range(300):
+    for step in range(300):
         orthogonalize(v)
         nxt = [sum(ata[i][j] * v[j] for j in range(m)) for i in range(m)]
         norm = math.sqrt(sum(x * x for x in nxt))
         if norm < 1e-12:
             return None
-        v = [x / norm for x in nxt]
+        inv_norm = 1.0 / norm
+        nxt_unit = [x * inv_norm for x in nxt]
+        if step >= 4:
+            diff_sq = sum((a - b) * (a - b) for a, b in zip(v, nxt_unit, strict=True))
+            if diff_sq < 1e-24:
+                return norm, nxt_unit
+        v = nxt_unit
         value = norm
     return value, v
 
@@ -200,66 +206,90 @@ class DendroResult:
     order: list[str]
 
 
-def _cosine_distance(
-    a: Mapping[str, float], b: Mapping[str, float], features: Sequence[str]
-) -> float:
-    dot = na = nb = 0.0
-    for f in features:
-        x = a.get(f, 0.0)
-        y = b.get(f, 0.0)
-        dot += x * y
-        na += x * x
-        nb += y * y
-    if na == 0 or nb == 0:
-        return 1.0
-    return 1 - dot / math.sqrt(na * nb)
-
-
-def _key(x: int, y: int) -> str:
-    return f"{x}|{y}" if x < y else f"{y}|{x}"
-
-
 @dataclass(frozen=True)
 class _Merge:
     a: int
     b: int
     height: float
-    members: list[int]  # item indices
+    members: tuple[int, ...]  # sorted item indices
 
 
-def _upgma_merges(
-    items: Sequence[tuple[str, Mapping[str, float]]], features: Sequence[str]
-) -> list[_Merge]:
-    n = len(items)
-    members: dict[int, list[int]] = {i: [i] for i in range(n)}
-    dist: dict[str, float] = {}
-    ids = list(range(n))
+def _pairwise_cosine_distances(
+    n: int,
+    feat_entries: Sequence[Sequence[tuple[int, float]]],
+    weights: Sequence[int],
+) -> list[list[float]]:
+    size = 2 * n - 1
+    dist = [[0.0] * size for _ in range(size)]
+    norms = [0.0] * n
+    dots = [[0.0] * n for _ in range(n)]
+    for f_idx, w in enumerate(weights):
+        if w <= 0:
+            continue
+        entries = feat_entries[f_idx]
+        m = len(entries)
+        for p in range(m):
+            i, xi = entries[p]
+            w_xi = w * xi
+            norms[i] += w_xi * xi
+            dot_i = dots[i]
+            for q in range(p + 1, m):
+                j, xj = entries[q]
+                dot_i[j] += w_xi * xj
     for i in range(n):
+        na = norms[i]
+        row_i = dist[i]
+        dot_i = dots[i]
         for j in range(i + 1, n):
-            dist[_key(i, j)] = _cosine_distance(items[i][1], items[j][1], features)
+            nb = norms[j]
+            if na == 0.0 or nb == 0.0:
+                d = 1.0
+            else:
+                d = 1.0 - dot_i[j] / math.sqrt(na * nb)
+            row_i[j] = d
+            dist[j][i] = d
+    return dist
+
+
+def _upgma_merges_from_distances(n: int, dist: list[list[float]]) -> list[_Merge]:
+    members: list[tuple[int, ...]] = [(i,) for i in range(n)] + [()] * (n - 1)
+    sizes = [1] * n + [0] * (n - 1)
+    ids = list(range(n))
     merges: list[_Merge] = []
     while len(ids) > 1:
-        best: tuple[int, int] | None = None
+        best_a = -1
+        best_b = -1
         best_d = math.inf
-        for x in range(len(ids)):
-            for y in range(x + 1, len(ids)):
-                d = dist.get(_key(ids[x], ids[y]), math.inf)
+        num_ids = len(ids)
+        for x in range(num_ids):
+            ix = ids[x]
+            row_x = dist[ix]
+            for y in range(x + 1, num_ids):
+                iy = ids[y]
+                d = row_x[iy]
                 if d < best_d - 1e-12:
                     best_d = d
-                    best = (ids[x], ids[y])
-        if best is None:
+                    best_a = ix
+                    best_b = iy
+        if best_a < 0:
             break
-        a, b = best
+        a, b = best_a, best_b
         new_id = n + len(merges)
-        ma, mb = members[a], members[b]
-        merged = sorted(ma + mb)
+        merged = tuple(sorted(members[a] + members[b]))
         members[new_id] = merged
+        sa = sizes[a]
+        sb = sizes[b]
+        sab = sa + sb
+        sizes[new_id] = sab
+        row_a = dist[a]
+        row_b = dist[b]
+        row_new = dist[new_id]
         for k in ids:
-            if k in (a, b):
+            if k == a or k == b:
                 continue
-            da = dist[_key(a, k)]
-            db = dist[_key(b, k)]
-            dist[_key(new_id, k)] = (len(ma) * da + len(mb) * db) / (len(ma) + len(mb))
+            val = (sa * row_a[k] + sb * row_b[k]) / sab
+            row_new[k] = val
+            dist[k][new_id] = val
         merges.append(_Merge(a=a, b=b, height=best_d, members=merged))
         ids.remove(a)
         ids.remove(b)
@@ -285,18 +315,27 @@ def upgma_with_bootstrap(
     if n < 3:
         return None
     vocab = list(dict.fromkeys(f for _, counts in items for f in counts))
-    if len(vocab) < 2:
+    m_feat = len(vocab)
+    if m_feat < 2:
         return None
-    ref = _upgma_merges(items, vocab)
+    feat_entries = [
+        tuple((i, float(val)) for i in range(n) if (val := items[i][1].get(fname, 0.0)) != 0.0)
+        for fname in vocab
+    ]
+    ref = _upgma_merges_from_distances(
+        n, _pairwise_cosine_distances(n, feat_entries, [1] * m_feat)
+    )
     rand = mulberry32(seed)
 
-    def member_key(m: list[int]) -> str:
-        return ",".join(str(i) for i in m)
-
-    want: dict[str, int] = {member_key(m.members): 0 for m in ref}
+    want: dict[tuple[int, ...], int] = {m.members: 0 for m in ref}
     for _ in range(iters):
-        sample = [vocab[int(rand() * len(vocab))] for _ in range(len(vocab))]
-        seen = {member_key(m.members) for m in _upgma_merges(items, sample)}
+        weights = [0] * m_feat
+        for _ in range(m_feat):
+            weights[int(rand() * m_feat)] += 1
+        rep = _upgma_merges_from_distances(
+            n, _pairwise_cosine_distances(n, feat_entries, weights)
+        )
+        seen = {m.members for m in rep}
         for k in want:
             if k in seen:
                 want[k] += 1
@@ -306,7 +345,7 @@ def upgma_with_bootstrap(
             b=m.b,
             height=m.height,
             members=sorted(items[i][0] for i in m.members),
-            support=1.0 if len(m.members) == n else want.get(member_key(m.members), 0) / iters,
+            support=1.0 if len(m.members) == n else want.get(m.members, 0) / iters,
         )
         for m in ref
     ]

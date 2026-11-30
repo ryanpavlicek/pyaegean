@@ -156,7 +156,7 @@ def _probe_writable(root: Path) -> bool:
 
 
 def _store_section(issues: list[dict[str, Any]]) -> dict[str, Any]:
-    from aegean.data import _REMOTE, _dir_bytes, downloaded_bytes, is_downloaded
+    from aegean.data import _REMOTE, _dir_bytes, present_paths
 
     try:
         from aegean.data import cache_dir
@@ -191,9 +191,16 @@ def _store_section(issues: list[dict[str, Any]]) -> dict[str, Any]:
 
     total = 0
     orphans: list[dict[str, Any]] = []
+    child_bytes: dict[Path, int] = {}
+    versioned_by_dataset: dict[str, int] = {}
     for child in sorted(root.iterdir()):
-        total += _dir_bytes(child)
+        size = _dir_bytes(child)
+        child_bytes[child] = size
+        total += size
         name = child.name
+        if "@" in name and not name.endswith(".lock"):
+            ds_prefix = name.split("@", 1)[0]
+            versioned_by_dataset[ds_prefix] = versioned_by_dataset.get(ds_prefix, 0) + size
         suffix = next((s for s in _ORPHAN_SUFFIXES if name.endswith(s)), None)
         if suffix is None:
             continue
@@ -210,18 +217,31 @@ def _store_section(issues: list[dict[str, Any]]) -> dict[str, Any]:
         orphans.append({"file": name, "dataset": dataset, "fix": fix})
         issues.append({"section": "data store", "message": message, "fix": fix})
 
+    def _entry_bytes(p: Path) -> int:
+        if p in child_bytes:
+            return child_bytes[p]
+        size = _dir_bytes(p)
+        child_bytes[p] = size
+        return size
+
     datasets = []
     for name in sorted(_REMOTE):  # the same per-dataset state `aegean data list` reports
         spec = _REMOTE[name]
         # Probe the real on-disk footprint (prebuilt indexes land under their
         # built-index filename, agdt-derived members are copied out), matching
         # `aegean data list`; a bare root/name check missed those.
-        downloaded = is_downloaded(spec, root)
+        present = present_paths(spec, root)
+        downloaded = bool(present)
+        nbytes = (
+            sum(_entry_bytes(p) for p in present) + versioned_by_dataset.get(spec.name, 0)
+            if downloaded
+            else None
+        )
         datasets.append(
             {
                 "name": name,
                 "downloaded": downloaded,
-                "bytes": downloaded_bytes(spec, root) if downloaded else None,
+                "bytes": nbytes,
             }
         )
     return {

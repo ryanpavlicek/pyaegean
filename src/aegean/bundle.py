@@ -31,6 +31,7 @@ from ._atomic import atomic_path
 
 if TYPE_CHECKING:
     from .core.corpus import Corpus
+    from .data._registry import DataSpec
     from .io.workbench import WorkbenchBackup
 
 __all__ = [
@@ -51,16 +52,32 @@ __all__ = [
 BUNDLE_FORMAT = "aegean-research-bundle/1"
 _FIXED_ZIP_TIME: tuple[int, int, int, int, int, int] = (2026, 1, 1, 0, 0, 0)
 
+_MAX_CORPUS_DECOMPRESS_BYTES: int = 512 * 1024 * 1024  # 512 MiB cap for embedded corpus.json.gz
+
 _NON_REDISTRIBUTABLE_MARKERS: tuple[str, ...] = (
     "by-nc",
     "noncommercial",
     "non-commercial",
     "academic reference only",
     "all rights reserved",
+    "all-rights-reserved",
     "restricted",
     "proprietary",
-    "©",
 )
+
+_IMAGERY_DISCLAIMER_NOUNS: tuple[str, ...] = ("imagery", "facsimile", "image", "photo")
+_IMAGERY_EXCLUSION_MARKERS: tuple[str, ...] = (
+    "not redistributed",
+    "never bundled",
+    "not included",
+    "not distributed",
+)
+
+
+def _is_external_imagery_disclaimer(clause: str) -> bool:
+    return any(noun in clause for noun in _IMAGERY_DISCLAIMER_NOUNS) and any(
+        marker in clause for marker in _IMAGERY_EXCLUSION_MARKERS
+    )
 
 
 def is_redistributable_license(license_text: str) -> bool:
@@ -68,7 +85,16 @@ def is_redistributable_license(license_text: str) -> bool:
     low = (license_text or "").strip().lower()
     if not low:
         return True
-    return not any(marker in low for marker in _NON_REDISTRIBUTABLE_MARKERS)
+    if any(marker in low for marker in _NON_REDISTRIBUTABLE_MARKERS):
+        return False
+    if "©" in low:
+        clauses = [c.strip() for c in low.split(";") if c.strip()]
+        copyright_clauses = [c for c in clauses if "©" in c]
+        other_clauses = [c for c in clauses if "©" not in c]
+        if not other_clauses:
+            return False
+        return all(_is_external_imagery_disclaimer(c) for c in copyright_clauses)
+    return True
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,13 +286,46 @@ def _is_symlink_zipinfo(info: zipfile.ZipInfo) -> bool:
     return (mode & 0o170000) == 0o120000
 
 
-def _dataset_spec_metadata(dataset: str) -> tuple[str, str, str]:
-    """Return ``(url, sha256, license)`` for a known remote dataset, or blanks."""
-    from .data import _REMOTE
+def _resolve_dataset_target(dataset: str) -> tuple[str, str, "DataSpec | None", bool]:
+    """Resolve a corpus or remote-asset identifier to ``(load_id, remote_key, spec, is_bundled)``."""
+    from .core.catalog import CORPUS_BY_ASSET, CORPUS_BY_ID
+    from .data import _REMOTE, _corpus_dataset_name
 
-    spec = _REMOTE.get(dataset)
+    raw = (dataset or "").strip()
+    if not raw:
+        return ("", "", None, False)
+    low = raw.lower()
+    entry = CORPUS_BY_ID.get(low)
+    if entry is not None:
+        remote_key = entry.asset_name or ""
+        return (entry.id, remote_key, _REMOTE.get(remote_key) if remote_key else None, entry.bundled)
+    entry = CORPUS_BY_ASSET.get(low)
+    if entry is not None:
+        remote_key = entry.asset_name or low
+        return (entry.id, remote_key, _REMOTE.get(remote_key), entry.bundled)
+    if raw in _REMOTE:
+        return (raw, raw, _REMOTE[raw], False)
+    if low in _REMOTE:
+        return (low, low, _REMOTE[low], False)
+    mapped = _corpus_dataset_name(low)
+    if mapped is not None:
+        return (low, mapped, _REMOTE.get(mapped), False)
+    return (raw, "", None, False)
+
+
+def _dataset_spec_metadata(dataset: str, version: str = "") -> tuple[str, str, str]:
+    """Return ``(url, sha256, license)`` for a known remote dataset (by corpus id or asset key)."""
+    from .data import DataNotAvailableError, _resolve_version
+
+    _load_id, remote_key, spec, _is_bundled = _resolve_dataset_target(dataset)
     if spec is None:
         return ("", "", "")
+    if version and remote_key:
+        try:
+            ver_url, ver_sha, _extract, _resolved = _resolve_version(remote_key, version)
+            return (ver_url, ver_sha, spec.license)
+        except DataNotAvailableError:
+            pass
     return (spec.url, spec.sha256, spec.license)
 
 
@@ -392,14 +451,14 @@ def create_bundle(
     from .io.review import review_companion_path
     from .io.workbench import WorkbenchBackup, load_workbench_backup
 
-    spec_url, spec_sha, spec_license = _dataset_spec_metadata(dataset or "")
+    spec_url, spec_sha, spec_license = _dataset_spec_metadata(dataset or "", dataset_version)
     corpus_license = (
         (corpus.provenance.license if corpus is not None and corpus.provenance is not None else "")
         or spec_license
     )
     corpus_url = (
-        (corpus.provenance.url if corpus is not None and corpus.provenance is not None else "")
-        or spec_url
+        spec_url
+        or (corpus.provenance.url if corpus is not None and corpus.provenance is not None else "")
     )
     corpus_script = corpus.script_id if corpus is not None else ""
     corpus_version = (
@@ -459,9 +518,11 @@ def create_bundle(
 
     files: dict[str, tuple[bytes, str]] = {}
 
-    # 1. Optional embedded corpus (deterministic gzip with mtime=0)
+    # 1. Optional embedded corpus (lossless Corpus.to_json schema, deterministic gzip mtime=0)
     if should_embed and corpus is not None:
-        raw_corpus = _canonical_json_bytes(corpus.to_dict())
+        corpus_json = corpus.to_json(indent=None)
+        assert corpus_json is not None
+        raw_corpus = _canonical_json_bytes(json.loads(corpus_json))
         gz_corpus = gzip.compress(raw_corpus, compresslevel=6, mtime=0)
         files["corpus.json.gz"] = (gz_corpus, "corpus")
 
@@ -729,24 +790,136 @@ def _apply_filter_spec(corpus: "Corpus", spec: Mapping[str, Any]) -> "Corpus":
     return corpus
 
 
+def _decompress_zip_gzip_member(
+    zf: zipfile.ZipFile,
+    member: str,
+    *,
+    max_bytes: int | None = None,
+) -> bytes:
+    """Stream-decompress a gzipped zip member under a hard uncompressed byte cap."""
+    cap = _MAX_CORPUS_DECOMPRESS_BYTES if max_bytes is None else max_bytes
+    chunks: list[bytes] = []
+    total = 0
+    with zf.open(member, "r") as raw_fh, gzip.GzipFile(fileobj=raw_fh, mode="rb") as gz:
+        while True:
+            chunk = gz.read(65536)
+            if not chunk:
+                break
+            total += len(chunk)
+            if total > cap:
+                raise ValueError(
+                    f"bundle member {member!r} decompresses to more than {cap:,} bytes; "
+                    "refusing oversized payload"
+                )
+            chunks.append(chunk)
+    return b"".join(chunks)
+
+
+def _cached_target_exists(
+    spec: "DataSpec",
+    remote_key: str,
+    version: str,
+    use_version: bool,
+    root: Path,
+) -> bool:
+    from .data import is_downloaded
+
+    if use_version:
+        return (root / f"{remote_key}@{version}").exists()
+    return is_downloaded(spec, root)
+
+
+def _verify_cached_ref_sha256(
+    spec: "DataSpec",
+    remote_key: str,
+    ref: CorpusReference,
+    use_version: bool,
+    root: Path,
+) -> None:
+    """Verify ``ref.sha256`` against the cached artifact (file digest or extract stamp)."""
+    from .data import _EMBEDDED_EXTRACT_STAMP, on_disk_paths, sha256_file
+
+    expected = (ref.sha256 or "").strip().lower()
+    if not expected:
+        return
+
+    actual = ""
+    if use_version:
+        store_name = f"{remote_key}@{ref.version}"
+        target = root / store_name
+        if target.is_dir():
+            for stamp_path in (target / _EMBEDDED_EXTRACT_STAMP, root / f"{store_name}.sha256"):
+                if stamp_path.is_file():
+                    actual = stamp_path.read_text(encoding="ascii").strip().lower()
+                    break
+        elif target.is_file():
+            actual = sha256_file(target).lower()
+    elif spec.extract:
+        target = root / spec.name
+        for stamp_path in (target / _EMBEDDED_EXTRACT_STAMP, root / f"{spec.name}.sha256"):
+            if stamp_path.is_file():
+                actual = stamp_path.read_text(encoding="ascii").strip().lower()
+                break
+    else:
+        for candidate in (*on_disk_paths(spec, root), root / spec.name):
+            if candidate.is_file():
+                actual = sha256_file(candidate).lower()
+                break
+
+    if not actual:
+        raise ValueError(
+            f"cannot verify pinned SHA-256 ({expected[:12]}…) for cached dataset {ref.dataset!r}: "
+            "no verifiable cached file or extraction stamp found"
+        )
+    if actual != expected:
+        raise ValueError(
+            f"cached dataset {ref.dataset!r} SHA-256 mismatch: expected {expected[:12]}…, "
+            f"got {actual[:12]}…"
+        )
+
+
 def _load_referenced_corpus(ref: CorpusReference, *, allow_fetch: bool) -> "Corpus":
     from . import load
-    from .data import _REMOTE, _VERSIONED_CORPORA, cache_dir, is_downloaded
+    from .data import _VERSIONED_CORPORA, cache_dir
 
     if not ref.dataset:
         raise ValueError("corpus reference has no dataset id; fetch manually from " + (ref.url or "upstream"))
 
-    spec = _REMOTE.get(ref.dataset)
-    if spec is not None and not is_downloaded(spec, cache_dir()) and not allow_fetch:
+    load_id, remote_key, spec, is_bundled = _resolve_dataset_target(ref.dataset)
+    if is_bundled:
+        return _apply_filter_spec(load(load_id), ref.filter_spec)
+
+    use_version = bool(ref.version and load_id in _VERSIONED_CORPORA)
+    root = cache_dir()
+    if spec is not None:
+        cached = _cached_target_exists(spec, remote_key, ref.version, use_version, root)
+        if not cached and not allow_fetch:
+            raise RuntimeError(
+                f"bundle references remote dataset {ref.dataset!r} "
+                f"(license: {ref.license or spec.license}) "
+                "which is not cached locally; pass allow_fetch=True "
+                "(or `aegean bundle hydrate --fetch`) "
+                "to download it directly from its upstream source"
+            )
+        if cached:
+            _verify_cached_ref_sha256(spec, remote_key, ref, use_version, root)
+        if use_version:
+            corpus = load(load_id, version=ref.version)
+        else:
+            corpus = load(load_id)
+        if not cached:
+            _verify_cached_ref_sha256(spec, remote_key, ref, use_version, root)
+        return _apply_filter_spec(corpus, ref.filter_spec)
+
+    if ref.url and not allow_fetch:
         raise RuntimeError(
-            f"bundle references remote dataset {ref.dataset!r} (license: {ref.license or spec.license}) "
-            "which is not cached locally; pass allow_fetch=True (or `aegean bundle hydrate --fetch`) "
-            "to download it directly from its upstream source"
+            f"bundle references remote dataset {ref.dataset!r} ({ref.url}) "
+            "which is not cached locally; pass allow_fetch=True to fetch it"
         )
-    if ref.version and ref.dataset in _VERSIONED_CORPORA:
-        corpus = load(ref.dataset, version=ref.version)
+    if use_version:
+        corpus = load(load_id, version=ref.version)
     else:
-        corpus = load(ref.dataset)
+        corpus = load(load_id)
     return _apply_filter_spec(corpus, ref.filter_spec)
 
 
@@ -786,7 +959,7 @@ def hydrate_bundle(
     with zipfile.ZipFile(bundle_path, "r") as zf:
         names = set(zf.namelist())
         if "corpus.json.gz" in names:
-            raw = gzip.decompress(zf.read("corpus.json.gz")).decode("utf-8")
+            raw = _decompress_zip_gzip_member(zf, "corpus.json.gz").decode("utf-8")
             corpus = Corpus.from_dict(json.loads(raw))
         elif manifest.corpus_ref is not None:
             corpus = _load_referenced_corpus(manifest.corpus_ref, allow_fetch=allow_fetch)

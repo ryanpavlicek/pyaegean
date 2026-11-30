@@ -523,10 +523,14 @@ def parse(sentence: str | list[str]) -> DepTree:
     9-char tag. Otherwise requires `use_parser` (the arc-eager baseline, AGDT/Prague
     relations), with POS/lemma from the (treebank-aware) pipeline."""
     from . import joint
-    from .tokenize import tokenize_words
+    from .tokenize import tokenize, tokenize_words
 
     if joint.active() is not None:
-        words = tokenize_words(sentence) if isinstance(sentence, str) else list(sentence)
+        words = (
+            [t.text for t in tokenize(sentence)]
+            if isinstance(sentence, str)
+            else list(sentence)
+        )
         ana = joint.analyze_sentence(words)
         return DepTree(tuple(
             DepToken(id=i + 1, form=f, lemma=ana.lemma[i], upos=ana.upos[i],

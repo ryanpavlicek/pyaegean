@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 
@@ -79,10 +81,106 @@ def _human_size(n: int) -> str:
     return f"{n} B"
 
 
+_PATH_EXTENSIONS: tuple[str, ...] = (
+    ".json",
+    ".jsonl",
+    ".gz",
+    ".tsv",
+    ".conllu",
+    ".tei",
+    ".sqlite",
+    ".sqlite3",
+    ".db",
+    ".txt",
+    ".xml",
+    ".csv",
+)
+
+_PG_TARGET_RE = re.compile(r"^PG\d{1,3}$", re.IGNORECASE)
+_OGC_TARGET_RE = re.compile(r"^ogc\d+$", re.IGNORECASE)
+_TLG_TARGET_RE = re.compile(r"^tlg\d{4}\.tlg\d{3}$", re.IGNORECASE)
+_OGC_COLLECTIONS: frozenset[str] = frozenset({
+    "chrysostom",
+    "church-fathers-early",
+    "church-fathers-late",
+    "classical-greek",
+    "hellenistic-greek",
+    "imperial-greek",
+    "late-antique-greek",
+    "byzantine-lit",
+})
+_SPECIAL_TARGETS: frozenset[str] = frozenset({
+    "lxx",
+    "septuagint",
+    "lxx-corpus",
+    "nt-editions",
+    "editions",
+    "patrologia",
+    "pg",
+    "patrologia-graeca",
+    "patrologia-graeca-corpus",
+    "ddbdp",
+    "ddbdp-corpus",
+})
+
+
+def _is_registered_mcp_target(value: str) -> bool:
+    """Return True if ``value`` matches a registered corpus, collection, work, or Bible book."""
+    v = value.strip()
+    vl = v.lower()
+    if vl in _SPECIAL_TARGETS:
+        return True
+    if _PG_TARGET_RE.match(v) or _OGC_TARGET_RE.match(v) or _TLG_TARGET_RE.match(v):
+        return True
+    if ":" in v:
+        prefix = v.partition(":")[0].strip().lower().removesuffix("-corpus")
+        if prefix in _OGC_COLLECTIONS:
+            return True
+
+    from ..core.catalog import CORPORA, CORPUS_BY_ID
+    from ..core.corpus import _LOADERS
+
+    if any(k.casefold() == vl for k in _LOADERS):
+        return True
+    if vl in CORPUS_BY_ID or vl.removesuffix("-corpus") in CORPUS_BY_ID:
+        return True
+    for spec in CORPORA:
+        if vl in (a.lower() for a in spec.aliases):
+            return True
+
+    try:
+        from ..scripts.greek.nt import _resolve_book
+
+        _resolve_book(v)
+        return True
+    except ValueError:
+        pass
+    try:
+        from ..greek.bible import resolve_lxx_book
+
+        resolve_lxx_book(v)
+        return True
+    except ValueError:
+        pass
+    return False
+
+
 def _looks_like_path(value: str) -> bool:
     """Reject filesystem-path-looking arguments on MCP tools (names/IDs only invariant)."""
     v = value.strip()
-    if "/" in v or "\\" in v:
+    if not v:
+        return False
+    if "\x00" in v or "/" in v or "\\" in v or v in (".", "..") or v.startswith("~"):
+        return True
+    if len(v) >= 2 and v[1] == ":" and v[0].isalpha():
         return True
     vl = v.lower()
-    return vl.endswith((".json", ".gz", ".db", ".sqlite", ".sqlite3", ".xml", ".txt", ".csv"))
+    if vl.endswith(_PATH_EXTENSIONS):
+        return True
+    if not _is_registered_mcp_target(v):
+        try:
+            if Path(v).exists():
+                return True
+        except OSError:
+            return True
+    return False

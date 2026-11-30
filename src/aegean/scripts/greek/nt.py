@@ -18,7 +18,11 @@ a chapter range.
 
 from __future__ import annotations
 
+import gzip
+import json
 import unicodedata
+import warnings
+import zlib
 from functools import lru_cache
 from typing import Any, Callable
 
@@ -340,6 +344,42 @@ def _read_nt_json(path: Any) -> dict[str, Any]:
     return payload
 
 
+_INTEGRITY_ERROR_MARKERS: tuple[str, ...] = (
+    "checksum mismatch",
+    "sha256",
+    "sha-256",
+    "decompression bomb",
+    "decompresses to more than",
+    "corrupt",
+    "not gzip",
+    "unsafe path",
+    "unsafe link",
+    "unsafe special",
+    "oversized payload",
+    "refusing to load",
+    "refusing to materialize",
+    "refusing more than",
+    "truncated",
+)
+
+
+def _is_integrity_or_abort_error(exc: BaseException) -> bool:
+    """Return ``True`` when ``exc`` indicates integrity, corruption, bomb, or abort failure."""
+    from ...data import FetchAborted
+
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        if isinstance(cur, (FetchAborted, gzip.BadGzipFile, zlib.error, json.JSONDecodeError)):
+            return True
+        msg = str(cur).lower()
+        if any(marker in msg for marker in _INTEGRITY_ERROR_MARKERS):
+            return True
+        cur = cur.__cause__ or cur.__context__
+    return False
+
+
 def load_nt(book: str | None = None, *, ref: str | None = None, force: bool = False) -> Any:
     """Load the Greek New Testament (Nestle 1904) as an annotated `Corpus`.
 
@@ -366,7 +406,15 @@ def load_nt(book: str | None = None, *, ref: str | None = None, force: bool = Fa
     try:
         path = fetch("nt-corpus", force=force)
         payload = _read_nt_json(path)
-    except DataNotAvailableError:
+    except DataNotAvailableError as exc:
+        if force or _is_integrity_or_abort_error(exc):
+            raise
+        warnings.warn(
+            f"Full 'nt-corpus' unavailable ({exc}); falling back to the bundled 2-chapter "
+            "offline NT sample (John 1 + Philemon).",
+            UserWarning,
+            stacklevel=2,
+        )
         payload = _bundled_payload()
         offline = True
 

@@ -45,7 +45,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 from .embeddings import SignEmbeddings, sign_embeddings
@@ -223,7 +223,9 @@ def _procrustes_rotation(cov: Matrix, dim: int) -> Matrix:
     return r
 
 
-def _apply(vec: Vec, rot: Matrix, dim: int) -> Vec:
+def _apply(
+    vec: Sequence[float], rot: Sequence[Sequence[float]], dim: int
+) -> Vec:
     """Row-vector times rotation: ``vec @ R``."""
     return [sum(vec[k] * rot[k][j] for k in range(dim)) for j in range(dim)]
 
@@ -268,14 +270,20 @@ class ProcrustesAlignment:
     source_vectors: tuple[tuple[float, ...], ...]
     target_vocab: tuple[str, ...]
     target_vectors: tuple[tuple[float, ...], ...]
+    _source_index: dict[str, int] = field(
+        init=False, repr=False, compare=False, hash=False
+    )
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "_source_index", {s: i for i, s in enumerate(self.source_vocab)}
+        )
 
     def _aligned(self, source_sign: str) -> Vec:
-        try:
-            i = self.source_vocab.index(source_sign)
-        except ValueError:
-            raise KeyError(source_sign) from None
-        rot = [list(r) for r in self.rotation]
-        return _apply(list(self.source_vectors[i]), rot, self.dim)
+        i = self._source_index.get(source_sign)
+        if i is None:
+            raise KeyError(source_sign)
+        return _apply(self.source_vectors[i], self.rotation, self.dim)
 
     def correspondences(self, source_sign: str, k: int = 5) -> list[Correspondence]:
         """The ``k`` best target-sign hypotheses for one source sign, strongest first.
@@ -370,11 +378,9 @@ def align_embeddings(
     rot, fit = _rotation_from_anchors(
         src_vocab, src_vecs, tgt_vocab, tgt_vecs, anchors, dim
     )
-    n = sum(
-        1
-        for s, t in anchors
-        if s in set(src_vocab) and t in set(tgt_vocab)
-    )
+    src_set = set(src_vocab)
+    tgt_set = set(tgt_vocab)
+    n = sum(1 for s, t in anchors if s in src_set and t in tgt_set)
     return ProcrustesAlignment(
         source_script=source_script,
         target_script=target_script,
@@ -561,25 +567,49 @@ def rank_known_pairs(
     Only pairs whose both signs are in the two vocabularies are scored. Raises ``ValueError``
     if none qualify. Whatever rank distribution results is the honest measure of how much
     the geometry recovers the known mapping, weak or strong (EXPLORATORY)."""
-    valid = [
-        (s, t)
-        for s, t in pairs
-        if s in set(source.vocab) and t in set(target.vocab)
-    ]
+    src_index = {s: i for i, s in enumerate(source.vocab)}
+    tgt_index = {t: i for i, t in enumerate(target.vocab)}
+    valid = [(s, t) for s, t in pairs if s in src_index and t in tgt_index]
     if not valid:
         raise ValueError("no known pair has both signs present in the two vocabularies")
-    n_targets = len(target.vocab)
+    dim = min(source.dim, target.dim)
+    if dim <= 0:
+        raise ValueError("embeddings have no usable dimensions")
+    _src_vocab, src_vecs = _prep(source, dim)
+    tgt_vocab, tgt_vecs = _prep(target, dim)
+    n_targets = len(tgt_vocab)
+
+    pair_indices = [(src_index[s], tgt_index[t]) for s, t in valid]
+    x_rows = [src_vecs[si] for si, _ in pair_indices]
+    y_rows = [tgt_vecs[ti] for _, ti in pair_indices]
+    c_full = _covariance(x_rows, y_rows, dim)
+    dot = _dot
+
+    use_downdate = leave_one_out and len(valid) > 1
+    fixed_rot = None if use_downdate else _procrustes_rotation(c_full, dim)
+
     ranks: list[int] = []
-    if not leave_one_out:
-        alignment = align_embeddings(source, target, valid)
-    for idx, (s, t) in enumerate(valid):
-        if leave_one_out:
-            held = valid[:idx] + valid[idx + 1 :]
-            if not held:
-                held = valid  # single pair: nothing to hold out
-            alignment = align_embeddings(source, target, held)
-        corr = alignment.correspondences(s, k=n_targets)
-        rank = next((c.rank for c in corr if c.target_sign == t), n_targets)
+    for idx, ((_s, t), (si, ti)) in enumerate(zip(valid, pair_indices, strict=True)):
+        if use_downdate:
+            xi = x_rows[idx]
+            yi = y_rows[idx]
+            c_loo = [
+                [c_full[r][c] - xi[r] * yi[c] for c in range(dim)]
+                for r in range(dim)
+            ]
+            rot = _procrustes_rotation(c_loo, dim)
+        else:
+            assert fixed_rot is not None
+            rot = fixed_rot
+        aligned = _apply(src_vecs[si], rot, dim)
+        target_score = dot(aligned, tgt_vecs[ti])
+        rank = 1
+        for j in range(n_targets):
+            if j == ti:
+                continue
+            sc = dot(aligned, tgt_vecs[j])
+            if sc > target_score or (sc == target_score and tgt_vocab[j] < t):
+                rank += 1
         ranks.append(rank)
     ranks_sorted = sorted(ranks)
     n = len(ranks)

@@ -6,21 +6,27 @@ removing every resource pyaegean supports:
 
 - **Bundled corpora** (5): Linear A, Linear B sample, Cypriot, Cypro-Minoan,
   Greek sample texts.
-- **Downloadable corpora** (9): DAMOS Linear B, SigLA Linear A, Greek New
-  Testament (Nestle 1904), I.Sicily, IIP, IOSPE, IGCyr/GVCyr, EDH, DDbDP.
+- **Downloadable corpora** (25): DAMOS Linear B, SigLA Linear A, Greek New
+  Testament (Nestle 1904), Septuagint (LXX), Apostolic Fathers, Pseudepigrapha,
+  John Chrysostom, Early & Late Church Fathers, *Patrologia Graeca* (33 vols.),
+  Classical/Hellenistic/Imperial/Late-Antique Greek, Byzantine literature &
+  epigraphy, Homer scholia, I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias,
+  Crete, EDH, and DDbDP.
 - **Biblical & Koine Greek bundles** (5): ``nt-corpus``, ``nt-editions``
-  (SBLGNT, SRGNT, Byzantine Majority, Textus Receptus), ``nt-witnesses``
+  (8 editions: SBLGNT, SRGNT, BHP, Tischendorf, Westcott-Hort, Byzantine
+  Majority, Patriarchal/Antoniades 1904, Textus Receptus), ``nt-witnesses``
   (13 early 2nd–5th c. CE uncials and papyri), ``strongs-greek`` (11,142
   Extended Strong's entries), and ``lxx-corpus`` (56 Septuagint books, incl. Ecclesiastes).
-- **Greek literary works** (~1,778): Perseus ``canonical-greekLit`` and
-  ``First1KGreek`` TEI editions.
-- **Greek patristic commentaries** (48): 30 NT *Catenae* volumes and 18 Origen
-  biblical commentaries.
+- **Greek literary works** (~1,778 Perseus/First1K + 3,844 categorized collection
+  works): Perseus ``canonical-greekLit``, ``First1KGreek``, and Open Greek Corpus.
+- **Greek patristic commentaries** (112): NT *Catenae*, Origen, *Patrologia Graeca*
+  biblical commentary volumes, and John Chrysostom homilies.
 - **Lexica** (5): LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith.
 - **Models & tables** (4): ``grc-joint``, ``grc-lemma-neural``, ``agdt-derived``,
   ``grc-paradigms``.
-- **Named packs** (5): ``biblical``, ``aegean``, ``epigraphy``, ``lexica``,
-  ``neural`` for one-command installation of related assets.
+- **Named packs** (10): ``biblical``, ``church-fathers``, ``patristic``,
+  ``ancient-greek``, ``byzantine-pack``, ``aegean``, ``epigraphy``, ``literary``,
+  ``lexica``, ``neural`` for one-command installation of related assets.
 
 No non-stdlib dependencies; lazily exported as ``aegean.library``.
 """
@@ -143,7 +149,8 @@ def _work_items(*, installed_only: bool = False, root: Path | None = None) -> li
     from .scripts.greek.perseus import POPULAR_WORKS, catalog, list_fetched_works
 
     store_root = cache_dir() if root is None else root
-    fetched = {w["id"]: w for w in list_fetched_works()}
+    fetched_list = list_fetched_works() if root is None else list_fetched_works(root=store_root)
+    fetched = {w["id"]: w for w in fetched_list}
     commentaries = {c["work_id"]: c for c in patristic_commentaries()}
     popular_titles = {w["id"]: w["title"] for w in POPULAR_WORKS}
 
@@ -624,7 +631,9 @@ def resolve_targets(
             if not author_q:
                 raise LookupError("specify an author name after 'author:', e.g. 'author:Homer'")
             matches = [
-                it for it in _work_items(installed_only=False) if author_q in it.author.lower()
+                it
+                for it in _work_items(installed_only=False, root=root)
+                if author_q in it.author.lower()
             ]
             if not matches:
                 raise LookupError(f"no Greek works found for author {author_q!r}")
@@ -642,7 +651,7 @@ def resolve_targets(
             except ValueError as exc:
                 raise LookupError(str(exc)) from None
             wanted = {c["work_id"] for c in comms}
-            for it in _work_items(installed_only=False):
+            for it in _work_items(installed_only=False, root=root):
                 if it.id in wanted:
                     _add(it)
             continue
@@ -712,115 +721,124 @@ def install(
     items and already-installed items (when ``force=False``) are skipped
     cleanly without hitting the network.
     """
-    from .data import DataNotAvailableError, FetchAborted, fetch
-    from .scripts.greek.perseus import list_fetched_works, load_work
+    from .data import _REMOTE, DataNotAvailableError, FetchAborted, _use_store_root, cache_dir, downloaded_bytes, fetch
+    from .scripts.greek import perseus
 
     items = resolve_targets(targets, root=root)
     results: list[InstallResult] = []
     total = len(items)
+    store_root = cache_dir() if root is None else root
 
-    for idx, item in enumerate(items, start=1):
-        if abort is not None and abort():
-            raise FetchAborted("install canceled")
+    with _use_store_root(root):
+        for idx, item in enumerate(items, start=1):
+            if abort is not None and abort():
+                raise FetchAborted("install canceled")
 
-        prefix = f"[{idx}/{total}] " if total > 1 else ""
-        if item.kind == "bundled":
-            results.append(
-                InstallResult(
-                    id=item.id,
-                    title=item.title,
-                    kind=item.kind,
-                    status="bundled",
-                )
-            )
-            continue
-
-        if item.installed and not force:
-            results.append(
-                InstallResult(
-                    id=item.id,
-                    title=item.title,
-                    kind=item.kind,
-                    status="already_installed",
-                    bytes=item.bytes,
-                )
-            )
-            continue
-
-        if progress is not None:
-            progress(f"{prefix}downloading {item.id} ({item.size_hint})…")
-
-        if (item.kind == "dataset" or item.source.startswith("collection:")) and item.asset_name is not None:
-            try:
-                path = fetch(
-                    item.asset_name,
-                    force=force,
-                    abort=abort,
-                    progress=byte_progress,
-                )
-            except FetchAborted:
-                raise
-            except (DataNotAvailableError, Exception) as exc:
+            prefix = f"[{idx}/{total}] " if total > 1 else ""
+            if item.kind == "bundled":
                 results.append(
                     InstallResult(
                         id=item.id,
                         title=item.title,
                         kind=item.kind,
-                        status="failed",
-                        error=str(exc),
+                        status="bundled",
                     )
                 )
                 continue
-            from .data import _REMOTE, cache_dir, downloaded_bytes
 
-            spec = _REMOTE.get(item.asset_name)
-            nbytes = downloaded_bytes(spec, cache_dir()) if spec is not None else None
-            results.append(
-                InstallResult(
-                    id=item.id,
-                    title=item.title,
-                    kind=item.kind,
-                    status="installed",
-                    path=str(path),
-                    bytes=nbytes,
-                )
-            )
-            if progress is not None:
-                progress(f"{prefix}installed {item.id} ({format_size(nbytes)})")
-            continue
-
-        if item.kind == "work" and item.work_id is not None:
-            try:
-                load_work(item.work_id, force=force)
-            except FetchAborted:
-                raise
-            except Exception as exc:
+            if item.installed and not force:
                 results.append(
                     InstallResult(
                         id=item.id,
                         title=item.title,
                         kind=item.kind,
-                        status="failed",
-                        error=str(exc),
+                        status="already_installed",
+                        bytes=item.bytes,
                     )
                 )
                 continue
-            hit = next((w for w in list_fetched_works() if w["id"] == item.work_id), None)
-            nbytes = int(hit["bytes"]) if hit is not None else None
-            path_str = str(hit["path"]) if hit is not None else None
-            results.append(
-                InstallResult(
-                    id=item.id,
-                    title=item.title,
-                    kind=item.kind,
-                    status="installed",
-                    path=path_str,
-                    bytes=nbytes,
-                )
-            )
+
             if progress is not None:
-                progress(f"{prefix}installed {item.id} ({format_size(nbytes)})")
-            continue
+                progress(f"{prefix}downloading {item.id} ({item.size_hint})…")
+
+            if (item.kind == "dataset" or item.source.startswith("collection:")) and item.asset_name is not None:
+                try:
+                    path = fetch(
+                        item.asset_name,
+                        force=force,
+                        abort=abort,
+                        progress=byte_progress,
+                    )
+                except FetchAborted:
+                    raise
+                except (DataNotAvailableError, Exception) as exc:
+                    results.append(
+                        InstallResult(
+                            id=item.id,
+                            title=item.title,
+                            kind=item.kind,
+                            status="failed",
+                            error=str(exc),
+                        )
+                    )
+                    continue
+
+                spec = _REMOTE.get(item.asset_name)
+                nbytes = downloaded_bytes(spec, store_root) if spec is not None else None
+                results.append(
+                    InstallResult(
+                        id=item.id,
+                        title=item.title,
+                        kind=item.kind,
+                        status="installed",
+                        path=str(path),
+                        bytes=nbytes,
+                    )
+                )
+                if progress is not None:
+                    progress(f"{prefix}installed {item.id} ({format_size(nbytes)})")
+                continue
+
+            if item.kind == "work" and item.work_id is not None:
+                try:
+                    if perseus.load_work is perseus._DEFAULT_LOAD_WORK:
+                        perseus.fetch_work_xml(item.work_id, force=force, root=store_root)
+                    else:
+                        perseus.load_work(item.work_id, force=force)
+                except FetchAborted:
+                    raise
+                except Exception as exc:
+                    results.append(
+                        InstallResult(
+                            id=item.id,
+                            title=item.title,
+                            kind=item.kind,
+                            status="failed",
+                            error=str(exc),
+                        )
+                    )
+                    continue
+                fetched_works = (
+                    perseus.list_fetched_works()
+                    if root is None
+                    else perseus.list_fetched_works(root=store_root)
+                )
+                hit = next((w for w in fetched_works if w["id"] == item.work_id), None)
+                nbytes = int(hit["bytes"]) if hit is not None else None
+                path_str = str(hit["path"]) if hit is not None else None
+                results.append(
+                    InstallResult(
+                        id=item.id,
+                        title=item.title,
+                        kind=item.kind,
+                        status="installed",
+                        path=path_str,
+                        bytes=nbytes,
+                    )
+                )
+                if progress is not None:
+                    progress(f"{prefix}installed {item.id} ({format_size(nbytes)})")
+                continue
 
     return results
 
@@ -914,7 +932,11 @@ def remove(
 
         if item.kind == "work" and item.work_id is not None:
             prev_bytes = item.bytes or 0
-            removed_ids = remove_fetched_works([item.work_id])
+            removed_ids = (
+                remove_fetched_works([item.work_id])
+                if root is None
+                else remove_fetched_works([item.work_id], root=root)
+            )
             if item.work_id in removed_ids:
                 results.append(
                     RemoveResult(
@@ -1072,13 +1094,31 @@ def summary(*, root: Path | None = None) -> dict[str, Any]:
     store_root = cache_dir() if root is None else root
     bundled = _bundled_items()
     datasets = _dataset_items(root=store_root)
-    fetched_works = list_fetched_works()
+    fetched_works = list_fetched_works() if root is None else list_fetched_works(root=store_root)
+    all_catalog = catalog()
+    catalog_ids = {w["id"] for w in all_catalog}
     commentary_ids = {c["work_id"] for c in patristic_commentaries()}
-    total_works_catalog = len(catalog())
+    catalog_commentary_count = len(commentary_ids & catalog_ids)
+    total_works_catalog = len(all_catalog)
     total_commentaries = len(commentary_ids)
 
     fetched_commentaries = [w for w in fetched_works if w["id"] in commentary_ids]
     fetched_literary = [w for w in fetched_works if w["id"] not in commentary_ids]
+
+    installed_ds = {it.id for it in datasets if it.installed}
+    pg_installed = "patrologia-graeca-corpus" in installed_ds
+    chrys_installed = "chrysostom-corpus" in installed_ds
+    pg_commentary_ids = {
+        wid for wid in commentary_ids if wid.upper().startswith("PG") and wid not in catalog_ids
+    }
+    chrys_commentary_ids = {
+        wid for wid in commentary_ids if _OGC_RE.match(wid) and wid not in catalog_ids
+    }
+    commentary_downloaded = (
+        len(fetched_commentaries)
+        + (len(pg_commentary_ids) if pg_installed else 0)
+        + (len(chrys_commentary_ids) if chrys_installed else 0)
+    )
 
     categories: dict[str, dict[str, Any]] = {}
     for cat in ("corpus", "bible", "patristics", "classical", "byzantine", "lexicon", "model", "other"):
@@ -1093,17 +1133,18 @@ def summary(*, root: Path | None = None) -> dict[str, Any]:
             "bytes": sum(it.bytes or 0 for it in dl),
         }
 
+    work_total = max(0, total_works_catalog - catalog_commentary_count)
     categories["work"] = {
         "bundled": 0,
         "downloaded": len(fetched_literary),
-        "available": max(0, (total_works_catalog - total_commentaries) - len(fetched_literary)),
-        "total": max(0, total_works_catalog - total_commentaries),
+        "available": max(0, work_total - len(fetched_literary)),
+        "total": work_total,
         "bytes": sum(int(w["bytes"]) for w in fetched_literary),
     }
     categories["commentary"] = {
         "bundled": 0,
-        "downloaded": len(fetched_commentaries),
-        "available": max(0, total_commentaries - len(fetched_commentaries)),
+        "downloaded": commentary_downloaded,
+        "available": max(0, total_commentaries - commentary_downloaded),
         "total": total_commentaries,
         "bytes": sum(int(w["bytes"]) for w in fetched_commentaries),
     }

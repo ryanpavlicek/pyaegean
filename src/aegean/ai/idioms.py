@@ -88,7 +88,7 @@ def _tokens(text: str) -> list[str]:
     s = _strip(text)
     for ch in _APOSTROPHES:
         s = s.replace(ch, " ")
-    return [t for t in re.split(r"[^a-zα-ωϊϋ]+", s) if t]
+    return [t for t in re.split(r"[^a-zα-ωϊϋϲϝ]+", s) if t]
 
 
 @lru_cache(maxsize=1)

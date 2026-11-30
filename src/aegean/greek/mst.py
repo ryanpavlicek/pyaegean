@@ -119,13 +119,21 @@ def decode_mst(arc_scores: Any) -> list[int]:
                 return False
             if not np.isfinite(full[dependent, head]):
                 return False
-            seen: set[int] = set()
-            node = dependent
-            while node:
-                if node in seen:
-                    return False
-                seen.add(node)
+        state = [0] * (w + 1)  # 0=unvisited, 1=visiting, 2=reaches root cleanly
+        state[0] = 2
+        for start in range(1, w + 1):
+            if state[start] == 2:
+                continue
+            path: list[int] = []
+            node = start
+            while state[node] == 0:
+                state[node] = 1
+                path.append(node)
                 node = values[node - 1]
+            if state[node] == 1:
+                return False
+            for visited in path:
+                state[visited] = 2
         return True
 
     # Penalize every ROOT edge by more than the largest possible score

@@ -15,15 +15,53 @@ from __future__ import annotations
 
 import os
 
-__all__ = ["resolve_providers"]
+from typing import Any
+
+__all__ = [
+    "configure_session_options",
+    "resolve_intra_op_threads",
+    "resolve_providers",
+]
 
 _ENV = "PYAEGEAN_ORT_PROVIDERS"
+_INTRA_OP_ENV = "PYAEGEAN_ORT_INTRA_OP_THREADS"
 
 # Auto-detect preference order. TensorrtExecutionProvider is deliberately absent:
 # CUDA wheels list it even when no usable TensorRT install exists, so it is only
 # ever selected through an explicit PYAEGEAN_ORT_PROVIDERS override.
 _PREFERRED = ("CUDAExecutionProvider", "DmlExecutionProvider")
 _CPU = "CPUExecutionProvider"
+
+
+def resolve_intra_op_threads() -> int | None:
+    """Optional positive integer override for ONNX Runtime ``intra_op_num_threads``.
+
+    Returns ``None`` when ``PYAEGEAN_ORT_INTRA_OP_THREADS`` is unset or blank, leaving
+    ONNX Runtime's default thread policy untouched. A non-integer or non-positive value
+    raises ``ValueError`` naming the environment variable.
+    """
+    raw = os.environ.get(_INTRA_OP_ENV)
+    if raw is None or not raw.strip():
+        return None
+    stripped = raw.strip()
+    try:
+        value = int(stripped)
+    except ValueError as exc:
+        raise ValueError(
+            f"{_INTRA_OP_ENV} must be a positive integer, got {raw!r}"
+        ) from exc
+    if value < 1:
+        raise ValueError(f"{_INTRA_OP_ENV} must be a positive integer, got {raw!r}")
+    return value
+
+
+def configure_session_options(opts: Any) -> Any:
+    """Apply shared ONNX Runtime session options (log severity and optional thread count)."""
+    opts.log_severity_level = 3
+    threads = resolve_intra_op_threads()
+    if threads is not None:
+        opts.intra_op_num_threads = threads
+    return opts
 
 
 def resolve_providers() -> list[str]:

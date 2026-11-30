@@ -558,6 +558,9 @@ def _sign_profile(corpus: "Corpus", script_id: str, computed: bool) -> SignProfi
             out_of_inventory_examples=(),
         )
     inv = corpus.sign_inventory
+    inv_labels_upper: set[str] | None = (
+        {sig.label.upper() for sig in inv.signs} if inv is not None else None
+    )
     freq: Counter[str] = Counter()
     out_of_inv_examples: list[tuple[str, str, str]] = []
     out_of_inv_labels: set[str] = set()
@@ -568,11 +571,18 @@ def _sign_profile(corpus: "Corpus", script_id: str, computed: bool) -> SignProfi
                 continue
             for s in t.signs:
                 freq[s] += 1
-                if inv is not None and inv.by_label(s) is None:
-                    out_of_inv_occurrences += 1
-                    out_of_inv_labels.add(s)
-                    if len(out_of_inv_examples) < _EXAMPLE_CAP:
-                        out_of_inv_examples.append((d.id, t.text, s))
+                if inv is not None:
+                    s_up = s.upper()
+                    in_inv = (
+                        inv.by_label(s) is not None
+                        or inv.by_label(s_up) is not None
+                        or (inv_labels_upper is not None and s_up in inv_labels_upper)
+                    )
+                    if not in_inv:
+                        out_of_inv_occurrences += 1
+                        out_of_inv_labels.add(s)
+                        if len(out_of_inv_examples) < _EXAMPLE_CAP:
+                            out_of_inv_examples.append((d.id, t.text, s))
     hapax = sorted(s for s, c in freq.items() if c == 1)
     return SignProfile(
         applicable=True,

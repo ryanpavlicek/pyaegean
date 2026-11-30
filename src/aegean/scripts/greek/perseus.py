@@ -26,6 +26,7 @@ from bisect import bisect_right
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from functools import lru_cache
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ...core.model import Document, DocumentMeta, Token, TokenKind
@@ -154,7 +155,9 @@ def _work_dir(work: str) -> str:
     return f"data/{group}/{piece}"
 
 
-def _github_listing(repo: str, path: str, ref: str) -> list[str]:
+def _github_listing(
+    repo: str, path: str, ref: str, *, root: Path | None = None
+) -> list[str]:
     """File names under ``path`` at ``ref`` (the GitHub contents API).
 
     The listing is cached on disk per (repo, ref, path) — a ref names an
@@ -164,8 +167,9 @@ def _github_listing(repo: str, path: str, ref: str) -> list[str]:
     authenticate first-time discovery at scale."""
     from ..._atomic import atomic_path
 
+    store_root = cache_dir() if root is None else root
     safe = f"{repo.replace('/', '--')}@{ref[:12]}--{path.replace('/', '--')}.json"
-    cache_file = cache_dir() / "greek-works" / "listings" / safe
+    cache_file = store_root / "greek-works" / "listings" / safe
     if cache_file.exists():
         names = json.loads(cache_file.read_text(encoding="utf-8"))
         return [str(n) for n in names]
@@ -212,9 +216,76 @@ def pick_edition(names: list[str], edition: str | None = None) -> str | None:
     return greek[-1] if greek else None
 
 
-def _fetch_xml(work: str, source: str, edition: str | None, force: bool) -> tuple[bytes, str, str]:
-    """Download (or reuse) the work's TEI file; returns (bytes, source, filename)."""
+def _find_cached_xml(
+    work: str,
+    source: str = "auto",
+    edition: str | None = None,
+    *,
+    root: Path | None = None,
+    pinned_only: bool = False,
+) -> tuple[Path, str, str] | None:
+    """Locate an already-cached TEI XML file for ``work`` without touching the network."""
+    base = (cache_dir() if root is None else root) / "greek-works"
+    if not base.is_dir():
+        return None
+    work_low = work.lower()
+    sources = [source] if source in _SOURCES else list(_SOURCES)
+    for src in sources:
+        src_dir = base / src
+        if not src_dir.is_dir():
+            continue
+        pinned = src_dir / _ref(src)[:12]
+        commit_dirs: list[Path] = []
+        if pinned.is_dir():
+            commit_dirs.append(pinned)
+        if not pinned_only:
+            for d in sorted(src_dir.iterdir()):
+                if d.is_dir() and d != pinned:
+                    commit_dirs.append(d)
+        for cdir in commit_dirs:
+            matching: list[str] = []
+            for xml in sorted(cdir.glob("*.xml")):
+                m = _WORK_ID_FROM_FILE.match(xml.name)
+                if m is not None and m.group(1).lower() == work_low:
+                    matching.append(xml.name)
+            if not matching:
+                continue
+            chosen = pick_edition(matching, edition)
+            if chosen is not None:
+                return cdir / chosen, src, chosen
+    return None
+
+
+def _fetch_xml_path(
+    work: str,
+    source: str,
+    edition: str | None,
+    force: bool,
+    *,
+    offline: bool = False,
+    root: Path | None = None,
+) -> tuple[Path, str, str]:
+    """Download (or reuse) the work's TEI file; returns ``(path, source, filename)``."""
     from ...data import download_file
+
+    work_dir = _work_dir(work)  # validate work id grammar even on offline/cache hit
+    store_root = cache_dir() if root is None else root
+
+    if not force:
+        cached = _find_cached_xml(
+            work, source, edition, root=store_root, pinned_only=not offline
+        )
+        if cached is not None:
+            return cached
+        if offline:
+            raise DataNotAvailableError(
+                f"Greek work {work!r} is not cached locally (offline=True) — "
+                f"run `aegean library install {work}` or omit offline=True"
+            )
+    elif offline:
+        raise DataNotAvailableError(
+            f"cannot force-fetch Greek work {work!r} while offline=True"
+        )
 
     tried: list[str] = []
     sources = [source] if source in _SOURCES else list(_SOURCES)
@@ -222,7 +293,7 @@ def _fetch_xml(work: str, source: str, edition: str | None, force: bool) -> tupl
         repo, _, _license = _SOURCES[src]
         ref = _ref(src)
         try:
-            names = _github_listing(repo, _work_dir(work), ref)
+            names = _github_listing(repo, work_dir, ref, root=store_root)
         except GitHubRateLimitError:
             # A rate limit is global — retrying the other source would waste another
             # request and every remaining work would fail identically. Stop now.
@@ -237,19 +308,57 @@ def _fetch_xml(work: str, source: str, edition: str | None, force: bool) -> tupl
         if any(bad in chosen for bad in ("/", "\\", "..")):
             tried.append(f"{src}: unsafe edition filename {chosen!r}")
             continue
-        dest = cache_dir() / "greek-works" / src / ref[:12] / chosen
+        dest = store_root / "greek-works" / src / ref[:12] / chosen
         if force or not dest.exists():
             dest.parent.mkdir(parents=True, exist_ok=True)
-            work_path = urllib.parse.quote(_work_dir(work), safe="/")
+            work_path = urllib.parse.quote(work_dir, safe="/")
             quoted_ref = urllib.parse.quote(ref, safe="")
             quoted_chosen = urllib.parse.quote(chosen, safe="")
             url = f"https://raw.githubusercontent.com/{repo}/{quoted_ref}/{work_path}/{quoted_chosen}"
             download_file(url, dest)
-        return dest.read_bytes(), src, chosen
+        return dest, src, chosen
     raise DataNotAvailableError(
         f"could not fetch {work!r} ({'; '.join(tried)}). "
         "Works are addressed as 'tlgGROUP.tlgWORK', e.g. tlg0012.tlg001 (Iliad)."
     )
+
+
+def fetch_work_xml(
+    work: str,
+    *,
+    source: str = "auto",
+    edition: str | None = None,
+    force: bool = False,
+    offline: bool = False,
+    root: Path | None = None,
+) -> Path:
+    """Ensure a Perseus/First1KGreek TEI XML file is cached locally without parsing it."""
+    path, _src, _chosen = _fetch_xml_path(
+        work, source, edition, force, offline=offline, root=root
+    )
+    return path
+
+
+ensure_work_cached = fetch_work_xml
+
+
+def _fetch_xml(
+    work: str,
+    source: str,
+    edition: str | None,
+    force: bool,
+    *,
+    offline: bool = False,
+    root: Path | None = None,
+) -> tuple[bytes, str, str]:
+    """Download (or reuse) the work's TEI file; returns (bytes, source, filename)."""
+    path, src, chosen = _fetch_xml_path(
+        work, source, edition, force, offline=offline, root=root
+    )
+    return path.read_bytes(), src, chosen
+
+
+_DEFAULT_FETCH_XML = _fetch_xml
 
 
 def _line_text(el: Any) -> str:
@@ -316,6 +425,8 @@ def _speaker_contexts(root: Any) -> dict[Any, dict[str, str]]:
     Read identities from TEI ``said/@who`` or ``sp/@who``; a printed abbreviation is
     retained separately and is never expanded into an invented person's name.
     """
+    if next(root.iter(f"{_TEI}said"), None) is None and next(root.iter(f"{_TEI}sp"), None) is None:
+        return {}
     contexts: dict[Any, dict[str, str]] = {}
     ordinal = 0
 
@@ -335,7 +446,8 @@ def _speaker_contexts(root: Any) -> dict[Any, dict[str, str]]:
                 context["speaker_label"] = label
         if tag in ("label", "speaker") and "speech_id" in context:
             context = {**context, "role": "speaker"}
-        contexts[node] = context
+        if context:
+            contexts[node] = context
         for child in node:
             walk(child, context)
 
@@ -343,10 +455,12 @@ def _speaker_contexts(root: Any) -> dict[Any, dict[str, str]]:
     return contexts
 
 
-def _render_events(events: list[tuple[str, Any]]) -> tuple[str, list[dict[str, str]]]:
+def _render_events(events: list[tuple[str, Any]]) -> tuple[str, list[dict[str, str]] | None]:
     """Render the existing whitespace-normalized reading view with source context."""
     chunks = [event[1] for event in events if event[0] == "text"]
     raw = "".join(text for text, _context in chunks)
+    if not any(context for _text, context in chunks):
+        return " ".join(raw.split()), None
     contexts = [context for text, context in chunks for _ in text]
     parts: list[str] = []
     rendered_contexts: list[dict[str, str]] = []
@@ -362,18 +476,49 @@ def _render_events(events: list[tuple[str, Any]]) -> tuple[str, list[dict[str, s
 def _tokens_for_events(
     blocks: list[list[tuple[str, Any]]], document_id: str,
 ) -> tuple[list[Token], list[list[int]], str]:
-    from ...greek.tokenize import tokenize_aligned
     import unicodedata
+
+    from ...greek.tokenize import tokenize_aligned
 
     rendered = [_render_events(events) for events in blocks]
     source = "\n".join(text for text, _context in rendered)
+    if all(char_contexts is None for _text, char_contexts in rendered):
+        starts: list[int] = []
+        offset = 0
+        for index, (text, _cc) in enumerate(rendered):
+            if index:
+                offset += 1
+            starts.append(offset)
+            offset += len(text)
+        tokens: list[Token] = []
+        lines: list[list[int]] = [[] for _ in rendered]
+        for token in tokenize_aligned(source, document_id=document_id):
+            alignment = token.alignment
+            assert alignment is not None
+            piece = token.text
+            normalized = unicodedata.normalize("NFC", piece)
+            if normalized != piece:
+                alignment = replace(
+                    alignment,
+                    normalized_text=normalized,
+                    normalization_ops=("unicode:nfc",),
+                )
+            line_no = bisect_right(starts, alignment.start_char) - 1
+            position = len(tokens)
+            tokens.append(replace(token, line_no=line_no, position=position, alignment=alignment))
+            lines[line_no].append(position)
+        return tokens, lines, source
+
     contexts: list[dict[str, str]] = []
-    starts: list[int] = []
+    starts = []
     for index, (text, char_contexts) in enumerate(rendered):
         if index:
             contexts.append({})
         starts.append(len(contexts))
-        contexts.extend(char_contexts)
+        if char_contexts is None:
+            contexts.extend({} for _ in text)
+        else:
+            contexts.extend(char_contexts)
     raw_tokens: list[Token] = []
     for token in tokenize_aligned(source, document_id=document_id):
         alignment = token.alignment
@@ -396,8 +541,8 @@ def _tokens_for_events(
             )
             raw_tokens.append(replace(token, text=piece, alignment=refined))
             start = end
-    tokens: list[Token] = []
-    lines: list[list[int]] = [[] for _ in rendered]
+    tokens = []
+    lines = [[] for _ in rendered]
     index = 0
     while index < len(raw_tokens):
         token = raw_tokens[index]
@@ -689,7 +834,9 @@ def _select_milestone(
 
 def _select_ref(
     edition_div: Any, work: str, title: str, ref: str, scheme: list[str],
-    contexts: dict[Any, dict[str, str]],
+    contexts: dict[Any, dict[str, str]] | None = None,
+    *,
+    part_contexts_cache: dict[int, dict[Any, dict[str, str]]] | None = None,
 ) -> Document:
     """Resolve ONE citation ref — a textpart (``"1"``), a nested div (``"1.2"``), or a
     verse line-range within one book (``"1.1-1.50"``); no comma — to a `Document`.
@@ -747,13 +894,25 @@ def _select_ref(
             hint = ""
         return ValueError(f"{work}: ref {ref!r} selected no text{scheme_note}{hint}")
 
+    def resolve_part_contexts() -> dict[Any, dict[str, str]]:
+        if contexts is not None:
+            return contexts
+        if part_contexts_cache is not None and id(part) in part_contexts_cache:
+            return part_contexts_cache[id(part)]
+        part_ctx = _speaker_contexts(part)
+        if part_contexts_cache is not None:
+            part_contexts_cache[id(part)] = part_ctx
+        return part_ctx
+
     # A single non-numeric leftover may name a <milestone> the edition prints in the
     # margin (a Stephanus sub-page "17a", a Bekker line "1447a10") rather than a <div>.
     # These live outside the CTS <div> scheme but are addressable by extracting the span
     # between the marker and the next. Only a single ref (no hyphen range) is milestone-
     # addressable; a range or multi-part path falls through to the scheme-naming error.
     if start == end and len(rest) == 1 and not rest[-1].isdigit():
-        milestone_doc = _select_milestone(part, work, title, ref, rest[-1], contexts)
+        milestone_doc = _select_milestone(
+            part, work, title, ref, rest[-1], resolve_part_contexts()
+        )
         if milestone_doc is not None:
             return milestone_doc
 
@@ -772,7 +931,7 @@ def _select_ref(
             if endpoint not in present:
                 error = selected_no_text(lo)
                 raise ValueError(f"{error}; range endpoint {endpoint} is unavailable in this edition")
-    doc = _make_doc(work, title, part, ref, ref, lo, hi, contexts)
+    doc = _make_doc(work, title, part, ref, ref, lo, hi, resolve_part_contexts())
     if doc is None:
         raise selected_no_text(lo)
     return doc
@@ -797,21 +956,78 @@ def _dedup_refs(ref: str) -> list[str]:
 
 def _select_refs(
     edition_div: Any, work: str, title: str, ref: str, scheme: list[str],
-    contexts: dict[Any, dict[str, str]],
+    contexts: dict[Any, dict[str, str]] | None = None,
 ) -> list[Document]:
     """Resolve ``ref`` — one citation ref, or several comma-separated (``"1.1,1.5"``,
     ``"1,3"``) — to one `Document` per selection (source order preserved, exact
     duplicates dropped). Each comma entry is resolved independently, so a multi-ref may
     span textparts (``"1.1,2.1"``) even though a single hyphen-range may not. ``scheme``
     is the work's declared citation levels, threaded to each entry for its errors."""
+    part_cache: dict[int, dict[Any, dict[str, str]]] = {}
     if "," not in ref:
-        return [_select_ref(edition_div, work, title, ref, scheme, contexts)]
+        return [
+            _select_ref(
+                edition_div, work, title, ref, scheme, contexts, part_contexts_cache=part_cache
+            )
+        ]
     if any(raw.strip() == "" for raw in ref.split(",")):
         raise ValueError(
             f"malformed work ref {ref!r}: an empty entry in the comma list "
             "(use e.g. '1.1,1.5' or '1,3')"
         )
-    return [_select_ref(edition_div, work, title, seg, scheme, contexts) for seg in _dedup_refs(ref)]
+    return [
+        _select_ref(
+            edition_div, work, title, seg, scheme, contexts, part_contexts_cache=part_cache
+        )
+        for seg in _dedup_refs(ref)
+    ]
+
+
+@lru_cache(maxsize=4)
+def _parse_tei_tree_cached(path_str: str, mtime_ns: int, size: int) -> Any:
+    """Bounded LRU cache for parsed TEI ElementTree roots keyed on ``(path, mtime_ns, size)``."""
+    import xml.etree.ElementTree as ET
+
+    return ET.fromstring(Path(path_str).read_bytes())
+
+
+def _parse_tei_root(
+    root: Any, work: str, ref: str | None = None
+) -> tuple[str, str, list[Document]]:
+    title_el = root.find(f".//{_TEI}titleStmt/{_TEI}title")
+    for cand in root.iterfind(f".//{_TEI}titleStmt/{_TEI}title"):
+        if cand.get(_XML_LANG) == "grc":
+            title_el = cand
+            break
+    title = _line_text(title_el) if title_el is not None else work
+    author_el = root.find(f".//{_TEI}titleStmt/{_TEI}author")
+    author = _line_text(author_el) if author_el is not None else ""
+
+    body = root.find(f".//{_TEI}body")
+    if body is None:
+        raise ValueError(f"{work}: no TEI <body>")
+    edition_div = next(
+        (d for d in body.iterfind(f"{_TEI}div") if d.get("type") == "edition"),
+        body.find(f"{_TEI}div"),
+    )
+    if edition_div is None:
+        raise ValueError(f"{work}: no edition <div>")
+
+    if ref is not None:
+        scheme = _citation_scheme(root)  # the declared citation levels, for the messages
+        # Defer _speaker_contexts until after _navigate narrows to the target section.
+        return title, author, _select_refs(edition_div, work, title, ref, scheme, None)
+
+    contexts = _speaker_contexts(edition_div)
+    parts = [d for d in edition_div.iterfind(f"{_TEI}div")] or [edition_div]
+    docs: list[Document] = []
+    for i, part in enumerate(parts, start=1):
+        n = part.get("n") or str(i)
+        subtype = part.get("subtype") or "part"
+        doc = _make_doc(work, title, part, n, f"{subtype} {n}".strip(), None, None, contexts)
+        if doc is not None:
+            docs.append(doc)
+    return title, author, docs
 
 
 def parse_tei_work(
@@ -848,40 +1064,7 @@ def parse_tei_work(
     the message says how to address the work rather than only that the ref missed."""
     import xml.etree.ElementTree as ET
 
-    root = ET.fromstring(blob)
-    title_el = root.find(f".//{_TEI}titleStmt/{_TEI}title")
-    for cand in root.iterfind(f".//{_TEI}titleStmt/{_TEI}title"):
-        if cand.get(_XML_LANG) == "grc":
-            title_el = cand
-            break
-    title = _line_text(title_el) if title_el is not None else work
-    author_el = root.find(f".//{_TEI}titleStmt/{_TEI}author")
-    author = _line_text(author_el) if author_el is not None else ""
-
-    body = root.find(f".//{_TEI}body")
-    if body is None:
-        raise ValueError(f"{work}: no TEI <body>")
-    edition_div = next(
-        (d for d in body.iterfind(f"{_TEI}div") if d.get("type") == "edition"),
-        body.find(f"{_TEI}div"),
-    )
-    if edition_div is None:
-        raise ValueError(f"{work}: no edition <div>")
-    contexts = _speaker_contexts(edition_div)
-
-    if ref is not None:
-        scheme = _citation_scheme(root)  # the declared citation levels, for the messages
-        return title, author, _select_refs(edition_div, work, title, ref, scheme, contexts)
-
-    parts = [d for d in edition_div.iterfind(f"{_TEI}div")] or [edition_div]
-    docs: list[Document] = []
-    for i, part in enumerate(parts, start=1):
-        n = part.get("n") or str(i)
-        subtype = part.get("subtype") or "part"
-        doc = _make_doc(work, title, part, n, f"{subtype} {n}".strip(), None, None, contexts)
-        if doc is not None:
-            docs.append(doc)
-    return title, author, docs
+    return _parse_tei_root(ET.fromstring(blob), work, ref)
 
 
 def load_work(
@@ -891,6 +1074,8 @@ def load_work(
     source: str = "auto",
     edition: str | None = None,
     force: bool = False,
+    offline: bool = False,
+    root: Path | None = None,
 ) -> "Corpus":
     """Load one Greek work from Perseus canonical-greekLit / First1KGreek.
 
@@ -919,8 +1104,16 @@ def load_work(
     citation scheme (``cited by book.line``); `citation_scheme` returns it directly."""
     from ...core.corpus import Corpus
 
-    blob, src, filename = _fetch_xml(work, source, edition, force)
-    title, author, docs = parse_tei_work(blob, work, ref)
+    if _fetch_xml is _DEFAULT_FETCH_XML:
+        path, src, filename = _fetch_xml_path(
+            work, source, edition, force, offline=offline, root=root
+        )
+        st = path.stat()
+        xml_root = _parse_tei_tree_cached(str(path.resolve()), st.st_mtime_ns, st.st_size)
+        title, author, docs = _parse_tei_root(xml_root, work, ref)
+    else:
+        blob, src, filename = _fetch_xml(work, source, edition, force)
+        title, author, docs = parse_tei_work(blob, work, ref)
 
     repo, _, license_ = _SOURCES[src]
     commit = _ref(src)
@@ -945,6 +1138,9 @@ def load_work(
     return Corpus(docs, None, provenance, "greek")
 
 
+_DEFAULT_LOAD_WORK = load_work
+
+
 def canonical_citation(
     work: str, ref: str | None = None, author: str = "", title: str = ""
 ) -> str:
@@ -966,7 +1162,13 @@ def canonical_citation(
 
 
 def citation_scheme(
-    work: str, *, source: str = "auto", edition: str | None = None, force: bool = False
+    work: str,
+    *,
+    source: str = "auto",
+    edition: str | None = None,
+    force: bool = False,
+    offline: bool = False,
+    root: Path | None = None,
 ) -> list[str]:
     """How a Greek work is addressed: its ordered citation levels, from the TEI edition.
 
@@ -988,6 +1190,13 @@ def citation_scheme(
     marker and the next)."""
     import xml.etree.ElementTree as ET
 
+    if _fetch_xml is _DEFAULT_FETCH_XML:
+        path, _src, _filename = _fetch_xml_path(
+            work, source, edition, force, offline=offline, root=root
+        )
+        st = path.stat()
+        xml_root = _parse_tei_tree_cached(str(path.resolve()), st.st_mtime_ns, st.st_size)
+        return _citation_scheme(xml_root)
     blob, _src, _filename = _fetch_xml(work, source, edition, force)
     return _citation_scheme(ET.fromstring(blob))
 
@@ -1085,7 +1294,7 @@ def catalog(
     return [dict(w) for w in works if keep(w)]
 
 
-def list_fetched_works() -> list[dict[str, Any]]:
+def list_fetched_works(*, root: Path | None = None) -> list[dict[str, Any]]:
     """Which Greek works are already downloaded to the cache — a pure local scan, no network.
 
     Walks ``cache_dir()/greek-works/<source>/<commit>/*.xml``, recovers each CTS id from the
@@ -1093,12 +1302,12 @@ def list_fetched_works() -> list[dict[str, Any]]:
     bundled catalogue for author/title. Returns ``[{'id','author','title','source','path','bytes'}]``
     sorted by id (one entry per work, even if present under several sources/commits); ``[]`` when
     nothing is cached. Ignores the ``listings/`` cache and any ``.part``/``.lock`` files."""
-    root = cache_dir() / "greek-works"
-    if not root.exists():
+    works_root = (cache_dir() if root is None else root) / "greek-works"
+    if not works_root.exists():
         return []
     by_id = {w["id"]: w for w in _catalogue()}
     seen: dict[str, dict[str, Any]] = {}
-    for source_dir in sorted(root.iterdir()):
+    for source_dir in sorted(works_root.iterdir()):
         if not source_dir.is_dir() or source_dir.name == "listings":
             continue
         for commit_dir in sorted(source_dir.iterdir()):
@@ -1124,7 +1333,11 @@ def list_fetched_works() -> list[dict[str, Any]]:
 
 
 def remove_fetched_works(
-    ids: list[str] | None = None, *, author: str | None = None, remove_all: bool = False
+    ids: list[str] | None = None,
+    *,
+    author: str | None = None,
+    remove_all: bool = False,
+    root: Path | None = None,
 ) -> list[str]:
     """Delete downloaded Greek works from the cache, returning the ids actually removed (sorted).
 
@@ -1133,10 +1346,11 @@ def remove_fetched_works(
     --author``); or ``remove_all``. A no-op returning ``[]`` when nothing matches or nothing is
     cached. Removes every cached edition file for each targeted work (across sources/commits) and
     prunes the now-empty source/commit directories. Never touches the ``listings/`` cache."""
-    root = cache_dir() / "greek-works"
-    if not root.exists():
+    works_root = (cache_dir() if root is None else root) / "greek-works"
+    if not works_root.exists():
         return []
-    fetched_ids = {w["id"] for w in list_fetched_works()}
+    fetched = list_fetched_works() if root is None else list_fetched_works(root=root)
+    fetched_ids = {w["id"] for w in fetched}
     if remove_all:
         targets = set(fetched_ids)
     elif author is not None:
@@ -1150,7 +1364,7 @@ def remove_fetched_works(
     if not targets:
         return []
     removed: set[str] = set()
-    for source_dir in sorted(root.iterdir()):
+    for source_dir in sorted(works_root.iterdir()):
         if not source_dir.is_dir() or source_dir.name == "listings":
             continue
         for commit_dir in sorted(source_dir.iterdir()):
@@ -1183,6 +1397,7 @@ def fetch_works(
     limit: int | None = None,
     on_progress: Callable[[int, int, dict[str, str]], None] | None = None,
     abort: Callable[[], bool] | None = None,
+    root: Path | None = None,
 ) -> Iterator[WorkFetchResult]:
     """Fetch every catalogue work matching ``author`` into the cache, yielding a
     :class:`WorkFetchResult` per work as it completes.
@@ -1198,7 +1413,8 @@ def fetch_works(
     :class:`aegean.data.DataNotAvailableError` (stopped after too many consecutive failures)."""
     items = works if works is not None else catalog(author=author, source=source)
     total = len(items)
-    fetched_ids = {w["id"] for w in list_fetched_works()}
+    fetched = list_fetched_works() if root is None else list_fetched_works(root=root)
+    fetched_ids = {w["id"] for w in fetched}
     attempted = 0
     consecutive_failures = 0
     for i, work in enumerate(items, start=1):
@@ -1214,7 +1430,10 @@ def fetch_works(
             return  # the NEW-download cap is reached; stop cleanly
         attempted += 1
         try:
-            load_work(wid, source=source or "auto", force=force)
+            if load_work is _DEFAULT_LOAD_WORK:
+                fetch_work_xml(wid, source=source or "auto", force=force, root=root)
+            else:
+                load_work(wid, source=source or "auto", force=force)
             consecutive_failures = 0
             yield WorkFetchResult(wid, wauthor, wtitle, "fetched")
         except GitHubRateLimitError:

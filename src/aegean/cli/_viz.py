@@ -72,6 +72,7 @@ def plot(
     from aegean import viz
 
     item_kind = "signs" if signs else "words"
+    ax = None
     try:
         if kind == "scansion":
             ax = viz.plot_scansion(read_text(subject), meter=meter)
@@ -115,4 +116,9 @@ def plot(
         raise fail(str(e)) from None
     except Exception as e:  # ScansionError etc. — one readable line, not a traceback
         raise fail(f"{type(e).__name__}: {e}") from None
+    finally:
+        if ax is not None:
+            import matplotlib.pyplot as plt
+
+            plt.close(ax.figure)
     print(f"wrote {output}", file=sys.stderr)

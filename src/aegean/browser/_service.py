@@ -11,14 +11,54 @@ import csv
 import importlib.util
 import io
 import json
+import os
 import re
+import threading
 import unicodedata
-from collections import Counter
+from collections import Counter, OrderedDict
+from collections.abc import Callable
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
 
 from ._translations import lookup_doc_translation, lookup_verse_translations
+
+_NLP_STATE_LOCK = threading.RLock()
+_CORPUS_CACHE_LOCK = threading.RLock()
+_CORPUS_CACHE: OrderedDict[tuple[Any, ...], Any] = OrderedDict()
+_CORPUS_CACHE_MAX = 8
+
+_KEEP_PUNCT: frozenset[str] = frozenset(".;·,!?:;·")
+_SENTENCE_END_PUNCT: tuple[str, ...] = (".", ";", "·", "\u037e", "\u0387", "!", "?")
+_EDGE_PUNCT_STRIP = ".,;·:!?;·()[]{}«»\"'“”‘’—–-"
+
+
+def _strip_edge_punct(text: str) -> str:
+    """Strip leading/trailing punctuation for lexical lookup while preserving pure punctuation."""
+    cleaned = (text or "").strip(_EDGE_PUNCT_STRIP)
+    return cleaned if cleaned else (text or "")
+
+
+def _clear_corpus_cache() -> None:
+    """Evict all cached corpora (called after local library install/remove mutations)."""
+    with _CORPUS_CACHE_LOCK:
+        _CORPUS_CACHE.clear()
+
+
+def _cached_corpus(key: tuple[Any, ...], loader: Callable[[], Any]) -> Any:
+    """Return a corpus from the bounded thread-safe LRU cache, loading on miss."""
+    with _CORPUS_CACHE_LOCK:
+        hit = _CORPUS_CACHE.get(key)
+        if hit is not None:
+            _CORPUS_CACHE.move_to_end(key)
+            return hit
+    loaded = loader()
+    with _CORPUS_CACHE_LOCK:
+        _CORPUS_CACHE[key] = loaded
+        _CORPUS_CACHE.move_to_end(key)
+        while len(_CORPUS_CACHE) > _CORPUS_CACHE_MAX:
+            _CORPUS_CACHE.popitem(last=False)
+    return loaded
 
 __all__ = [
     "activate_lexicon_payload",
@@ -263,107 +303,142 @@ def _json_safe(obj: Any) -> Any:
 
 # ── Engine Status & Live Toggling ────────────────────────────────────────────
 
+def _is_neural_model_cached() -> bool:
+    """Return True if the neural grc-joint model bundle is already available locally."""
+    from ..data import _REMOTE, cache_dir, is_downloaded
+
+    env_path = os.environ.get("PYAEGEAN_GRC_JOINT_PATH", "").strip()
+    if env_path and Path(env_path).exists():
+        return True
+    cdir = cache_dir()
+    return "grc-joint" in _REMOTE and is_downloaded(_REMOTE["grc-joint"], cdir)
+
+
 def engine_status_payload() -> dict[str, Any]:
     """Return the active PyAegean Greek NLP backend, lexica, and provider status."""
     from ..greek import calibrate, documentary, joint, lemma_rerank, lexicons, treebank
     from ..greek.bible import strongs_loaded
 
-    neural_installed = importlib.util.find_spec("onnxruntime") is not None
-    neural_active = joint.active() is not None
-    backend_info: dict[str, Any] = {}
-    if neural_active:
-        try:
-            backend_info = dict(joint.neural_backend_info())
-        except Exception:
-            backend_info = {}
-    else:
-        try:
-            from ..greek import _ort
+    with _NLP_STATE_LOCK:
+        neural_installed = importlib.util.find_spec("onnxruntime") is not None
+        neural_active = joint.active() is not None
+        backend_info: dict[str, Any] = {}
+        if neural_active:
+            try:
+                backend_info = dict(joint.neural_backend_info())
+            except Exception:
+                backend_info = {}
+        else:
+            try:
+                from ..greek import _ort
 
-            if neural_installed:
-                import onnxruntime as ort
+                if neural_installed:
+                    import onnxruntime as ort
 
-                backend_info = {
-                    "available_providers": list(ort.get_available_providers()),
-                    "resolved_providers": list(_ort.resolve_providers()),
-                    "active_providers": [],
-                }
-        except Exception:
-            backend_info = {}
+                    backend_info = {
+                        "available_providers": list(ort.get_available_providers()),
+                        "resolved_providers": list(_ort.resolve_providers()),
+                        "active_providers": [],
+                    }
+            except Exception:
+                backend_info = {}
 
-    reranker_mode = "off"
-    if lemma_rerank.oov_lemma_reranker_active():
-        reranker_mode = "weighted" if lemma_rerank._ACTIVE_CONFIG is not None else "unique"
+        reranker_mode = "off"
+        if lemma_rerank.oov_lemma_reranker_active():
+            reranker_mode = "weighted" if lemma_rerank._ACTIVE_CONFIG is not None else "unique"
 
-    return {
-        "neural_installed": neural_installed,
-        "neural_active": neural_active,
-        "treebank_active": treebank.active() is not None,
-        "oov_reranker": reranker_mode,
-        "calibration_active": calibrate.active() is not None or calibrate.active_registry() is not None,
-        "documentary_reconciliation": documentary.documentary_reconciliation_active(),
-        "documentary_lemma_rescue": documentary.documentary_lemma_rescue_active(),
-        "active_lexica": list(lexicons.active_lexica()),
-        "strongs_extended_cached": strongs_loaded(),
-        "backend_info": _json_safe(backend_info),
-    }
+        return {
+            "neural_installed": neural_installed,
+            "neural_active": neural_active,
+            "treebank_active": treebank.active() is not None,
+            "oov_reranker": reranker_mode,
+            "calibration_active": calibrate.active() is not None or calibrate.active_registry() is not None,
+            "documentary_reconciliation": documentary.documentary_reconciliation_active(),
+            "documentary_lemma_rescue": documentary.documentary_lemma_rescue_active(),
+            "active_lexica": list(lexicons.active_lexica()),
+            "strongs_extended_cached": strongs_loaded(),
+            "backend_info": _json_safe(backend_info),
+        }
 
 
-def configure_engine_payload(options: dict[str, Any]) -> dict[str, Any]:
+def configure_engine_payload(options: dict[str, Any], *, offline: bool = False) -> dict[str, Any]:
     """Toggle PyAegean Greek NLP runtime options (neural, treebank, reranker, calibration)."""
+    from ..data import cache_dir
     from ..greek import calibrate, documentary, joint, lemma_rerank, treebank
 
-    if "neural" in options:
-        want_neural = bool(options["neural"])
-        if want_neural:
-            joint.use_neural_pipeline()
-        else:
-            joint.disable_neural_pipeline()
+    with _NLP_STATE_LOCK:
+        if offline:
+            oov_mode = str(options.get("oov_reranker", "")).strip().lower()
+            needs_neural = (
+                bool(options.get("neural"))
+                or oov_mode in ("weighted", "unique", "deterministic", "true")
+                or bool(options.get("documentary_reconciliation"))
+                or bool(options.get("documentary_lemma_rescue"))
+            )
+            if needs_neural and joint.active() is None and not _is_neural_model_cached():
+                raise PermissionError(
+                    "grc-joint neural model is not cached locally and cannot be downloaded in --offline mode; "
+                    "run `aegean data fetch grc-joint` when online"
+                )
+            if bool(options.get("treebank")) and treebank.active() is None:
+                tb_file = cache_dir() / treebank._LEXICON_NAME
+                if not tb_file.exists():
+                    raise PermissionError(
+                        "AGDT treebank lexicon is not cached locally and cannot be downloaded in --offline mode; "
+                        "run `aegean data fetch agdt-derived` when online"
+                    )
 
-    if "treebank" in options:
-        if bool(options["treebank"]):
-            treebank.use_treebank()
-        else:
-            treebank.disable_treebank()
-
-    if "oov_reranker" in options:
-        mode = str(options["oov_reranker"]).strip().lower()
-        if mode in ("off", "false", "none", ""):
-            lemma_rerank.disable_oov_lemma_reranker()
-        elif mode == "weighted":
-            if joint.active() is None:
+        if "neural" in options:
+            want_neural = bool(options["neural"])
+            if want_neural:
                 joint.use_neural_pipeline()
-            lemma_rerank.use_oov_lemma_reranker(config="weighted")
-        elif mode in ("unique", "deterministic", "true"):
-            if joint.active() is None:
-                joint.use_neural_pipeline()
-            lemma_rerank.use_oov_lemma_reranker()
-        else:
-            raise ValueError(f"unsupported oov_reranker mode: {mode!r}")
+            else:
+                joint.disable_neural_pipeline()
 
-    if "calibration" in options:
-        if bool(options["calibration"]):
-            calibrate.use_calibration_registry()
-        else:
-            calibrate.disable_calibration()
+        if "treebank" in options:
+            if bool(options["treebank"]):
+                treebank.use_treebank(build=not offline)
+            else:
+                treebank.disable_treebank()
 
-    if "documentary_reconciliation" in options:
-        if bool(options["documentary_reconciliation"]):
-            if joint.active() is None:
-                joint.use_neural_pipeline()
-            documentary.use_documentary_reconciliation()
-        else:
-            documentary.disable_documentary_reconciliation()
+        if "oov_reranker" in options:
+            mode = str(options["oov_reranker"]).strip().lower()
+            if mode in ("off", "false", "none", ""):
+                lemma_rerank.disable_oov_lemma_reranker()
+            elif mode == "weighted":
+                if joint.active() is None:
+                    joint.use_neural_pipeline()
+                lemma_rerank.use_oov_lemma_reranker(config="weighted")
+            elif mode in ("unique", "deterministic", "true"):
+                if joint.active() is None:
+                    joint.use_neural_pipeline()
+                lemma_rerank.use_oov_lemma_reranker()
+            else:
+                raise ValueError(f"unsupported oov_reranker mode: {mode!r}")
 
-    if "documentary_lemma_rescue" in options:
-        if bool(options["documentary_lemma_rescue"]):
-            if joint.active() is None:
-                joint.use_neural_pipeline()
-            documentary.use_documentary_lemma_rescue()
-        else:
-            documentary.disable_documentary_lemma_rescue()
+        if "calibration" in options:
+            if bool(options["calibration"]):
+                calibrate.use_calibration_registry()
+            else:
+                calibrate.disable_calibration()
 
-    return engine_status_payload()
+        if "documentary_reconciliation" in options:
+            if bool(options["documentary_reconciliation"]):
+                if joint.active() is None:
+                    joint.use_neural_pipeline()
+                documentary.use_documentary_reconciliation()
+            else:
+                documentary.disable_documentary_reconciliation()
+
+        if "documentary_lemma_rescue" in options:
+            if bool(options["documentary_lemma_rescue"]):
+                if joint.active() is None:
+                    joint.use_neural_pipeline()
+                documentary.use_documentary_lemma_rescue()
+            else:
+                documentary.disable_documentary_lemma_rescue()
+
+        return engine_status_payload()
 
 
 # ── Catalog & 3,844-Work Collections Index ───────────────────────────────────
@@ -632,159 +707,238 @@ def _enrich_tokens_and_sentences(
     """
     from ..greek import calibrate, joint, lemmatize, pos_tag
 
-    neural_model = joint.active()
-    cal_active = calibrate.active() is not None or calibrate.active_registry() is not None
+    with _NLP_STATE_LOCK:
+        neural_model = joint.active()
+        cal_active = calibrate.active() is not None or calibrate.active_registry() is not None
 
-    # Partition tokens into logical sentences (by verse ref, line break, or Greek sentence punctuation)
-    sent_groups: list[list[int]] = []
-    cur: list[int] = []
-    last_ref: str | None = None
-    last_line: int | None = None
+        # Partition tokens into logical sentences (by verse ref, line break, or Greek sentence punctuation)
+        sent_groups: list[list[int]] = []
+        cur: list[int] = []
+        last_ref: str | None = None
+        last_line: int | None = None
 
-    for idx, t in enumerate(tokens_raw):
-        t_ref = t.get("ref")
-        t_line = t.get("line_no")
+        for idx, t in enumerate(tokens_raw):
+            t_ref = t.get("ref")
+            t_line = t.get("line_no")
+            if cur:
+                if t_ref and last_ref and t_ref != last_ref:
+                    sent_groups.append(cur)
+                    cur = []
+                elif (
+                    not t_ref
+                    and t_line is not None
+                    and last_line is not None
+                    and t_line != last_line
+                    and len(cur) >= 18
+                ):
+                    sent_groups.append(cur)
+                    cur = []
+            cur.append(idx)
+            last_ref = t_ref
+            last_line = t_line
+            txt = t["text"]
+            if txt.endswith(_SENTENCE_END_PUNCT) and len(cur) >= 1:
+                sent_groups.append(cur)
+                cur = []
+            elif len(cur) >= 65:
+                sent_groups.append(cur)
+                cur = []
         if cur:
-            if t_ref and last_ref and t_ref != last_ref:
-                sent_groups.append(cur)
-                cur = []
-            elif not t_ref and t_line is not None and last_line is not None and t_line != last_line and len(cur) >= 18:
-                sent_groups.append(cur)
-                cur = []
-        cur.append(idx)
-        last_ref = t_ref
-        last_line = t_line
-        txt = t["text"]
-        if txt.endswith((".", ";", "·", "\u037e", "\u0387", "!", "?")) and len(cur) >= 2:
             sent_groups.append(cur)
-            cur = []
-        elif len(cur) >= 65:
-            sent_groups.append(cur)
-            cur = []
-    if cur:
-        sent_groups.append(cur)
 
-    enriched: list[dict[str, Any]] = [dict(t) for t in tokens_raw]
-    sentences: list[dict[str, Any]] = []
-    gloss_cache: dict[tuple[str, str], tuple[str, str]] = {}
+        enriched: list[dict[str, Any]] = [dict(t) for t in tokens_raw]
+        sentences: list[dict[str, Any]] = []
+        gloss_cache: dict[tuple[str, str], tuple[str, str]] = {}
 
-    for s_idx, idxs in enumerate(sent_groups):
-        words = [enriched[i]["text"] for i in idxs]
-        ana = None
-        if neural_model is not None and words:
-            try:
-                ana = joint.analyze_sentence(
-                    words,
-                    with_probs=cal_active,
-                    domain="literary" if cal_active else None,
-                    long_input="windowed",
+        for s_idx, idxs in enumerate(sent_groups):
+            words = [enriched[i]["text"] for i in idxs]
+            ana = None
+            sent_warning: str | None = None
+            if neural_model is not None and words:
+                try:
+                    ana = joint.analyze_sentence(
+                        words,
+                        with_probs=cal_active,
+                        domain="literary" if cal_active else None,
+                        long_input="windowed",
+                    )
+                except Exception as exc:
+                    ana = None
+                    sent_warning = (
+                        f"neural analysis failed ({type(exc).__name__}: {exc}); "
+                        "fell back to offline baseline"
+                    )
+
+            sent_toks_out: list[dict[str, Any]] = []
+            for pos_in_s, global_i in enumerate(idxs):
+                tok = enriched[global_i]
+                ann = tok.get("annotations") or {}
+                surface = tok["text"]
+                lookup_surface = _strip_edge_punct(surface)
+
+                gold_lem = str(ann.get("lemma") or "")
+                gold_upos = str(ann.get("upos") or "")
+                gold_morph = str(ann.get("morph") or "")
+                gold_strongs = str(ann.get("strongs") or "")
+                gold_gloss = str(ann.get("gloss") or "")
+
+                robinson = (
+                    gold_morph
+                    if (gold_morph and ("-" in gold_morph or gold_morph in _ROB_POS))
+                    else ""
                 )
-            except Exception:
-                ana = None
+                robinson_decoded = decode_robinson(robinson) if robinson else {}
 
-        sent_toks_out: list[dict[str, Any]] = []
-        for pos_in_s, global_i in enumerate(idxs):
-            tok = enriched[global_i]
-            ann = tok.get("annotations") or {}
-            surface = tok["text"]
+                if ana is not None:
+                    n_upos = ana.upos[pos_in_s]
+                    n_xpos = ana.xpos[pos_in_s]
+                    n_feats = ana.feats[pos_in_s]
+                    n_lem = ana.lemma[pos_in_s]
+                    n_head = int(ana.head[pos_in_s])
+                    n_rel = ana.deprel[pos_in_s]
+                    n_src = ana.lemma_source[pos_in_s].value if ana.lemma_source else "neural"
+                    raw_p_pos = ana.upos_prob[pos_in_s] if ana.upos_prob else None
+                    raw_p_lem = ana.lemma_script_prob[pos_in_s] if ana.lemma_script_prob else None
+                    conf_pos = round(float(raw_p_pos), 4) if raw_p_pos is not None else None
+                    conf_lem = round(float(raw_p_lem), 4) if raw_p_lem is not None else None
+                    lemma = gold_lem if (prefer_gold and gold_lem) else n_lem
+                    upos = gold_upos if (prefer_gold and gold_upos) else n_upos
+                    xpos = n_xpos
+                    feats = n_feats
+                    head_rel_sent = n_head
+                    relation = n_rel
+                    lemma_source = "corpus-gold" if (prefer_gold and gold_lem) else n_src
+                else:
+                    if sent_warning is not None:
+                        from ..greek.runtime import GreekPipeline, _bind
 
-            gold_lem = str(ann.get("lemma") or "")
-            gold_upos = str(ann.get("upos") or "")
-            gold_morph = str(ann.get("morph") or "")
-            gold_strongs = str(ann.get("strongs") or "")
-            gold_gloss = str(ann.get("gloss") or "")
+                        with _bind(GreekPipeline()):
+                            lemma = gold_lem or lemmatize(lookup_surface)
+                            upos = (
+                                gold_upos
+                                or (
+                                    gold_morph
+                                    if gold_morph
+                                    in {
+                                        "NOUN",
+                                        "VERB",
+                                        "ADJ",
+                                        "ADV",
+                                        "ADP",
+                                        "DET",
+                                        "PRON",
+                                        "CCONJ",
+                                        "SCONJ",
+                                        "PART",
+                                        "NUM",
+                                        "INTJ",
+                                        "PROPN",
+                                        "AUX",
+                                        "PUNCT",
+                                        "X",
+                                    }
+                                    else ""
+                                )
+                                or pos_tag(lookup_surface)
+                            )
+                    else:
+                        lemma = gold_lem or lemmatize(lookup_surface)
+                        upos = (
+                            gold_upos
+                            or (
+                                gold_morph
+                                if gold_morph
+                                in {
+                                    "NOUN",
+                                    "VERB",
+                                    "ADJ",
+                                    "ADV",
+                                    "ADP",
+                                    "DET",
+                                    "PRON",
+                                    "CCONJ",
+                                    "SCONJ",
+                                    "PART",
+                                    "NUM",
+                                    "INTJ",
+                                    "PROPN",
+                                    "AUX",
+                                    "PUNCT",
+                                    "X",
+                                }
+                                else ""
+                            )
+                            or pos_tag(lookup_surface)
+                        )
+                    xpos = str(ann.get("xpos") or "")
+                    feats = str(ann.get("feats") or "")
+                    head_raw = ann.get("head")
+                    head_rel_sent = int(head_raw) if isinstance(head_raw, int) else 0
+                    relation = str(ann.get("deprel") or "")
+                    lemma_source = str(
+                        ann.get("lemma_source")
+                        or ann.get("annotation_source")
+                        or ("corpus-gold" if gold_lem else "offline-rule")
+                    )
+                    conf_pos = None
+                    conf_lem = None
 
-            robinson = gold_morph if (gold_morph and ("-" in gold_morph or gold_morph in _ROB_POS)) else ""
-            robinson_decoded = decode_robinson(robinson) if robinson else {}
+                cache_key = (lookup_surface, lemma)
+                if cache_key not in gloss_cache:
+                    gloss_cache[cache_key] = _short_gloss(
+                        lookup_surface, lemma, gold_gloss or None
+                    )
+                gloss_val, resolved_strongs = gloss_cache[cache_key]
+                raw_strongs = gold_strongs or resolved_strongs
+                if raw_strongs:
+                    from ..greek.bible import normalize_strongs_id
 
-            if ana is not None:
-                n_upos = ana.upos[pos_in_s]
-                n_xpos = ana.xpos[pos_in_s]
-                n_feats = ana.feats[pos_in_s]
-                n_lem = ana.lemma[pos_in_s]
-                n_head = int(ana.head[pos_in_s])
-                n_rel = ana.deprel[pos_in_s]
-                n_src = ana.lemma_source[pos_in_s].value if ana.lemma_source else "neural"
-                raw_p_pos = ana.upos_prob[pos_in_s] if ana.upos_prob else None
-                raw_p_lem = ana.lemma_script_prob[pos_in_s] if ana.lemma_script_prob else None
-                conf_pos = round(float(raw_p_pos), 4) if raw_p_pos is not None else None
-                conf_lem = round(float(raw_p_lem), 4) if raw_p_lem is not None else None
-                lemma = gold_lem if (prefer_gold and gold_lem) else n_lem
-                upos = gold_upos if (prefer_gold and gold_upos) else n_upos
-                xpos = n_xpos
-                feats = n_feats
-                head_rel_sent = n_head
-                relation = n_rel
-                lemma_source = "corpus-gold" if (prefer_gold and gold_lem) else n_src
-            else:
-                lemma = gold_lem or lemmatize(surface)
-                upos = gold_upos or (
-                    gold_morph if gold_morph in {"NOUN", "VERB", "ADJ", "ADV", "ADP", "DET", "PRON", "CCONJ", "SCONJ", "PART", "NUM", "INTJ", "PROPN", "AUX", "PUNCT", "X"} else ""
-                ) or pos_tag(surface)
-                xpos = str(ann.get("xpos") or "")
-                feats = str(ann.get("feats") or "")
-                head_raw = ann.get("head")
-                head_rel_sent = int(head_raw) if isinstance(head_raw, int) else 0
-                relation = str(ann.get("deprel") or "")
-                lemma_source = str(ann.get("lemma_source") or ann.get("annotation_source") or ("corpus-gold" if gold_lem else "offline-rule"))
-                conf_pos = None
-                conf_lem = None
+                    strongs_val = normalize_strongs_id(raw_strongs) or raw_strongs
+                else:
+                    strongs_val = ""
 
-            cache_key = (surface, lemma)
-            if cache_key not in gloss_cache:
-                gloss_cache[cache_key] = _short_gloss(surface, lemma, gold_gloss or None)
-            gloss_val, resolved_strongs = gloss_cache[cache_key]
-            raw_strongs = gold_strongs or resolved_strongs
-            if raw_strongs:
-                from ..greek.bible import normalize_strongs_id
+                head_global: int | None = None
+                if head_rel_sent > 0 and (head_rel_sent - 1) < len(idxs):
+                    head_global = idxs[head_rel_sent - 1]
 
-                strongs_val = normalize_strongs_id(raw_strongs) or raw_strongs
-            else:
-                strongs_val = ""
+                tok.update(
+                    {
+                        "id": global_i,
+                        "text": surface,
+                        "lemma": lemma,
+                        "lemma_folded": _fold(lemma),
+                        "lemma_source": lemma_source,
+                        "upos": upos,
+                        "xpos": xpos,
+                        "xpos_decoded": decode_xpos(xpos),
+                        "feats": feats,
+                        "robinson": robinson,
+                        "robinson_decoded": robinson_decoded,
+                        "head_sent": head_rel_sent,
+                        "head_global": head_global,
+                        "relation": relation,
+                        "gloss": gloss_val,
+                        "strongs": strongs_val,
+                        "confidence_pos": conf_pos,
+                        "confidence_lemma": conf_lem,
+                        "sentence_index": s_idx,
+                        "sentence_token_index": pos_in_s,
+                    }
+                )
+                tok.pop("annotations", None)
+                sent_toks_out.append(
+                    {
+                        "id": global_i,
+                        "index": pos_in_s + 1,
+                        "text": surface,
+                        "lemma": lemma,
+                        "upos": upos,
+                        "head": head_rel_sent,
+                        "relation": relation,
+                    }
+                )
 
-            head_global: int | None = None
-            if head_rel_sent > 0 and (head_rel_sent - 1) < len(idxs):
-                head_global = idxs[head_rel_sent - 1]
-
-            tok.update(
-                {
-                    "id": global_i,
-                    "text": surface,
-                    "lemma": lemma,
-                    "lemma_folded": _fold(lemma),
-                    "lemma_source": lemma_source,
-                    "upos": upos,
-                    "xpos": xpos,
-                    "xpos_decoded": decode_xpos(xpos),
-                    "feats": feats,
-                    "robinson": robinson,
-                    "robinson_decoded": robinson_decoded,
-                    "head_sent": head_rel_sent,
-                    "head_global": head_global,
-                    "relation": relation,
-                    "gloss": gloss_val,
-                    "strongs": strongs_val,
-                    "confidence_pos": conf_pos,
-                    "confidence_lemma": conf_lem,
-                    "sentence_index": s_idx,
-                    "sentence_token_index": pos_in_s,
-                }
-            )
-            tok.pop("annotations", None)
-            sent_toks_out.append(
-                {
-                    "id": global_i,
-                    "index": pos_in_s + 1,
-                    "text": surface,
-                    "lemma": lemma,
-                    "upos": upos,
-                    "head": head_rel_sent,
-                    "relation": relation,
-                }
-            )
-
-        sentences.append(
-            {
+            sent_entry: dict[str, Any] = {
                 "index": s_idx,
                 "ref": enriched[idxs[0]].get("ref") if idxs else None,
                 "text": " ".join(words),
@@ -792,9 +946,11 @@ def _enrich_tokens_and_sentences(
                 "has_dependencies": any(t["relation"] for t in sent_toks_out),
                 "tokens": sent_toks_out,
             }
-        )
+            if sent_warning is not None:
+                sent_entry["warning"] = sent_warning
+            sentences.append(sent_entry)
 
-    return enriched, sentences
+        return enriched, sentences
 
 
 def _build_reader_payload(
@@ -805,6 +961,7 @@ def _build_reader_payload(
     doc_id: str,
     doc_index: int,
     documents_menu: list[dict[str, Any]],
+    total_documents: int | None = None,
     raw_tokens: list[dict[str, Any]],
     total_tokens_in_doc: int,
     offset: int,
@@ -817,6 +974,7 @@ def _build_reader_payload(
 ) -> dict[str, Any]:
     """Assemble the unified Reader JSON payload shared by corpus, Bible, and scratchpad views."""
     enriched, sentences = _enrich_tokens_and_sentences(raw_tokens, prefer_gold=prefer_gold)
+    warnings = list(dict.fromkeys(str(s["warning"]) for s in sentences if s.get("warning")))
 
     # Resolve parallel translations (custom > verse-level NT/LXX > doc.translations / sample table)
     translation_info: dict[str, Any] = {
@@ -938,6 +1096,7 @@ def _build_reader_payload(
         "doc_id": doc_id,
         "doc_index": doc_index,
         "documents": documents_menu,
+        "total_documents": total_documents if total_documents is not None else len(documents_menu),
         "pagination": {
             "offset": offset,
             "limit": max_tokens,
@@ -947,6 +1106,7 @@ def _build_reader_payload(
         },
         "blocks": blocks,
         "sentences": sentences,
+        "warnings": warnings,
         "translation": translation_info,
         "stats": {
             "tokens": len(enriched),
@@ -962,6 +1122,17 @@ def _build_reader_payload(
     }
 
 
+def _file_stat_sig(raw_target: str) -> tuple[int, int] | None:
+    try:
+        p = Path(raw_target)
+        if p.is_file():
+            st = p.stat()
+            return (st.st_mtime_ns, st.st_size)
+    except OSError:
+        return None
+    return None
+
+
 def document_payload(
     target: str,
     *,
@@ -975,12 +1146,14 @@ def document_payload(
 ) -> dict[str, Any]:
     """Load any PyAegean Greek corpus, Bible passage, collection work, or file for the visual reader."""
     import aegean
+    from ..data import cache_dir
     from ..greek import bible
     from ..scripts.greek._collections import collection_works, resolve_collection_work
 
     raw_target = (target or "John 1:1-18").strip()
     safe_limit = max(25, min(int(max_tokens), 1200))
     safe_offset = max(0, int(offset))
+    cache_root = str(cache_dir().resolve())
 
     context: dict[str, Any] = {
         "is_biblical": False,
@@ -996,6 +1169,7 @@ def document_payload(
 
     bible_parsed = _try_parse_bible_target(raw_target, ref, edition, numbering)
     prefer_gold = False
+    cache_key: tuple[Any, ...]
 
     if bible_parsed is not None:
         testament, book_name, eff_ref, eff_num = bible_parsed
@@ -1006,17 +1180,25 @@ def document_payload(
         context["numbering"] = eff_num
         if testament == "nt":
             nt_ref = _normalize_nt_ref(eff_ref)
-            corpus = bible.load_nt(book_name, nt_ref, edition=edition, offline=offline)
+            cache_key = (cache_root, "nt", book_name, nt_ref, edition, bool(offline))
+            corpus = _cached_corpus(
+                cache_key,
+                lambda: bible.load_nt(book_name, nt_ref, edition=edition, offline=offline),
+            )
             prefer_gold = edition == "nestle1904"
             title = f"{book_name} {eff_ref or ''}".strip()
             subtitle = f"Greek New Testament · {edition}"
         else:
-            corpus = bible.load_lxx(
-                book_name,
-                eff_ref,
-                numbering=eff_num,
-                interlinear=True,
-                offline=offline,
+            cache_key = (cache_root, "lxx", book_name, eff_ref, eff_num, bool(offline))
+            corpus = _cached_corpus(
+                cache_key,
+                lambda: bible.load_lxx(
+                    book_name,
+                    eff_ref,
+                    numbering=eff_num,
+                    interlinear=True,
+                    offline=offline,
+                ),
             )
             spec = bible.resolve_lxx_book(book_name)
             title = f"{spec.title} {eff_ref or ''}".strip()
@@ -1047,7 +1229,12 @@ def document_payload(
                 ][:12]
                 context["related_works"] = _json_safe(related)
 
-        corpus = aegean.open(raw_target, offline=offline)
+        fstat = _file_stat_sig(raw_target)
+        cache_key = (cache_root, "open", raw_target, fstat, bool(offline))
+        corpus = _cached_corpus(
+            cache_key,
+            lambda: aegean.open(raw_target, offline=offline),
+        )
         title = raw_target
         subtitle = corpus.provenance.source if corpus.provenance else "Greek Corpus"
         if work_meta is not None:
@@ -1060,16 +1247,19 @@ def document_payload(
 
     safe_doc_idx = max(0, min(int(doc_index), len(docs) - 1))
     doc = docs[safe_doc_idx]
-    docs_menu = [
-        {
+
+    def _doc_menu_entry(i: int, d: Any) -> dict[str, Any]:
+        return {
             "index": i,
             "id": d.id,
             "name": (d.meta.name if d.meta and d.meta.name else d.id),
             "period": (d.meta.period if d.meta and d.meta.period else ""),
             "tokens": len(d.tokens),
         }
-        for i, d in enumerate(docs[:200])
-    ]
+
+    docs_menu = [_doc_menu_entry(i, d) for i, d in enumerate(docs[:200])]
+    if safe_doc_idx >= 200:
+        docs_menu.append(_doc_menu_entry(safe_doc_idx, doc))
 
     if doc.meta and doc.meta.name and not context["is_biblical"] and context["work_meta"] is None:
         title = doc.meta.name
@@ -1121,6 +1311,7 @@ def document_payload(
         doc_id=doc.id,
         doc_index=safe_doc_idx,
         documents_menu=docs_menu,
+        total_documents=len(docs),
         raw_tokens=raw_tokens,
         total_tokens_in_doc=len(all_doc_tokens),
         offset=safe_offset,
@@ -1155,17 +1346,24 @@ def analyze_text_payload(
         if not line:
             continue
         for tok in tokenize(line):
-            if not any(ch.isalpha() or ch.isdigit() for ch in tok.text):
-                continue
-            raw_tokens.append(
-                {
-                    "text": tok.text,
-                    "line_no": line_no,
-                    "ref": None,
-                    "mt_ref": None,
-                    "annotations": {},
-                }
-            )
+            has_alnum = any(ch.isalpha() or ch.isdigit() for ch in tok.text)
+            if has_alnum:
+                raw_tokens.append(
+                    {
+                        "text": tok.text,
+                        "line_no": line_no,
+                        "ref": None,
+                        "mt_ref": None,
+                        "annotations": {},
+                    }
+                )
+            elif any(ch in _KEEP_PUNCT for ch in tok.text):
+                # Preserve Greek/Unicode sentence & clause punctuation on the preceding
+                # word token (matching NT token shape) so multi-sentence passages split
+                # cleanly without creating empty punctuation-only interlinear cards.
+                kept = "".join(ch for ch in tok.text if ch in _KEEP_PUNCT)
+                if kept and raw_tokens and raw_tokens[-1]["line_no"] == line_no:
+                    raw_tokens[-1]["text"] += kept
     if not raw_tokens:
         raise ValueError("no analyzable Greek tokens found in input")
 
@@ -1176,6 +1374,7 @@ def analyze_text_payload(
         doc_id="scratchpad",
         doc_index=0,
         documents_menu=[{"index": 0, "id": "scratchpad", "name": title, "period": "", "tokens": len(raw_tokens)}],
+        total_documents=1,
         raw_tokens=raw_tokens,
         total_tokens_in_doc=len(raw_tokens),
         offset=0,
@@ -1206,6 +1405,7 @@ def analyze_word_payload(
     robinson: str | None = None,
     strongs: str | None = None,
     sentence_text: str | None = None,
+    token_index: int | None = None,
     book: str | None = None,
     include_study: bool = True,
 ) -> dict[str, Any]:
@@ -1227,166 +1427,200 @@ def analyze_word_payload(
     word = normalize((surface or "").strip(), form="NFC")
     if not word:
         raise ValueError("word must be non-empty")
+    lookup_word = _strip_edge_punct(word)
 
-    resolved_lemma = (lemma or "").strip() or lemmatize(word)
-    resolved_upos = (upos or "").strip() or pos_tag(word)
+    with _NLP_STATE_LOCK:
+        resolved_lemma = (lemma or "").strip() or lemmatize(lookup_word)
+        resolved_upos = (upos or "").strip() or pos_tag(lookup_word)
 
-    # 1. Orthography, syllables, accentuation, and 3-period IPA pronunciation
-    try:
-        acc = accent.accentuation(word)
-        accent_dict = _json_safe(acc)
-    except Exception:
-        accent_dict = {}
-
-    try:
-        syls = list(syllabify(word))
-    except Exception:
-        syls = []
-
-    ipa: dict[str, str] = {}
-    for period in ("attic", "koine"):
+        # 1. Orthography, syllables, accentuation, and 3-period IPA pronunciation
         try:
-            ipa[period] = to_ipa(word, period=period)  # type: ignore[arg-type]
+            acc = accent.accentuation(lookup_word)
+            accent_dict = _json_safe(acc)
         except Exception:
-            ipa[period] = ""
+            accent_dict = {}
 
-    try:
-        betacode = unicode_to_betacode(word)
-    except Exception:
-        betacode = ""
-
-    # 2. Morphological candidates & paradigm inflections
-    try:
-        morph_cands = [_json_safe(a) for a in morphology.analyze(word)[:8]]
-    except Exception:
-        morph_cands = []
-
-    paradigm_forms: list[str] = []
-    try:
-        forms = inflect(resolved_lemma)
-        paradigm_forms = list(dict.fromkeys(forms))[:18]
-    except Exception:
-        paradigm_forms = []
-
-    # 3. Strong's & Etymological Root Tree
-    s_entry = bible.strongs_entry(strongs or resolved_lemma, allow_fetch=False)
-    if s_entry is None and _fold(word) != _fold(resolved_lemma):
-        s_entry = bible.strongs_entry(word, allow_fetch=False)
-
-    roots_tree: dict[str, Any] | None = None
-    if s_entry is not None:
         try:
-            roots_tree = _json_safe(bible.strongs_roots(s_entry.strongs))
+            syls = list(syllabify(lookup_word))
         except Exception:
-            roots_tree = None
+            syls = []
 
-    # 4. Multi-dictionary entries across all active hosted lexica + external scholarly links
-    lex_entries: list[dict[str, Any]] = []
-    for lex_id in lexicons.active_lexica():
-        hit = None
-        for cand in (resolved_lemma, word):
-            if not cand:
-                continue
+        ipa: dict[str, str] = {}
+        for period in ("attic", "koine"):
             try:
-                hit = lexicons.entry(cand, dictionary=lex_id)
-                if hit is not None:
-                    break
+                ipa[period] = to_ipa(lookup_word, period=period)  # type: ignore[arg-type]
             except Exception:
-                hit = None
-        if hit is not None:
-            lex_entries.append(_json_safe(hit))
+                ipa[period] = ""
 
-    external_links: list[dict[str, str]] = []
-    for label, svc in (
-        ("Logeion (LSJ / Middle Liddell / Bailly / DGE)", "logeion"),
-        ("Perseus Word Study Tool", "perseus"),
-        ("Liddell-Scott-Jones (LSJ)", "lsj"),
-    ):
         try:
-            url = lexicons.lexicon_link(resolved_lemma, service=svc, lemmatize=False)
-            external_links.append({"label": label, "service": svc, "url": url})
+            betacode = unicode_to_betacode(lookup_word)
         except Exception:
-            pass
+            betacode = ""
 
-    # 5. Offline Biblical Word Study summary (NT + LXX distribution)
-    study_summary: dict[str, Any] | None = None
-    if include_study:
+        # 2. Morphological candidates & paradigm inflections
         try:
-            ws = bible.word_study(s_entry.strongs if s_entry else resolved_lemma, offline=True)
-            wsd = ws.to_dict()
-            study_summary = {
-                "lemma": wsd.get("lemma"),
-                "strongs": wsd.get("strongs"),
-                "scope": wsd.get("scope"),
-                "total_occurrences": wsd.get("total_occurrences", 0),
-                "by_book": dict(list((wsd.get("by_book") or {}).items())[:12]),
-                "lxx_total": wsd.get("lxx_total", 0),
-                "lxx_by_book": dict(list((wsd.get("lxx_by_book") or {}).items())[:12]),
-                "sample_occurrences": (wsd.get("occurrences") or [])[:6],
-                "sample_lxx_occurrences": (wsd.get("lxx_occurrences") or [])[:6],
-            }
+            morph_cands = [_json_safe(a) for a in morphology.analyze(lookup_word)[:8]]
         except Exception:
-            study_summary = None
+            morph_cands = []
 
-    # 6. Decision explanation trace from explain_pipeline if sentence context is given
-    explanation: dict[str, Any] | None = None
-    if sentence_text and sentence_text.strip():
+        paradigm_forms: list[str] = []
         try:
-            from ..greek import explain_pipeline
+            forms = inflect(resolved_lemma)
+            paradigm_forms = list(dict.fromkeys(forms))[:18]
+        except Exception:
+            paradigm_forms = []
 
-            exp_rows = explain_pipeline(sentence_text.strip())
-            wf = _fold(word)
-            matched = next((r for r in exp_rows if r.token == word or _fold(r.token) == wf), None)
-            if matched is not None:
-                explanation = {
-                    "token": matched.token,
-                    "upos": matched.upos,
-                    "lemma": matched.lemma,
-                    "lemma_source": matched.lemma_source.value,
-                    "needs_review": matched.needs_review,
-                    "morphology": matched.morphology,
-                    "note": matched.note,
+        # 3. Strong's & Etymological Root Tree
+        s_entry = bible.strongs_entry(strongs or resolved_lemma, allow_fetch=False)
+        if s_entry is None and _fold(lookup_word) != _fold(resolved_lemma):
+            s_entry = bible.strongs_entry(lookup_word, allow_fetch=False)
+
+        roots_tree: dict[str, Any] | None = None
+        if s_entry is not None:
+            try:
+                roots_tree = _json_safe(bible.strongs_roots(s_entry.strongs))
+            except Exception:
+                roots_tree = None
+
+        # 4. Multi-dictionary entries across all active hosted lexica + external scholarly links
+        active_lex_ids = list(lexicons.active_lexica())
+        lex_entries: list[dict[str, Any]] = []
+        for lex_id in active_lex_ids:
+            hit = None
+            for cand in (resolved_lemma, lookup_word):
+                if not cand:
+                    continue
+                try:
+                    hit = lexicons.entry(cand, dictionary=lex_id)
+                    if hit is not None:
+                        break
+                except Exception:
+                    hit = None
+            if hit is not None:
+                lex_entries.append(_json_safe(hit))
+
+        external_links: list[dict[str, str]] = []
+        for label, svc in (
+            ("Logeion (LSJ / Middle Liddell / Bailly / DGE)", "logeion"),
+            ("Perseus Word Study Tool", "perseus"),
+            ("Liddell-Scott-Jones (LSJ)", "lsj"),
+        ):
+            try:
+                url = lexicons.lexicon_link(resolved_lemma, service=svc, lemmatize=False)
+                external_links.append({"label": label, "service": svc, "url": url})
+            except Exception:
+                pass
+
+        # 5. Offline Biblical Word Study summary (NT + LXX distribution)
+        study_summary: dict[str, Any] | None = None
+        if include_study:
+            try:
+                ws = bible.word_study(s_entry.strongs if s_entry else resolved_lemma, offline=True)
+                wsd = ws.to_dict()
+                study_summary = {
+                    "lemma": wsd.get("lemma"),
+                    "strongs": wsd.get("strongs"),
+                    "scope": wsd.get("scope"),
+                    "total_occurrences": wsd.get("total_occurrences", 0),
+                    "by_book": dict(list((wsd.get("by_book") or {}).items())[:12]),
+                    "lxx_total": wsd.get("lxx_total", 0),
+                    "lxx_by_book": dict(list((wsd.get("lxx_by_book") or {}).items())[:12]),
+                    "sample_occurrences": (wsd.get("occurrences") or [])[:6],
+                    "sample_lxx_occurrences": (wsd.get("lxx_occurrences") or [])[:6],
                 }
-        except Exception:
-            explanation = None
+            except Exception:
+                study_summary = None
 
-    # 7. Linked commentaries for book if applicable
-    linked_commentaries: list[dict[str, Any]] = []
-    if book:
-        try:
-            linked_commentaries = _json_safe(bible.patristic_commentaries(book=book)[:10])
-        except Exception:
-            linked_commentaries = []
+        # 6. Decision explanation trace from explain_pipeline if sentence context is given
+        explanation: dict[str, Any] | None = None
+        if sentence_text and sentence_text.strip():
+            try:
+                from ..greek import explain_pipeline
 
-    return {
-        "surface": word,
-        "folded": _fold(word),
-        "betacode": betacode,
-        "lemma": resolved_lemma,
-        "upos": resolved_upos,
-        "xpos": xpos or "",
-        "xpos_decoded": decode_xpos(xpos),
-        "feats": feats or "",
-        "robinson": robinson or "",
-        "robinson_decoded": decode_robinson(robinson),
-        "syllables": syls,
-        "accent": accent_dict,
-        "ipa": ipa,
-        "morph_candidates": morph_cands,
-        "paradigm_forms": paradigm_forms,
-        "strongs": _json_safe(s_entry) if s_entry is not None else None,
-        "roots": roots_tree,
-        "lexicon_entries": lex_entries,
-        "active_lexica": list(lexicons.active_lexica()),
-        "available_lexica": [
-            {"id": info.id, "name": info.name, "scope": info.scope, "hosted": info.hosted}
-            for info in lexicons.lexica()
-        ],
-        "external_links": external_links,
-        "word_study": study_summary,
-        "explanation": explanation,
-        "linked_commentaries": linked_commentaries,
-    }
+                exp_rows = explain_pipeline(sentence_text.strip())
+                wf = _fold(lookup_word)
+
+                def _row_matches(r: Any) -> bool:
+                    rt = _strip_edge_punct(str(r.token))
+                    return r.token == word or rt == lookup_word or _fold(rt) == wf
+
+                matched_exp: Any = None
+                if token_index is not None and 0 <= token_index < len(exp_rows):
+                    cand_exp = exp_rows[token_index]
+                    if _row_matches(cand_exp):
+                        matched_exp = cand_exp
+                if matched_exp is None and token_index is not None:
+                    # Pick the matching occurrence closest to `token_index` (handles
+                    # punctuation-split offsets between sentence tokens and explain_pipeline).
+                    word_rows = [
+                        (pos, r)
+                        for pos, r in enumerate(
+                            r for r in exp_rows if any(ch.isalpha() or ch.isdigit() for ch in r.token)
+                        )
+                    ]
+                    if 0 <= token_index < len(word_rows) and _row_matches(word_rows[token_index][1]):
+                        matched_exp = word_rows[token_index][1]
+                    else:
+                        cands = [
+                            (abs(i - token_index), r)
+                            for i, r in enumerate(exp_rows)
+                            if _row_matches(r)
+                        ]
+                        if cands:
+                            cands.sort(key=lambda pair: pair[0])
+                            matched_exp = cands[0][1]
+                if matched_exp is None:
+                    matched_exp = next((r for r in exp_rows if _row_matches(r)), None)
+                if matched_exp is not None:
+                    explanation = {
+                        "token": matched_exp.token,
+                        "upos": matched_exp.upos,
+                        "lemma": matched_exp.lemma,
+                        "lemma_source": matched_exp.lemma_source.value,
+                        "needs_review": matched_exp.needs_review,
+                        "morphology": matched_exp.morphology,
+                        "note": matched_exp.note,
+                    }
+            except Exception:
+                explanation = None
+
+        # 7. Linked commentaries for book if applicable
+        linked_commentaries: list[dict[str, Any]] = []
+        if book:
+            try:
+                linked_commentaries = _json_safe(bible.patristic_commentaries(book=book)[:10])
+            except Exception:
+                linked_commentaries = []
+
+        return {
+            "surface": word,
+            "folded": _fold(lookup_word),
+            "betacode": betacode,
+            "lemma": resolved_lemma,
+            "upos": resolved_upos,
+            "xpos": xpos or "",
+            "xpos_decoded": decode_xpos(xpos),
+            "feats": feats or "",
+            "robinson": robinson or "",
+            "robinson_decoded": decode_robinson(robinson),
+            "syllables": syls,
+            "accent": accent_dict,
+            "ipa": ipa,
+            "morph_candidates": morph_cands,
+            "paradigm_forms": paradigm_forms,
+            "strongs": _json_safe(s_entry) if s_entry is not None else None,
+            "roots": roots_tree,
+            "lexicon_entries": lex_entries,
+            "active_lexica": active_lex_ids,
+            "available_lexica": [
+                {"id": info.id, "name": info.name, "scope": info.scope, "hosted": info.hosted}
+                for info in lexicons.lexica()
+            ],
+            "external_links": external_links,
+            "word_study": study_summary,
+            "explanation": explanation,
+            "linked_commentaries": linked_commentaries,
+        }
 
 
 def _normalize_nt_ref(ref: str | None) -> str | None:
@@ -1433,6 +1667,31 @@ def bible_commentaries_payload(book: str | None = None, kind: str | None = None)
     return {"book": book, "kind": kind, "total": len(rows), "commentaries": _json_safe(rows)}
 
 
+def _is_commentary_cached(wid: str) -> bool:
+    """Return True iff the backing asset/work for commentary ``wid`` is already cached locally."""
+    from ..data import _REMOTE, cache_dir, is_downloaded
+
+    cdir = cache_dir()
+    w_up = wid.strip().upper()
+    if w_up.startswith("PG"):
+        spec = _REMOTE.get("patrologia-graeca-corpus")
+        return spec is not None and is_downloaded(spec, cdir)
+    if wid.strip().lower().startswith("ogc"):
+        from ..scripts.greek._collections import resolve_collection_work
+
+        try:
+            resolved = resolve_collection_work(wid)
+        except Exception:
+            return False
+        asset = f"{resolved['collection']}-corpus"
+        spec = _REMOTE.get(asset)
+        return spec is not None and is_downloaded(spec, cdir)
+    from ..greek import list_fetched_works
+
+    fetched = {str(w["id"]).lower() for w in list_fetched_works()}
+    return wid.strip().lower() in fetched
+
+
 def bible_commentary_excerpt_payload(
     book: str,
     *,
@@ -1440,9 +1699,22 @@ def bible_commentary_excerpt_payload(
     query: str | None = None,
     ref: str | None = None,
     limit: int = 5,
+    offline: bool = False,
 ) -> dict[str, Any]:
     """Fetch Greek patristic commentary excerpts for a Biblical book/work/term."""
     from ..greek import bible
+
+    if offline:
+        target_wid = (work_id or "").strip()
+        if not target_wid:
+            candidates = bible.patristic_commentaries(book=book)
+            if not candidates:
+                raise ValueError(f"no Greek patristic commentary matched book={book!r}")
+            target_wid = str(candidates[0]["work_id"])
+        if not _is_commentary_cached(target_wid):
+            raise PermissionError(
+                f"commentary {target_wid!r} is not cached locally and cannot be downloaded in --offline mode"
+            )
 
     excerpts = bible.commentary_excerpt(
         book,
@@ -1551,6 +1823,22 @@ def search_payload(
         }
 
     shits = search_text(q, target, limit=safe_limit, offline=offline)
+    doc_index_by_id: dict[str, int] = {}
+    if shits:
+        try:
+            import aegean
+            from ..data import cache_dir
+
+            cache_root = str(cache_dir().resolve())
+            fstat = _file_stat_sig(target)
+            corp = _cached_corpus(
+                (cache_root, "open", target, fstat, bool(offline)),
+                lambda: aegean.open(target, offline=offline),
+            )
+            doc_index_by_id = {d.id: i for i, d in enumerate(corp.documents)}
+        except Exception:
+            doc_index_by_id = {}
+
     return {
         "query": q,
         "target": target,
@@ -1559,6 +1847,7 @@ def search_payload(
             {
                 "source": h.source,
                 "doc_id": h.doc_id,
+                "doc_index": doc_index_by_id.get(h.doc_id),
                 "ref": h.ref,
                 "open_target": target,
                 "text": h.text,
@@ -1580,25 +1869,47 @@ def word_study_payload(query: str, *, offline: bool = True) -> dict[str, Any]:
     return _json_safe(ws.to_dict())  # type: ignore[no-any-return]
 
 
-def activate_lexicon_payload(lexicon_id: str) -> dict[str, Any]:
+def activate_lexicon_payload(lexicon_id: str, *, offline: bool = False) -> dict[str, Any]:
     """Activate (fetching to cache if needed) a hosted Greek dictionary or Extended Strong's."""
+    from ..data import _REMOTE, cache_dir, is_downloaded
     from ..greek import bible, lexicons
 
     lid = (lexicon_id or "").strip().lower()
-    if lid in ("strongs", "strongs-greek"):
-        count = bible.use_strongs(fetch=True)
+    with _NLP_STATE_LOCK:
+        if lid in ("strongs", "strongs-greek"):
+            if offline and not bible.strongs_loaded():
+                raise PermissionError(
+                    "strongs-greek is not cached locally and cannot be downloaded in --offline mode; "
+                    "run `aegean data fetch strongs-greek` when online"
+                )
+            count = bible.use_strongs(fetch=not offline)
+            return {
+                "id": "strongs-greek",
+                "status": "active",
+                "entries": count,
+                "engine": engine_status_payload(),
+            }
+        info = next((item for item in lexicons.lexica() if item.id == lid), None)
+        if info is not None and info.hosted and lid != "dodson" and offline:
+            cdir = cache_dir()
+            asset_name = f"{lid}-index"
+            spec = _REMOTE.get(asset_name)
+            cached = (spec is not None and is_downloaded(spec, cdir)) or (
+                cdir / f"{lid}-index.json.gz"
+            ).exists()
+            if not cached:
+                raise PermissionError(
+                    f"lexicon {lid!r} is not cached locally and cannot be downloaded in --offline mode; "
+                    f"run `aegean library install {lid}` when online"
+                )
+            lexicons.use_lexicon(lid, build=False)
+        else:
+            lexicons.use_lexicon(lid)
         return {
-            "id": "strongs-greek",
+            "id": lid,
             "status": "active",
-            "entries": count,
             "engine": engine_status_payload(),
         }
-    lexicons.use_lexicon(lid)
-    return {
-        "id": lid,
-        "status": "active",
-        "engine": engine_status_payload(),
-    }
 
 
 _NON_GREEK_OPEN_SPECS: frozenset[str] = frozenset(
@@ -1639,7 +1950,8 @@ def library_payload() -> dict[str, Any]:
     items = library.list_items()
     raw_summary = library.summary()
     packs_raw = library.list_packs()
-    active_lex = set(lexicons.active_lexica())
+    with _NLP_STATE_LOCK:
+        active_lex = set(lexicons.active_lexica())
     lex_asset_to_id = {f"{info.id}-index": info.id for info in lexicons.lexica() if info.hosted}
 
     enriched_items: list[dict[str, Any]] = []
@@ -1729,6 +2041,7 @@ def library_fetch_payload(dataset: str) -> dict[str, Any]:
     if not name:
         raise ValueError("dataset or pack name must be non-empty")
     results = library.install([name])
+    _clear_corpus_cache()
     serialized = [_json_safe(r) for r in results]
     failed = [r for r in serialized if r.get("status") == "failed"]
     installed = [r for r in serialized if r.get("status") in {"installed", "already_installed", "bundled"}]
@@ -1749,6 +2062,7 @@ def library_remove_payload(dataset: str) -> dict[str, Any]:
     if not name:
         raise ValueError("dataset or pack name must be non-empty")
     results = library.remove([name])
+    _clear_corpus_cache()
     serialized = [_json_safe(r) for r in results]
     removed = [r for r in serialized if r.get("status") == "removed"]
     reclaimed = sum(int(r.get("bytes_reclaimed") or 0) for r in serialized)
@@ -1762,6 +2076,57 @@ def library_remove_payload(dataset: str) -> dict[str, Any]:
     }
 
 
+def _conllu_field(value: Any, *, allow_spaces: bool = False) -> str:
+    """Sanitize a CoNLL-U column value (never empty, never contains tabs or newlines)."""
+    raw = str(value or "").replace("\t", " ").replace("\r", " ").replace("\n", " ").strip()
+    if not allow_spaces:
+        raw = re.sub(r"\s+", "_", raw)
+    return raw or "_"
+
+
+def _conllu_misc_value(value: Any) -> str:
+    """Sanitize a CoNLL-U MISC value so ``|``, ``=``, tabs, and whitespace never corrupt MISC."""
+    raw = str(value or "").replace("|", "/").replace("=", ":")
+    raw = re.sub(r"\s+", "_", raw.strip())
+    return raw.strip("_")
+
+
+def _sentence_has_valid_conllu_tree(sent_tokens: list[dict[str, Any]]) -> bool:
+    """Return True iff every token in ``sent_tokens`` carries a valid acyclic UD basic tree."""
+    n = len(sent_tokens)
+    if n == 0:
+        return False
+    heads: list[int] = []
+    roots = 0
+    for tok in sent_tokens:
+        rel = str(tok.get("relation") or "").strip()
+        if not rel or rel == "_":
+            return False
+        raw_head = tok.get("head_sent")
+        if raw_head is None or isinstance(raw_head, bool):
+            return False
+        try:
+            head = int(raw_head)
+        except (TypeError, ValueError):
+            return False
+        if not (0 <= head <= n):
+            return False
+        if head == 0:
+            roots += 1
+        heads.append(head)
+    if roots != 1:
+        return False
+    for idx in range(1, n + 1):
+        seen: set[int] = set()
+        cur = heads[idx - 1]
+        while cur != 0:
+            if cur in seen or cur == idx:
+                return False
+            seen.add(cur)
+            cur = heads[cur - 1]
+    return True
+
+
 def export_payload(
     *,
     fmt: str,
@@ -1773,41 +2138,73 @@ def export_payload(
 
     Returns ``(content, content_type, filename)``.
     """
+    if not isinstance(sentences, list) or not all(isinstance(s, dict) for s in sentences):
+        raise ValueError("'sentences' must be a list of objects")
+    if not isinstance(blocks, list) or not all(isinstance(b, dict) for b in blocks):
+        raise ValueError("'blocks' must be a list of objects")
+
     safe_stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", (title or "passage").strip()).strip("_") or "passage"
     kind = (fmt or "json").strip().lower()
 
     if kind == "conllu":
-        lines: list[str] = []
+        sent_blocks: list[str] = []
         tok_by_id: dict[int, dict[str, Any]] = {}
         for blk in blocks:
             for t in blk.get("tokens") or []:
-                tok_by_id[int(t["id"])] = t
-        for s in sentences:
-            lines.append(f"# sent_id = {s.get('ref') or ('s' + str(int(s.get('index', 0)) + 1))}")
-            lines.append(f"# text = {s.get('text', '')}")
-            for i, tid in enumerate(s.get("token_ids") or [], start=1):
-                t = tok_by_id.get(int(tid), {})
+                if isinstance(t, dict) and "id" in t:
+                    tok_by_id[int(t["id"])] = t
+
+        used_sent_ids: set[str] = set()
+        for s_pos, s in enumerate(sentences):
+            raw_tids = s.get("token_ids") or []
+            if not raw_tids:
+                continue
+            sent_tokens = [tok_by_id.get(int(tid), {}) for tid in raw_tids]
+            has_valid_tree = _sentence_has_valid_conllu_tree(sent_tokens)
+
+            raw_sid = str(s.get("ref") or f"s{int(s.get('index', s_pos)) + 1}")
+            base_sid = re.sub(r"\s+", "_", raw_sid.strip()) or f"s{s_pos + 1}"
+            sid = base_sid
+            suffix = 2
+            while sid in used_sent_ids:
+                sid = f"{base_sid}.{suffix}"
+                suffix += 1
+            used_sent_ids.add(sid)
+
+            sent_text = " ".join(str(s.get("text") or "").splitlines()).strip()
+            sent_lines = [f"# sent_id = {sid}", f"# text = {sent_text}"]
+            for i, t in enumerate(sent_tokens, start=1):
                 misc_parts: list[str] = []
                 if t.get("gloss"):
-                    misc_parts.append(f"Gloss={t['gloss']}")
+                    clean_gloss = _conllu_misc_value(t["gloss"])
+                    if clean_gloss:
+                        misc_parts.append(f"Gloss={clean_gloss}")
                 if t.get("strongs"):
-                    misc_parts.append(f"Strongs={t['strongs']}")
+                    clean_strongs = _conllu_misc_value(t["strongs"])
+                    if clean_strongs:
+                        misc_parts.append(f"Strongs={clean_strongs}")
                 misc = "|".join(misc_parts) or "_"
+                if has_valid_tree:
+                    head_col = str(int(t["head_sent"]))
+                    deprel_col = _conllu_field(t.get("relation"))
+                else:
+                    head_col = "_"
+                    deprel_col = "_"
                 row = [
                     str(i),
-                    str(t.get("text") or "_"),
-                    str(t.get("lemma") or "_"),
-                    str(t.get("upos") or "_"),
-                    str(t.get("xpos") or "_"),
-                    str(t.get("feats") or "_"),
-                    str(t.get("head_sent") if t.get("head_sent") is not None else "_"),
-                    str(t.get("relation") or "_"),
+                    _conllu_field(t.get("text"), allow_spaces=True),
+                    _conllu_field(t.get("lemma"), allow_spaces=True),
+                    _conllu_field(t.get("upos")),
+                    _conllu_field(t.get("xpos")),
+                    _conllu_field(t.get("feats")),
+                    head_col,
+                    deprel_col,
                     "_",
                     misc,
                 ]
-                lines.append("\t".join(row))
-            lines.append("")
-        return ("\n".join(lines), "text/plain; charset=utf-8", f"{safe_stem}.conllu")
+                sent_lines.append("\t".join(row))
+            sent_blocks.append("\n".join(sent_lines) + "\n\n")
+        return ("".join(sent_blocks), "text/plain; charset=utf-8", f"{safe_stem}.conllu")
 
     if kind == "csv":
         buf = io.StringIO()

@@ -198,6 +198,19 @@ def work(
             "`aegean greek work all AUTHOR` fetches a whole author"
         )
     if work_id.lower().startswith("ogc"):
+        unsupported: list[str] = []
+        if ref is not None:
+            unsupported.append("--ref")
+        if source != "auto":
+            unsupported.append("--source")
+        if edition is not None:
+            unsupported.append("--edition")
+        if unsupported:
+            flags = ", ".join(unsupported)
+            raise fail(
+                f"{flags} {'is' if len(unsupported) == 1 else 'are'} not supported for "
+                f"Open Greek Corpus collection work {work_id!r} (only Perseus/First1KGreek CTS works)"
+            )
         from aegean.greek import load_collection_work
 
         try:

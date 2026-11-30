@@ -209,10 +209,24 @@ def _reconciled(tag_sentence: TagSentence | None) -> TagSentence:
     """The default pipeline tagger if none is given, wrapped to reconcile predicted POS to
     pyaegean's tagset (PROPN→NOUN, SCONJ→CCONJ, AUX→VERB) — matching the gold side."""
     if tag_sentence is None:
+        from . import joint
         from .lemmatize import lemmatize
         from .pos import pos_tag
 
-        tag_sentence = isolated(lemmatize, pos_tag)
+        fallback = isolated(lemmatize, pos_tag)
+
+        def _default_tag(forms: list[str]) -> list[tuple[str, str]]:
+            if joint.active() is not None:
+                if not forms:
+                    return []
+                try:
+                    ana = joint.analyze_sentence(forms)
+                except joint.NeuralInputTooLongError:
+                    ana = joint.analyze_sentence(forms, long_input="windowed")
+                return list(zip(ana.lemma, ana.upos, strict=True))
+            return fallback(forms)
+
+        tag_sentence = _default_tag
     base = tag_sentence
 
     def reconciled(forms: list[str]) -> list[tuple[str, str]]:

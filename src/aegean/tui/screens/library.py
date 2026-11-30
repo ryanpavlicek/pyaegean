@@ -35,13 +35,14 @@ from textual.widgets import (
     TabbedContent,
     TabPane,
 )
-from textual.worker import get_current_worker
+from textual.worker import Worker, WorkerCancelled, get_current_worker
 
 from .. import data as adapter
 
 __all__ = ["LibraryScreen"]
 
 _WORKS_DISPLAY_CAP = 200
+_DEBOUNCE_SECONDS = 0.12
 
 
 def _fmt_size(n: int | None, hint: str = "") -> str:
@@ -111,6 +112,7 @@ class LibraryScreen(Screen[None]):
         super().__init__()
         self._busy: bool = False
         self._tab_items: dict[str, dict[str, Any]] = {}
+        self._search_timer: Any = None
 
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
@@ -137,12 +139,19 @@ class LibraryScreen(Screen[None]):
             yield Static("", id="lib-status", markup=False)
         yield Footer()
 
-    def on_mount(self) -> None:
-        self._init_tables()
-        self._populate_all()
+    async def _await_if_headless(self, worker: Worker[Any] | None) -> None:
+        if worker is not None and self.app.is_headless:
+            try:
+                await worker.wait()
+            except WorkerCancelled:
+                pass
 
-    def on_screen_resume(self) -> None:
-        self._populate_all()
+    async def on_mount(self) -> None:
+        self._init_tables()
+        await self._await_if_headless(self._populate_all())
+
+    async def on_screen_resume(self) -> None:
+        await self._await_if_headless(self._populate_all())
 
     def _init_tables(self) -> None:
         packs = self.query_one("#lib-packs-table", DataTable)
@@ -159,27 +168,64 @@ class LibraryScreen(Screen[None]):
             tbl.cursor_type = "row"
             tbl.add_columns("id", "category", "status", "title")
 
-    def _populate_all(self) -> None:
+    def _populate_all(self) -> Worker[Any]:
         query = self.query_one("#lib-search", Input).value.strip()
+        return self._refresh_worker(query)
+
+    @work(exclusive=True, thread=True, group="lib-refresh")
+    def _refresh_worker(self, query: str) -> None:
+        """Compute library summary, packs, and filtered item lists off the UI thread."""
+        worker = get_current_worker()
         snap = adapter.library_summary()
+        packs = adapter.library_packs()
+        installed = [
+            it
+            for it in adapter.library_items(
+                status="installed", query=query or None, include_works=True
+            )
+            if not it.source.startswith("collection:")
+        ]
+        non_works = adapter.library_items(query=query or None, include_works=False)
+        works = adapter.library_items(
+            category="work", query=query or None, limit=_WORKS_DISPLAY_CAP
+        )
+        if not worker.is_cancelled and self.app.is_running:
+            try:
+                self.app.call_from_thread(
+                    self._apply_snapshot, query, snap, packs, installed, non_works, works
+                )
+            except RuntimeError:
+                pass
+
+    def _apply_snapshot(
+        self,
+        query: str,
+        snap: dict[str, Any],
+        packs: list[Any],
+        installed: list[Any],
+        non_works: list[Any],
+        works: list[Any],
+    ) -> None:
+        if not self.is_attached:
+            return
         self.query_one("#lib-header", Static).update(
             f"Store: {snap['store_path']}  ·  "
             f"{snap['bundled_count']} bundled  ·  "
             f"{snap['downloaded_count']} downloaded ({snap['installed_size'] or '0 B'})"
         )
-        self._populate_packs(query)
-        self._populate_installed(query)
-        self._populate_corpora(query)
-        self._populate_works(query)
-        self._populate_models(query)
+        self._populate_packs(query, packs)
+        self._populate_installed(installed)
+        self._populate_corpora(non_works)
+        self._populate_works(works)
+        self._populate_models(non_works)
         self._sync_action_buttons()
 
-    def _populate_packs(self, query: str) -> None:
+    def _populate_packs(self, query: str, packs: list[Any]) -> None:
         tbl = self.query_one("#lib-packs-table", DataTable)
         tbl.clear()
         ql = query.lower()
         row_map: dict[str, Any] = {}
-        for st in adapter.library_packs():
+        for st in packs:
             p = st.pack
             if ql and ql not in f"{p.id} {p.title} {p.description} {' '.join(p.items)}".lower():
                 continue
@@ -188,24 +234,18 @@ class LibraryScreen(Screen[None]):
             row_map[p.id] = st
         self._tab_items["tab-lib-packs"] = row_map
 
-    def _populate_installed(self, query: str) -> None:
+    def _populate_installed(self, items: list[Any]) -> None:
         tbl = self.query_one("#lib-installed-table", DataTable)
         tbl.clear()
-        items = [
-            it
-            for it in adapter.library_items(status="installed", query=query or None, include_works=True)
-            if not it.source.startswith("collection:")
-        ]
         row_map: dict[str, Any] = {}
         for it in items:
             tbl.add_row(it.id, it.category, _status_text(it), it.title, key=it.id)
             row_map[it.id] = it
         self._tab_items["tab-lib-installed"] = row_map
 
-    def _populate_corpora(self, query: str) -> None:
+    def _populate_corpora(self, all_items: list[Any]) -> None:
         tbl = self.query_one("#lib-corpora-table", DataTable)
         tbl.clear()
-        all_items = adapter.library_items(query=query or None, include_works=False)
         items = [
             it
             for it in all_items
@@ -217,20 +257,18 @@ class LibraryScreen(Screen[None]):
             row_map[it.id] = it
         self._tab_items["tab-lib-corpora"] = row_map
 
-    def _populate_works(self, query: str) -> None:
+    def _populate_works(self, works: list[Any]) -> None:
         tbl = self.query_one("#lib-works-table", DataTable)
         tbl.clear()
-        works = adapter.library_items(category="work", query=query or None, limit=_WORKS_DISPLAY_CAP)
         row_map: dict[str, Any] = {}
         for it in works:
             tbl.add_row(it.id, it.category, _status_text(it), it.title, key=it.id)
             row_map[it.id] = it
         self._tab_items["tab-lib-works"] = row_map
 
-    def _populate_models(self, query: str) -> None:
+    def _populate_models(self, all_items: list[Any]) -> None:
         tbl = self.query_one("#lib-models-table", DataTable)
         tbl.clear()
-        all_items = adapter.library_items(query=query or None, include_works=False)
         items = [it for it in all_items if it.category in ("lexicon", "model", "other")]
         row_map: dict[str, Any] = {}
         for it in items:
@@ -258,7 +296,7 @@ class LibraryScreen(Screen[None]):
         return key, self._tab_items.get(tab_id, {}).get(key)
 
     def _sync_action_buttons(self) -> None:
-        if not self.is_mounted:
+        if not self.is_attached:
             return
         btn_install = self.query_one("#lib-install", Button)
         btn_open = self.query_one("#lib-open", Button)
@@ -289,8 +327,8 @@ class LibraryScreen(Screen[None]):
     def action_focus_search(self) -> None:
         self.query_one("#lib-search", Input).focus()
 
-    def action_refresh_all(self) -> None:
-        self._populate_all()
+    async def action_refresh_all(self) -> None:
+        await self._await_if_headless(self._populate_all())
 
     def action_install_selected(self) -> None:
         if self._busy:
@@ -326,7 +364,7 @@ class LibraryScreen(Screen[None]):
         elif obj.category == "bible":
             self.app.goto("bible")  # type: ignore[attr-defined]
 
-    def action_remove_selected(self) -> None:
+    async def action_remove_selected(self) -> None:
         if self._busy:
             return
         key, obj = self._selected_key_and_obj()
@@ -352,7 +390,7 @@ class LibraryScreen(Screen[None]):
                 f"Removed {key} ({_fmt_size(reclaimed)} reclaimed)"
             )
             self.notify(f"Removed {key} ({_fmt_size(reclaimed)} reclaimed)", severity="information")
-        self._populate_all()
+        await self._await_if_headless(self._populate_all())
 
     @work(exclusive=True, thread=True, group="lib-install")
     def _install_worker(self, target: str) -> None:
@@ -422,9 +460,15 @@ class LibraryScreen(Screen[None]):
             self.query_one("#lib-status", Static).update(f"{target} already installed")
         self._populate_all()
 
-    def on_input_changed(self, event: Input.Changed) -> None:
-        if event.input.id == "lib-search":
-            self._populate_all()
+    async def on_input_changed(self, event: Input.Changed) -> None:
+        if event.input.id != "lib-search":
+            return
+        if self.app.is_headless:
+            await self._await_if_headless(self._populate_all())
+            return
+        if self._search_timer is not None:
+            self._search_timer.stop()
+        self._search_timer = self.set_timer(_DEBOUNCE_SECONDS, self._populate_all)
 
     def on_tabbed_content_tab_activated(self, _event: TabbedContent.TabActivated) -> None:
         self._sync_action_buttons()
@@ -447,10 +491,10 @@ class LibraryScreen(Screen[None]):
         elif not obj.installed:
             self.action_install_selected()
 
-    def on_button_pressed(self, event: Button.Pressed) -> None:
+    async def on_button_pressed(self, event: Button.Pressed) -> None:
         if event.button.id == "lib-install":
             self.action_install_selected()
         elif event.button.id == "lib-open":
             self.action_open_selected()
         elif event.button.id == "lib-remove":
-            self.action_remove_selected()
+            await self.action_remove_selected()
