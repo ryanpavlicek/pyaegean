@@ -58,11 +58,18 @@ the currently open corpus or passage.
 
 The browser renders a three-pane scholarly reader:
 
-1. **Left sidebar: Corpus, Works & Library Navigation**
+1. **Left sidebar: Corpus, Works, Search & Library Navigation**
    - **Quick targets & corpora:** bundled and cached Greek corpora, NT/LXX
      passage bar (with Masoretic/LXX Psalm mapping), and local text paste/upload.
    - **Collections & Catalog:** search across all 3,844 categorized Greek library
      works (8 collections) and 1,778 Perseus/First1KGreek works.
+   - **Search tab (Text FTS5 & Syntax / Constructions):** switch between
+     diacritic-insensitive full-text search (**Text (FTS5)**) and structural
+     dependency matching (**Syntax / Constructions**). Syntactic search offers
+     one-click preset chips (`@genitive_absolute`, `@articular_infinitive`,
+     `@accusative_infinitive`, `@conditional_protasis`, `@purpose_clause`), a
+     custom structural query input (`upos=VERB > [deprel=obj]`), and search over
+     either the **Active Document (parsed)** or a **Local `.db` / `.conllu` file**.
    - **Library Manager tab:** unified local asset manager with live disk usage,
      store path, **Datasets** vs. **Packs** segmented views, status pills
      (`bundled`, `installed`, `available`), category filters, one-click
@@ -70,31 +77,54 @@ The browser renders a three-pane scholarly reader:
      two-click **Remove** (`POST /api/library/remove`) for cached files.
 
 2. **Center pane: Interactive Greek Text Reader**
-   - **Interlinear toggle:** inline word-by-word lemma, POS, and glosses
+   - **Interlinear & POS toggles:** inline word-by-word lemma, POS, and glosses
      (Dodson, Extended Strong's, or active LSJ/Middle Liddell/Cunliffe/Autenrieth/Abbott-Smith
-     lexica).
-   - **Parallel translations & NT editions:** align bundled or fetched translations
-     and compare across 9 Greek NT editions (`compare_editions`) and 13 early
-     manuscript witnesses (`01`–`05`, `032`, `P45`–`P75`).
+     lexica), plus optional part-of-speech color coding.
+   - **Calibrated uncertainty toggle (`u`):** highlights tokens whose calibrated
+     neural confidence falls below threshold so low-confidence predictions stand
+     out during reading and annotation review.
+   - **SVG Arcs & Clause Tree drawer (`Syntax Arcs`):** inline sentence diagram
+     panel with an **Arcs (SVG)** and **Clause Tree (SVG)** switcher, clickable
+     **Smyth / BDF** grammatical construction chips showing span explanations,
+     and **Download SVG** / **Download HTML** actions.
+   - **Parallel translations & NT editions:** align bundled, fetched, or custom
+     translations and compare across 9 Greek NT editions (`compare_editions`)
+     and 13 early manuscript witnesses (`01`–`05`, `032`, `P45`–`P75`).
    - **Hover & click highlighting:** hovering over a token highlights the word
      and, when parsed, its syntactic head and dependents; clicking pins the word
      in the right inspector.
-   - **Tools bar:** live NLP engine toggles (baseline vs. neural `grc-joint-v4`,
-     OOV reranker, calibration registry, lexica), metrical scansion overlay
-     (all 10 supported metres), FTS5 search, and CoNLL-U / CSV / JSON export.
+   - **Tools & Export menu (`Export ▾`):** live NLP engine toggles (baseline vs.
+     neural `grc-joint-v4`, OOV reranker, calibration registry, lexica), metrical
+     scansion overlay (all 10 supported metres), and export to CoNLL-U, CSV,
+     JSON, **LaTeX Interlinear (`.tex`)**, **Markdown Handout (`.md`)**, **Word
+     Handout (`.docx`)**, **Commentary Draft (`.md` / `.tex`)**, **BibTeX
+     Citations (`.bib`)**, **Diagram Sheet (`.html`)**, and **Research Bundle
+     (`.zip`)**.
 
 3. **Right pane: Parallel Word, Lexicon, Context & Stats Inspector**
-   - **Grammar:** surface form, lemma and `LemmaSource`, UPOS, UD FEATS / XPOS,
-     dependency head and relation, syllabification, accentuation, reconstructed
-     Attic/Koine IPA, sandhi/crasis expansion, and rarity metrics.
+   - **Grammar & inline annotation editor:** surface form, lemma and
+     `LemmaSource`, UPOS, UD FEATS / XPOS, dependency head and relation,
+     syllabification, accentuation, reconstructed Attic/Koine IPA, sandhi/crasis
+     expansion, and rarity metrics. Expand **Edit Annotation** to edit lemma,
+     UPOS, morphology, dependency head/relation, and scholar notes in place
+     (`POST /api/annotations/edit`), then persist edits transactionally via
+     **Save to SQLite…** (`POST /api/annotations/save-sqlite`) with reviewer
+     attribution or package them via **Export Research Bundle (.zip)**
+     (`POST /api/annotations/export-bundle`).
    - **Lexicon & Strong's:** Dodson gloss, Extended Strong's number and
      etymological root tree, active multi-lexicon entries (LSJ, Abbott-Smith,
-     Cunliffe, Autenrieth, Middle Liddell) with Logeion links, and an on-demand
-     **Load NT & LXX Concordance** action (`word_study`) so word clicks stay
-     instant on high-frequency particles.
-   - **Context:** patristic commentaries matched to the current Biblical book
-     (112 Greek commentaries across Chrysostom, Cyril, Origen, *Catenae*, and
-     *Patrologia Graeca*) and classical work metadata / parallel editions.
+     Cunliffe, Autenrieth, Middle Liddell) with **frame-narrowed LSJ and
+     Abbott-Smith senses** ranked against the token's syntactic valency context
+     (preserving full entries in original order), Logeion links, and an
+     on-demand **Load NT & LXX Concordance** action (`word_study`) so word
+     clicks stay instant on high-frequency particles.
+   - **Context & exploratory discourse panel:** patristic commentaries matched
+     to the current Biblical book (112 Greek commentaries across Chrysostom,
+     Cyril, Origen, *Catenae*, and *Patrologia Graeca*), classical work metadata
+     and parallel editions, and an on-demand **Analyze Pro-Drop & Anaphora**
+     panel (`POST /api/discourse`) displaying heuristic pro-drop subject
+     hypotheses, pronoun anaphora links, and entity chains clearly labeled as
+     exploratory.
    - **Stats:** token, lemma, and UPOS distributions for the open passage or document.
 
 ---
@@ -103,9 +133,12 @@ The browser renders a three-pane scholarly reader:
 
 - The server binds **only** to loopback (`127.0.0.1`, `localhost`, or `::1`);
   attempting to pass a non-loopback host raises `ValueError`.
-- State-changing endpoints (`POST /api/engine`, `POST /api/lexicon/activate`,
-  `POST /api/library/fetch`, `POST /api/library/remove`) verify same-origin
-  loopback headers and never delete bundled core data.
+- State-changing and analysis `POST` endpoints (`POST /api/engine`,
+  `/api/lexicon/activate`, `/api/library/fetch`, `/api/library/remove`,
+  `/api/annotations/edit`, `/api/annotations/save-sqlite`,
+  `/api/annotations/export-bundle`, `/api/diagram`, `/api/discourse`,
+  `/api/search/syntax`, `/api/export`) verify same-origin loopback `Origin`
+  headers and never delete bundled core data.
 - Passing `--offline` disables all remote fetches from the UI and API.
 
 ---

@@ -41,6 +41,30 @@ The CLI equivalents are `aegean db index corpus.db` and
 not a hosted corpus identifier; make a writable working copy of a fetched corpus
 before indexing it.
 
+## Index morpho-syntactic searches
+
+Build an optional materialized morpho-syntactic index on a writable local SQLite
+database to accelerate `aegean.greek.search_syntax()` queries over parsed tokens:
+
+```python
+from aegean import db, greek
+
+db.build_syntactic_index("corpus.db")
+print(db.syntactic_index_status("corpus.db"))
+matches = greek.search_syntax("corpus.db", "@genitive_absolute")
+```
+
+`build_syntactic_index(path, *, force=False)` populates or refreshes the index
+transactionally (`force=True` rebuilds even when already current).
+`syntactic_index_status(path)` inspects index state read-only (`"absent"`,
+`"current"`, or stale/generation mismatch) without mutating the database.
+When no current index exists, `greek.search_syntax()` falls back cleanly to a
+read-only scan of the `tokens` table.
+
+The CLI equivalents are `aegean db index-syntax corpus.db`,
+`aegean db index-syntax corpus.db --status --json`, and
+`aegean db index-syntax corpus.db --force`.
+
 ## Durable resumable annotation jobs
 
 For large corpora stored in SQLite, `annotate_sqlite_job()` annotates one

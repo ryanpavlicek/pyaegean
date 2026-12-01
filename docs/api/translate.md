@@ -208,4 +208,47 @@ infinitive or participle describes past time. Grounding preserves raw features
 and separates morphological labels from temporal interpretation. Missing aspect
 information is not silently filled in as an aorist analysis.
 
+## Translation fidelity evaluation
+
+Compare translation grounding and verification settings systematically against a
+curated diagnostic suite without guessing whether a prompt change helped or
+regressed:
+
+```python
+from aegean import translate
+
+configs = [
+    translate.TranslationConfigSpec(name="ungrounded", grounding="none"),
+    translate.TranslationConfigSpec(name="morphology", grounding="morphology"),
+]
+report = translate.evaluate_translation_fidelity(
+    translate.DEFAULT_FIDELITY_CASES,
+    configs,
+    runner=lambda case, cfg: case.reference_english if cfg.name == "morphology" else "...",
+    baseline="ungrounded",
+)
+print(report.receipt_sha256)
+for delta in report.deltas:
+    print(delta.baseline_name, "->", delta.candidate_name, "net_gain:", delta.net_gain)
+```
+
+- `DEFAULT_FIDELITY_CASES` bundles 8 diagnostic Greek passages across the five
+  registers in `EVAL_REGISTERS` (`classical`, `koine`, `patristic`,
+  `documentary`, `verse`), each carrying weighted `FidelityCheck` items across
+  `FIDELITY_DIMENSIONS` (`meaning`, `grammatical_role`, `negation`,
+  `clause_coverage`, `lexical_choice`, `hallucination`).
+- `score_translation_case(translation_text, case, *, config_name="")` scores a
+  single translation string deterministically into a `CaseFidelityOutcome`
+  (`passed_checks`, `total_checks`, `weighted_score`, `dimension_scores`,
+  `failed_details`).
+- `evaluate_translation_fidelity(cases, configs, *, client=None, runner=None, baseline=None)`
+  runs each `TranslationConfigSpec` via a live `LLMClient` or an offline
+  `runner(case, config) -> str` callback and returns a
+  `FidelityComparisonReport` with per-config summaries, `ConfigDelta` records,
+  and a deterministic content-addressed `receipt_sha256`.
+- Each `ConfigDelta` pairs a `baseline_name` against a `candidate_name`,
+  enumerating exact `corrections` (checks fixed), `regressions` (checks broken),
+  `net_gain`, `mean_score_delta`, and `by_dimension_delta`. Call
+  `render_fidelity_report(report)` for a plain-text summary.
+
 ::: aegean.translate

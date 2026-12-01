@@ -56,11 +56,11 @@ For multi-million-word archives, use `aegean db search ddbdp "βασιλέως"`
 | **(top level)** | `quickstart` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
 | **`library`** | `status` `packs` `list` `search` `info` `install` `remove` (10 packs, 30 corpora, 47 datasets, 3,844 collection works, ~1,778 Perseus/First1KGreek works, 112 commentaries, lexica, models) |
 | **`bundle`** | `create` `inspect` `verify` `extract` `hydrate` (deterministic, SHA-256-verified, NC-safe `.zip` research bundles) |
-| **`greek`** | `normalize` `betacode` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse` `gloss` `usage` `lexica` `lexicon-link` `rarity` `missing-forms` `pipeline` `stream` `explain` `annotation-profiles list` `annotation-profiles show` `interop export` `interop import` `interop report` `conllu inspect` `conllu export` `collections` `work` `works` `catalog` `eval` |
+| **`greek`** | `normalize` `betacode` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse` `constructions` `diagram` `discourse` `syntax-search` `valency` `handout` `gloss` `usage` `lexica` `lexicon-link` `rarity` `missing-forms` `pipeline` `stream` `explain` `annotation-profiles list` `annotation-profiles show` `interop export` `interop import` `interop report` `conllu inspect` `conllu export` `collections` `work` `works` `catalog` `eval` |
 | **`bible`** | `read` `compare` `witnesses` `strongs` `word-study` `search` `commentary` `books` `psalm` `status` `install` |
 | **`analyze`** | `distance` `align` `compare` `nearest` `assoc` `cooccur` `clusters` `structure` `hands` `hand` `dossiers` `syllabary` `bridge` |
 | **`data`** | `list` `fetch` `remove` `versions` `store` |
-| **`db`** | `build` `add` `search` `index` `annotate` `job-status` |
+| **`db`** | `build` `add` `search` `index` `index-syntax` `annotate` `job-status` |
 | **`review`** | `export` `apply` `merge` (annotation review round-trip, multi-reviewer merge) |
 | **`ai`** | `translate` `gloss` `summarize` `hypotheses` `ask` `extract` `eval` `providers` |
 | **`aegean-mcp`** | Separate console script serving 29 read/analysis tools over MCP stdio |
@@ -415,6 +415,12 @@ command accepts `--json`. Full prose: [Greek NLP](Greek-NLP).
 | `morph` | Candidate morphological parses | `--treebank --json` | `aegean greek morph λόγον` |
 | `inflect` | Inflection synthesis (attested form(s) of a lemma from AGDT) | `--case --number --gender --tense --voice --mood --person --pos --paradigm --json` | `aegean greek inflect λόγος --case gen --number sg` |
 | `parse` | Dependency-parse a sentence | `--neural --neural-variant --parser --json` | `aegean greek parse "…" --neural` |
+| `constructions` | Recognize 23 canonical Greek grammatical constructions with Smyth and BDF references | `-s/--source --kind --list-kinds --neural --parser -o/--output --json` | `aegean greek constructions --source treebank.conllu --kind genitive_absolute` |
+| `diagram` | Render SVG dependency arcs, clause-indentation SVGs, ASCII outlines, or standalone HTML | `-s/--source --sentence --mode {arcs\|clauses\|text\|html} --theme {light\|dark\|print} --no-constructions --neural --parser -o/--output` | `aegean greek diagram --source treebank.conllu --mode arcs --theme print -o tree.svg` |
+| `discourse` | Exploratory rule-based pro-drop subject, pronoun anaphora, and entity-chain tracking | `-s/--source --max-distance --neural --parser -o/--output --json` | `aegean greek discourse --source treebank.conllu --max-distance 5` |
+| `syntax-search` | Structural dependency tree search and 9 named Greek patterns (`@name`) | `-s/--source --limit --offset --period --site --doc-id --no-index --list-patterns -o/--output --json` | `aegean greek syntax-search "@genitive_absolute" --source corpus.db` |
+| `valency` | Profile verb complementation frames in one corpus or compare registers across corpora | `-s/--source --compare --max-examples -o/--output --json` | `aegean greek valency λέγω -s classical=plato.db -s koine=nt.db --compare` |
+| `handout` | Export annotated Greek passage to LaTeX, Markdown, DOCX, or BibTeX (zero third-party deps) | `--text -f/--format {latex\|markdown\|docx\|bibtex} -t/--template {interlinear\|commentary} --title --citation --with-constructions -o/--output` | `aegean greek handout corpus.db -f latex -t commentary --with-constructions -o handout.tex` |
 | `gloss` | Gloss from a registry dictionary (`lsj` default) | `--dict/-d --full --json` | `aegean greek gloss μῆνις --dict cunliffe` |
 | `lexica` | List available dictionaries (hosted + deep-link) | `--json` | `aegean greek lexica` |
 | `lexicon-link` | Logeion / Perseus deep-link for a word | `--service --no-lemmatize --json` | `aegean greek lexicon-link μήνιδος` |
@@ -772,6 +778,7 @@ Builds and searches SQLite corpus databases (documents, tokens, FTS5).
 | `build` | Write a corpus to SQLite | `-o/--output --no-fts` | `aegean db build lineara -o lineara.db` |
 | `add` | Upsert another corpus into an existing DB | `-o/--output` | `aegean db add cypriot -o lineara.db` |
 | `index` | Build, refresh, or inspect optional exact lexical index (`surface`/`normalized`/`lemma`) | `--status --json` | `aegean db index corpus.db` |
+| `index-syntax` | Build, refresh, or inspect optional materialized morpho-syntactic SQLite index | `--status --force --json` | `aegean db index-syntax corpus.db` |
 | `search` | Read-only token search (whole-token default; `--substring` for within-token match) | `--limit (0 = all) --view --statuses --substring -o/--output --json` | `aegean db search lineara.db KU-RO` |
 | `annotate` | Resumable document-by-document SQLite annotation job | `-o/--output --job-dir --neural --with-dependencies --long-input --resume --json` | `aegean db annotate corpus.db -o annotated.db --job-dir ./job --neural --resume` |
 | `job-status` | Inspect checkpoint progress of an annotation job directory | `--json` | `aegean db job-status ./job --json` |

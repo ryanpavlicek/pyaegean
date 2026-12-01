@@ -2607,7 +2607,7 @@
       "id": "greek-visual-browser",
       "since": "0.74.0",
       "python_api": "aegean.browser.serve",
-      "summary": "Zero-dependency local loopback Greek visual corpus browser (aegean.browser / aegean browse / TUI v) with interlinear glosses, parallel translations, hover dependency highlighting, grammar/Strong's/LSJ/commentary inspectors, metrical scansion, FTS5 search, live NLP engine toggles, and visual Library Manager.",
+      "summary": "Zero-dependency local loopback Greek visual corpus browser (aegean.browser / aegean browse / TUI v) with interlinear glosses, parallel translations, hover dependency highlighting, calibrated uncertainty highlighting, Smyth/BDF grammatical constructions, SVG dependency and clause diagrams, frame-narrowed LSJ/Abbott-Smith senses, Strong's/commentary inspectors, exploratory discourse tracking, inline annotation editing with SQLite and research bundle persistence, metrical scansion, FTS5 and syntactic search, live NLP engine toggles, visual Library Manager, and CoNLL-U/CSV/JSON/LaTeX/Markdown/DOCX/BibTeX/HTML/SVG exports.",
       "surfaces": {
         "demo": {
           "status": "excluded",
@@ -2630,6 +2630,174 @@
         "tui": {
           "status": "covered",
           "where": "Global key v & Command Palette ('Open Greek visual browser (Web)')"
+        }
+      }
+    },
+    {
+      "id": "syntactic-valency-search",
+      "since": "0.76.0",
+      "python_api": "aegean.greek.search_syntax",
+      "summary": "Structural morpho-syntactic dependency tree search, 9 named Greek patterns, optional materialized SQLite syntactic indexing, and cross-corpus verb valency profiling.",
+      "surfaces": {
+        "demo": {
+          "status": "excluded",
+          "reason": "needs-sqlite3",
+          "note": "Queries parsed SQLite databases, CoNLL-U files, or treebanks; the browser demo does not carry parsed multi-document corpora or a local SQLite filesystem."
+        },
+        "mcp": {
+          "status": "excluded",
+          "reason": "file-path-ux",
+          "note": "Operates over local parsed SQLite databases, CoNLL-U files, or user corpora; the read-only MCP server accepts no filesystem paths."
+        },
+        "notebooks": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Documented with runnable Python and CLI examples in the Greek NLP, SQLite, and CLI references rather than a walkthrough notebook."
+        },
+        "tui": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Reachable via the TUI command console (aegean greek syntax-search / valency, aegean db index-syntax) and the visual browser launched with v; no dedicated TUI screen."
+        }
+      }
+    },
+    {
+      "id": "greek-constructions-sense-narrowing",
+      "since": "0.76.0",
+      "python_api": "aegean.greek.recognize_constructions",
+      "summary": "Deterministic recognition of 23 canonical Ancient Greek grammatical constructions with Smyth and BDF citations, plus valency-frame lexicon sense narrowing for LSJ and Abbott-Smith.",
+      "surfaces": {
+        "demo": {
+          "status": "excluded",
+          "reason": "needs-neural-model",
+          "note": "Depends on dependency parses and morphological features from the neural parser or treebank; the browser demo runs only the zero-dependency offline pipeline."
+        },
+        "mcp": {
+          "status": "excluded",
+          "reason": "needs-neural-model",
+          "note": "Requires parsed dependency trees and features; the MCP server intentionally loads no neural model."
+        },
+        "notebooks": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Documented with runnable examples in the Greek NLP reference and surfaced interactively in the local visual browser."
+        },
+        "tui": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Reachable via the TUI command console (aegean greek constructions) and the visual browser launched with v; no dedicated TUI screen."
+        }
+      }
+    },
+    {
+      "id": "svg-clause-dependency-diagrams",
+      "since": "0.76.0",
+      "python_api": "aegean.greek.diagram_sentence",
+      "summary": "Zero-dependency SVG dependency arc diagrams, clause-indentation SVGs, ASCII clause outlines, and standalone HTML sheets with light/dark/print themes and construction overlays.",
+      "surfaces": {
+        "demo": {
+          "status": "excluded",
+          "reason": "needs-neural-model",
+          "note": "Dependency arc and clause-indentation diagrams require parsed dependency trees from the neural or treebank parser, which are not shipped in Pyodide."
+        },
+        "mcp": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Visual SVG and HTML diagram rendering is a Python/CLI/browser surface rather than a structured text MCP tool."
+        },
+        "notebooks": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Documented in the Greek NLP and CLI references and rendered interactively inside aegean browse."
+        },
+        "tui": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Terminal screens do not render inline SVG graphics; text outlines remain reachable via the TUI command console (aegean greek diagram --mode text) and SVG views via v."
+        }
+      }
+    },
+    {
+      "id": "scholarly-handout-export",
+      "since": "0.76.0",
+      "python_api": "aegean.io.export_scholarly_handout",
+      "summary": "Zero-dependency scholarly handout and commentary export to LaTeX, Markdown, DOCX, and BibTeX with interlinear and commentary templates, constructions, and provenance.",
+      "surfaces": {
+        "demo": {
+          "status": "excluded",
+          "reason": "file-path-ux",
+          "note": "Writes local LaTeX, Markdown, DOCX, and BibTeX publication artifacts; the browser demo has no local filesystem workflow."
+        },
+        "mcp": {
+          "status": "excluded",
+          "reason": "file-path-ux",
+          "note": "The read-only MCP server writes no local handout or DOCX files by design."
+        },
+        "notebooks": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Documented in the aegean.io API reference, CLI reference (aegean greek handout), and the visual browser Export menu."
+        },
+        "tui": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Reachable via the TUI command console (aegean greek handout) and the visual browser launched with v; no dedicated TUI screen."
+        }
+      }
+    },
+    {
+      "id": "discourse-prodrop-tracking",
+      "since": "0.76.0",
+      "python_api": "aegean.greek.track_discourse",
+      "summary": "Exploratory rule-based cross-sentence discourse tracking for Greek pro-drop subject hypotheses, pronoun anaphora linking, and Centering entity chains.",
+      "surfaces": {
+        "demo": {
+          "status": "excluded",
+          "reason": "needs-neural-model",
+          "note": "Depends on multi-sentence morphological features and dependency parses not run in the zero-dependency Pyodide demo."
+        },
+        "mcp": {
+          "status": "excluded",
+          "reason": "needs-neural-model",
+          "note": "Requires parsed multi-sentence inputs; the MCP server intentionally loads no neural model."
+        },
+        "notebooks": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Documented with runnable Python examples in the Greek NLP reference and exposed as an exploratory panel in aegean browse."
+        },
+        "tui": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Reachable via the TUI command console (aegean greek discourse) and the visual browser launched with v; no dedicated TUI screen."
+        }
+      }
+    },
+    {
+      "id": "translation-fidelity-eval",
+      "since": "0.76.0",
+      "python_api": "aegean.translate.evaluate_translation_fidelity",
+      "summary": "Deterministic translation-fidelity benchmark suite across 5 Greek registers and 6 fidelity dimensions with per-case scoring, correction/regression ConfigDelta comparison, and SHA-256 receipts.",
+      "surfaces": {
+        "demo": {
+          "status": "excluded",
+          "reason": "needs-api-key",
+          "note": "Evaluates live or runner-supplied LLM translation configurations; the browser demo runs offline without provider keys."
+        },
+        "mcp": {
+          "status": "excluded",
+          "reason": "needs-api-key",
+          "note": "Live configuration sweeps call external LLM providers; the MCP server is strictly local and read-only."
+        },
+        "notebooks": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Evaluation harness for translation workflows documented in the aegean.translate API reference."
+        },
+        "tui": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Programmatic evaluation suite in aegean.translate; no dedicated TUI screen."
         }
       }
     }

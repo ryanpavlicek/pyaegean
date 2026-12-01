@@ -106,12 +106,12 @@ aegean --version          # pyaegean 0.75.0
 |---|---|
 | **(top level)** | `quickstart` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
 | **`aegean library …`** | `status` `packs` `list` `search` `info` `install` `remove` (all 30 corpora, 47 datasets, 3,844 Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 10 named packs) |
-| **`aegean greek …`** | `normalize` `betacode` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse`, plus `pipeline`, `explain`, `stream`, `annotation-profiles list`/`show`, `interop export`/`import`/`report`, `gloss`/`usage`/`lexica`/`lexicon-link`, `rarity`, `missing-forms`, `conllu inspect`/`export`, `collections`/`work`/`works`/`catalog`, and `eval` |
+| **`aegean greek …`** | `normalize` `betacode` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse`, plus `constructions`, `diagram`, `discourse`, `syntax-search`, `valency`, `handout`, `pipeline`, `explain`, `stream`, `annotation-profiles list`/`show`, `interop export`/`import`/`report`, `gloss`/`usage`/`lexica`/`lexicon-link`, `rarity`, `missing-forms`, `conllu inspect`/`export`, `collections`/`work`/`works`/`catalog`, and `eval` |
 | **`aegean bible …`** | `read` `compare` `witnesses` `strongs` `word-study` `search` `commentary` `books` `psalm` `status` `install` (9 Greek NT editions, 13 early 2nd–5th c. CE manuscripts, Extended Strong's + roots, 56 LXX books with Masoretic numbering & auto-interlinear, 112 patristic commentaries) |
 | **`aegean analyze …`** | `distance` `align` `compare` `nearest` `assoc` `cooccur` `clusters` `structure` `hands` `hand` `dossiers` `syllabary` `bridge` |
 | **`aegean bundle …`** | `create` `inspect` `verify` `extract` `hydrate` (deterministic, SHA-256-verified, NC-safe research bundles `.zip`) |
 | **`aegean data …`** | `list` `fetch` `remove` `versions` `store` |
-| **`aegean db …`** | `build` `add` `index` `search` `annotate` `job-status` (SQLite + FTS5 + resumable annotation jobs) |
+| **`aegean db …`** | `build` `add` `index` `index-syntax` `search` `annotate` `job-status` (SQLite + FTS5 + lexical/syntactic indexes + resumable annotation jobs) |
 | **`aegean review …`** | `export` `merge` `apply` (human-in-the-loop annotation review, editable & calibrated-risk queues) |
 | **`aegean ai …`** | `providers` `translate` `gloss` `summarize` `hypotheses` `ask` `extract` `eval` (exploratory, key-gated) |
 | **`aegean-mcp`** | Separate console script exposing 29 read/analysis tools to AI agents over MCP stdio |
@@ -249,6 +249,18 @@ echo "ἐν ἀρχῇ ἦν ὁ λόγος" | aegean greek lemmatize -
 # ἀρχῇ    ἀρχή
 # ἦν      εἰμί
 # …
+```
+
+**Search parsed Greek syntax, diagram clauses, and export a handout**:
+
+```bash
+aegean db index-syntax corpus.db
+aegean greek syntax-search "@genitive_absolute" --source corpus.db
+aegean greek valency λέγω --source classical=plato.db --source koine=nt.db --compare
+aegean greek constructions --source treebank.conllu --json
+aegean greek diagram --source treebank.conllu --mode arcs --theme print -o tree.svg
+aegean greek discourse --source treebank.conllu --max-distance 5
+aegean greek handout --source corpus.db --format latex --template commentary --with-constructions -o handout.tex
 ```
 
 **Cite a corpus**:

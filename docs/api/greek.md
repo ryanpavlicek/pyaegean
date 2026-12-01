@@ -148,3 +148,82 @@ receipt schema 4 binds its output/composed profile ID and SHA-256 plus the order
 post-processing identity and runtime-variant evidence. Receipt schemas 1 through 3
 remain readable for historical hosted evidence, and historical `grc-joint-v3`
 receipts remain verifiable.
+
+## Morpho-syntactic search and verb valency profiling
+
+`search_syntax(source, pattern, *, limit=100, offset=0, period=None, site=None, doc_id=None, use_index=True)`
+matches structural dependency patterns against a SQLite corpus database, a CoNLL-U
+file, a `Corpus`, a `Document`, a `UDDocument`, or a sequence of `UDSentence` or
+`SentenceAnalysis` records, returning `list[SyntacticMatch]`.
+
+Pass a `SyntacticNode` directly or a compact query string parsed by
+`parse_syntax_query(query)`. Queries support node predicates (`lemma`, `form`,
+`upos`, `deprel`, `xpos`, `role`, `min_distance`, `max_distance`, and any UD
+feature such as `Case=Gen` or `Voice=Mid|Pass`), alternatives (`|`), negation
+(`!`), nested children (`> [...]`), negated children (`!> [...]`), parent
+constraints (`< [...]`), and nine built-in named patterns prefixed with `@`
+(`named_pattern(name)`, `list_named_patterns()`, `NAMED_SYNTACTIC_PATTERNS`):
+`@genitive_absolute`, `@articular_infinitive`, `@accusative_infinitive`,
+`@periphrastic`, `@conditional_protasis`, `@purpose_clause`,
+`@indirect_statement_hoti`, `@dative_instrumental`, and `@verb_with_preposition`.
+
+For SQLite databases, building the optional materialized index via
+`build_syntactic_index()` (also exported on `aegean.db`; inspect with
+`syntactic_index_status()`) accelerates candidate pre-filtering while keeping
+read-only fallback scans when no current index is present.
+
+`profile_valency(source, lemma, *, max_examples=3, label="")` returns a
+`ValencyProfile` of `ValencyFrame` counts, case/preposition/voice distributions,
+and example snippets for a verb lemma. `compare_valency(lemma, sources, ...)`
+returns a `ValencyComparison` contrasting complementation frames across multiple
+corpora or registers.
+
+## Grammatical construction recognition and lexicon sense narrowing
+
+`recognize_constructions(sentence, *, kinds=None)` inspects a dependency-parsed
+sentence (`UDSentence`, `SentenceAnalysis`, `DepTree`, or token mapping sequence)
+and returns `list[ConstructionMatch]` across the 23 canonical constructions in
+`CONSTRUCTION_CATALOG` (covering participles, infinitives, conditionals, purpose,
+result, and indirect-statement clauses, attributive/predicative positions, and
+dative functions). Each `ConstructionMatch` carries its `kind`, `label`,
+`category`, `smyth_ref`, `bdf_ref`, `head_index`, `token_indices`, `span_text`,
+and plain-language `explanation`.
+
+`extract_valency_context(sentence, token_index)` builds a `TokenValencyContext`
+capturing a token's grammatical voice, mood, complement cases, prepositional
+phrases, infinitive/participle complements, and clause markers.
+`narrow_lexicon_senses(entry, context, *, top_n=None)` scores and flags senses
+of an `LSJEntry`, `LexEntry`, or browser lexicon dictionary against that frame,
+returning a `NarrowedLexiconEntry` of `SenseMatch` items in original entry order
+while inheriting parent-level LSJ voice headings (such as `Med.`). Sense
+narrowing highlights frame-compatible candidate senses and does not certify the
+author's intended meaning.
+
+## SVG dependency and clause-indentation diagrams
+
+`diagram_sentence(sentence, *, constructions=(), theme="light", ...)` renders a
+parsed sentence with zero third-party dependencies, returning a `SentenceDiagram`
+containing `dependency_svg`, `clause_svg`, `clause_text`, standalone `html`,
+nested `clauses` (`ClauseNode`), `token_count`, and `has_dependencies`.
+
+Individual renderers are exported directly: `render_dependency_svg()`,
+`render_clause_diagram_svg()`, `render_clause_diagram_text()`,
+`render_sentence_html()`, and `build_clause_tree()`. Options support `"light"`,
+`"dark"`, and `"print"` themes, lemma/morphology/gloss rows, construction
+overlays, and `highlight_uncertainty_below` to call out tokens whose calibrated
+confidence falls beneath a caller-chosen threshold.
+
+## Exploratory cross-sentence discourse tracking
+
+`track_discourse(passage, *, max_sentence_distance=5)` analyzes a sequence of
+parsed sentences (or a `UDDocument`, `Corpus`, or `Document`) and returns a
+`DiscourseAnalysis` containing `mentions` (`EntityMention`),
+`pro_drop_subjects` (`ProDropSubject`), `anaphora_links` (`AnaphoraLink`), and
+`entity_chains` (`EntityChain`), together with `exploratory=True` and an
+explicit provenance note. `render_discourse_report(analysis)` formats a readable
+text report.
+
+Pro-drop subject recovery, pronoun anaphora linking, and Centering-salience
+entity chains are exploratory rule-based hypotheses derived from morphological
+agreement and syntactic roles, not verified philological ground truth.
+

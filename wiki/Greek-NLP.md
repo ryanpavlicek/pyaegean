@@ -57,6 +57,11 @@ upgrade accuracy behind the same function calls.
 | Morphology | `analyze` / `lemmas` / `best_pos` | `aegean greek morph` | opt-in treebank |
 | Inflection synthesis | `inflect` / `paradigm` | `aegean greek inflect` | opt-in treebank |
 | Dependency parse | `parse` | `aegean greek parse` | opt-in backends |
+| Syntactic search & valency | `search_syntax` / `profile_valency` / `compare_valency` | `aegean greek syntax-search` / `valency` | no (parsed input) |
+| Constructions & sense narrowing | `recognize_constructions` / `narrow_lexicon_senses` | `aegean greek constructions` | no (parsed input; lexica on demand) |
+| Dependency & clause diagrams | `diagram_sentence` / `render_dependency_svg` | `aegean greek diagram` | no (parsed input) |
+| Exploratory discourse tracking | `track_discourse` / `render_discourse_report` | `aegean greek discourse` | no (parsed input) |
+| Scholarly handout export | `io.export_scholarly_handout` / `export_latex` / `export_docx` | `aegean greek handout` | no |
 | LSJ gloss | `gloss` / `lookup` | `aegean greek gloss` | yes (first use) |
 | Dialect / register | `usage` | `aegean greek usage` | yes (LSJ) |
 | Terminology rarity | `terminology_rarity` | `aegean greek rarity` | reference corpus |
@@ -1636,6 +1641,170 @@ aegean greek usage "θάλασσα"        # dialect and register tags (--json f
 
 This is a token-matching heuristic over flattened LSJ text; abbreviations that
 overlap with citation markers can occasionally produce false positives.
+
+## Morpho-syntactic search and verb valency profiling
+
+`greek.search_syntax(source, pattern)` queries dependency-parsed Greek corpora
+(SQLite `.db`, CoNLL-U `.conllu`, `Corpus`, `Document`, `UDDocument`, or a
+sequence of `UDSentence` / `SentenceAnalysis` objects) using either a
+`SyntacticNode` tree or a compact query string parsed by
+`greek.parse_syntax_query()`. Nine built-in patterns are available via `@name`
+(`greek.list_named_patterns()`, `greek.named_pattern()`):
+`@genitive_absolute`, `@articular_infinitive`, `@accusative_infinitive`,
+`@periphrastic`, `@conditional_protasis`, `@purpose_clause`,
+`@indirect_statement_hoti`, `@dative_instrumental`, and `@verb_with_preposition`.
+
+```python
+from aegean import greek
+
+sent = greek.UDSentence(
+    sent_id="s1",
+    text="ταῦτα εἰπόντος τοῦ Σωκράτους ἀπῆλθεν ὁ Κρίτων.",
+    tokens=[
+        greek.UDToken(1, "ταῦτα", "οὗτος", "PRON", "p-p---na-", "Case=Acc|Gender=Neut|Number=Plur", 2, "obj"),
+        greek.UDToken(2, "εἰπόντος", "λέγω", "VERB", "v-sapamg-", "Case=Gen|Gender=Masc|Number=Sing|Tense=Past|VerbForm=Part|Voice=Act", 5, "advcl"),
+        greek.UDToken(3, "τοῦ", "ὁ", "DET", "l-s---mg-", "Case=Gen|Gender=Masc|Number=Sing", 4, "det"),
+        greek.UDToken(4, "Σωκράτους", "Σωκράτης", "PROPN", "n-s---mg-", "Case=Gen|Gender=Masc|Number=Sing", 2, "nsubj"),
+        greek.UDToken(5, "ἀπῆλθεν", "ἀπέρχομαι", "VERB", "v3saia---", "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act", 0, "root"),
+        greek.UDToken(6, "ὁ", "ὁ", "DET", "l-s---mn-", "Case=Nom|Gender=Masc|Number=Sing", 7, "det"),
+        greek.UDToken(7, "Κρίτων", "Κρίτων", "PROPN", "n-s---mn-", "Case=Nom|Gender=Masc|Number=Sing", 5, "nsubj"),
+        greek.UDToken(8, ".", ".", "PUNCT", "u--------", "_", 5, "punct"),
+    ],
+)
+
+matches = greek.search_syntax([sent], "@genitive_absolute")
+[(m.head_index, m.snippet) for m in matches]
+# [(2, 'ταῦτα εἰπόντος τοῦ Σωκράτους ἀπῆλθεν ὁ Κρίτων.')]
+
+# Custom structural query: any verb governing an accusative direct object
+greek.search_syntax([sent], "upos=VERB > [deprel=obj Case=Acc]")
+
+# Verb complementation frame profile (or compare_valency across corpora)
+profile = greek.profile_valency([sent], "λέγω")
+[(f.signature, f.count) for f in profile.frames]   # [('Act: obj[Acc]', 1)]
+```
+
+For SQLite databases, run `aegean.db.build_syntactic_index("corpus.db")` (CLI:
+`aegean db index-syntax corpus.db`) to build the optional materialized syntactic
+index; `search_syntax()` uses it automatically when current and falls back
+read-only otherwise.
+
+```bash
+aegean greek syntax-search --list-patterns
+aegean greek syntax-search "@genitive_absolute" --source corpus.db
+aegean greek valency λέγω --source classical=plato.db --source koine=nt.db --compare
+```
+
+## Grammatical construction recognition and lexicon sense narrowing
+
+`greek.recognize_constructions(sentence)` detects 23 canonical Ancient Greek
+constructions (`greek.CONSTRUCTION_CATALOG`) from a parsed sentence, attaching
+Smyth and BDF grammar citations and plain-language explanations.
+`greek.extract_valency_context(sentence, token_index)` and
+`greek.narrow_lexicon_senses(entry, context)` then rank senses of an LSJ or
+Abbott-Smith entry (or browser dictionary dict) against the token's local voice
+and complement frame while keeping all senses in original order.
+
+```python
+from aegean import greek
+
+constrs = greek.recognize_constructions(sent)
+[(c.kind, c.smyth_ref, c.bdf_ref, c.span_text) for c in constrs]
+# [('genitive_absolute', 'Smyth §2070', 'BDF §423', 'εἰπόντος τοῦ Σωκράτους')]
+
+ctx = greek.extract_valency_context(sent, 2)       # 1-based token index: εἰπόντος
+ctx.summary                                        # 'Act. + obj[Acc]'
+
+entry = {
+    "headword": "λέγω",
+    "lexicon": "lsj",
+    "senses": [
+        {"marker": "I", "level": 1, "text": "Act., c. acc., say, speak, tell something."},
+        {"marker": "II", "level": 1, "text": "Med., c. dat., converse with."},
+    ],
+}
+narrowed = greek.narrow_lexicon_senses(entry, ctx, top_n=1)
+narrowed.highlighted_indices                       # (0,)
+[(s.marker, s.is_highlighted, s.matched_cues) for s in narrowed.senses]
+# [('I', True, ('voice:Act', 'case:acc')), ('II', False, ())]
+```
+
+```bash
+aegean greek constructions --list-kinds
+aegean greek constructions --source treebank.conllu --kind genitive_absolute
+```
+
+Sense narrowing highlights frame-compatible candidate senses for reading aid and
+does not establish the intended lexical meaning.
+
+## SVG dependency and clause-indentation diagrams
+
+`greek.diagram_sentence(sentence)` renders zero-dependency SVG dependency arcs,
+SVG clause-indentation trees, ASCII clause outlines, and standalone HTML sheets
+with `"light"`, `"dark"`, or `"print"` palettes and optional grammatical
+construction brackets:
+
+```python
+from aegean import greek
+
+constrs = greek.recognize_constructions(sent)
+diag = greek.diagram_sentence(sent, constructions=constrs, theme="light")
+
+print(diag.clause_text)
+# [MAIN] ἀπῆλθεν ὁ Κρίτων.
+# └─ [advcl] ταῦτα εἰπόντος τοῦ Σωκράτους  (Genitive Absolute · Smyth §2070 · BDF §423)
+
+diag.dependency_svg.startswith("<svg")             # True (write directly to .svg)
+diag.clause_svg.startswith("<svg")                 # True
+```
+
+Direct helpers `render_dependency_svg()`, `render_clause_diagram_svg()`,
+`render_clause_diagram_text()`, `render_sentence_html()`, and
+`build_clause_tree()` render individual views. Pass
+`highlight_uncertainty_below=0.8` to visually flag tokens with low calibrated
+confidence.
+
+```bash
+aegean greek diagram --source treebank.conllu --mode arcs --theme print -o sentence.svg
+aegean greek diagram --source treebank.conllu --mode text
+aegean greek handout --source treebank.conllu --format latex --with-constructions -o handout.tex
+```
+
+## Exploratory cross-sentence discourse tracking
+
+`greek.track_discourse(passage, *, max_sentence_distance=5)` applies rule-based
+morphological agreement, syntactic roles, and Centering salience across parsed
+sentences to propose pro-drop subject antecedents, pronoun anaphora links, and
+entity chains:
+
+```python
+from aegean import greek
+
+sent2 = greek.UDSentence(
+    sent_id="s2",
+    text="εἶπεν αὐτῷ.",
+    tokens=[
+        greek.UDToken(1, "εἶπεν", "λέγω", "VERB", "v3saia---", "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act", 0, "root"),
+        greek.UDToken(2, "αὐτῷ", "αὐτός", "PRON", "p-s---md-", "Case=Dat|Gender=Masc|Number=Sing", 1, "obl:arg"),
+        greek.UDToken(3, ".", ".", "PUNCT", "u--------", "_", 1, "punct"),
+    ],
+)
+
+disc = greek.track_discourse([sent, sent2])
+disc.exploratory                                   # True
+[(p.verb_form, p.status, p.antecedent.form if p.antecedent else None)
+ for p in disc.pro_drop_subjects]
+# [('εἶπεν', 'resolved', 'Κρίτων')]
+print(greek.render_discourse_report(disc))
+```
+
+```bash
+aegean greek discourse --source treebank.conllu --max-distance 5 --json
+```
+
+All outputs carry `exploratory=True` and a provenance note: pro-drop recovery,
+anaphora links, and entity chains are heuristic hypotheses, not verified
+philological ground truth.
 
 ## The Greek New Testament and Biblical Greek (`aegean.greek.bible`)
 

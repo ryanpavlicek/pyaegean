@@ -38,4 +38,28 @@ with `token_view="words"` (`aegean import --token-view words`).
 EpiDoc `<num value="…">` preserves the literal source attribute as
 `annotations["epidoc:num_value"]`; this does not validate its numeric interpretation.
 
+## Scholarly handout and commentary exports
+
+Export annotated Greek passages (`Corpus`, `Document`, `HandoutPassage`, or a
+browser passage mapping) with zero third-party dependencies (including native
+stdlib OOXML `.docx` packaging):
+
+- `export_latex(source, *, template="interlinear", ...)` emits a XeLaTeX/LuaLaTeX
+  `.tex` handout (`str`) with optional morphology, grammatical constructions,
+  scholar notes, and embedded BibTeX.
+- `export_markdown(source, *, template="interlinear", ...)` emits a clean
+  Markdown handout or commentary draft (`str`).
+- `export_docx(source, *, template="interlinear", ...)` emits a Word `.docx`
+  archive (`bytes`) with polytonic Greek Unicode support.
+- `export_bibtex(source, *, ...)` emits BibTeX citations (`str`) for the passage
+  source and (optionally) `pyaegean`.
+- `export_scholarly_handout(source, *, fmt, template="interlinear", output=None, ...)`
+  dispatches across `fmt` in `("latex", "markdown", "docx", "bibtex")` and
+  optionally writes atomically to `output`.
+
+Both `"interlinear"` (token-by-token reading table) and `"commentary"`
+(verse/block prose commentary with construction notes) templates are supported
+across LaTeX, Markdown, and DOCX. From the CLI, run
+`aegean greek handout` (`--format`, `--template`, `--with-constructions`, `-o`).
+
 ::: aegean.io
