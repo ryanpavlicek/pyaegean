@@ -49,6 +49,21 @@
       .replace(/'/g, "&#39;");
   }
 
+  function safeHref(raw) {
+    if (typeof raw !== "string") return "";
+    const trimmed = raw.trim();
+    if (!trimmed || /[\u0000-\u001F\u007F]/.test(trimmed)) return "";
+    if (!/^https?:\/\//i.test(trimmed)) return "";
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+      if (!parsed.hostname) return "";
+      return trimmed;
+    } catch (_) {
+      return "";
+    }
+  }
+
   let toastTimer = null;
   function showToast(msg, ms = 3200) {
     const el = $("#toast");
@@ -1010,8 +1025,9 @@
     // Provenance footer
     const prov = doc.provenance || {};
     const provParts = [prov.source, prov.license].filter(Boolean);
+    const safeProvUrl = safeHref(prov.url);
     $("#provenance-footer").innerHTML = provParts.length
-      ? `Source: ${esc(provParts.join(" · "))}${prov.url ? ` · <a href="${esc(prov.url)}" target="_blank" rel="noopener noreferrer">origin</a>` : ""}`
+      ? `Source: ${esc(provParts.join(" · "))}${safeProvUrl ? ` · <a href="${esc(safeProvUrl)}" target="_blank" rel="noopener noreferrer">origin</a>` : ""}`
       : "";
 
     syncReadingClasses();
@@ -1717,7 +1733,13 @@
         <h3>External Scholarly Lexica</h3>
         <div>
           ${(detail.external_links || [])
-            .map((lk) => `<a class="link-chip" href="${esc(lk.url)}" target="_blank" rel="noopener noreferrer">${esc(lk.label)} ↗</a>`)
+            .map((lk) => {
+              const href = safeHref(lk && lk.url);
+              return href
+                ? `<a class="link-chip" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(lk.label)} ↗</a>`
+                : "";
+            })
+            .filter(Boolean)
             .join("")}
         </div>
       </div>

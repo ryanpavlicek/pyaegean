@@ -399,7 +399,12 @@ def _make_handler(
 
                 self._send_error_json(404, f"unknown route: {route}")
             except PermissionError as exc:
-                self._send_error_json(403, str(exc), kind="OfflineError")
+                kind = (
+                    "PermissionError"
+                    if getattr(exc, "errno", None) is not None
+                    else "OfflineError"
+                )
+                self._send_error_json(403, str(exc), kind=kind)
             except (ValueError, KeyError) as exc:
                 self._send_error_json(400, str(exc), kind=type(exc).__name__)
             except Exception as exc:
@@ -770,7 +775,12 @@ def _make_handler(
 
                 self._send_error_json(404, f"unknown route: {route}")
             except PermissionError as exc:
-                self._send_error_json(403, str(exc), kind="OfflineError")
+                kind = (
+                    "PermissionError"
+                    if getattr(exc, "errno", None) is not None
+                    else "OfflineError"
+                )
+                self._send_error_json(403, str(exc), kind=kind)
             except FileNotFoundError as exc:
                 self._send_error_json(404, str(exc), kind="FileNotFoundError")
             except (ValueError, KeyError, TypeError) as exc:

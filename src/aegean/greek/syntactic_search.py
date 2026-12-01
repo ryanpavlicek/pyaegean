@@ -67,7 +67,7 @@ __all__ = [
 
 # ── SQLite Syntactic Index Schema ─────────────────────────────────────────
 
-_SYNTACTIC_STORAGE_VERSION = 1
+_SYNTACTIC_STORAGE_VERSION = 2
 
 _INDEXED_FEAT_COLUMNS: dict[str, str] = {
     "case": "case_val",
@@ -95,14 +95,14 @@ _SYNTACTIC_SCHEMA: dict[str, str] = {
         "upos TEXT NOT NULL, "
         "xpos TEXT NOT NULL, "
         "feats TEXT NOT NULL, "
-        "case_val TEXT NOT NULL, "
-        "tense_val TEXT NOT NULL, "
-        "mood_val TEXT NOT NULL, "
-        "voice_val TEXT NOT NULL, "
-        "verbform_val TEXT NOT NULL, "
-        "number_val TEXT NOT NULL, "
-        "gender_val TEXT NOT NULL, "
-        "person_val TEXT NOT NULL, "
+        "case_val TEXT NOT NULL COLLATE NOCASE, "
+        "tense_val TEXT NOT NULL COLLATE NOCASE, "
+        "mood_val TEXT NOT NULL COLLATE NOCASE, "
+        "voice_val TEXT NOT NULL COLLATE NOCASE, "
+        "verbform_val TEXT NOT NULL COLLATE NOCASE, "
+        "number_val TEXT NOT NULL COLLATE NOCASE, "
+        "gender_val TEXT NOT NULL COLLATE NOCASE, "
+        "person_val TEXT NOT NULL COLLATE NOCASE, "
         "head INTEGER NOT NULL, "
         "deprel TEXT NOT NULL, "
         "head_lemma_folded TEXT NOT NULL, "
@@ -332,11 +332,12 @@ def _normalize_feats_string(raw_feats: Any, xpos: str, morph: str) -> str:
 
 
 def _parse_feats(feats_raw: str) -> tuple[dict[str, frozenset[str]], dict[str, str]]:
-    """Return ``(lower_key -> frozenset(lower_values), original_key -> raw_value)``."""
+    """Return ``(lower_key -> frozenset(lower_values), canonical_key -> normalized_value)``."""
     if not feats_raw or feats_raw == "_":
         return {}, {}
     lower_map: dict[str, set[str]] = {}
-    canon_map: dict[str, str] = {}
+    key_casing: dict[str, str] = {}
+    canon_vals: dict[str, dict[str, str]] = {}
     for item in feats_raw.split("|"):
         item = item.strip()
         if not item or "=" not in item:
@@ -346,17 +347,36 @@ def _parse_feats(feats_raw: str) -> tuple[dict[str, frozenset[str]], dict[str, s
         v = v.strip()
         if not k or not v:
             continue
-        canon_map[k] = v
-        vals = {part.strip().lower() for part in v.split(",") if part.strip()}
-        if vals:
-            lower_map.setdefault(k.lower(), set()).update(vals)
-    return ({k: frozenset(vs) for k, vs in lower_map.items()}, canon_map)
+        kl = k.lower()
+        key_casing.setdefault(kl, k)
+        val_bucket = canon_vals.setdefault(kl, {})
+        lower_bucket = lower_map.setdefault(kl, set())
+        for part in v.split(","):
+            p = part.strip()
+            if not p:
+                continue
+            pl = p.lower()
+            lower_bucket.add(pl)
+            val_bucket.setdefault(pl, p)
+    canon_map = {
+        key_casing[kl]: ",".join(val_bucket[pl] for pl in sorted(val_bucket))
+        for kl, val_bucket in canon_vals.items()
+        if val_bucket
+    }
+    return ({k: frozenset(vs) for k, vs in lower_map.items() if vs}, canon_map)
 
 
 def _extract_indexed_feat_values(canon_map: Mapping[str, str]) -> dict[str, str]:
-    by_lower = {k.lower(): v for k, v in canon_map.items()}
+    by_lower: dict[str, list[str]] = {}
+    for k, v in canon_map.items():
+        kl = k.lower()
+        bucket = by_lower.setdefault(kl, [])
+        for part in v.split(","):
+            p = part.strip()
+            if p and p.lower() not in {existing.lower() for existing in bucket}:
+                bucket.append(p)
     return {
-        col: by_lower.get(feat_key, "")
+        col: ",".join(sorted(by_lower[feat_key], key=str.lower)) if feat_key in by_lower else ""
         for feat_key, col in _INDEXED_FEAT_COLUMNS.items()
     }
 
@@ -1954,22 +1974,28 @@ def _node_sql_predicates(
             clean_vals = [v.strip() for v in vals if v.strip()]
             if not clean_vals:
                 continue
+            # All eight indexed feature columns use COLLATE NOCASE for ASCII UD values,
+            # preserving B-tree index usage while matching any query/row casing.
+            if not all(v.isascii() for v in clean_vals):
+                continue
             if col not in multival_cols:
-                # Match case-insensitively on ASCII UD values using LOWER only if non-canonical,
-                # or canonical values directly for B-tree index usage.
-                if all(v[0].isupper() or v.isdigit() for v in clean_vals):
-                    placeholders = ",".join("?" for _ in clean_vals)
-                    clauses.append(f"{alias}.{col} IN ({placeholders})")
-                    params.extend(clean_vals)
-                else:
-                    lows = [v.lower() for v in clean_vals]
-                    placeholders = ",".join("?" for _ in lows)
-                    clauses.append(f"LOWER({alias}.{col}) IN ({placeholders})")
-                    params.extend(lows)
+                placeholders = ",".join("?" for _ in clean_vals)
+                clauses.append(f"{alias}.{col} IN ({placeholders})")
+                params.extend(clean_vals)
             else:
-                sub_parts = [f"(',' || LOWER({alias}.{col}) || ',') LIKE ?" for _ in clean_vals]
+                sub_parts = [
+                    f"(',' || LOWER({alias}.{col}) || ',') LIKE ? ESCAPE '\\'"
+                    for _ in clean_vals
+                ]
                 clauses.append("(" + " OR ".join(sub_parts) + ")")
-                params.extend(f"%,{v.lower()},%" for v in clean_vals)
+                for v in clean_vals:
+                    escaped = (
+                        v.lower()
+                        .replace("\\", "\\\\")
+                        .replace("%", "\\%")
+                        .replace("_", "\\_")
+                    )
+                    params.append(f"%,{escaped},%")
 
     if spec.head is not None:
         clauses.append(f"{alias}.head > 0")

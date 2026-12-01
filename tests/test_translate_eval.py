@@ -496,3 +496,33 @@ def test_hostile_inputs_raise_clean_errors() -> None:
         TranslationConfigSpec(name="bad", grounding="invalid")
     with pytest.raises(ValueError, match="unknown check_policy"):
         TranslationConfigSpec(name="bad", check_policy="strict")
+
+
+def test_empty_and_whitespace_translations_score_zero_across_all_default_cases() -> None:
+    """Empty or whitespace-only translations must fail every check and score 0.0."""
+    for blank in ("", " ", "   \n\t  "):
+        for case in DEFAULT_FIDELITY_CASES:
+            outcome = score_translation_case(blank, case, config_name="empty")
+            assert outcome.weighted_score == pytest.approx(0.0)
+            assert outcome.passed_checks == 0
+            assert outcome.total_checks == len(case.checks)
+            assert len(outcome.failed_details) == len(case.checks)
+            assert all(score == pytest.approx(0.0) for score in outcome.dimension_scores.values())
+            for chk_res in outcome.check_results:
+                assert chk_res["passed"] is False
+                assert chk_res["failure_reason"] == "empty translation"
+                assert chk_res["matched_required"] == []
+                assert chk_res["matched_forbidden"] == []
+
+        # Even a zero-check case must score 0.0 for an empty translation.
+        zero_case = TranslationEvalCase(
+            case_id="zero-checks",
+            source_greek="λόγος",
+            register="classical",
+            reference_english="word",
+            checks=(),
+        )
+        zero_out = score_translation_case(blank, zero_case, config_name="empty")
+        assert zero_out.weighted_score == pytest.approx(0.0)
+        assert zero_out.passed_checks == 0
+

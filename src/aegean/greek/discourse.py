@@ -436,6 +436,101 @@ def _has_rough_breathing(text: str) -> bool:
     return _COMBINING_ROUGH in unicodedata.normalize("NFD", text)
 
 
+def _feat_values(val: str) -> frozenset[str]:
+    """Split a canonical single- or comma-separated multi-value UD feature into a set."""
+    if not val:
+        return frozenset()
+    return frozenset(part.strip() for part in val.split(",") if part.strip())
+
+
+def _feat_contains(val: str, target: str) -> bool:
+    return target in _feat_values(val)
+
+
+def _feat_overlaps(a: str, b: str) -> bool:
+    """True when both feature strings are non-empty and share at least one value."""
+    va = _feat_values(a)
+    vb = _feat_values(b)
+    return bool(va and vb and (va & vb))
+
+
+def _feat_compatible(a: str, b: str) -> bool:
+    """True when either feature string is empty or they share at least one value."""
+    va = _feat_values(a)
+    vb = _feat_values(b)
+    if not va or not vb:
+        return True
+    return bool(va & vb)
+
+
+def _split_norm_feat_vals(val: str, norm_table: Mapping[str, str] | None = None) -> list[str]:
+    parts: list[str] = []
+    for raw_part in val.split(","):
+        p = raw_part.strip()
+        if not p:
+            continue
+        if norm_table is not None:
+            parts.append(norm_table.get(p.lower(), p))
+        else:
+            parts.append(p)
+    return parts
+
+
+def _merge_feat_value(existing: str, new_vals: Sequence[str]) -> str:
+    combined: list[str] = list(_feat_values(existing))
+    for item in new_vals:
+        if item and item not in combined:
+            combined.append(item)
+    return ",".join(sorted(combined))
+
+
+def _parse_safe_head(raw: Any) -> int | None:
+    """Parse a UD/AGDT head value safely, returning None on empty, '_', or invalid tokens."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw if raw >= 0 else None
+    if isinstance(raw, str):
+        s = raw.strip()
+        if not s or s == "_":
+            return None
+        try:
+            val = int(s)
+        except ValueError:
+            return None
+        return val if val >= 0 else None
+    return None
+
+
+def _parse_token_id_or_skip(raw_idx: Any, fallback_pos: int) -> int | None:
+    """Return 1-based integer token index, or None to skip CoNLL-U MWT/empty-node IDs."""
+    if raw_idx is None or isinstance(raw_idx, bool):
+        return fallback_pos
+    if isinstance(raw_idx, float):
+        return None
+    if isinstance(raw_idx, int):
+        return raw_idx if raw_idx > 0 else fallback_pos
+    if isinstance(raw_idx, str):
+        s = raw_idx.strip()
+        if not s or s == "_":
+            return fallback_pos
+        # CoNLL-U multi-word token ranges ("1-2") and empty nodes ("5.1") are skipped.
+        if "-" in s:
+            left, _, right = s.partition("-")
+            if left.isdigit() and right.isdigit():
+                return None
+        if "." in s:
+            left, _, right = s.partition(".")
+            if left.isdigit() and right.isdigit():
+                return None
+        try:
+            val = int(s)
+        except ValueError:
+            return fallback_pos
+        return val if val > 0 else fallback_pos
+    return fallback_pos
+
+
 def _parse_feats(raw: str | Mapping[str, str] | None) -> dict[str, str]:
     """Parse a UD FEATS string or mapping into canonical UD feature values."""
     out: dict[str, str] = {}
@@ -455,27 +550,45 @@ def _parse_feats(raw: str | Mapping[str, str] | None) -> dict[str, str]:
 
     for key, val in items:
         kl = key.lower()
-        vl = val.lower()
         if kl == "case":
-            out["Case"] = _CASE_NORM.get(vl, val)
+            vals = _split_norm_feat_vals(val, _CASE_NORM)
+            if vals:
+                out["Case"] = _merge_feat_value(out.get("Case", ""), vals)
         elif kl == "number":
-            out["Number"] = _NUMBER_NORM.get(vl, val)
+            vals = _split_norm_feat_vals(val, _NUMBER_NORM)
+            if vals:
+                out["Number"] = _merge_feat_value(out.get("Number", ""), vals)
         elif kl == "gender":
-            out["Gender"] = _GENDER_NORM.get(vl, val)
+            vals = _split_norm_feat_vals(val, _GENDER_NORM)
+            if vals:
+                out["Gender"] = _merge_feat_value(out.get("Gender", ""), vals)
         elif kl == "person":
-            if vl in ("1", "2", "3"):
-                out["Person"] = vl
+            vals = [p for p in _split_norm_feat_vals(val) if p in ("1", "2", "3")]
+            if vals:
+                out["Person"] = _merge_feat_value(out.get("Person", ""), vals)
         elif kl == "mood":
-            if vl in ("inf", "part"):
-                out["VerbForm"] = _VERBFORM_NORM[vl]
-            else:
-                out["Mood"] = _MOOD_NORM.get(vl, val)
+            vf_vals: list[str] = []
+            mood_vals: list[str] = []
+            for part in _split_norm_feat_vals(val):
+                pl = part.lower()
+                if pl in ("inf", "part"):
+                    vf_vals.append(_VERBFORM_NORM[pl])
+                else:
+                    mood_vals.append(_MOOD_NORM.get(pl, part))
+            if vf_vals:
+                out["VerbForm"] = _merge_feat_value(out.get("VerbForm", ""), vf_vals)
+            if mood_vals:
+                out["Mood"] = _merge_feat_value(out.get("Mood", ""), mood_vals)
                 if "VerbForm" not in out:
                     out["VerbForm"] = "Fin"
         elif kl == "verbform":
-            out["VerbForm"] = _VERBFORM_NORM.get(vl, val)
+            vals = _split_norm_feat_vals(val, _VERBFORM_NORM)
+            if vals:
+                out["VerbForm"] = _merge_feat_value(out.get("VerbForm", ""), vals)
         else:
-            out[key] = val
+            vals = _split_norm_feat_vals(val)
+            if vals:
+                out[key] = _merge_feat_value(out.get(key, ""), vals)
     return out
 
 
@@ -593,31 +706,96 @@ def _from_document(doc: Document) -> list[list[_NormToken]]:
 
     # Check if tokens carry pre-populated syntactic/morphological annotations.
     has_rich = any(
-        t.annotations and ("upos" in t.annotations or "deprel" in t.annotations)
+        t.annotations
+        and (
+            "upos" in t.annotations
+            or "deprel" in t.annotations
+            or "relation" in t.annotations
+            or "dependency_sentence_id" in t.annotations
+        )
         for t in doc.tokens
     )
     if has_rich:
         from .sentence_segmentation import _TERMINAL
 
+        def _dep_sent_id(tok: Any) -> str:
+            ann = tok.annotations or {}
+            raw_sid = ann.get("dependency_sentence_id")
+            if isinstance(raw_sid, bool) or raw_sid is None:
+                return ""
+            if isinstance(raw_sid, (str, int)):
+                return str(raw_sid).strip()
+            return ""
+
+        def _split_chunk_on_terminal(chunk: Sequence[Any]) -> list[list[Any]]:
+            out_chunks: list[list[Any]] = []
+            cur: list[Any] = []
+            for item in chunk:
+                cur.append(item)
+                if item.text and item.text[-1] in _TERMINAL:
+                    out_chunks.append(cur)
+                    cur = []
+            if cur:
+                out_chunks.append(cur)
+            return out_chunks
+
+        def _chunk_to_rows(chunk: Sequence[Any]) -> list[Mapping[str, Any]]:
+            dep_indices = [
+                _parse_safe_head((t.annotations or {}).get("dependency_index")) for t in chunk
+            ]
+            use_dep_idx = (
+                all(idx is not None and idx > 0 for idx in dep_indices)
+                and len(set(dep_indices)) == len(chunk)
+            )
+            rows: list[Mapping[str, Any]] = []
+            for pos, tok in enumerate(chunk):
+                ann = tok.annotations or {}
+                row: dict[str, Any] = {
+                    "form": tok.text,
+                    "lemma": ann.get("lemma", tok.text),
+                    "upos": ann.get("upos", "PUNCT" if tok.kind.value == "punct" else "X"),
+                    "xpos": ann.get("xpos", ann.get("postag", "")),
+                    "feats": ann.get("feats", ann.get("morph", "")),
+                    "head": _parse_safe_head(ann.get("head")),
+                    "deprel": ann.get("deprel", ann.get("relation", "")),
+                }
+                if use_dep_idx and dep_indices[pos] is not None:
+                    row["id"] = dep_indices[pos]
+                rows.append(row)
+            return rows
+
+        has_dep_sent_id = any(bool(_dep_sent_id(t)) for t in doc.tokens)
         sentences_raw: list[list[Mapping[str, Any]]] = []
-        current: list[Mapping[str, Any]] = []
-        for tok in doc.tokens:
-            ann = tok.annotations
-            row: dict[str, Any] = {
-                "form": tok.text,
-                "lemma": ann.get("lemma", tok.text),
-                "upos": ann.get("upos", "PUNCT" if tok.kind.value == "punct" else "X"),
-                "xpos": ann.get("xpos", ann.get("postag", "")),
-                "feats": ann.get("feats", ann.get("morph", "")),
-                "head": int(ann["head"]) if "head" in ann and str(ann["head"]).isdigit() else None,
-                "deprel": ann.get("deprel", ann.get("relation", "")),
-            }
-            current.append(row)
-            if tok.text and tok.text[-1] in _TERMINAL:
-                sentences_raw.append(current)
-                current = []
-        if current:
-            sentences_raw.append(current)
+        if has_dep_sent_id:
+            groups: list[tuple[bool, list[Any]]] = []
+            cur_key: str | None = None
+            cur_items: list[Any] = []
+            for tok in doc.tokens:
+                sid = _dep_sent_id(tok)
+                if not sid:
+                    if cur_key is not None and cur_key != "":
+                        groups.append((True, cur_items))
+                        cur_items = []
+                    cur_key = ""
+                    cur_items.append(tok)
+                else:
+                    if cur_key is not None and sid != cur_key:
+                        groups.append((cur_key != "", cur_items))
+                        cur_items = []
+                    cur_key = sid
+                    cur_items.append(tok)
+            if cur_items:
+                groups.append((bool(cur_key), cur_items))
+            for has_explicit_id, chunk in groups:
+                if has_explicit_id:
+                    sentences_raw.append(_chunk_to_rows(chunk))
+                else:
+                    for sub in _split_chunk_on_terminal(chunk):
+                        sentences_raw.append(_chunk_to_rows(sub))
+        else:
+            for sub in _split_chunk_on_terminal(doc.tokens):
+                sentences_raw.append(_chunk_to_rows(sub))
+
         return _from_mapping_sentences(sentences_raw)
 
     try:
@@ -749,11 +927,16 @@ def _from_mapping_sentences(
     out: list[list[_NormToken]] = []
     for sent_idx, sent in enumerate(sentences_raw):
         tokens: list[_NormToken] = []
-        for pos, row in enumerate(sent, start=1):
+        for row in sent:
             if not isinstance(row, Mapping):
                 raise TypeError(
                     f"expected token mapping in sentence {sent_idx}, got {type(row).__name__}"
                 )
+            fallback_pos = len(tokens) + 1
+            raw_idx = row.get("id", row.get("index", row.get("token_index")))
+            token_index = _parse_token_id_or_skip(raw_idx, fallback_pos)
+            if token_index is None:
+                continue
             form = str(row.get("form", row.get("text", "")))
             lemma = str(row.get("lemma", form) or form)
             upos = str(row.get("upos", row.get("pos", "X")) or "X")
@@ -772,10 +955,7 @@ def _from_mapping_sentences(
             if direct_map:
                 feats.update(_parse_feats(direct_map))
             feats = _enrich_closed_class_feats(form, lemma, upos, feats)
-            raw_idx = row.get("id", row.get("index", row.get("token_index", pos)))
-            token_index = int(raw_idx) if raw_idx is not None else pos
-            raw_head = row.get("head")
-            head = int(raw_head) if raw_head is not None and str(raw_head) != "_" else None
+            head = _parse_safe_head(row.get("head"))
             deprel = _normalize_deprel(str(row.get("deprel", row.get("relation", "")) or ""))
             tokens.append(
                 _NormToken(
@@ -894,12 +1074,12 @@ def _normalize_passage(passage: Any) -> list[list[_NormToken]]:
 def _is_finite_verb(tok: _NormToken) -> bool:
     if tok.upos not in ("VERB", "AUX"):
         return False
-    vf = tok.feats.get("VerbForm", "")
-    if vf == "Fin":
+    vf_vals = _feat_values(tok.feats.get("VerbForm", ""))
+    if "Fin" in vf_vals:
         return True
-    if vf in ("Inf", "Part", "Ger", "Gdv"):
+    if vf_vals & {"Inf", "Part", "Ger", "Gdv"}:
         return False
-    if tok.feats.get("Mood") in ("Ind", "Sub", "Opt", "Imp"):
+    if _feat_values(tok.feats.get("Mood", "")) & {"Ind", "Sub", "Opt", "Imp"}:
         return True
     if len(tok.xpos) >= 5 and tok.xpos[4] in ("i", "s", "o", "m"):
         return True
@@ -933,7 +1113,7 @@ def _classify_pronoun(
         return None
     if tok.base_deprel in ("det", "amod", "fixed", "flat"):
         return None
-    if tok.upos != "PRON" and tok.feats.get("Reflex") != "Yes":
+    if tok.upos != "PRON" and not _feat_contains(tok.feats.get("Reflex", ""), "Yes"):
         return None
 
     nl = _norm_greek(tok.lemma)
@@ -941,7 +1121,7 @@ def _classify_pronoun(
 
     # Reflexive pronouns (check rough-breathing αὑτοῦ before smooth-breathing αὐτός!).
     if (
-        tok.feats.get("Reflex") == "Yes"
+        _feat_contains(tok.feats.get("Reflex", ""), "Yes")
         or nl in _REFLEXIVE_LEMMAS
         or (
             nl in ("αυτοσ", "αυτου")
@@ -967,9 +1147,8 @@ def _classify_pronoun(
             if (
                 head_tok is not None
                 and head_tok.upos in ("NOUN", "PROPN")
-                and tok.case
-                and head_tok.case == tok.case
-                and tok.case != "Gen"
+                and _feat_overlaps(head_tok.case, tok.case)
+                and not _feat_contains(tok.case, "Gen")
             ):
                 return None
         return "demonstrative"
@@ -986,8 +1165,8 @@ def _classify_pronoun(
                 if (
                     head_tok is not None
                     and head_tok.upos in ("NOUN", "PROPN", "PRON")
-                    and tok.case != "Gen"
-                    and (not tok.case or not head_tok.case or head_tok.case == tok.case)
+                    and not _feat_contains(tok.case, "Gen")
+                    and _feat_compatible(head_tok.case, tok.case)
                 ):
                     return None
         return "personal"
@@ -1023,7 +1202,7 @@ def _is_mention_token(
     # Substantivized participles acting as explicit clause subjects (e.g., οἱ φεύγοντες).
     if (
         tok.upos == "VERB"
-        and tok.feats.get("VerbForm") == "Part"
+        and _feat_contains(tok.feats.get("VerbForm", ""), "Part")
         and tok.base_deprel == "nsubj"
         and any(k.base_deprel == "det" for k in children.get(tok.token_index, ()))
     ):
@@ -1056,7 +1235,7 @@ def _mention_salience(
     """Compute base Centering Theory salience score for a mention."""
     base_rel = tok.base_deprel
     if not parsed:
-        score = 0.85 if tok.case == "Nom" else 0.45
+        score = 0.85 if _feat_contains(tok.case, "Nom") else 0.45
     elif base_rel == "nsubj":
         head_tok = by_idx.get(tok.head) if tok.head is not None else None
         if head_tok is not None and (head_tok.head == 0 or head_tok.base_deprel == "root"):
@@ -1118,9 +1297,9 @@ def _is_impersonal_verb(
     children: Mapping[int, list[_NormToken]],
 ) -> tuple[bool, str]:
     """Check whether a 3sg finite verb without nominal nsubj is impersonal."""
-    if verb.person and verb.person != "3":
+    if verb.person and not _feat_contains(verb.person, "3"):
         return False, ""
-    if verb.number and verb.number != "Sing":
+    if verb.number and not _feat_contains(verb.number, "Sing"):
         return False, ""
 
     kids = children.get(verb.token_index, [])
@@ -1142,7 +1321,7 @@ def _is_impersonal_verb(
             k.base_deprel in ("csubj", "ccomp")
             or (
                 k.base_deprel == "xcomp"
-                and (k.upos in ("VERB", "AUX") or k.feats.get("VerbForm") == "Inf")
+                and (k.upos in ("VERB", "AUX") or _feat_contains(k.feats.get("VerbForm", ""), "Inf"))
             )
             for k in kids
         )
@@ -1151,13 +1330,13 @@ def _is_impersonal_verb(
             for k in kids
         )
         has_dative_experiencer = any(
-            k.base_deprel in ("iobj", "obl", "obj") and k.case == "Dat"
+            k.base_deprel in ("iobj", "obl", "obj") and _feat_contains(k.case, "Dat")
             for k in kids
         )
         has_nom_pred = any(
             k.base_deprel in ("xcomp", "obj")
             and k.upos in ("ADJ", "NOUN", "PROPN")
-            and k.case == "Nom"
+            and _feat_contains(k.case, "Nom")
             for k in kids
         )
         if has_clausal_comp:
@@ -1179,12 +1358,14 @@ def _number_compatible(
     mention: EntityMention,
 ) -> tuple[bool, bool]:
     """Check (compatible, is_attic_neuter_plural) between verb number and mention."""
-    if not verb_number or not mention.number:
+    v_nums = _feat_values(verb_number)
+    m_nums = _feat_values(mention.number)
+    if not v_nums or not m_nums:
         return True, False
-    if mention.number == verb_number:
+    if v_nums & m_nums:
         return True, False
     # Attic Greek rule (ta zoia trechei): neuter plural subject takes singular verb.
-    if verb_number == "Sing" and mention.gender == "Neut" and mention.number == "Plur":
+    if "Sing" in v_nums and _feat_contains(mention.gender, "Neut") and "Plur" in m_nums:
         return True, True
     return False, False
 
@@ -1194,9 +1375,9 @@ def _gender_number_compatible(
     pron_number: str,
     mention: EntityMention,
 ) -> bool:
-    if pron_number and mention.number and pron_number != mention.number:
+    if not _feat_compatible(pron_number, mention.number):
         return False
-    if pron_gender and mention.gender and pron_gender != mention.gender:
+    if not _feat_compatible(pron_gender, mention.gender):
         return False
     return True
 
@@ -1268,16 +1449,18 @@ def _subject_compatible_with_verb(
 ) -> bool:
     """Whether an inherited coordinated subject agrees with a coordinated verb."""
     if subj.base_deprel == "csubj":
-        return (not verb.person or verb.person == "3") and (
-            not verb.number or verb.number == "Sing"
+        return (not verb.person or _feat_contains(verb.person, "3")) and (
+            not verb.number or _feat_contains(verb.number, "Sing")
         )
     subj_person = _mention_person(subj)
-    if verb.person and subj_person and verb.person != subj_person:
+    if not _feat_compatible(verb.person, subj_person):
         return False
-    if verb.number and subj.number:
-        if verb.number == subj.number:
+    v_nums = _feat_values(verb.number)
+    s_nums = _feat_values(subj.number)
+    if v_nums and s_nums:
+        if v_nums & s_nums:
             return True
-        if verb.number == "Sing" and subj.gender == "Neut" and subj.number == "Plur":
+        if "Sing" in v_nums and _feat_contains(subj.gender, "Neut") and "Plur" in s_nums:
             return True
         return False
     return True
@@ -1388,7 +1571,7 @@ def track_discourse(
             is_subj = (
                 tok.base_deprel == "nsubj"
                 if parsed
-                else (tok.case == "Nom" and tok.upos in ("NOUN", "PROPN", "PRON"))
+                else (_feat_contains(tok.case, "Nom") and tok.upos in ("NOUN", "PROPN", "PRON"))
             )
             mention = EntityMention(
                 mention_id=f"m{s_idx}:{tok.token_index}",
@@ -1483,8 +1666,8 @@ def track_discourse(
                         cand_pd = pro_drop_by_pred[anc.token_index]
                         if (
                             cand_pd.status in ("resolved", "first_or_second_person")
-                            and (not tok.person or not cand_pd.person or tok.person == cand_pd.person)
-                            and (not tok.number or not cand_pd.number or tok.number == cand_pd.number)
+                            and _feat_compatible(tok.person, cand_pd.person)
+                            and _feat_compatible(tok.number, cand_pd.number)
                         ):
                             inherited_pro_drop = cand_pd
                             break
@@ -1519,9 +1702,9 @@ def track_discourse(
                 # treat it as the overt subject.
                 has_unparsed_subj = False
                 for m in sent_mentions:
-                    if m.case == "Nom":
+                    if _feat_contains(m.case, "Nom"):
                         ok_num, _ = _number_compatible(tok.number, m)
-                        ok_pers = not tok.person or not m.person or tok.person == m.person
+                        ok_pers = _feat_compatible(tok.person, m.person)
                         if ok_num and ok_pers:
                             has_unparsed_subj = True
                             clause_subject_mention[(s_idx, tok.token_index)] = m
@@ -1542,11 +1725,11 @@ def track_discourse(
                         continue
                     if dist == 0 and m.token_index >= tok.token_index:
                         continue
-                    if m.person != verb_person:
+                    if not _feat_contains(m.person, verb_person):
                         continue
                     if not m.is_pronoun:
                         continue
-                    if verb_number and m.number and verb_number != m.number:
+                    if not _feat_compatible(verb_number, m.number):
                         continue
                     decay = 1.0 if dist == 0 else (0.95 ** dist)
                     score = (m.salience + 0.30) * decay
@@ -1834,7 +2017,12 @@ def _resolve_anaphora(
     # Principle B disjointness: non-genitive co-argument of a local verb cannot bind
     # to that same verb's local clause subject (reflexive ἑαυτοῦ would be used instead).
     disjoint_ids: set[str] = set()
-    if parsed and tok.case != "Gen" and tok.base_deprel in ("obj", "iobj") and tok.head is not None:
+    if (
+        parsed
+        and not _feat_contains(tok.case, "Gen")
+        and tok.base_deprel in ("obj", "iobj")
+        and tok.head is not None
+    ):
         local_subj = clause_subject_mention.get((s_idx, tok.head))
         if local_subj is not None:
             disjoint_ids.add(local_subj.mention_id)
@@ -2039,15 +2227,16 @@ def _resolve_reflexive_or_reciprocal(
     req_gender = "" if kind == "reciprocal" else tok.gender
 
     def _matches(m: EntityMention) -> bool:
-        if req_person and m.person and m.person != req_person:
+        if req_person and not _feat_compatible(req_person, m.person):
             return False
         if kind == "reciprocal":
-            if m.number and m.number not in ("Plur", "Dual"):
+            m_nums = _feat_values(m.number)
+            if m_nums and not (m_nums & {"Plur", "Dual"}):
                 return False
             return True
-        if req_number and m.number and req_number != m.number:
+        if not _feat_compatible(req_number, m.number):
             return False
-        if req_gender and m.gender and req_gender != m.gender:
+        if not _feat_compatible(req_gender, m.gender):
             return False
         return True
 
@@ -2168,19 +2357,29 @@ def _build_entity_chains(
         else:
             parent[ra] = rb
 
-    # 1. Merge repeated non-pronoun lexical mentions with matching normalized lemma,
-    #    gender, and number (e.g. Σωκράτης / Σωκράτους across sentences).
-    lexical_first: dict[tuple[str, str, str], str] = {}
+    # 1. Merge repeated non-pronoun lexical mentions with matching normalized lemma
+    #    and compatible gender/number (e.g. Σωκράτης / Σωκράτους, Gender=Fem,Masc / Masc).
+    lexical_by_lemma: dict[str, list[EntityMention]] = {}
     for m in mentions:
         if m.is_pronoun or m.upos not in ("NOUN", "PROPN"):
             continue
-        key = (_norm_greek(m.lemma), m.gender, m.number)
-        if not key[0]:
+        lemma_key = _norm_greek(m.lemma)
+        if not lemma_key:
             continue
-        if key in lexical_first:
-            union(lexical_first[key], m.mention_id)
+        bucket = lexical_by_lemma.setdefault(lemma_key, [])
+        matched_prev = next(
+            (
+                prev
+                for prev in bucket
+                if _feat_compatible(prev.gender, m.gender)
+                and _feat_compatible(prev.number, m.number)
+            ),
+            None,
+        )
+        if matched_prev is not None:
+            union(matched_prev.mention_id, m.mention_id)
         else:
-            lexical_first[key] = m.mention_id
+            bucket.append(m)
 
     # 2. Merge each resolved anaphora pronoun with its antecedent mention.
     for link in anaphora_links:

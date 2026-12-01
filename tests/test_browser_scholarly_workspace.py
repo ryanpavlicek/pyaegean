@@ -2,9 +2,14 @@
 
 from __future__ import annotations
 
+import errno
 import io
 import json
+import os
+import re
+import shutil
 import sqlite3
+import subprocess
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -900,3 +905,483 @@ def test_csrf_rejection_on_all_new_post_routes() -> None:
             with pytest.raises(urllib.error.HTTPError) as exc_sec:
                 _http_post(f"{srv.url}{route}", body, sec_fetch_site="cross-site")
             assert exc_sec.value.code == 403, f"Sec-Fetch-Site CSRF failed on {route}"
+
+
+def test_save_sqlite_rejects_symlinks_and_leaves_zero_lock_on_rejected_files(
+    tmp_path: Path,
+) -> None:
+    """Symlinked .db targets/parents and foreign/non-SQLite files fail with 400 and leave zero .lock files."""
+    sample_blocks = [
+        {
+            "ref": "1.1",
+            "line_no": 1,
+            "tokens": [{"id": 0, "text": "λόγος", "lemma": "λόγος", "upos": "NOUN"}],
+        }
+    ]
+
+    with create_server("John 1:1-2", port=0, offline=True, open_browser=False) as srv:
+        # 1. Foreign SQLite DB (missing PyAegean tables) -> HTTP 400 and ZERO .lock file created
+        foreign_db = tmp_path / "foreign.db"
+        conn = sqlite3.connect(foreign_db)
+        conn.execute("CREATE TABLE other_app (x TEXT)")
+        conn.commit()
+        conn.close()
+        with pytest.raises(urllib.error.HTTPError) as exc_foreign:
+            _http_post(
+                f"{srv.url}api/annotations/save-sqlite",
+                {
+                    "db_path": str(foreign_db),
+                    "doc_id": "d1",
+                    "title": "t",
+                    "blocks": sample_blocks,
+                    "sentences": [],
+                },
+            )
+        assert exc_foreign.value.code == 400
+        assert not (tmp_path / "foreign.db.lock").exists()
+
+        # 2. Non-SQLite file with .db extension -> HTTP 400 and ZERO .lock file created
+        fake_db = tmp_path / "plain-text.db"
+        fake_db.write_text("definitely not sqlite", encoding="utf-8")
+        with pytest.raises(urllib.error.HTTPError) as exc_fake:
+            _http_post(
+                f"{srv.url}api/annotations/save-sqlite",
+                {
+                    "db_path": str(fake_db),
+                    "doc_id": "d1",
+                    "title": "t",
+                    "blocks": sample_blocks,
+                    "sentences": [],
+                },
+            )
+        assert exc_fake.value.code == 400
+        assert not (tmp_path / "plain-text.db.lock").exists()
+
+        # 3. Symlink .db -> arbitrary.py (target absent) and symlinked parent dir
+        target_py = tmp_path / "arbitrary.py"
+        link_db = tmp_path / "sneaky.db"
+        real_dir = tmp_path / "real_dir"
+        real_dir.mkdir()
+        sym_dir = tmp_path / "sym_dir"
+        try:
+            link_db.symlink_to(target_py)
+            sym_dir.symlink_to(real_dir)
+        except OSError:
+            pytest.skip("symlinks unavailable in this environment")
+
+        with pytest.raises(urllib.error.HTTPError) as exc_sym:
+            _http_post(
+                f"{srv.url}api/annotations/save-sqlite",
+                {
+                    "db_path": str(link_db),
+                    "doc_id": "d1",
+                    "title": "t",
+                    "blocks": sample_blocks,
+                    "sentences": [],
+                },
+            )
+        assert exc_sym.value.code == 400
+        assert not target_py.exists()
+        assert not (tmp_path / "arbitrary.py.lock").exists()
+        assert not (tmp_path / "sneaky.db.lock").exists()
+
+        with pytest.raises(urllib.error.HTTPError) as exc_parent_sym:
+            _http_post(
+                f"{srv.url}api/annotations/save-sqlite",
+                {
+                    "db_path": str(sym_dir / "nested.db"),
+                    "doc_id": "d1",
+                    "title": "t",
+                    "blocks": sample_blocks,
+                    "sentences": [],
+                },
+            )
+        assert exc_parent_sym.value.code == 400
+        assert not (real_dir / "nested.db").exists()
+        assert not (real_dir / "nested.db.lock").exists()
+
+
+def test_app_js_safe_href_blocks_javascript_uris_and_guards_all_links() -> None:
+    """`app.js` defines `safeHref`, guards provenance/external links, and rejects non-http(s) URIs."""
+    app_js = Path(__file__).resolve().parents[1] / "src" / "aegean" / "browser" / "static" / "app.js"
+    source = app_js.read_text(encoding="utf-8")
+
+    # Verify static usage: safeHref guards prov.url and lk.url, and no raw `href="${esc(prov.url)}` remains.
+    assert "function safeHref(" in source
+    assert "safeHref(prov.url)" in source
+    assert "safeHref(lk && lk.url)" in source
+    assert 'href="${esc(prov.url)}"' not in source
+    assert 'href="${esc(lk.url)}"' not in source
+
+    # Extract safeHref implementation and execute it directly in Node when available.
+    match = re.search(r"function safeHref\(raw\)\s*\{.*?\n  \}", source, flags=re.DOTALL)
+    assert match is not None
+    node_bin = shutil.which("node")
+    if node_bin is not None:
+        script = (
+            match.group(0)
+            + """
+const assert = (cond, msg) => { if (!cond) { console.error(msg); process.exit(1); } };
+assert(safeHref("javascript:alert(1)") === "", "must reject javascript:");
+assert(safeHref("  JaVaScRiPt:alert(1)") === "", "must reject mixed-case javascript:");
+assert(safeHref("java\\tscript:alert(1)") === "", "must reject control chars in scheme");
+assert(safeHref("data:text/html,<script>alert(1)</script>") === "", "must reject data:");
+assert(safeHref("vbscript:msgbox(1)") === "", "must reject vbscript:");
+assert(safeHref("//evil.example/foo") === "", "must reject protocol-relative");
+assert(safeHref("https://example.org\\nX: 1") === "", "must reject newlines");
+assert(safeHref("https://example.org") === "https://example.org", "must allow https");
+assert(safeHref("  http://example.org/path?a=1 ") === "http://example.org/path?a=1", "must trim http");
+"""
+        )
+        res = subprocess.run(
+            [node_bin, "-e", script],
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        assert res.returncode == 0, res.stderr
+
+
+def test_save_sqlite_legacy_db_without_token_order_updates_in_exact_rowid_order(
+    tmp_path: Path,
+) -> None:
+    """Legacy SQLite DBs without `token_order` (per-line `position` 0,1 / 0,1) update all 4 tokens without scrambling."""
+    legacy_db = tmp_path / "legacy-no-order.db"
+    conn = sqlite3.connect(legacy_db)
+    conn.executescript(
+        """
+        CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+        CREATE TABLE documents (
+            doc_order INTEGER, id TEXT PRIMARY KEY, script_id TEXT, glyphs TEXT, transcription TEXT,
+            translations TEXT, site TEXT, support TEXT, scribe TEXT, findspot TEXT, period TEXT,
+            name TEXT, images TEXT, notes TEXT, lines TEXT
+        );
+        CREATE TABLE tokens (
+            doc_id TEXT, position INTEGER, line_no INTEGER, text TEXT, kind TEXT,
+            glyphs TEXT, status TEXT, signs TEXT, alt TEXT, annotations TEXT
+        );
+        """
+    )
+    conn.execute("INSERT INTO meta(key, value) VALUES ('schema_version', '1')")
+    conn.execute(
+        "INSERT INTO meta(key, value) VALUES ('provenance', ?)",
+        (json.dumps({"source": "Legacy Test", "license": "CC0", "citation": "", "url": "", "notes": []}),),
+    )
+    conn.execute(
+        "INSERT INTO documents(doc_order, id, script_id, glyphs, transcription, translations, "
+        "site, support, scribe, findspot, period, name, images, notes, lines) "
+        "VALUES (0, 'leg-1', 'greek', '', 'α β γ δ', '[]', '', '', '', '', '', 'Legacy', '[]', '[]', '[[0,1],[2,3]]')"
+    )
+    legacy_rows = [
+        ("leg-1", 0, 1, "α", "word", "", "certain", "[]", "[]", json.dumps({"lemma": "α", "strongs": "G0001"})),
+        ("leg-1", 1, 1, "β", "word", "", "certain", "[]", "[]", json.dumps({"lemma": "β", "strongs": "G0002"})),
+        ("leg-1", 0, 2, "γ", "word", "", "certain", "[]", "[]", json.dumps({"lemma": "γ", "strongs": "G0003"})),
+        ("leg-1", 1, 2, "δ", "word", "", "certain", "[]", "[]", json.dumps({"lemma": "δ", "strongs": "G0004"})),
+    ]
+    conn.executemany(
+        "INSERT INTO tokens(doc_id, position, line_no, text, kind, glyphs, status, signs, alt, annotations) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        legacy_rows,
+    )
+    conn.commit()
+    conn.close()
+
+    with create_server("John 1:1-2", port=0, offline=True, open_browser=False) as srv:
+        # Pass 1: explicit sequential token_order 0..3
+        blocks_with_order = [
+            {
+                "line_no": 1,
+                "tokens": [
+                    {"text": "α", "token_order": 0, "position": 0, "gloss": "first"},
+                    {"text": "β", "token_order": 1, "position": 1, "gloss": "second"},
+                ],
+            },
+            {
+                "line_no": 2,
+                "tokens": [
+                    {"text": "γ", "token_order": 2, "position": 0, "gloss": "third"},
+                    {"text": "δ", "token_order": 3, "position": 1, "gloss": "fourth"},
+                ],
+            },
+        ]
+        st1, _, raw1 = _http_post(
+            f"{srv.url}api/annotations/save-sqlite",
+            {
+                "db_path": str(legacy_db),
+                "doc_id": "leg-1",
+                "title": "Legacy",
+                "blocks": blocks_with_order,
+                "sentences": [],
+            },
+        )
+        assert st1 == 200
+        assert json.loads(raw1)["updated_tokens"] == 4
+
+        # Pass 2: missing token_order on incoming dicts -> matches sequentially by rowid
+        blocks_no_order = [
+            {
+                "line_no": 1,
+                "tokens": [
+                    {"text": "α", "position": 0, "scholar_note": "n0"},
+                    {"text": "β", "position": 1, "scholar_note": "n1"},
+                ],
+            },
+            {
+                "line_no": 2,
+                "tokens": [
+                    {"text": "γ", "position": 0, "scholar_note": "n2"},
+                    {"text": "δ", "position": 1, "scholar_note": "n3"},
+                ],
+            },
+        ]
+        st2, _, raw2 = _http_post(
+            f"{srv.url}api/annotations/save-sqlite",
+            {
+                "db_path": str(legacy_db),
+                "doc_id": "leg-1",
+                "title": "Legacy",
+                "blocks": blocks_no_order,
+                "sentences": [],
+            },
+        )
+        assert st2 == 200
+        assert json.loads(raw2)["updated_tokens"] == 4
+
+    check = sqlite3.connect(legacy_db)
+    try:
+        rows = check.execute(
+            "SELECT text, annotations FROM tokens WHERE doc_id = 'leg-1' ORDER BY rowid"
+        ).fetchall()
+    finally:
+        check.close()
+
+    assert len(rows) == 4
+    expected = [
+        ("α", "first", "n0", "G0001"),
+        ("β", "second", "n1", "G0002"),
+        ("γ", "third", "n2", "G0003"),
+        ("δ", "fourth", "n3", "G0004"),
+    ]
+    for (row_text, ann_raw), (exp_text, exp_gloss, exp_note, exp_strongs) in zip(
+        rows, expected, strict=True
+    ):
+        ann = json.loads(ann_raw)
+        assert row_text == exp_text
+        assert ann["gloss"] == exp_gloss
+        assert ann["scholar_note"] == exp_note
+        assert ann["strongs"] == exp_strongs
+
+
+def test_save_sqlite_clears_emptied_editable_fields_and_preserves_untouched_keys(
+    tmp_path: Path,
+) -> None:
+    """Explicitly clearing editable fields removes them from SQLite while keeping untouched metadata."""
+    db_path = tmp_path / "clear-fields.db"
+    tok = Token(
+        text="στρατηγοῦ",
+        kind=TokenKind.WORD,
+        line_no=1,
+        position=0,
+        annotations={
+            "lemma": "στρατηγός",
+            "upos": "NOUN",
+            "xpos": "n-s---mg-",
+            "feats": "Case=Gen|Gender=Masc|Number=Sing",
+            "deprel": "nsubj",
+            "relation": "nsubj",
+            "head": "0",
+            "gloss": "general",
+            "scholar_note": "Initial note",
+            "reviewer_note": "Initial note",
+            "strongs": "G4755",
+            "morph": "N-GSM",
+            "custom_folio": "f.12r",
+        },
+    )
+    doc_obj = Document(
+        id="clear-doc-1",
+        script_id="greek",
+        tokens=[tok],
+        lines=[[0]],
+        transcription="στρατηγοῦ",
+        meta=DocumentMeta(name="Clear Test"),
+    )
+    to_sqlite(
+        Corpus(
+            documents=[doc_obj],
+            provenance=Provenance(source="Test", license="CC0"),
+            script_id="greek",
+        ),
+        db_path,
+    )
+
+    with create_server("John 1:1-2", port=0, offline=True, open_browser=False) as srv:
+        _, _, raw_open = _http_get(
+            f"{srv.url}api/open?target={urllib.parse.quote(str(db_path))}&offline=1"
+        )
+        doc = json.loads(raw_open)
+        target_tok = doc["blocks"][0]["tokens"][0]
+
+        # Clear scholar_note, gloss, and relation via inline edit -> save-sqlite
+        st_ed, _, raw_ed = _http_post(
+            f"{srv.url}api/annotations/edit",
+            {
+                "token": target_tok,
+                "edits": {"scholar_note": "", "gloss": "", "relation": ""},
+                "reviewer": "Dr. E. Vance",
+                "sentence_tokens": doc["sentences"][0]["tokens"],
+            },
+        )
+        assert st_ed == 200
+        ed = json.loads(raw_ed)
+        doc["blocks"][0]["tokens"][0] = ed["token"]
+        doc["sentences"][0]["tokens"] = ed["sentence_tokens"]
+
+        st_sv, _, _ = _http_post(
+            f"{srv.url}api/annotations/save-sqlite",
+            {
+                "db_path": str(db_path),
+                "doc_id": "clear-doc-1",
+                "title": "Clear Test",
+                "blocks": doc["blocks"],
+                "sentences": doc["sentences"],
+                "reviewer": "Dr. E. Vance",
+            },
+        )
+        assert st_sv == 200
+
+        reloaded = from_sqlite(db_path).documents[0].tokens[0].annotations
+        assert "scholar_note" not in reloaded
+        assert "reviewer_note" not in reloaded
+        assert "gloss" not in reloaded
+        assert "deprel" not in reloaded
+        assert "relation" not in reloaded
+        assert reloaded["strongs"] == "G4755"
+        assert reloaded["morph"] == "N-GSM"
+        assert reloaded["custom_folio"] == "f.12r"
+        assert reloaded["feats"] == "Case=Gen|Gender=Masc|Number=Sing"
+        assert reloaded["xpos"] == "n-s---mg-"
+
+        # Also clear feats="" and xpos=None directly while omitting strongs/morph/custom keys
+        st_sv2, _, _ = _http_post(
+            f"{srv.url}api/annotations/save-sqlite",
+            {
+                "db_path": str(db_path),
+                "doc_id": "clear-doc-1",
+                "title": "Clear Test",
+                "blocks": [
+                    {
+                        "line_no": 1,
+                        "tokens": [
+                            {
+                                "text": "στρατηγοῦ",
+                                "token_order": 0,
+                                "feats": "",
+                                "xpos": None,
+                            }
+                        ],
+                    }
+                ],
+                "sentences": [],
+            },
+        )
+        assert st_sv2 == 200
+
+        reloaded2 = from_sqlite(db_path).documents[0].tokens[0].annotations
+        assert "feats" not in reloaded2
+        assert "xpos" not in reloaded2
+        assert reloaded2["lemma"] == "στρατηγός"
+        assert reloaded2["upos"] == "NOUN"
+        assert reloaded2["strongs"] == "G4755"
+        assert reloaded2["morph"] == "N-GSM"
+        assert reloaded2["custom_folio"] == "f.12r"
+
+
+def test_server_distinguishes_os_permission_error_from_offline_error(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """OS PermissionError (with errno) returns type='PermissionError'; offline guard returns type='OfflineError'."""
+    sample_blocks = [
+        {
+            "ref": "1.1",
+            "line_no": 1,
+            "tokens": [{"id": 0, "text": "λόγος", "lemma": "λόγος", "upos": "NOUN"}],
+        }
+    ]
+
+    with create_server("John 1:1-2", port=0, offline=True, open_browser=False) as srv:
+        # 1. Explicit offline guard (PermissionError without errno) -> type == "OfflineError"
+        with pytest.raises(urllib.error.HTTPError) as exc_off:
+            _http_post(f"{srv.url}api/library/fetch", {"dataset": "lxx"})
+        assert exc_off.value.code == 403
+        off_payload = json.loads(exc_off.value.read().decode("utf-8"))
+        assert off_payload["type"] == "OfflineError"
+
+        # 2. Real OS PermissionError saving into a read-only directory -> type == "PermissionError"
+        can_enforce_chmod = os.name == "posix" and getattr(os, "geteuid", lambda: 0)() != 0
+        ro_dir = tmp_path / "readonly_dir"
+        ro_dir.mkdir()
+        if can_enforce_chmod:
+            ro_dir.chmod(0o555)
+            try:
+                with pytest.raises(urllib.error.HTTPError) as exc_perm:
+                    _http_post(
+                        f"{srv.url}api/annotations/save-sqlite",
+                        {
+                            "db_path": str(ro_dir / "blocked.db"),
+                            "doc_id": "d1",
+                            "title": "Blocked",
+                            "blocks": sample_blocks,
+                            "sentences": [],
+                        },
+                    )
+                assert exc_perm.value.code == 403
+                perm_payload = json.loads(exc_perm.value.read().decode("utf-8"))
+                assert perm_payload["type"] == "PermissionError"
+            finally:
+                ro_dir.chmod(0o755)
+        else:
+            from aegean.browser import _service
+
+            def _raise_eacces(*_a: Any, **_kw: Any) -> Any:
+                raise PermissionError(errno.EACCES, "Permission denied", str(ro_dir / "blocked.db"))
+
+            monkeypatch.setattr(_service, "save_annotations_to_sqlite", _raise_eacces)
+            with pytest.raises(urllib.error.HTTPError) as exc_perm:
+                _http_post(
+                    f"{srv.url}api/annotations/save-sqlite",
+                    {
+                        "db_path": str(ro_dir / "blocked.db"),
+                        "doc_id": "d1",
+                        "title": "Blocked",
+                        "blocks": sample_blocks,
+                        "sentences": [],
+                    },
+                )
+            assert exc_perm.value.code == 403
+            perm_payload = json.loads(exc_perm.value.read().decode("utf-8"))
+            assert perm_payload["type"] == "PermissionError"
+
+        # 3. Also verify do_GET classifies OS PermissionError (with errno) as PermissionError
+        #    and offline PermissionError (without errno) as OfflineError.
+        from aegean.browser import _service
+
+        def _raise_get_eacces(*_a: Any, **_kw: Any) -> Any:
+            raise PermissionError(errno.EACCES, "Permission denied", "/restricted.db")
+
+        monkeypatch.setattr(_service, "document_payload", _raise_get_eacces)
+        with pytest.raises(urllib.error.HTTPError) as exc_get_perm:
+            _http_get(f"{srv.url}api/open?target=restricted.db&offline=1")
+        assert exc_get_perm.value.code == 403
+        assert json.loads(exc_get_perm.value.read().decode("utf-8"))["type"] == "PermissionError"
+
+        def _raise_get_offline(*_a: Any, **_kw: Any) -> Any:
+            raise PermissionError("remote download disabled in offline mode")
+
+        monkeypatch.setattr(_service, "document_payload", _raise_get_offline)
+        with pytest.raises(urllib.error.HTTPError) as exc_get_off:
+            _http_get(f"{srv.url}api/open?target=remote-only&offline=1")
+        assert exc_get_off.value.code == 403
+        assert json.loads(exc_get_off.value.read().decode("utf-8"))["type"] == "OfflineError"
+

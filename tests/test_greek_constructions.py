@@ -1106,3 +1106,232 @@ def test_live_ud_perseus_dev_constructions_and_valency() -> None:
         "dative_of_agent",
         "dative_of_means_or_manner",
     }.issubset(seen_kinds)
+
+
+def test_proiel_aorist_not_misclassified_as_dative_of_agent() -> None:
+    """PROIEL Tense=Past|Aspect=Perf encodes Aorist, not Perfect-system dative of agent."""
+    # PROIEL 2-char XPOS aorist middle: σπουδῇ ἀπίκετο -> means/manner, NOT agent.
+    proiel_aor_mid = [
+        _tok(
+            "σπουδῇ",
+            "σπουδή",
+            "NOUN",
+            2,
+            "obl",
+            "Case=Dat|Gender=Fem|Number=Sing",
+            xpos="Nb",
+        ),
+        _tok(
+            "ἀπίκετο",
+            "ἀφικνέομαι",
+            "VERB",
+            0,
+            "root",
+            "Aspect=Perf|Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Mid",
+            xpos="V-",
+        ),
+    ]
+    assert _kinds(recognize_constructions(proiel_aor_mid)) == ["dative_of_means_or_manner"]
+
+    # PROIEL 2-char XPOS aorist passive with inanimate noun: ἔτεϊ συνηνείχθη -> means/manner.
+    proiel_aor_pass = [
+        _tok(
+            "ἔτεϊ",
+            "ἔτος",
+            "NOUN",
+            2,
+            "obl",
+            "Case=Dat|Gender=Neut|Number=Sing",
+            xpos="Nb",
+        ),
+        _tok(
+            "συνηνείχθη",
+            "συμφέρω",
+            "VERB",
+            0,
+            "root",
+            "Aspect=Perf|Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Pass",
+            xpos="V-",
+        ),
+    ]
+    assert _kinds(recognize_constructions(proiel_aor_pass)) == ["dative_of_means_or_manner"]
+
+    # PROIEL unambiguous Pluperfect (Tense=Pqp) and Future Perfect (Tense=Fut|Aspect=Perf) -> agent.
+    proiel_pqp = [
+        _tok("βασιλεῖ", "βασιλεύς", "NOUN", 2, "obl", "Case=Dat|Gender=Masc|Number=Sing", xpos="Nb"),
+        _tok(
+            "ἐπέπρακτο",
+            "πράσσω",
+            "VERB",
+            0,
+            "root",
+            "Mood=Ind|Number=Sing|Person=3|Tense=Pqp|VerbForm=Fin|Voice=Pass",
+            xpos="V-",
+        ),
+    ]
+    assert _kinds(recognize_constructions(proiel_pqp)) == ["dative_of_agent"]
+
+    proiel_fut_perf = [
+        _tok("βασιλεῖ", "βασιλεύς", "NOUN", 2, "obl", "Case=Dat|Gender=Masc|Number=Sing", xpos="Nb"),
+        _tok(
+            "πεπράξεται",
+            "πράσσω",
+            "VERB",
+            0,
+            "root",
+            "Aspect=Perf|Mood=Ind|Number=Sing|Person=3|Tense=Fut|VerbForm=Fin|Voice=Mid",
+            xpos="V-",
+        ),
+    ]
+    assert _kinds(recognize_constructions(proiel_fut_perf)) == ["dative_of_agent"]
+
+    # AGDT 9-char XPOS distinguishes Aorist ('a') from Perfect/Pluperfect/FutPerf ('r','l','t').
+    agdt_aor_pass = [
+        _tok("λίθῳ", "λίθος", "NOUN", 2, "obl", "Case=Dat|Gender=Masc|Number=Sing", xpos="n-s---md-"),
+        _tok(
+            "ἐβλήθη",
+            "βάλλω",
+            "VERB",
+            0,
+            "root",
+            "Aspect=Perf|Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Pass",
+            xpos="v3saip---",
+        ),
+    ]
+    assert _kinds(recognize_constructions(agdt_aor_pass)) == ["dative_of_means_or_manner"]
+
+    agdt_perf_mp = [
+        _tok("βασιλεῖ", "βασιλεύς", "NOUN", 2, "obl", "Case=Dat|Gender=Masc|Number=Sing", xpos="n-s---md-"),
+        _tok(
+            "πέπρακται",
+            "πράσσω",
+            "VERB",
+            0,
+            "root",
+            "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Mid,Pass",
+            xpos="v3srie---",
+        ),
+    ]
+    assert _kinds(recognize_constructions(agdt_perf_mp)) == ["dative_of_agent"]
+
+    # AGDT 9-char Perfect Active ('r' + 'a') must NEVER be dative_of_agent.
+    agdt_perf_act = [
+        _tok("βίᾳ", "βία", "NOUN", 2, "obl", "Case=Dat|Gender=Fem|Number=Sing", xpos="n-s---fd-"),
+        _tok(
+            "πέπραχε",
+            "πράσσω",
+            "VERB",
+            0,
+            "root",
+            "Aspect=Perf|Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act",
+            xpos="v3sria---",
+        ),
+    ]
+    assert _kinds(recognize_constructions(agdt_perf_act)) == ["dative_of_means_or_manner"]
+
+
+def test_live_ud_proiel_dev_dative_of_agent_no_aorist_misfires() -> None:
+    """Verify Herodotus PROIEL-dev aorists are not misclassified as dative_of_agent."""
+    proiel_dev = Path.home() / ".cache" / "pyaegean" / "ud-grc" / "grc_proiel-ud-dev.conllu"
+    if not proiel_dev.is_file():
+        pytest.skip("UD Ancient Greek PROIEL dev treebank not cached locally")
+
+    sents = load_conllu(proiel_dev)
+    by_id = {s.sent_id: s for s in sents}
+
+    for sent_id, needle in (
+        ("65161", "σπουδῇ"),
+        ("64485", "ἔτεϊ"),
+        ("75696", "μόρῳ"),
+        ("65227", "μόρῳ"),
+    ):
+        sent = by_id[sent_id]
+        ms = recognize_constructions(sent, kinds=("dative_of_agent", "dative_of_means_or_manner"))
+        assert not any(m.kind == "dative_of_agent" and needle in m.span_text for m in ms), (
+            f"sentence {sent_id} misclassified {needle} as dative_of_agent"
+        )
+        assert any(m.kind == "dative_of_means_or_manner" and needle in m.span_text for m in ms), (
+            f"sentence {sent_id} should classify {needle} as dative_of_means_or_manner"
+        )
+
+
+def test_multivalue_mood_and_case_features_not_truncated() -> None:
+    """Multi-value Mood=Ind,Opt / Mood=Ind,Sub and Case=Acc,Nom must not truncate to first value."""
+    # Conditional with Mood=Ind,Opt prioritizes marked Optative -> future_less_vivid.
+    cond_opt = [
+        _tok("εἰ", "εἰ", "SCONJ", 2, "mark"),
+        _tok(
+            "εἴη",
+            "εἰμί",
+            "VERB",
+            3,
+            "advcl",
+            "Mood=Ind,Opt|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act",
+        ),
+        _tok(
+            "ἔλθοι",
+            "ἔρχομαι",
+            "VERB",
+            0,
+            "root",
+            "Mood=Opt|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act",
+        ),
+    ]
+    m_opt = _by_kind(recognize_constructions(cond_opt), "conditional_future_less_vivid")
+    assert len(m_opt) == 1
+    assert m_opt[0].features["protasis_mood"] == "Opt"
+    assert not _by_kind(recognize_constructions(cond_opt), "conditional_simple")
+
+    # Conditional with Mood=Ind,Sub prioritizes marked Subjunctive -> general_or_future_vivid.
+    cond_sub = [
+        _tok("ἐὰν", "ἐάν", "SCONJ", 2, "mark"),
+        _tok(
+            "λύω",
+            "λύω",
+            "VERB",
+            3,
+            "advcl",
+            "Mood=Ind,Sub|Number=Sing|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+        ),
+        _tok(
+            "νικήσω",
+            "νικάω",
+            "VERB",
+            0,
+            "root",
+            "Mood=Ind|Number=Sing|Person=1|Tense=Fut|VerbForm=Fin|Voice=Act",
+        ),
+    ]
+    m_sub = _by_kind(recognize_constructions(cond_sub), "conditional_general_or_future_vivid")
+    assert len(m_sub) == 1
+    assert m_sub[0].features["protasis_mood"] == "Sub"
+
+    # Purpose clause with Mood=Ind,Opt must still be recognized as purpose_clause.
+    purp_mv = [
+        _tok("ἦλθεν", "ἔρχομαι", "VERB", 0, "root", "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act"),
+        _tok("ἵνα", "ἵνα", "SCONJ", 3, "mark"),
+        _tok("ἴδοι", "ὁράω", "VERB", 1, "advcl", "Mood=Ind,Opt|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act"),
+    ]
+    m_purp = _by_kind(recognize_constructions(purp_mv), "purpose_clause")
+    assert len(m_purp) == 1
+    assert m_purp[0].features["mood"] == "Opt"
+
+    # Indirect statement with Mood=Ind,Opt flags oblique_optative=True.
+    ind_mv = [
+        _tok("εἶπεν", "λέγω", "VERB", 0, "root", "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act"),
+        _tok("ὅτι", "ὅτι", "SCONJ", 3, "mark"),
+        _tok("εἴη", "εἰμί", "VERB", 1, "ccomp", "Mood=Ind,Opt|Number=Sing|Person=3|Tense=Pres|VerbForm=Fin|Voice=Act"),
+    ]
+    m_ind = _by_kind(recognize_constructions(ind_mv), "indirect_statement_hoti")
+    assert len(m_ind) == 1
+    assert m_ind[0].features["oblique_optative"] is True
+
+    # Multi-value Case=Nom,Acc on a neuter object must still register acc in extract_valency_context.
+    neuter_obj = [
+        _tok("εἶδεν", "ὁράω", "VERB", 0, "root", "Mood=Ind,Opt|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act"),
+        _tok("ἔργον", "ἔργον", "NOUN", 1, "obj", "Case=Nom,Acc|Gender=Neut|Number=Sing"),
+    ]
+    ctx = extract_valency_context(neuter_obj, 1)
+    assert ctx.mood == "Opt"
+    assert "acc" in ctx.complement_cases
+

@@ -1056,3 +1056,86 @@ def test_scholarly_export_uses_stdlib_only() -> None:
     assert not third_party, f"non-stdlib imports found: {third_party}"
     assert set(SCHOLARLY_FORMATS) == {"latex", "markdown", "docx", "bibtex"}
     assert set(SCHOLARLY_TEMPLATES) == {"interlinear", "commentary"}
+
+
+def test_latex_author_collapses_newlines_wraps_greek_and_braces_item_brackets() -> None:
+    """LaTeX author/title must collapse newlines, wrap Greek, and brace bracketed commentary items."""
+    payload = {
+        "title": "Πλάτωνος\n\nἈπολογία",
+        "subtitle": "Seminar Handout\n\nΠλάτωνος Ἀπολογία",
+        "blocks": [
+            {
+                "ref": "17a",
+                "tokens": [
+                    {
+                        "text": "[lacuna]foo",
+                        "lemma": "λόγος",
+                        "upos": "NOUN",
+                        "gloss": "restored fragment",
+                    },
+                    {
+                        "text": "[ἀρ]χή",
+                        "lemma": "ἀρχή",
+                        "upos": "NOUN",
+                        "gloss": "beginning",
+                    },
+                ],
+            }
+        ],
+    }
+    tex = export_latex(payload, template="commentary")
+    assert r"\title{\textgreek{Πλάτωνος Ἀπολογία}}" in tex
+    assert r"\author{\textgreek{Seminar Handout Πλάτωνος Ἀπολογία}}" in tex
+    assert r"\item[{{[lacuna]foo}}]" in tex
+    assert r"\item[[lacuna]foo]" not in tex
+    assert r"\item[{{\textgreek{[ἀρ]χή}}}]" in tex
+
+
+def test_all_exporters_sanitize_nul_noncharacters_and_surrogates(tmp_path: Path) -> None:
+    """NUL, U+FFFE, U+FFFF, and UTF-16 surrogates must be sanitized across all export formats."""
+    dirty = {
+        "title": "Λόγος\x00\ufffe\uffff\ud800",
+        "subtitle": "Note\x00\ud83d\n\nΠλάτων\ufffe",
+        "citation": "Ed.\x00 2026\uffff",
+        "blocks": [
+            {
+                "ref": "1.1\ufffe",
+                "mt_ref": "1.1\x00",
+                "translation": "In the beginning\ud800\uffff.",
+                "tokens": [
+                    {
+                        "text": "[lacuna]λόγος\x00\ud800\ufffe",
+                        "lemma": "λόγος\uffff\udfff",
+                        "upos": "NOUN",
+                        "gloss": "word\x00\ud800",
+                        "scholar_note": "Check\ufffe reading\ud800",
+                        "reviewer": "Dr.\x00 A\uffff",
+                        "status": "unclear",
+                    }
+                ],
+            }
+        ],
+        "provenance": {
+            "source": "Test\x00 Source\ud800",
+            "license": "CC BY 4.0\ufffe",
+            "url": "https://example.org/x\x00\uffff",
+        },
+    }
+    forbidden = ("\x00", "\ufffe", "\uffff", "\ud800", "\ud83d", "\udfff")
+    for fmt in SCHOLARLY_FORMATS:
+        for tpl in SCHOLARLY_TEMPLATES:
+            out_path = tmp_path / f"sanitized_{fmt}_{tpl}.{fmt}"
+            payload = export_scholarly_handout(dirty, fmt=fmt, template=tpl, output=out_path)
+            assert out_path.is_file()
+            if fmt == "docx":
+                assert isinstance(payload, bytes)
+                extracted = _extract_docx_text(payload)
+                for ch in forbidden:
+                    assert ch not in extracted
+            else:
+                assert isinstance(payload, str)
+                written = out_path.read_text(encoding="utf-8")
+                assert written == payload
+                for ch in forbidden:
+                    assert ch not in payload
+

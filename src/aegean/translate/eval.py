@@ -309,24 +309,31 @@ def score_translation_case(
     total_weight = 0.0
     passed_weight = 0.0
     passed_count = 0
+    is_empty = not translation_text.strip()
 
     for idx, chk in enumerate(case.checks):
-        matched_required = [
-            pat for pat in chk.required_any if re.search(pat, translation_text, re.IGNORECASE)
-        ]
-        matched_forbidden = [
-            pat for pat in chk.forbidden_any if re.search(pat, translation_text, re.IGNORECASE)
-        ]
-        req_ok = True if not chk.required_any else bool(matched_required)
-        forb_ok = not matched_forbidden
-        passed = req_ok and forb_ok
+        if is_empty:
+            matched_required: list[str] = []
+            matched_forbidden: list[str] = []
+            passed = False
+            failure_reason = "empty translation"
+        else:
+            matched_required = [
+                pat for pat in chk.required_any if re.search(pat, translation_text, re.IGNORECASE)
+            ]
+            matched_forbidden = [
+                pat for pat in chk.forbidden_any if re.search(pat, translation_text, re.IGNORECASE)
+            ]
+            req_ok = True if not chk.required_any else bool(matched_required)
+            forb_ok = not matched_forbidden
+            passed = req_ok and forb_ok
 
-        reasons: list[str] = []
-        if not req_ok:
-            reasons.append(f"missing required pattern ({', '.join(chk.required_any)})")
-        if not forb_ok:
-            reasons.append(f"matched forbidden pattern ({', '.join(matched_forbidden)})")
-        failure_reason = "; ".join(reasons)
+            reasons: list[str] = []
+            if not req_ok:
+                reasons.append(f"missing required pattern ({', '.join(chk.required_any)})")
+            if not forb_ok:
+                reasons.append(f"matched forbidden pattern ({', '.join(matched_forbidden)})")
+            failure_reason = "; ".join(reasons)
 
         w = float(chk.weight)
         total_weight += w
@@ -352,7 +359,11 @@ def score_translation_case(
             }
         )
 
-    weighted_score = 1.0 if total_weight == 0.0 else (passed_weight / total_weight)
+    weighted_score = (
+        0.0
+        if is_empty
+        else (1.0 if total_weight == 0.0 else (passed_weight / total_weight))
+    )
     dimension_scores = {
         dim: (dim_passed_weight.get(dim, 0.0) / dim_total_weight[dim])
         for dim in FIDELITY_DIMENSIONS

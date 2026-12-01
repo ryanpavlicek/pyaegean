@@ -70,8 +70,8 @@ _CORE_ARG_RELS: frozenset[str] = frozenset(
 )
 _VERBAL_UPOS: frozenset[str] = frozenset({"VERB", "AUX"})
 
-# XML 1.0 forbids C0 control characters other than HT (0x09), LF (0x0A), CR (0x0D).
-_XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# XML 1.0 forbids C0 controls (except HT/LF/CR), UTF-16 surrogates, and U+FFFE/U+FFFF.
+_XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
 
 # Standalone punctuation spacing sets for joining Greek tokens naturally.
 _NO_SPACE_BEFORE: frozenset[str] = frozenset(
@@ -436,14 +436,19 @@ class SentenceDiagram:
 # ---------------------------------------------------------------------------
 
 
+def _strip_xml_illegal(value: str) -> str:
+    """Strip XML 1.0 illegal control characters, UTF-16 surrogates, and U+FFFE/U+FFFF."""
+    return _XML_ILLEGAL_RE.sub("", value)
+
+
 def _xml_text(value: str) -> str:
-    """Strip XML-illegal control characters and escape text/attribute markup."""
-    cleaned = _XML_ILLEGAL_RE.sub("", value)
+    """Strip XML-illegal characters and escape text/attribute markup."""
+    cleaned = _strip_xml_illegal(value)
     return html.escape(cleaned, quote=True)
 
 
 def _short_uid(seed: str) -> str:
-    return hashlib.sha1(seed.encode("utf-8")).hexdigest()[:8]
+    return hashlib.sha1(_strip_xml_illegal(seed).encode("utf-8")).hexdigest()[:8]
 
 
 def _clean_str(value: Any) -> str:
@@ -699,10 +704,11 @@ def _extract_token_confidence(tc: Any) -> tuple[float | None, str]:
         ("feats", "Feats"),
     ):
         res = getattr(tc, attr, None)
-        val = _valid_prob(getattr(res, "value", None)) if res is not None else None
-        if val is not None:
-            vals.append(val)
-            labels.append(f"{label} {val:.0%}")
+        if res is not None and getattr(res, "available", True):
+            val = _valid_prob(getattr(res, "value", None))
+            if val is not None:
+                vals.append(val)
+                labels.append(f"{label} {val:.0%}")
     if not vals:
         return None, ""
     return min(vals), ", ".join(labels)
@@ -762,6 +768,9 @@ def _normalize_sentence(sentence: DiagramInput) -> tuple[tuple[_DiagramToken, ..
                 raise ValueError(
                     f"SentenceAnalysis.{fname} length ({len(seq)}) does not match tokens ({n})"
                 )
+        tcs = sentence.token_confidences or ()
+        upos_probs = sentence.upos_prob or ()
+        lemma_probs = sentence.lemma_script_prob or ()
         out: list[_DiagramToken] = []
         has_deps = False
         for i in range(n):
@@ -779,13 +788,12 @@ def _normalize_sentence(sentence: DiagramInput) -> tuple[tuple[_DiagramToken, ..
             if head_val is not None and (deprel or head_val >= 0):
                 has_deps = True
 
-            tc = sentence.token_confidences[i] if i < len(sentence.token_confidences) else None
-            conf, detail = _extract_token_confidence(tc)
-            if conf is None:
-                upos_p = sentence.upos_prob[i] if i < len(sentence.upos_prob) else None
-                lem_p = (
-                    sentence.lemma_script_prob[i] if i < len(sentence.lemma_script_prob) else None
-                )
+            if tcs:
+                tc = tcs[i] if i < len(tcs) else None
+                conf, detail = _extract_token_confidence(tc)
+            else:
+                upos_p = upos_probs[i] if i < len(upos_probs) else None
+                lem_p = lemma_probs[i] if i < len(lemma_probs) else None
                 conf, detail = _merge_confidence_pairs((("POS", upos_p), ("Lemma", lem_p)))
 
             out.append(
@@ -930,8 +938,9 @@ def _normalize_sentence(sentence: DiagramInput) -> tuple[tuple[_DiagramToken, ..
             feats = _clean_str(rec.feats)
             if not feats and xpos:
                 feats = _clean_str(feats_from_xpos(xpos))
-            conf, detail = _extract_token_confidence(rec.token_confidence)
-            if conf is None:
+            if rec.token_confidence is not None:
+                conf, detail = _extract_token_confidence(rec.token_confidence)
+            else:
                 conf, detail = _merge_confidence_pairs(
                     (("POS", rec.upos_confidence), ("Lemma", rec.lemma_confidence))
                 )
@@ -2090,7 +2099,7 @@ def _render_clause_text_from_nodes(
             is_last = pos == total_kids - 1
             child_conn = "\u2514\u2500 " if is_last else "\u251c\u2500 "
             _emit_child(child, "", child_conn, is_last)
-    return "\n".join(lines)
+    return _strip_xml_illegal("\n".join(lines))
 
 
 def render_clause_diagram_text(

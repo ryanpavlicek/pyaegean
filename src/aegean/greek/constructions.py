@@ -692,8 +692,9 @@ def _parse_feats(raw: Any, xpos: str = "") -> tuple[str, dict[str, tuple[str, ..
             if k and v and v != "_":
                 vals = tuple(part.strip() for part in v.split(",") if part.strip())
                 if vals:
-                    feats_dict[k] = vals
-                    items.append(f"{k}={','.join(vals)}")
+                    merged = tuple(dict.fromkeys(feats_dict.get(k, ()) + vals))
+                    feats_dict[k] = merged
+                    items.append(f"{k}={','.join(merged)}")
         feats_str = "|".join(items) if items else "_"
     elif isinstance(raw, str):
         cleaned = raw.strip()
@@ -706,7 +707,7 @@ def _parse_feats(raw: Any, xpos: str = "") -> tuple[str, dict[str, tuple[str, ..
                 if sep and k and v:
                     vals = tuple(part.strip() for part in v.split(",") if part.strip())
                     if vals:
-                        feats_dict[k] = vals
+                        feats_dict[k] = tuple(dict.fromkeys(feats_dict.get(k, ()) + vals))
 
     if not feats_dict and xpos and len(xpos.strip()) >= 8:
         derived = feats_from_xpos(xpos.strip())
@@ -727,6 +728,69 @@ def _has_feat(tok: _NormToken, key: str, value: str) -> bool:
 def _feat_first(tok: _NormToken, key: str) -> str:
     vals = tok.feats.get(key, ())
     return vals[0] if vals else ""
+
+
+def _feats_overlap(tok_a: _NormToken, tok_b: _NormToken, key: str) -> bool:
+    """True when both tokens carry ``key`` and share at least one value."""
+    va = tok_a.feats.get(key, ())
+    vb = tok_b.feats.get(key, ())
+    return bool(va and vb and (set(va) & set(vb)))
+
+
+def _feats_compatible(tok_a: _NormToken, tok_b: _NormToken, key: str) -> bool:
+    """True when either token lacks ``key`` or they share at least one value."""
+    va = tok_a.feats.get(key, ())
+    vb = tok_b.feats.get(key, ())
+    if not va or not vb:
+        return True
+    return bool(set(va) & set(vb))
+
+
+def _preferred_mood(tok: _NormToken) -> str:
+    """Return the governing mood, prioritizing marked moods (Opt, Sub, Imp) over Ind."""
+    for candidate in ("Opt", "Sub", "Imp", "Ind"):
+        if _has_feat(tok, "Mood", candidate):
+            return candidate
+    return _feat_first(tok, "Mood")
+
+
+_PROIEL_XPOS_TAGS: frozenset[str] = frozenset(
+    {
+        "A-",
+        "C-",
+        "Df",
+        "Dq",
+        "Du",
+        "F-",
+        "G-",
+        "I-",
+        "Ma",
+        "Mo",
+        "Nb",
+        "Ne",
+        "Pc",
+        "Pd",
+        "Pi",
+        "Pk",
+        "Pp",
+        "Pr",
+        "Ps",
+        "Px",
+        "Py",
+        "R-",
+        "S-",
+        "V-",
+        "X-",
+    }
+)
+
+
+def _is_proiel_xpos(xpos: str) -> bool:
+    """True when ``xpos`` follows PROIEL 2-character positional POS tag conventions."""
+    s = xpos.strip()
+    if len(s) != 2:
+        return False
+    return s in _PROIEL_XPOS_TAGS or (s[0].isupper() and (s[1] == "-" or s[1].islower()))
 
 
 def _is_participle(tok: _NormToken) -> bool:
@@ -1400,7 +1464,12 @@ def recognize_constructions(
         # 3a. Articular Infinitive
         if arts:
             art = arts[0]
-            art_case = _feat_first(art, "Case")
+            if _has_feat(art, "Case", "Gen"):
+                art_case = "Gen"
+            elif _has_feat(art, "Case", "Dat"):
+                art_case = "Dat"
+            else:
+                art_case = _feat_first(art, "Case")
             part_indices = [art.index, tok.index]
             prep_canon = ""
             role = "substantival"
@@ -1423,7 +1492,7 @@ def recognize_constructions(
                     label = f"Articular Infinitive (Purpose/Result: {prep_canon} + τό + inf.)"
                     expl_detail = "expresses purpose or result ('in order to')"
                 elif prep_canon == "μετά":
-                    if art_case == "Gen":
+                    if _has_feat(art, "Case", "Gen"):
                         role = "accompaniment"
                         label = "Articular Infinitive (Accompaniment: μετά + τοῦ + inf.)"
                         expl_detail = "expresses accompaniment ('with')"
@@ -1451,11 +1520,11 @@ def recognize_constructions(
                     role = "prepositional"
                     label = f"Articular Infinitive (Prepositional: {prep_canon} + art. + inf.)"
                     expl_detail = f"is governed by the preposition {prep_canon}"
-            elif art_case == "Gen":
+            elif _has_feat(art, "Case", "Gen"):
                 role = "purpose_or_epexegetic"
                 label = "Articular Infinitive (Purpose/Epexegetic: τοῦ + inf.)"
                 expl_detail = "stands in the bare genitive expressing purpose or epexegesis"
-            elif art_case == "Dat":
+            elif _has_feat(art, "Case", "Dat"):
                 role = "means_or_cause"
                 label = "Articular Infinitive (Means/Cause: τῷ + inf.)"
                 expl_detail = "stands in the bare dative expressing means or cause"
@@ -1594,18 +1663,9 @@ def recognize_constructions(
                 tok.deprel_base == "nmod"
                 and gov is not None
                 and gov.upos in {"NOUN", "PROPN", "PRON"}
-                and _feat_first(tok, "Case") != ""
-                and _feat_first(tok, "Case") == _feat_first(gov, "Case")
-                and (
-                    not _feat_first(tok, "Number")
-                    or not _feat_first(gov, "Number")
-                    or _feat_first(tok, "Number") == _feat_first(gov, "Number")
-                )
-                and (
-                    not _feat_first(tok, "Gender")
-                    or not _feat_first(gov, "Gender")
-                    or _feat_first(tok, "Gender") == _feat_first(gov, "Gender")
-                )
+                and _feats_overlap(tok, gov, "Case")
+                and _feats_compatible(tok, gov, "Number")
+                and _feats_compatible(tok, gov, "Gender")
             )
             if (is_attr_rel or is_agreeing_nmod) and gov is not None:
                 _emit(
@@ -1751,10 +1811,16 @@ def recognize_constructions(
         marks = [c for c in children[tok.index] if c.deprel_base == "mark"]
         advmods = [c for c in children[tok.index] if c.deprel_base == "advmod"]
         clause_verb, clause_cop = _effective_clause_verb(tok, children)
-        mood = _feat_first(clause_verb, "Mood")
+        has_mood_sub = _has_feat(clause_verb, "Mood", "Sub")
+        has_mood_opt = _has_feat(clause_verb, "Mood", "Opt")
+        has_mood_ind = _has_feat(clause_verb, "Mood", "Ind")
+        has_mood_imp = _has_feat(clause_verb, "Mood", "Imp")
+        has_any_mood = bool(clause_verb.feats.get("Mood"))
+        mood = _preferred_mood(clause_verb)
         tense = _feat_first(clause_verb, "Tense")
         aspect = _feat_first(clause_verb, "Aspect")
         verbform = _feat_first(clause_verb, "VerbForm")
+        is_inf = _has_feat(clause_verb, "VerbForm", "Inf")
 
         # 5a. Conditionals (εἰ / ἐάν / ἤν; exclude indirect questions in ccomp)
         cond_mark = next(
@@ -1762,12 +1828,12 @@ def recognize_constructions(
                 m
                 for m in marks
                 if m.lemma_folded in {"ει", "εαν", "ην"}
-                or (m.lemma_folded == "αν" and m.upos == "SCONJ" and mood == "Sub")
+                or (m.lemma_folded == "αν" and m.upos == "SCONJ" and has_mood_sub)
             ),
             None,
         )
         lead_clause = _conj_root(tok, by_idx)
-        if cond_mark is not None and lead_clause.deprel_base != "ccomp" and mood:
+        if cond_mark is not None and lead_clause.deprel_base != "ccomp" and has_any_mood:
             apod = by_idx.get(lead_clause.head) if lead_clause.head is not None else None
             apod_verb: _NormToken | None = None
             apod_cop: _NormToken | None = None
@@ -1776,7 +1842,7 @@ def recognize_constructions(
             apod_an: _NormToken | None = None
             if apod is not None:
                 apod_verb, apod_cop = _effective_clause_verb(apod, children)
-                apod_mood = _feat_first(apod_verb, "Mood")
+                apod_mood = _preferred_mood(apod_verb)
                 apod_tense = _feat_first(apod_verb, "Tense")
                 an_hosts = [apod.index] + ([apod_cop.index] if apod_cop is not None else [])
                 for host_id in an_hosts:
@@ -1790,6 +1856,12 @@ def recognize_constructions(
                             break
                     if apod_an is not None:
                         break
+
+            apod_has_ind = apod_verb is not None and _has_feat(apod_verb, "Mood", "Ind")
+            apod_has_pres = apod_verb is not None and _has_feat(apod_verb, "Tense", "Pres")
+            apod_has_past = apod_verb is not None and (
+                _has_feat(apod_verb, "Tense", "Past") or _has_feat(apod_verb, "Tense", "Pqp")
+            )
 
             part_indices = [cond_mark.index, tok.index]
             if clause_cop is not None:
@@ -1812,10 +1884,14 @@ def recognize_constructions(
                 base_feats["apodosis_mood"] = apod_mood
                 base_feats["apodosis_tense"] = apod_tense
 
-            if mood == "Sub":
+            # Prioritize marked moods (Sub / Opt) over Ind when multi-value Mood appears.
+            if has_mood_sub and (
+                not has_mood_opt or cond_mark.lemma_folded in {"εαν", "ην", "αν"}
+            ):
+                base_feats["protasis_mood"] = "Sub"
                 subtype = (
                     "present_general"
-                    if apod_mood == "Ind" and apod_tense == "Pres"
+                    if apod_has_ind and apod_has_pres
                     else "future_more_vivid"
                 )
                 base_feats["subtype"] = subtype
@@ -1833,10 +1909,11 @@ def recognize_constructions(
                         features=base_feats,
                     )
                 )
-            elif mood == "Opt":
+            elif has_mood_opt:
+                base_feats["protasis_mood"] = "Opt"
                 subtype = (
                     "past_general"
-                    if apod_mood == "Ind" and apod_tense in {"Past", "Pqp"} and apod_an is None
+                    if apod_has_ind and apod_has_past and apod_an is None
                     else "future_less_vivid"
                 )
                 base_feats["subtype"] = subtype
@@ -1854,22 +1931,25 @@ def recognize_constructions(
                         features=base_feats,
                     )
                 )
-            elif mood == "Ind":
-                is_past_prot = tense in {"Past", "Pqp"}
+            elif has_mood_ind:
+                base_feats["protasis_mood"] = "Ind"
+                is_past_prot = _has_feat(clause_verb, "Tense", "Past") or _has_feat(
+                    clause_verb, "Tense", "Pqp"
+                )
                 apod_is_modal_impersonal = (
                     apod_verb is not None
                     and apod_verb.lemma_folded in _CTF_IMPERSONAL_MODALS
-                    and apod_tense in {"Past", "Pqp"}
+                    and apod_has_past
                 )
                 is_ctf = is_past_prot and (
                     apod_an is not None or apod_is_modal_impersonal or apod is None
                 )
                 if is_ctf:
-                    if aspect == "Imp":
+                    if _has_feat(clause_verb, "Aspect", "Imp"):
                         ctf_time = "present"
                         tense_name = "Impf. Ind."
                         time_label = "Present Contrary-to-Fact"
-                    elif tense == "Pqp":
+                    elif _has_feat(clause_verb, "Tense", "Pqp"):
                         ctf_time = "past"
                         tense_name = "Plupf. Ind."
                         time_label = "Past Contrary-to-Fact"
@@ -1915,11 +1995,12 @@ def recognize_constructions(
             if m.lemma_folded in {"ινα", "οπωσ", "ωσ", "μη"}
             and not (m.lemma_folded == "ωσ" and lead_clause.deprel_base == "ccomp")
         ]
-        if purp_marks and mood in {"Sub", "Opt"}:
+        if purp_marks and (has_mood_sub or has_mood_opt):
             # Prefer explicit final conjunctions (ἵνα/ὅπως/ὡς) over negated μή when both appear.
             purp_marks.sort(key=lambda m: (0 if m.lemma_folded in {"ινα", "οπωσ", "ωσ"} else 1, m.index))
             pm = purp_marks[0]
-            mood_lbl = "Subj." if mood == "Sub" else "Opt."
+            purp_mood = "Sub" if has_mood_sub else "Opt"
+            mood_lbl = "Subj." if purp_mood == "Sub" else "Opt."
             part_indices = [pm.index, tok.index]
             if clause_cop is not None:
                 part_indices.append(clause_cop.index)
@@ -1936,7 +2017,7 @@ def recognize_constructions(
                     ),
                     features={
                         "marker": pm.lemma,
-                        "mood": mood,
+                        "mood": purp_mood,
                         "tense": tense,
                         "aspect": aspect,
                     },
@@ -1947,18 +2028,24 @@ def recognize_constructions(
         res_mark = next((m for m in marks if m.lemma_folded == "ωστε"), None)
         if res_mark is None and tok.deprel_base == "advcl":
             res_mark = next((m for m in advmods if m.lemma_folded == "ωστε"), None)
-        if res_mark is not None and (verbform == "Inf" or mood in {"Ind", "Opt", "Imp", "Sub"}):
+        if res_mark is not None and (
+            is_inf or has_mood_ind or has_mood_opt or has_mood_imp or has_mood_sub
+        ):
             part_indices = [res_mark.index, tok.index]
             if clause_cop is not None:
                 part_indices.append(clause_cop.index)
-            if verbform == "Inf":
+            if is_inf:
                 res_type = "natural"
                 label = "Result Clause (Natural/Intended: ὥστε + Inf.)"
                 expl = (
                     f"Clause {res_mark.form} ... {tok.form} with the infinitive expresses "
                     "natural or intended result."
                 )
-            elif mood == "Ind":
+            elif has_mood_opt:
+                res_type = "potential"
+                label = "Result Clause (ὥστε + Opt.)"
+                expl = f"Consecutive clause introduced by {res_mark.form!r} with {clause_verb.form!r}."
+            elif has_mood_ind:
                 res_type = "actual"
                 label = "Result Clause (Actual: ὥστε + Ind.)"
                 expl = (
@@ -1966,7 +2053,7 @@ def recognize_constructions(
                     "expresses actual result."
                 )
             else:
-                res_type = "potential" if mood == "Opt" else "finite"
+                res_type = "finite"
                 label = f"Result Clause (ὥστε + {mood}.)"
                 expl = f"Consecutive clause introduced by {res_mark.form!r} with {clause_verb.form!r}."
             _emit(
@@ -1980,7 +2067,7 @@ def recognize_constructions(
                     features={
                         "marker": "ὥστε",
                         "result_type": res_type,
-                        "verbform": verbform,
+                        "verbform": "Inf" if is_inf else verbform,
                         "mood": mood,
                     },
                 )
@@ -2000,9 +2087,9 @@ def recognize_constructions(
                 part_indices.append(clause_cop.index)
             feats = {
                 "marker": marker_canon,
-                "mood": mood,
+                "mood": "Opt" if has_mood_opt else mood,
                 "tense": tense,
-                "oblique_optative": mood == "Opt",
+                "oblique_optative": has_mood_opt,
             }
             if gov is not None:
                 feats["governor_index"] = gov.index
@@ -2027,13 +2114,12 @@ def recognize_constructions(
     for noun in tokens:
         if noun.upos not in {"NOUN", "PROPN"}:
             continue
-        noun_case = _feat_first(noun, "Case")
         noun_arts = sorted(
             (
                 d
                 for d in _det_articles(noun, children)
                 if not _case_children(d, children)
-                and (not noun_case or not _feat_first(d, "Case") or _feat_first(d, "Case") == noun_case)
+                and _feats_compatible(d, noun, "Case")
             ),
             key=lambda d: d.index,
         )
@@ -2049,13 +2135,8 @@ def recognize_constructions(
                 c.deprel_base == "amod"
                 or (
                     c.deprel_base == "nmod"
-                    and _feat_first(c, "Case") != ""
-                    and _feat_first(c, "Case") == noun_case
-                    and (
-                        not _feat_first(c, "Number")
-                        or not _feat_first(noun, "Number")
-                        or _feat_first(c, "Number") == _feat_first(noun, "Number")
-                    )
+                    and _feats_overlap(c, noun, "Case")
+                    and _feats_compatible(c, noun, "Number")
                 )
             )
         ]
@@ -2065,11 +2146,7 @@ def recognize_constructions(
                     d
                     for d in _det_articles(adj, children)
                     if not _case_children(d, children)
-                    and (
-                        not noun_case
-                        or not _feat_first(d, "Case")
-                        or _feat_first(d, "Case") == noun_case
-                    )
+                    and _feats_compatible(d, noun, "Case")
                 ),
                 key=lambda d: d.index,
             )
@@ -2175,6 +2252,7 @@ def recognize_constructions(
             )
 
     # 8. Bare Dative constructions (possession, agent, means/manner)
+    uses_proiel_xpos = any(_is_proiel_xpos(t.xpos) for t in tokens)
     for tok in tokens:
         if not _has_feat(tok, "Case", "Dat"):
             continue
@@ -2238,13 +2316,27 @@ def recognize_constructions(
 
         # 8b. Dative of Agent (Smyth §1488-1490: Perfect/Pluperfect passive/middle,
         # -τέος verbal adjective, explicit obl:agent, or personal PRON/PROPN with passive)
+        gov_xpos = gov.xpos.strip()
         gov_voices = gov.feats.get("Voice", ())
         is_passive_gov = "Pass" in gov_voices and (
             "Mid" not in gov_voices or tok.deprel != "obl:arg"
         )
-        is_perf_or_pqp_non_act = (
-            _has_feat(gov, "Aspect", "Perf") or _has_feat(gov, "Tense", "Pqp")
-        ) and not _has_feat(gov, "Voice", "Act")
+        gov_is_act = _has_feat(gov, "Voice", "Act") or (
+            len(gov_xpos) == 9 and gov_xpos[5] == "a"
+        )
+        if len(gov_xpos) == 9:
+            is_perf_system = gov_xpos[3] in {"r", "l", "t"}
+        elif _is_proiel_xpos(gov_xpos) or uses_proiel_xpos:
+            # In PROIEL UD conventions, Tense=Past|Aspect=Perf encodes Aorist rather
+            # than Perfect; only Tense=Pqp or Tense=Fut|Aspect=Perf is unambiguous.
+            is_perf_system = _has_feat(gov, "Tense", "Pqp") or (
+                _has_feat(gov, "Aspect", "Perf") and _has_feat(gov, "Tense", "Fut")
+            )
+        else:
+            is_perf_system = _has_feat(gov, "Tense", "Pqp") or _has_feat(
+                gov, "Aspect", "Perf"
+            )
+        is_perf_or_pqp_non_act = is_perf_system and not gov_is_act
         is_personal_dative = tok.upos in {"PRON", "PROPN"}
         is_agent_gov = (
             tok.deprel == "obl:agent"
@@ -2351,7 +2443,7 @@ def extract_valency_context(sentence: Any, token_index: int) -> TokenValencyCont
     _by_idx, children = _build_index(tokens)
     tok = tokens[token_index - 1]
     voice = _resolve_voice(tok, children)
-    mood = _feat_first(tok, "Mood")
+    mood = _preferred_mood(tok)
     verbform = _feat_first(tok, "VerbForm")
     case = _feat_first(tok, "Case")
 
@@ -2374,17 +2466,24 @@ def extract_valency_context(sentence: Any, token_index: int) -> TokenValencyCont
                 is_reflexive = True
 
             child_cases = _case_children(child, children)
-            child_case_val = _feat_first(child, "Case").lower()
+            child_oblique_cases = tuple(
+                v.lower()
+                for v in child.feats.get("Case", ())
+                if v.lower() in {"gen", "dat", "acc"}
+            )
 
             # Prepositional obl children
             if rel_base == "obl" and child_cases:
                 prep_canon = _canonical_prep(child_cases[0].lemma)
-                prep_case = child_case_val if child_case_val in {"gen", "dat", "acc"} else ""
-                prep_pairs.add((prep_canon, prep_case))
+                if child_oblique_cases:
+                    for prep_case in child_oblique_cases:
+                        prep_pairs.add((prep_canon, prep_case))
+                else:
+                    prep_pairs.add((prep_canon, ""))
             elif rel_base in {"obj", "iobj", "obl"} and not child_cases:
-                if child_case_val in {"gen", "dat", "acc"}:
-                    comp_case_set.add(child_case_val)
-                    if child_case_val == "acc":
+                if child_oblique_cases:
+                    comp_case_set.update(child_oblique_cases)
+                    if "acc" in child_oblique_cases:
                         bare_acc_count += 1
 
             # Infinitive / participle complements

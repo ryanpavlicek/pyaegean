@@ -863,3 +863,111 @@ def test_live_ud_perseus_dev_patterns_and_valency() -> None:
         assert cmp_lego.profiles["Perseus"].total_occurrences == 70
         assert cmp_lego.profiles["PROIEL"].total_occurrences == 176
         assert cmp_lego.divergent_frames[0]["g2"] > 20.0
+
+
+def test_sqlite_index_scan_parity_duplicate_keys_comma_whitespace_and_case(
+    tmp_path: Path,
+) -> None:
+    """Indexed search must exactly match full scan on duplicate keys, spaced commas, and casing."""
+    cases: list[tuple[str, str, list[str]]] = [
+        (
+            "dup_keys",
+            "Case=Nom|Case=Acc",
+            [
+                "Case=Nom",
+                "Case=Acc",
+                "Case=NOM",
+                "Case=acc",
+                "upos=VERB > [Case=Nom]",
+                "upos=VERB > [Case=Acc]",
+            ],
+        ),
+        (
+            "dup_mixed_case_keys",
+            "Case=Nom|case=Acc",
+            ["Case=Nom", "Case=Acc", "upos=VERB > [Case=NOM]"],
+        ),
+        (
+            "comma_whitespace",
+            "Case=Nom, Acc",
+            [
+                "Case=Nom",
+                "Case=Acc",
+                "Case=NOM",
+                "Case=acc",
+                "upos=VERB > [Case=Acc]",
+                "upos=VERB > [Case=NOM]",
+            ],
+        ),
+        (
+            "single_canonical",
+            "Case=Nom",
+            ["Case=NOM", "Case=nom", "Case=Nom", "upos=VERB > [Case=NOM]"],
+        ),
+        (
+            "single_lowercase_row",
+            "Case=dat",
+            ["Case=Dat", "Case=DAT", "Case=dat", "upos=VERB > [Case=Dat]"],
+        ),
+    ]
+
+    for label, feats_str, queries in cases:
+        doc = Document(
+            id=f"doc_{label}",
+            script_id="greek",
+            tokens=[
+                Token(
+                    "λόγος",
+                    TokenKind.WORD,
+                    position=0,
+                    annotations={
+                        "lemma": "λόγος",
+                        "upos": "NOUN",
+                        "feats": feats_str,
+                        "head": 2,
+                        "deprel": "nsubj",
+                    },
+                ),
+                Token(
+                    "εἶπεν",
+                    TokenKind.WORD,
+                    position=1,
+                    annotations={
+                        "lemma": "λέγω",
+                        "upos": "VERB",
+                        "feats": "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act",
+                        "head": 0,
+                        "deprel": "root",
+                    },
+                ),
+            ],
+            lines=[[0, 1]],
+        )
+        db_path = tmp_path / f"{label}.sqlite"
+        db.to_sqlite(Corpus([doc], script_id="greek"), db_path)
+        st = build_syntactic_index(db_path)
+        assert st["state"] == "current"
+
+        for q in queries:
+            idx_hits = search_syntax(db_path, q, limit=0, use_index=True)
+            scan_hits = search_syntax(db_path, q, limit=0, use_index=False)
+            assert idx_hits == scan_hits, f"index/scan mismatch for {label} query={q!r}"
+            assert len(idx_hits) == 1, f"expected 1 hit for {label} query={q!r}"
+
+        # Confirm non-matching case queries stay 0 in both modes.
+        no_idx = search_syntax(db_path, "Case=Voc", limit=0, use_index=True)
+        no_scan = search_syntax(db_path, "Case=Voc", limit=0, use_index=False)
+        assert no_idx == no_scan == []
+
+    # Verify COLLATE NOCASE single-value lookup still uses the idx_syntactic_morph B-tree index.
+    single_db = tmp_path / "single_canonical.sqlite"
+    with sqlite3.connect(single_db) as conn:
+        plan = " ".join(
+            r[3]
+            for r in conn.execute(
+                "EXPLAIN QUERY PLAN SELECT doc_id, sentence_id FROM syntactic_tokens "
+                "WHERE upos = 'NOUN' AND case_val IN ('NOM')"
+            ).fetchall()
+        )
+        assert "idx_syntactic_morph" in plan
+

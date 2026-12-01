@@ -57,6 +57,7 @@ _YEAR_RE = re.compile(r"\b(1[5-9]\d{2}|20\d{2})\b")
 _GREEK_CHAR_RE = re.compile(r"[\u0370-\u03ff\u1f00-\u1fff]")
 _GRAMMAR_REF_RE = re.compile(r"\b(?:Smyth|BDF|GG|KG|Goodwin|CGCG|Wallace)\b|§", re.IGNORECASE)
 _XML_ILLEGAL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x84\x86-\x9f\ud800-\udfff\ufffe\uffff]")
+_UNSAFE_TEXT_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\ud800-\udfff\ufffe\uffff]")
 
 # Deterministic timestamp for reproducible OOXML ZIP archives.
 _DOCX_ZIP_DATE = (2026, 1, 1, 0, 0, 0)
@@ -232,16 +233,29 @@ PassageSource: TypeAlias = HandoutPassage | Document | Corpus | Mapping[str, Any
 # ── Escaping & Formatting Utilities ──────────────────────────────────────────
 
 
+def _sanitize_text(text: str) -> str:
+    """Strip NUL/control characters, UTF-16 surrogates, and U+FFFE/U+FFFF noncharacters."""
+    if not text:
+        return ""
+    return _UNSAFE_TEXT_RE.sub("", text)
+
+
+def _collapse_lines(text: str) -> str:
+    """Sanitize text and collapse line breaks and blank lines into single spaces."""
+    return " ".join(line.strip() for line in _sanitize_text(text).splitlines() if line.strip())
+
+
 def escape_latex(text: str) -> str:
     """Escape LaTeX special characters in a single pass while preserving UTF-8 Greek."""
     if not text:
         return ""
-    return "".join(_LATEX_SPECIALS.get(ch, ch) for ch in text)
+    cleaned = _sanitize_text(text)
+    return "".join(_LATEX_SPECIALS.get(ch, ch) for ch in cleaned)
 
 
 def escape_bibtex(text: str) -> str:
     """Escape a BibTeX field value cleanly while preserving polytonic Greek UTF-8."""
-    cleaned = " ".join(str(text).splitlines()).strip()
+    cleaned = _collapse_lines(str(text))
     return escape_latex(cleaned)
 
 
@@ -251,7 +265,7 @@ def _contains_greek(text: str) -> bool:
 
 def _latex_inline(text: str, *, greek: bool | None = None) -> str:
     """Format inline LaTeX text, wrapping Greek segments in ``\\textgreek{...}``."""
-    cleaned = " ".join(str(text).splitlines()).strip()
+    cleaned = _collapse_lines(str(text))
     if not cleaned:
         return ""
     escaped = escape_latex(cleaned)
@@ -263,13 +277,13 @@ def _latex_inline(text: str, *, greek: bool | None = None) -> str:
 
 def _md_cell(text: str) -> str:
     """Escape text for safe placement inside a GitHub-Flavored Markdown table cell."""
-    cleaned = " ".join(str(text).splitlines()).strip()
+    cleaned = _collapse_lines(str(text))
     return cleaned.replace("\\", "\\\\").replace("|", r"\|")
 
 
 def _md_inline(text: str) -> str:
     """Normalize inline Markdown text without prose em-dashes or raw line breaks."""
-    return " ".join(str(text).splitlines()).strip()
+    return _collapse_lines(str(text))
 
 
 def _xml_safe(text: str) -> str:
@@ -390,7 +404,7 @@ def _validate_template(template: Any) -> ScholarlyTemplate:
 
 def _transliterate_ascii(text: str) -> str:
     """Fold Greek or accented Latin text into clean ASCII lowercase characters."""
-    decomposed = unicodedata.normalize("NFD", text.lower())
+    decomposed = unicodedata.normalize("NFD", _sanitize_text(text).lower())
     out: list[str] = []
     for ch in decomposed:
         if unicodedata.category(ch) == "Mn":
@@ -1552,7 +1566,7 @@ def export_bibtex(
         cite_key=cite_key,
         include_pyaegean=include_pyaegean,
     )
-    return bibtex_text
+    return _sanitize_text(bibtex_text)
 
 
 # ── LaTeX Exporter ───────────────────────────────────────────────────────────
@@ -1584,8 +1598,8 @@ def _latex_preamble(passage: HandoutPassage, *, template: ScholarlyTemplate) -> 
         r"\setlength{\parindent}{0pt}",
         r"\setlength{\parskip}{0.5em}",
         "",
-        rf"\title{{{_latex_inline(passage.title)}}}",
-        rf"\author{{{escape_latex(passage.subtitle or mode_label)}}}",
+        rf"\title{{{_latex_inline(passage.title, greek=True)}}}",
+        rf"\author{{{_latex_inline(passage.subtitle or mode_label, greek=True)}}}",
         r"\date{}",
         "",
         r"\begin{document}",
@@ -1595,13 +1609,13 @@ def _latex_preamble(passage: HandoutPassage, *, template: ScholarlyTemplate) -> 
 
     meta_lines: list[str] = []
     if passage.subtitle:
-        meta_lines.append(rf"\textbf{{Format:}} {escape_latex(mode_label)}")
+        meta_lines.append(rf"\textbf{{Format:}} {_latex_inline(mode_label)}")
     if passage.citation:
         meta_lines.append(rf"\textbf{{Citation:}} {_latex_inline(passage.citation)}")
     if passage.provenance.source and passage.provenance.source != passage.citation:
         meta_lines.append(rf"\textbf{{Source:}} {_latex_inline(passage.provenance.source)}")
     if passage.provenance.license:
-        meta_lines.append(rf"\textbf{{License:}} {escape_latex(passage.provenance.license)}")
+        meta_lines.append(rf"\textbf{{License:}} {_latex_inline(passage.provenance.license)}")
     if meta_lines:
         lines.append(r"\begin{quote}")
         lines.append(" \\\\\n".join(meta_lines))
@@ -1616,11 +1630,11 @@ def _latex_constructions_list(constructions: Sequence[HandoutConstruction]) -> l
         head = rf"\textbf{{{_latex_inline(c.name)}}}"
         meta_bits: list[str] = []
         if c.reference:
-            meta_bits.append(escape_latex(c.reference))
+            meta_bits.append(_latex_inline(c.reference))
         if c.category:
-            meta_bits.append(escape_latex(c.category))
+            meta_bits.append(_latex_inline(c.category))
         if c.ref:
-            meta_bits.append(escape_latex(c.ref))
+            meta_bits.append(_latex_inline(c.ref))
         if meta_bits:
             head += f" ({'; '.join(meta_bits)})"
         body_parts: list[str] = []
@@ -1642,11 +1656,11 @@ def _latex_notes_section(passage: HandoutPassage, *, section_cmd: str = r"\secti
         return []
     lines = [rf"{section_cmd}{{Scholar Notes and Editorial Provenance}}", r"\begin{itemize}"]
     for ref, tok in token_notes:
-        loc = f"[{escape_latex(ref)}] " if ref else ""
+        loc = rf"{{[{_latex_inline(ref)}]}} " if ref else ""
         lem = f" ({_latex_inline(tok.lemma, greek=True)})" if tok.lemma else ""
         note_body = _latex_inline(tok.scholar_note) if tok.scholar_note else "Editorial review record"
         prov_tag = _describe_reviewer_tag(tok)
-        suffix = rf" \textit{{({escape_latex(prov_tag)})}}" if prov_tag else ""
+        suffix = rf" \textit{{({_latex_inline(prov_tag)})}}" if prov_tag else ""
         lines.append(
             rf"  \item {loc}\textbf{{{_latex_inline(tok.text, greek=True)}}}{lem}: {note_body}{suffix}"
         )
@@ -1668,7 +1682,7 @@ def _latex_bibliography_section(passage: HandoutPassage) -> list[str]:
         or passage.title
     )
     url_suffix = (
-        rf" \texttt{{{escape_latex(passage.provenance.url)}}}"
+        rf" \texttt{{{escape_latex(' '.join(_sanitize_text(passage.provenance.url).splitlines()).strip())}}}"
         if passage.provenance.url
         else ""
     )
@@ -1731,9 +1745,9 @@ def export_latex(
     if tpl == "interlinear":
         lines.append(r"\section*{Greek Text}")
         for blk in passage.blocks:
-            mt_note = f" (MT {escape_latex(blk.mt_ref)})" if blk.mt_ref else ""
+            mt_note = f" (MT {_latex_inline(blk.mt_ref)})" if blk.mt_ref else ""
             lines.append(
-                rf"\textbf{{{escape_latex(blk.label)}{mt_note}:}} {_latex_inline(blk.text, greek=True)}"
+                rf"\textbf{{{_latex_inline(blk.label)}{mt_note}:}} {_latex_inline(blk.text, greek=True)}"
             )
             if blk.translation:
                 lines.append("")
@@ -1746,7 +1760,7 @@ def export_latex(
             lines.append(rf"\textit{{{_latex_inline(passage.translation)}}}")
             if passage.translation_source:
                 lines.append(
-                    rf" \\ \footnotesize{{({escape_latex(passage.translation_source)})}}"
+                    rf" \\ \footnotesize{{({_latex_inline(passage.translation_source)})}}"
                 )
             lines.append(r"\end{quote}")
             lines.append("")
@@ -1784,17 +1798,17 @@ def export_latex(
                 if b_idx > 0:
                     lines.append(r"\midrule")
                 lines.append(
-                    rf"\multicolumn{{{ncols}}}{{l}}{{\textbf{{{escape_latex(blk.label)}}}}} \\"
+                    rf"\multicolumn{{{ncols}}}{{l}}{{\textbf{{{_latex_inline(blk.label)}}}}} \\"
                 )
             for tok in blk.tokens:
                 cells = [
                     _latex_inline(tok.text, greek=True),
                     _latex_inline(tok.lemma, greek=True),
-                    escape_latex(tok.upos),
+                    _latex_inline(tok.upos),
                 ]
                 if include_morphology:
-                    cells.append(escape_latex(tok.morphology))
-                cells.append(escape_latex(_format_syntax_compact(tok)))
+                    cells.append(_latex_inline(tok.morphology))
+                cells.append(_latex_inline(_format_syntax_compact(tok)))
                 cells.append(_latex_inline(_format_gloss_cell(tok)))
                 lines.append(" & ".join(cells) + r" \\")
         lines.append(r"\end{longtable}")
@@ -1818,8 +1832,8 @@ def export_latex(
 
         by_block, unmatched = _partition_constructions(passage)
         for b_idx, blk in enumerate(passage.blocks):
-            mt_note = f" (MT {escape_latex(blk.mt_ref)})" if blk.mt_ref else ""
-            lines.append(rf"\section{{{escape_latex(blk.label)}{mt_note}}}")
+            mt_note = f" (MT {_latex_inline(blk.mt_ref)})" if blk.mt_ref else ""
+            lines.append(rf"\section{{{_latex_inline(blk.label)}{mt_note}}}")
             lines.append(r"\begin{quote}")
             lines.append(_latex_inline(blk.text, greek=True))
             if blk.translation:
@@ -1855,15 +1869,15 @@ def export_latex(
                 if tok.lemma:
                     detail_bits.append(rf"lemma {_latex_inline(tok.lemma, greek=True)}")
                 if tok.upos:
-                    detail_bits.append(escape_latex(tok.upos))
+                    detail_bits.append(_latex_inline(tok.upos))
                 if include_morphology:
                     morph_bits: list[str] = []
                     if tok.morphology:
-                        morph_bits.append(escape_latex(tok.morphology))
+                        morph_bits.append(_latex_inline(tok.morphology))
                     if tok.xpos and tok.xpos != "---------" and tok.xpos not in tok.morphology:
-                        morph_bits.append(rf"\texttt{{{escape_latex(tok.xpos)}}}")
+                        morph_bits.append(rf"\texttt{{{_latex_inline(tok.xpos)}}}")
                     if tok.robinson and tok.robinson not in tok.morphology:
-                        morph_bits.append(rf"\texttt{{{escape_latex(tok.robinson)}}}")
+                        morph_bits.append(rf"\texttt{{{_latex_inline(tok.robinson)}}}")
                     if morph_bits:
                         detail_bits.append(", ".join(morph_bits))
                 syn_desc = _describe_syntax_commentary(tok, head_lookup)
@@ -1880,12 +1894,13 @@ def export_latex(
                     note_txt = _latex_inline(tok.scholar_note) if tok.scholar_note else "Editorial review"
                     rev_tag = _describe_reviewer_tag(tok)
                     if rev_tag:
-                        detail_bits.append(rf"Note: {note_txt} \textit{{({escape_latex(rev_tag)})}}")
+                        detail_bits.append(rf"Note: {note_txt} \textit{{({_latex_inline(rev_tag)})}}")
                     else:
                         detail_bits.append(rf"Note: {note_txt}")
                 summary = "; ".join(detail_bits) if detail_bits else "unannotated token"
+                item_label = _latex_inline(tok.text, greek=True)
                 lines.append(
-                    rf"  \item[{_latex_inline(tok.text, greek=True)}] {summary}."
+                    rf"  \item[{{{{{item_label}}}}}] {summary}."
                 )
             lines.append(r"\end{description}")
             lines.append("")
@@ -1903,7 +1918,7 @@ def export_latex(
 
     lines.append(r"\end{document}")
     lines.append("")
-    return "\n".join(lines)
+    return _sanitize_text("\n".join(lines))
 
 
 # ── Markdown Exporter ────────────────────────────────────────────────────────
@@ -1995,8 +2010,8 @@ def export_markdown(
     if tpl == "interlinear":
         lines.extend(["## Greek Text", ""])
         for blk in passage.blocks:
-            mt_note = f" (MT {blk.mt_ref})" if blk.mt_ref else ""
-            lines.append(f"> **{blk.label}{mt_note}:** {_md_inline(blk.text)}")
+            mt_note = f" (MT {_md_inline(blk.mt_ref)})" if blk.mt_ref else ""
+            lines.append(f"> **{_md_inline(blk.label)}{mt_note}:** {_md_inline(blk.text)}")
             if blk.translation:
                 lines.append(">")
                 lines.append(f"> *{_md_inline(blk.translation)}*")
@@ -2039,7 +2054,7 @@ def export_markdown(
 
         by_block, unmatched = _partition_constructions(passage)
         for b_idx, blk in enumerate(passage.blocks):
-            mt_note = f" (MT {blk.mt_ref})" if blk.mt_ref else ""
+            mt_note = f" (MT {_md_inline(blk.mt_ref)})" if blk.mt_ref else ""
             lines.extend([f"## {_md_inline(blk.label)}{mt_note}", ""])
             lines.append(f"> {_md_inline(blk.text)}")
             if blk.translation:
@@ -2088,12 +2103,14 @@ def export_markdown(
                 if gloss_str:
                     bits.append(f'"{_md_inline(gloss_str)}"')
                 if tok.uncertain:
-                    bits.append(f"[Apparatus/Uncertainty: {'; '.join(tok.uncertainty_reasons)}]")
+                    bits.append(
+                        f"[Apparatus/Uncertainty: {_md_inline('; '.join(tok.uncertainty_reasons))}]"
+                    )
                 if include_notes and (tok.scholar_note or tok.reviewer or tok.reviewed_at):
                     note_txt = _md_inline(tok.scholar_note) if tok.scholar_note else "Editorial review"
                     rev_tag = _describe_reviewer_tag(tok)
                     if rev_tag:
-                        bits.append(f"Note: {note_txt} *({rev_tag})*")
+                        bits.append(f"Note: {note_txt} *({_md_inline(rev_tag)})*")
                     else:
                         bits.append(f"Note: {note_txt}")
                 summary = "; ".join(bits) if bits else "unannotated token"
@@ -2112,7 +2129,7 @@ def export_markdown(
         _, bibtex_text = _build_bibtex_from_passage(passage, include_pyaegean=True)
         lines.extend(["## Citation (BibTeX)", "", "```bibtex", bibtex_text.rstrip("\n"), "```", ""])
 
-    return "\n".join(lines)
+    return _sanitize_text("\n".join(lines))
 
 
 # ── Pure-Stdlib OOXML (.docx) Exporter ───────────────────────────────────────

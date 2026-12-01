@@ -991,3 +991,96 @@ def test_invalid_options_raise_value_error() -> None:
         render_dependency_svg(sent, highlight_uncertainty_below=True)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="constructions"):
         render_dependency_svg(sent, constructions="Genitive Absolute")  # type: ignore[arg-type]
+
+
+def test_schema2_unavailable_confidence_never_leaks_and_none_fields_safe() -> None:
+    """Unavailable Schema-2 TokenConfidence must not leak flat probs, and None fields must not crash."""
+    unavail_upos = ConfidenceResult(task="upos", value=None, reason="missing_calibration")
+    unavail_lemma = ConfidenceResult(task="lemma", value=None, reason="missing_calibration")
+    sa_unavail = SentenceAnalysis(
+        tokens=("ὁ", "λόγος"),
+        upos=("DET", "NOUN"),
+        xpos=("l-s---mn-", "n-s---mn-"),
+        feats=("Case=Nom|Gender=Masc|Number=Sing", "Case=Nom|Gender=Masc|Number=Sing"),
+        head=(2, 0),
+        deprel=("det", "root"),
+        lemma=("ὁ", "λόγος"),
+        upos_prob=(0.41, 0.32),
+        lemma_script_prob=(0.45, 0.28),
+        token_confidences=(
+            TokenConfidence(index=0, upos=unavail_upos, lemma=unavail_lemma),
+            TokenConfidence(index=1, upos=unavail_upos, lemma=unavail_lemma),
+        ),
+    )
+    svg = render_dependency_svg(sa_unavail, highlight_uncertainty_below=0.80)
+    root = _parse_svg(svg)
+    uncertain = [
+        el.attrib["data-token-index"]
+        for el in root.iter(f"{_SVG_NS}g")
+        if el.attrib.get("data-uncertain") == "true"
+    ]
+    assert uncertain == []
+    assert "conf 41%" not in svg
+    assert "conf 32%" not in svg
+    assert "conf 28%" not in svg
+
+    # Runtime None on token_confidences / upos_prob / lemma_script_prob must never crash.
+    sa_none = SentenceAnalysis(
+        tokens=("ὁ", "λόγος"),
+        upos=("DET", "NOUN"),
+        xpos=("l-s---mn-", "n-s---mn-"),
+        feats=("Case=Nom|Gender=Masc|Number=Sing", "Case=Nom|Gender=Masc|Number=Sing"),
+        head=(2, 0),
+        deprel=("det", "root"),
+        lemma=("ὁ", "λόγος"),
+        upos_prob=None,  # type: ignore[arg-type]
+        lemma_script_prob=None,  # type: ignore[arg-type]
+        token_confidences=None,  # type: ignore[arg-type]
+    )
+    svg_none = render_dependency_svg(sa_none, highlight_uncertainty_below=0.80)
+    _parse_svg(svg_none)
+
+    # TokenRecord with unavailable Schema-2 token_confidence must not leak flat confidence fields.
+    recs = [
+        TokenRecord(
+            sentence=0,
+            index=1,
+            text="λόγος",
+            upos="NOUN",
+            lemma="λόγος",
+            lemma_source=LemmaSource.NEURAL_LOOKUP,
+            head=0,
+            relation="root",
+            upos_confidence=0.35,
+            lemma_confidence=0.30,
+            token_confidence=TokenConfidence(index=0, upos=unavail_upos, lemma=unavail_lemma),
+        )
+    ]
+    svg_rec = render_dependency_svg(recs, highlight_uncertainty_below=0.80)
+    assert "conf 35%" not in svg_rec
+    assert "conf 30%" not in svg_rec
+
+
+def test_xml_illegal_noncharacters_and_surrogates_sanitized() -> None:
+    """NUL, U+FFFE, U+FFFF, and UTF-16 surrogates must be stripped across SVG, HTML, and text."""
+    tricky = [
+        {
+            "text": "λόγος\x00\ufffe\uffff\ud800",
+            "lemma": "λόγος\ud83d\ufffe",
+            "upos": "NOUN",
+            "head": 0,
+            "deprel": "root",
+            "gloss": "word\uffff\udfff",
+        }
+    ]
+    diag = diagram_sentence(tricky, title="Title\x00\ufffe\uffff\ud800")
+    _parse_svg(diag.dependency_svg)
+    _parse_svg(diag.clause_svg)
+    nb_html = diag._repr_html_()
+
+    for payload in (diag.dependency_svg, diag.clause_svg, diag.html, nb_html, diag.clause_text):
+        payload.encode("utf-8")
+        for forbidden in ("\x00", "\ufffe", "\uffff", "\ud800", "\ud83d", "\udfff"):
+            assert forbidden not in payload
+        assert "λόγος" in payload
+

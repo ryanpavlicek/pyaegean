@@ -14,6 +14,7 @@ import json
 import math
 import re
 import sqlite3
+import sys
 import tempfile
 import unicodedata
 from collections.abc import Mapping, Sequence
@@ -830,6 +831,13 @@ def apply_annotation_edit(
     }
 
 
+def _is_macos_system_symlink(p: Path) -> bool:
+    """Return True only for standard macOS root-level /private/* aliases."""
+    if sys.platform != "darwin" or not p.is_symlink():
+        return False
+    return str(p) in ("/tmp", "/var", "/etc") and p.resolve() == Path("/private") / p.name
+
+
 def _validate_sqlite_path(db_path: str | Path) -> Path:
     raw = str(db_path).strip() if db_path is not None else ""
     if not raw or "\x00" in raw:
@@ -839,8 +847,35 @@ def _validate_sqlite_path(db_path: str | Path) -> Path:
         raise ValueError(
             f"db_path must end in .db, .sqlite, or .sqlite3; got {path.name!r}"
         )
-    resolved = path.resolve()
-    if resolved.exists() and resolved.is_dir():
+
+    # Walk raw parent components before resolution so symlinked parents (even with `..`)
+    # cannot redirect writes outside the declared directory tree.
+    parent_parts = path.parent.parts
+    if path.is_absolute():
+        cur = Path(parent_parts[0])
+        walk_parts = parent_parts[1:]
+    else:
+        cur = Path.cwd()
+        walk_parts = parent_parts
+    for part in walk_parts:
+        cur = cur / part
+        if cur.is_symlink() and not _is_macos_system_symlink(cur):
+            raise ValueError(
+                f"db_path must not traverse a symlinked parent directory: {cur}"
+            )
+        if cur.exists() and not cur.is_dir():
+            raise ValueError(f"db_path parent is not a directory: {cur}")
+
+    try:
+        resolved = path.resolve()
+    except RuntimeError as exc:
+        raise ValueError(f"db_path contains a symlink loop: {path}") from exc
+
+    if resolved.suffix.lower() not in _SQLITE_SUFFIXES:
+        raise ValueError(
+            f"resolved db_path must end in .db, .sqlite, or .sqlite3; got {resolved.name!r}"
+        )
+    if path.is_dir() or resolved.is_dir():
         raise ValueError(f"db_path points to a directory, not a SQLite file: {resolved}")
     return resolved
 
@@ -880,7 +915,7 @@ def _extract_flat_tokens(
                     st = sent_by_id[int(tid)]
                     if tok.get("head_sent") is None and st.get("head") is not None:
                         tok["head_sent"] = st["head"]
-                    if not tok.get("relation") and st.get("relation"):
+                    if "relation" not in tok and "deprel" not in tok and st.get("relation"):
                         tok["relation"] = st["relation"]
                 out.append(tok)
     elif sentences:
@@ -900,6 +935,37 @@ def _extract_flat_tokens(
     return out
 
 
+_CLEARABLE_EDITABLE_FIELDS: tuple[tuple[tuple[str, ...], tuple[str, ...]], ...] = (
+    (("scholar_note", "reviewer_note"), ("scholar_note", "reviewer_note", "review_note")),
+    (("gloss",), ("gloss",)),
+    (("relation", "deprel"), ("deprel", "relation")),
+    (("feats",), ("feats",)),
+    (("xpos",), ("xpos",)),
+    (("lemma",), ("lemma",)),
+    (("upos",), ("upos",)),
+)
+
+
+def _is_empty_editable(val: Any) -> bool:
+    return val is None or not str(val).strip()
+
+
+def _cleared_annotation_keys(tok: Mapping[str, Any]) -> set[str]:
+    """Return persisted annotation keys explicitly cleared (``""`` or ``None``) in ``tok``."""
+    cleared: set[str] = set()
+    for incoming_keys, target_ann_keys in _CLEARABLE_EDITABLE_FIELDS:
+        present = [k for k in incoming_keys if k in tok]
+        if not present:
+            continue
+        primary = incoming_keys[0]
+        if primary == "scholar_note" and primary in tok:
+            if _is_empty_editable(tok.get(primary)):
+                cleared.update(target_ann_keys)
+        elif all(_is_empty_editable(tok.get(k)) for k in present):
+            cleared.update(target_ann_keys)
+    return cleared
+
+
 def _token_to_annotation_strings(
     tok: Mapping[str, Any],
     *,
@@ -907,6 +973,11 @@ def _token_to_annotation_strings(
 ) -> dict[str, str]:
     """Convert browser token metadata and edits into ``Token.annotations`` string entries."""
     ann: dict[str, str] = {}
+    note_val = (
+        tok.get("scholar_note")
+        if "scholar_note" in tok
+        else tok.get("reviewer_note")
+    )
     str_pairs = (
         ("lemma", tok.get("lemma")),
         ("upos", tok.get("upos")),
@@ -920,7 +991,7 @@ def _token_to_annotation_strings(
         ("mt_ref", tok.get("mt_ref")),
         ("lemma_source", tok.get("lemma_source")),
         ("scholar_note", tok.get("scholar_note")),
-        ("reviewer_note", tok.get("reviewer_note") or tok.get("scholar_note")),
+        ("reviewer_note", note_val),
         ("reviewer", tok.get("reviewer")),
         ("reviewed_by", tok.get("reviewed_by") or tok.get("reviewer")),
         ("reviewed_at", tok.get("reviewed_at")),
@@ -1070,6 +1141,25 @@ def _verify_pyaegean_sqlite(conn: sqlite3.Connection, path: Path) -> bool:
     return _has_token_order(conn)
 
 
+def _preflight_existing_pyaegean_sqlite(resolved: Path) -> None:
+    """Validate an existing file is a genuine PyAegean SQLite DB strictly read-only before locking."""
+    with resolved.open("rb") as fh:
+        header = fh.read(len(_SQLITE_MAGIC))
+    if header != _SQLITE_MAGIC:
+        raise ValueError(f"{resolved} is not a valid SQLite database file")
+    ro_uri = resolved.as_uri() + "?mode=ro"
+    conn = sqlite3.connect(ro_uri, uri=True, timeout=15.0)
+    try:
+        conn.execute("PRAGMA busy_timeout = 15000")
+        _verify_pyaegean_sqlite(conn, resolved)
+    except sqlite3.Error as exc:
+        raise ValueError(
+            f"{resolved} is not a valid PyAegean SQLite corpus database: {exc}"
+        ) from exc
+    finally:
+        conn.close()
+
+
 def save_annotations_to_sqlite(
     db_path: str | Path,
     *,
@@ -1083,11 +1173,12 @@ def save_annotations_to_sqlite(
     """Persist inline browser annotations transactionally into a PyAegean SQLite corpus DB.
 
     Creates a new database via ``to_sqlite`` if ``db_path`` does not yet exist. When
-    updating an existing database, verifies genuine PyAegean corpus tables under a
-    cross-process ``FileLock``, updates matching document tokens in place (preserving
-    unrelated annotation keys and firing lexical/syntactic invalidation triggers without
-    dropping FTS5 tables), or appends the document via ``to_sqlite(..., append=True)``
-    when ``doc_id`` is not yet stored.
+    updating an existing database, verifies genuine PyAegean corpus tables read-only
+    before acquiring a cross-process ``FileLock``, updates matching document tokens in
+    place (preserving unrelated annotation keys, clearing explicitly emptied editable
+    fields, and firing lexical/syntactic invalidation triggers without dropping FTS5
+    tables), or appends the document via ``to_sqlite(..., append=True)`` when ``doc_id``
+    is not yet stored.
     """
     from .._locking import FileLock
     from ..db import to_sqlite
@@ -1102,12 +1193,27 @@ def save_annotations_to_sqlite(
     if not flat:
         raise ValueError("no tokens provided to save")
 
-    resolved.parent.mkdir(parents=True, exist_ok=True)
+    # Validate existing targets read-only BEFORE creating parent dirs or acquiring FileLock
+    # so rejected foreign/non-SQLite files never get polluted with stray `.lock` files.
+    prebuilt_corpus: Any = None
+    if resolved.exists():
+        _preflight_existing_pyaegean_sqlite(resolved)
+    else:
+        prebuilt_corpus = _build_corpus_from_browser(
+            doc_id=clean_doc_id,
+            title=title,
+            blocks=blocks,
+            sentences=sentences,
+            provenance=provenance,
+            reviewer=clean_reviewer,
+        )
+        resolved.parent.mkdir(parents=True, exist_ok=True)
+
     lock_path = resolved.with_name(f"{resolved.name}.lock")
 
     with FileLock(lock_path, timeout=15.0):
         if not resolved.exists():
-            corpus = _build_corpus_from_browser(
+            corpus = prebuilt_corpus or _build_corpus_from_browser(
                 doc_id=clean_doc_id,
                 title=title,
                 blocks=blocks,
@@ -1124,7 +1230,7 @@ def save_annotations_to_sqlite(
                 "created_db": True,
             }
 
-        # Guard against non-SQLite files before opening.
+        # Re-verify under lock to defend against TOCTOU replacement.
         with resolved.open("rb") as fh:
             header = fh.read(len(_SQLITE_MAGIC))
         if header != _SQLITE_MAGIC:
@@ -1144,27 +1250,37 @@ def save_annotations_to_sqlite(
 
             if doc_exists:
                 conn.execute("BEGIN IMMEDIATE")
-                order_col = "token_order" if has_token_order else "position, rowid"
-                select_order = "token_order" if has_token_order else "position"
-                rows = conn.execute(
-                    f"SELECT rowid, {select_order}, position, text, annotations "
-                    f"FROM tokens WHERE doc_id = ? ORDER BY {order_col}",
-                    (clean_doc_id,),
-                ).fetchall()
-
                 by_order: dict[int, tuple[int, str, str]] = {}
                 ordered_rows: list[tuple[int, str, str]] = []
-                for idx, (rowid, t_ord, _pos, row_text, ann_json) in enumerate(rows):
-                    ord_key = int(t_ord) if t_ord is not None else idx
-                    entry = (int(rowid), str(row_text), str(ann_json or "{}"))
-                    by_order[ord_key] = entry
-                    ordered_rows.append(entry)
+                if has_token_order:
+                    rows = conn.execute(
+                        "SELECT rowid, token_order, text, annotations "
+                        "FROM tokens WHERE doc_id = ? ORDER BY token_order, rowid",
+                        (clean_doc_id,),
+                    ).fetchall()
+                    for idx, (rowid, t_ord, row_text, ann_json) in enumerate(rows):
+                        ord_key = int(t_ord) if t_ord is not None else idx
+                        entry = (int(rowid), str(row_text), str(ann_json or "{}"))
+                        by_order[ord_key] = entry
+                        ordered_rows.append(entry)
+                else:
+                    # Legacy DB without token_order: never sort or key by per-line `position`
+                    # (which resets 0, 1, ... per line). Key strictly by insertion `rowid` order.
+                    rows = conn.execute(
+                        "SELECT rowid, text, annotations "
+                        "FROM tokens WHERE doc_id = ? ORDER BY rowid",
+                        (clean_doc_id,),
+                    ).fetchall()
+                    for idx, (rowid, row_text, ann_json) in enumerate(rows):
+                        entry = (int(rowid), str(row_text), str(ann_json or "{}"))
+                        by_order[idx] = entry
+                        ordered_rows.append(entry)
 
                 for seq_idx, tok in enumerate(flat):
                     raw_ord = tok.get("token_order")
                     target_row: tuple[int, str, str] | None = None
-                    if isinstance(raw_ord, int) and not isinstance(raw_ord, bool) and raw_ord in by_order:
-                        target_row = by_order[raw_ord]
+                    if isinstance(raw_ord, int) and not isinstance(raw_ord, bool):
+                        target_row = by_order.get(raw_ord)
                     elif seq_idx < len(ordered_rows):
                         target_row = ordered_rows[seq_idx]
                     if target_row is None:
@@ -1179,6 +1295,8 @@ def save_annotations_to_sqlite(
                         existing_ann = {}
 
                     merged_ann = dict(existing_ann)
+                    for cleared_key in _cleared_annotation_keys(tok):
+                        merged_ann.pop(cleared_key, None)
                     merged_ann.update(
                         _token_to_annotation_strings(tok, default_reviewer=clean_reviewer)
                     )
@@ -1209,7 +1327,7 @@ def save_annotations_to_sqlite(
             conn.close()
 
         if not doc_exists:
-            corpus = _build_corpus_from_browser(
+            corpus = prebuilt_corpus or _build_corpus_from_browser(
                 doc_id=clean_doc_id,
                 title=title,
                 blocks=blocks,

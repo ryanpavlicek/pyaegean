@@ -663,3 +663,148 @@ def test_live_ud_perseus_dev_thucydides_passages() -> None:
     pers = [a for a in res_chre.anaphora_links if a.pronoun_form == "αὐτῆς"]
     assert len(pers) == 1
     assert pers[0].antecedent is not None and pers[0].antecedent.lemma == "στρατεία"
+
+
+def test_mapping_mwt_empty_nodes_and_malformed_heads_safe() -> None:
+    """MWT range IDs, empty-node decimal IDs, and bad/empty heads must not crash track_discourse."""
+    sent = [
+        {"id": "1-2", "form": "κἀγώ", "lemma": "_", "upos": "_", "head": "_", "deprel": "_"},
+        {"id": "1", "form": "καί", "lemma": "καί", "upos": "CCONJ", "head": "", "deprel": "cc"},
+        {
+            "id": "2",
+            "form": "Σωκράτης",
+            "lemma": "Σωκράτης",
+            "upos": "PROPN",
+            "feats": "Case=Nom|Gender=Masc|Number=Sing",
+            "head": "bad-head",
+            "deprel": "nsubj",
+        },
+        {"id": "2.1", "form": "_", "lemma": "_", "upos": "VERB", "head": "_", "deprel": "_"},
+        {"id": 3.5, "form": "_", "lemma": "_", "upos": "NOUN", "head": None, "deprel": "_"},
+        {
+            "id": "3",
+            "form": "ἔλεγεν",
+            "lemma": "λέγω",
+            "upos": "VERB",
+            "feats": "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin",
+            "head": 0,
+            "deprel": "root",
+        },
+    ]
+    res = track_discourse([sent])
+    assert res.sentence_count == 1
+    assert [m.form for m in res.mentions] == ["Σωκράτης"]
+
+
+def test_multivalue_gender_number_case_agreement() -> None:
+    """Multi-value Gender=Fem,Masc must match both Masc and Fem pronouns and merge lexical chains."""
+    s0 = [
+        _tok(1, "ἄνθρωπος", "ἄνθρωπος", "NOUN", 2, "nsubj", "Case=Nom|Gender=Fem, Masc|Number=Sing"),
+        _tok(2, "ἦλθεν", "ἔρχομαι", "VERB", 0, "root", "Mood=Ind|Number=Sing|Person=3|VerbForm=Fin"),
+    ]
+    s1 = [
+        _tok(1, "γυνή", "γυνή", "NOUN", 2, "nsubj", "Case=Nom|Gender=Fem|Number=Sing"),
+        _tok(2, "εἶδεν", "ὁράω", "VERB", 0, "root", "Mood=Ind|Number=Sing|Person=3|VerbForm=Fin"),
+        _tok(3, "αὐτόν", "αὐτός", "PRON", 2, "obj", "Case=Acc|Gender=Masc|Number=Sing"),
+    ]
+    s2 = [
+        _tok(1, "ἀνήρ", "ἀνήρ", "NOUN", 2, "nsubj", "Case=Nom|Gender=Masc|Number=Sing"),
+        _tok(2, "ἤκουσεν", "ἀκούω", "VERB", 0, "root", "Mood=Ind|Number=Sing|Person=3|VerbForm=Fin"),
+        _tok(3, "ἀνθρώπου", "ἄνθρωπος", "NOUN", 2, "obj", "Case=Gen|Gender=Masc|Number=Sing"),
+    ]
+    res = track_discourse([s0, s1, s2])
+    pers = [a for a in res.anaphora_links if a.pronoun_form == "αὐτόν"]
+    assert len(pers) == 1
+    assert pers[0].antecedent is not None
+    assert pers[0].antecedent.lemma == "ἄνθρωπος"
+
+    # Lexical coreference merges Gender=Fem,Masc and Gender=Masc mentions of ἄνθρωπος into one chain.
+    anth_chains = [c for c in res.entity_chains if c.canonical_lemma == "ἄνθρωπος"]
+    assert len(anth_chains) == 1
+    assert {m.form for m in anth_chains[0].mentions} >= {"ἄνθρωπος", "αὐτόν", "ἀνθρώπου"}
+
+    # Neuter pronoun must NOT match Gender=Fem,Masc.
+    s_neut = [
+        _tok(1, "γυνή", "γυνή", "NOUN", 2, "nsubj", "Case=Nom|Gender=Fem|Number=Sing"),
+        _tok(2, "εἶδεν", "ὁράω", "VERB", 0, "root", "Mood=Ind|Number=Sing|Person=3|VerbForm=Fin"),
+        _tok(3, "αὐτό", "αὐτός", "PRON", 2, "obj", "Case=Acc|Gender=Neut|Number=Sing"),
+    ]
+    res_neut = track_discourse([s0, s_neut])
+    assert res_neut.anaphora_links[0].antecedent is None
+
+
+def test_from_document_groups_by_dependency_sentence_id() -> None:
+    """_from_document must honor dependency_sentence_id even without terminal punctuation."""
+    doc = Document(
+        id="papyrus_doc",
+        script_id="greek",
+        tokens=[
+            Token(
+                "Κῦρος",
+                TokenKind.WORD,
+                position=0,
+                annotations={
+                    "lemma": "Κῦρος",
+                    "upos": "PROPN",
+                    "feats": "Case=Nom|Gender=Masc|Number=Sing",
+                    "head": "2",
+                    "deprel": "nsubj",
+                    "dependency_sentence_id": "s1",
+                    "dependency_index": "1",
+                },
+            ),
+            Token(
+                "ἐπορεύετο",
+                TokenKind.WORD,
+                position=1,
+                annotations={
+                    "lemma": "πορεύομαι",
+                    "upos": "VERB",
+                    "feats": "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin",
+                    "head": "0",
+                    "deprel": "root",
+                    "dependency_sentence_id": "s1",
+                    "dependency_index": "2",
+                },
+            ),
+            # No terminal punctuation between s1 and s2!
+            Token(
+                "εἶπεν",
+                TokenKind.WORD,
+                position=2,
+                annotations={
+                    "lemma": "λέγω",
+                    "upos": "VERB",
+                    "feats": "Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin",
+                    "head": "0",
+                    "deprel": "root",
+                    "dependency_sentence_id": "s2",
+                    "dependency_index": "1",
+                },
+            ),
+            Token(
+                "τάδε",
+                TokenKind.WORD,
+                position=3,
+                annotations={
+                    "lemma": "ὅδε",
+                    "upos": "PRON",
+                    "feats": "Case=Acc|Gender=Neut|Number=Plur",
+                    "head": "1",
+                    "deprel": "obj",
+                    "dependency_sentence_id": "s2",
+                    "dependency_index": "2",
+                },
+            ),
+        ],
+        lines=[[0, 1, 2, 3]],
+    )
+    res = track_discourse(doc)
+    assert res.sentence_count == 2
+    assert len(res.pro_drop_subjects) == 1
+    pd = res.pro_drop_subjects[0]
+    assert pd.sentence_index == 1
+    assert pd.verb_form == "εἶπεν"
+    assert pd.status == "resolved"
+    assert pd.antecedent is not None and pd.antecedent.lemma == "Κῦρος"
+
