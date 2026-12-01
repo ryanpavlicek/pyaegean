@@ -85,6 +85,51 @@ if TYPE_CHECKING:
         list_domain_profiles,
     )
     from .runtime import GreekPipeline, GreekPipelineConfig, default_pipeline
+    from .constructions import (
+        CONSTRUCTION_CATALOG,
+        ConstructionMatch,
+        NarrowedLexiconEntry,
+        SenseMatch,
+        TokenValencyContext,
+        extract_valency_context,
+        narrow_lexicon_senses,
+        recognize_constructions,
+    )
+    from .diagrams import (
+        ClauseNode,
+        SentenceDiagram,
+        build_clause_tree,
+        diagram_sentence,
+        render_clause_diagram_svg,
+        render_clause_diagram_text,
+        render_dependency_svg,
+        render_sentence_html,
+    )
+    from .discourse import (
+        AnaphoraLink,
+        DiscourseAnalysis,
+        EntityChain,
+        EntityMention,
+        ProDropSubject,
+        render_discourse_report,
+        track_discourse,
+    )
+    from .syntactic_search import (
+        NAMED_SYNTACTIC_PATTERNS,
+        SyntacticMatch,
+        SyntacticNode,
+        ValencyComparison,
+        ValencyFrame,
+        ValencyProfile,
+        build_syntactic_index,
+        compare_valency,
+        list_named_patterns,
+        named_pattern,
+        parse_syntax_query,
+        profile_valency,
+        search_syntax,
+        syntactic_index_status,
+    )
 
 from . import benchmark  # noqa: F401 — CLTK benchmark harness (run_benchmark, compare_lemmatizers)
 from .accent import AccentInfo, accentuation
@@ -405,6 +450,53 @@ def __getattr__(name: str) -> Any:
         val = getattr(_col_mod, name)
         globals()[name] = val
         return val
+    _lazy_submodules: dict[str, str] = {
+        "CONSTRUCTION_CATALOG": ".constructions",
+        "ConstructionMatch": ".constructions",
+        "NarrowedLexiconEntry": ".constructions",
+        "SenseMatch": ".constructions",
+        "TokenValencyContext": ".constructions",
+        "extract_valency_context": ".constructions",
+        "narrow_lexicon_senses": ".constructions",
+        "recognize_constructions": ".constructions",
+        "ClauseNode": ".diagrams",
+        "SentenceDiagram": ".diagrams",
+        "build_clause_tree": ".diagrams",
+        "diagram_sentence": ".diagrams",
+        "render_clause_diagram_svg": ".diagrams",
+        "render_clause_diagram_text": ".diagrams",
+        "render_dependency_svg": ".diagrams",
+        "render_sentence_html": ".diagrams",
+        "AnaphoraLink": ".discourse",
+        "DiscourseAnalysis": ".discourse",
+        "EntityChain": ".discourse",
+        "EntityMention": ".discourse",
+        "ProDropSubject": ".discourse",
+        "render_discourse_report": ".discourse",
+        "track_discourse": ".discourse",
+        "NAMED_SYNTACTIC_PATTERNS": ".syntactic_search",
+        "SyntacticMatch": ".syntactic_search",
+        "SyntacticNode": ".syntactic_search",
+        "ValencyComparison": ".syntactic_search",
+        "ValencyFrame": ".syntactic_search",
+        "ValencyProfile": ".syntactic_search",
+        "build_syntactic_index": ".syntactic_search",
+        "compare_valency": ".syntactic_search",
+        "list_named_patterns": ".syntactic_search",
+        "named_pattern": ".syntactic_search",
+        "parse_syntax_query": ".syntactic_search",
+        "profile_valency": ".syntactic_search",
+        "search_syntax": ".syntactic_search",
+        "syntactic_index_status": ".syntactic_search",
+    }
+    submod_name = _lazy_submodules.get(name)
+    if submod_name is not None:
+        from importlib import import_module
+
+        submod = import_module(submod_name, __name__)
+        val = getattr(submod, name)
+        globals()[name] = val
+        return val
     raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 __all__ = [
@@ -680,6 +772,43 @@ __all__ = [
     "NeuralLemmatizerNotLoadedError",
     "LexiconNotLoadedError",
     "bible",
+    "CONSTRUCTION_CATALOG",
+    "ConstructionMatch",
+    "NarrowedLexiconEntry",
+    "SenseMatch",
+    "TokenValencyContext",
+    "extract_valency_context",
+    "narrow_lexicon_senses",
+    "recognize_constructions",
+    "ClauseNode",
+    "SentenceDiagram",
+    "build_clause_tree",
+    "diagram_sentence",
+    "render_clause_diagram_svg",
+    "render_clause_diagram_text",
+    "render_dependency_svg",
+    "render_sentence_html",
+    "AnaphoraLink",
+    "DiscourseAnalysis",
+    "EntityChain",
+    "EntityMention",
+    "ProDropSubject",
+    "render_discourse_report",
+    "track_discourse",
+    "NAMED_SYNTACTIC_PATTERNS",
+    "SyntacticMatch",
+    "SyntacticNode",
+    "ValencyComparison",
+    "ValencyFrame",
+    "ValencyProfile",
+    "build_syntactic_index",
+    "compare_valency",
+    "list_named_patterns",
+    "named_pattern",
+    "parse_syntax_query",
+    "profile_valency",
+    "search_syntax",
+    "syntactic_index_status",
 ]
 
 

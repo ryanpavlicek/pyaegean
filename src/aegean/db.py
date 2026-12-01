@@ -53,6 +53,8 @@ __all__ = [
     "stream",
     "build_lexical_index",
     "lexical_index_status",
+    "build_syntactic_index",
+    "syntactic_index_status",
     "JobCancelledError",
     "JobConflictError",
     "JobStatus",
@@ -858,6 +860,20 @@ def stream(path: str | Path) -> Iterator[Document]:
     finally:
         if conn is not None:
             conn.close()
+
+
+def build_syntactic_index(path: str | Path, *, force: bool = False) -> dict[str, Any]:
+    """Build or refresh the materialized SQLite morpho-syntactic query index."""
+    from .greek.syntactic_search import build_syntactic_index as _build
+
+    return _build(path, force=force)
+
+
+def syntactic_index_status(path: str | Path) -> dict[str, Any]:
+    """Inspect the status of the materialized SQLite morpho-syntactic index read-only."""
+    from .greek.syntactic_search import syntactic_index_status as _status
+
+    return _status(path)
 
 
 from .db_jobs import (  # noqa: E402

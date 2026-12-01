@@ -973,10 +973,37 @@ def translate(
     return replace(result, grounding_runtime=outcome.runtime)
 
 
+from .eval import (  # noqa: E402
+    DEFAULT_FIDELITY_CASES,
+    EVAL_REGISTERS,
+    FIDELITY_DIMENSIONS,
+    CaseFidelityOutcome,
+    ConfigDelta,
+    FidelityCheck,
+    FidelityComparisonReport,
+    TranslationConfigSpec,
+    TranslationEvalCase,
+    evaluate_translation_fidelity,
+    render_fidelity_report,
+    score_translation_case,
+)
+
 __all__ = [
+    "DEFAULT_FIDELITY_CASES",
+    "EVAL_REGISTERS",
+    "FIDELITY_DIMENSIONS",
+    "CaseFidelityOutcome",
+    "ConfigDelta",
+    "FidelityCheck",
+    "FidelityComparisonReport",
     "GroundingError",
     "GroundingFailure",
     "GreekLongInput",
+    "TranslationConfigSpec",
+    "TranslationEvalCase",
+    "evaluate_translation_fidelity",
     "grounding_for",
+    "render_fidelity_report",
+    "score_translation_case",
     "translate",
 ]
