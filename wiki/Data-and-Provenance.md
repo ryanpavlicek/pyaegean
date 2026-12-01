@@ -608,7 +608,7 @@ data.cache_dir()    # e.g. WindowsPath('C:/Users/you/.cache/pyaegean')
 from aegean import data
 v = data.versions()
 
-v["package"]                                  # '0.75.0'  (installed version)
+v["package"]                                  # '0.76.0'  (installed version)
 v["bundled"]["lineara/inscriptions.json"]     # {'sha256': '4705b2b2…', 'bytes': 720766}
 v["fetched"]["nt-corpus"]
 # {'url': 'https://github.com/ryanpavlicek/pyaegean/releases/download/nt-corpus-v1/nt-corpus.json',
@@ -673,7 +673,7 @@ corpus.provenance.license
 corpus.provenance.cite()
 # 'Godart, L. & Olivier, J.-P. (1976–1985). Recueil des inscriptions en linéaire A. — https://github.com/mwenge/lineara.xyz'
 corpus.provenance.data_version
-# '0.75.0'
+# '0.76.0'
 
 corpus.to_dict()["_meta"]
 # tool, schemaVersion, scriptId, documentCount, source, license, citation

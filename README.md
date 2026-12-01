@@ -9,7 +9,7 @@ dependency-light library.
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](https://github.com/ryanpavlicek/pyaegean/blob/main/LICENSE)
 [![CI](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml/badge.svg)](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml)
 
-> **Latest PyPI release: v0.75.0 (beta).** The API may still shift before 1.0.
+> **Latest PyPI release: v0.76.0 (beta).** The API may still shift before 1.0.
 > The bundled Linear A corpus is a normalized transcription without full epigraphic
 > apparatus; for edition-grade readings consult GORILA or SigLA.
 
@@ -102,7 +102,7 @@ prior programming.
 | | |
 |---|---|
 | **All four Aegean scripts, one API** | `aegean.load("lineara")` gives the bundled **1,721-inscription** Linear A corpus over the full Unicode Linear A sign repertoire (50 signs carry conventional sound values, the rest are undeciphered); Linear B and Cypro-Minoan add Unicode-built inventories with small *illustrative* text samples (the full DAMOS Linear B corpus is available on demand); the **Cypriot syllabary** bundles a **178-inscription corpus** (*Inscriptiones Graecae* XV 1, BBAW, CC BY 4.0) plus two illustrative samples, for **180 bundled documents** total. The two *deciphered* syllabaries transliterate and bridge into Greek: `po-me → ποιμήν` (Linear B), `pa-si-le-u-se → βασιλεύς` (Cypriot). |
-| **A deep Greek NLP pipeline** | Beta Code ↔ Unicode (Beta Code is the plain-ASCII way of typing polytonic Greek), tokenize with named source-preserving sentence policies, syllabify, accent & prosody, **metrical scansion** (scans the *Odyssey*'s opening; supports curated synizesis candidates and reports ambiguity), reconstructed IPA (Attic / Koine), POS, morphology, and lemmatization. Opt-in backends add attested lemmas/POS (Perseus treebank), a **dictionary registry** (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith) with Logeion deep-links, pure-Python generalizing taggers/lemmatizers, **inflection synthesis** (the inverse lemmatizer), **terminology-rarity** scoring, and **dialect/register** tags from LSJ. |
+| **A deep Greek NLP pipeline** | Beta Code ↔ Unicode (Beta Code is the plain-ASCII way of typing polytonic Greek), tokenize with named source-preserving sentence policies, syllabify, accent & prosody, **metrical scansion** (scans the *Odyssey*'s opening; supports curated synizesis candidates and reports ambiguity), reconstructed IPA (Attic / Koine), POS, morphology, and lemmatization. Also includes **morpho-syntactic corpus search & verb valency profiling**, **23 Smyth/BDF grammatical constructions**, **frame-based LSJ/Abbott-Smith sense narrowing**, pure-stdlib **SVG dependency and clause-indentation diagrams**, and exploratory **cross-sentence pro-drop and anaphora tracking**. Opt-in backends add attested lemmas/POS (Perseus treebank), a **dictionary registry** (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith) with Logeion deep-links, pure-Python generalizing taggers/lemmatizers, **inflection synthesis** (the inverse lemmatizer), **terminology-rarity** scoring, and **dialect/register** tags from LSJ. |
 | **Measured neural NLP** | The opt-in **neural pipeline** (`greek.use_neural_pipeline()`; runs without PyTorch): one jointly-trained multi-schema model (`grc-joint-v4`) for tagging, full morphology, **dependency parsing** (Universal Dependencies trees), and preverb-aware lemmatization; supports explicit annotation schemas (`agdt_perseus`, `koine_proiel`, `documentary`, `gorman`, `pedalion`) and diplomatic orthography. Its stable `default` runtime label resolves to `grc-joint-v4`; `fast`, `compact`, and `balanced` remain reserved until a candidate earns each label from recorded size, latency, and memory evidence. Measured end-to-end through this package at **97.4 UPOS / 96.5 UFeats / 95.0 lemma / 90.9 UAS / 86.5 LAS** on the UD Ancient Greek (Perseus) test benchmark ([protocol, comparison rows, confidence intervals, and limitations](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/benchmarks.md)). Optional add-ons on the same model include an **OOV lemma reranker** (`greek.use_oov_lemma_reranker(config="weighted")`, lifting Perseus lemma to 95.4 and diplomatic papyrus lemma to 90.2) and **domain-scoped calibration** (`greek.use_calibration_registry()`) that ranks the riskiest words first for human review. |
 | **Real texts on demand** | `greek.load_work("tlg0012.tlg001")` fetches a complete work (the Iliad arrives as 24 books / ~127k tokens) from Perseus canonical-greekLit / First1KGreek (CC BY-SA, commit-pinned, cached) straight into the corpus model. Don't know an id? `greek.catalog(author="Plato")` searches a bundled, offline index of **1,778** Greek works (every `-grc` edition in both repos): author, title (English or Greek), or free text, and every hit's id loads with `load_work`. |
 | **Ancient, Classical, Patristic & Byzantine Greek Library (3,844 works)** | **8 categorized open-licensed release collections** spanning 8th c. BCE–1453 CE (3,844 works across 1,414 authors, 64.35M tokens; 100% Public Domain, CC BY, or CC BY-SA 4.0): **John Chrysostom** complete open corpus (155 works, 3.74M tokens), **Early & Nicene Church Fathers** (432 works: Athanasius, Basil, Cappadocians, Origen, Eusebius), **Post-Nicene & Eastern Fathers** (280 works: Cyril, Theodoret, Maximus, John of Damascus, Photius, Palamas), **Archaic & Classical Greek** (684 works), **Hellenistic & DFHG Historians** (740 works), **Imperial Greek** (1,078 works), **Late Antique Greek** (290 works), and **Byzantine Literature through 1453** (185 works). Search all 3,844 works offline via `greek.collections()` / `aegean greek collections`, open any work with `aegean.open("ogc002060")`, or install whole packs (`aegean library install church-fathers ancient-greek byzantine-pack`). |
@@ -112,11 +112,11 @@ prior programming.
 | **Unified Library Manager (`aegean.library` & `aegean library`)** | One interface across Python, CLI (`aegean library`), REPL, and TUI (`l`) to inspect bundled vs downloaded assets, search 47 hosted datasets, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 commentaries, lexica, and models, install **10 named packs** (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`) or individual works by title/ID/author (`aegean library install chrysostom Iliad`), and remove cached files to reclaim disk space. Missing texts in the TUI Biblical (`b`) and Corpus (`c`) screens download inline with one click (`f`). |
 | **Accounting reconciliation** | Parses Aegean decimal numerals and metrological fractions, sums each tablet's line items, and checks them against the stated **KU-RO** (Linear A) / **to-so** (Linear B) total, flagging which balance and which don't. (37 of the 1,721 Linear A tablets carry a checkable total; most are too fragmentary due to preservation.) |
 | **Quantitative analysis tools** | Wildcard **sign-pattern search** (`KU-*-RO`), weighted **phonetic distance + alignment**, **morphological clustering**, **collocation statistics** (PMI, log-likelihood, Fisher's exact), and a compound **query engine** with AND / OR / NOT. |
-| **A clean, citable data layer** | `Corpus` / `Document` / `Token` / `Sign` value objects, a pandas `to_dataframe()`, lossless JSON and SQLite storage (with optional fast lexical indexing), a compound **`query()`**, compact **spreadsheet review workflows** (`layout="editable"`, calibrated-risk queues, multi-reviewer merges), and export to schema-valid EpiDoc plus CSV, Parquet, CoNLL-U, Turtle, and JSON-LD via `aegean.io`. Diplomatic, regularized, and normalized word forms stay distinct; CoNLL-U preserves complete treebank structure (including multiword spans and empty nodes). Every corpus carries provenance and a one-line citation. |
+| **A clean, citable data layer** | `Corpus` / `Document` / `Token` / `Sign` value objects, a pandas `to_dataframe()`, lossless JSON and SQLite storage (with optional lexical and morpho-syntactic indexing), a compound **`query()`**, compact **spreadsheet review workflows** (`layout="editable"`, calibrated-risk queues, multi-reviewer merges), and export to schema-valid EpiDoc, CSV, Parquet, CoNLL-U, Turtle, JSON-LD, and zero-dependency **LaTeX, Markdown, OOXML DOCX, and BibTeX** handouts/commentaries via `aegean.io`. Diplomatic, regularized, and normalized word forms stay distinct; CoNLL-U preserves complete treebank structure (including multiword spans and empty nodes). Every corpus carries provenance and a one-line citation. |
 | **Loss-aware NLP interoperability** | Optional `aegean.io` adapters move Greek annotations between pyaegean and spaCy, Stanza, or CLTK while keeping extra philological metadata in a verified companion sidecar; `InteropReport` states plainly which fields transferred natively, which live in the sidecar, and which a format cannot represent. Portable JSON bundles work from Python or `aegean greek interop export\|import\|report`. |
-| **Local Greek corpus browser** | `aegean browse` (`aegean.browser`) serves a zero-dependency local **Greek visual corpus browser** with interlinear glosses, parallel translations, click/hover grammar & dependency inspection, Strong's/LSJ lexica, patristic commentaries, metrical scansion, and a visual Library Manager. |
+| **Local Greek corpus browser & workspace** | `aegean browse` (`aegean.browser`) serves a zero-dependency local **Greek visual corpus browser and scholarly workspace** with interlinear glosses, parallel translations, calibrated uncertainty highlighting, SVG arc and clause-indentation diagrams, Smyth/BDF construction chips, frame-narrowed LSJ/Abbott-Smith senses, exploratory discourse tracking, inline annotation editing (saved to SQLite or `aegean.bundle`), syntax search, LaTeX/Markdown/DOCX/BibTeX exports, Strong's/commentary inspectors, metrical scansion, and a visual Library Manager. |
 | **Map the find-sites** | `aegean.geo` turns a corpus into a geopandas **GeoDataFrame**: a point per inscription or per site (EPSG:4326) from a bundled 144-site Pleiades-aligned Mediterranean and Aegean gazetteer (with `unmapped_sites()` coverage audit). `pip install pyaegean[geo]`. |
-| **Grounded, multi-provider AI** | `aegean.ai` / `aegean.translate` front Anthropic, OpenAI, Grok, Gemini, and OpenRouter, plus a **local** option that runs a model on your own machine (Ollama, LM Studio, llama.cpp, vLLM) with no key or network. Greek translation supports local grammatical analysis, **contextual dictionary excerpts** (`--dictionary`), separate **surrounding source context**, and optional **clause-by-clause checking** (`check_policy="clauses"`). All generative readings are labeled **exploratory** with their provenance. |
+| **Grounded, multi-provider AI** | `aegean.ai` / `aegean.translate` front Anthropic, OpenAI, Grok, Gemini, and OpenRouter, plus a **local** option that runs a model on your own machine (Ollama, LM Studio, llama.cpp, vLLM) with no key or network. Greek translation supports local grammatical analysis, **contextual dictionary excerpts** (`--dictionary`), separate **surrounding source context**, optional **clause-by-clause checking** (`check_policy="clauses"`), and a multi-register **fidelity evaluation harness** (`evaluate_translation_fidelity`). All generative readings are labeled **exploratory** with their provenance. |
 | **Measured accuracy & provenance** | Deciphered Greek uses attested lemmas, gold POS, and measured benchmarks. Structural analyses on undeciphered corpora (Linear A, Cypro-Minoan) carry an explicit `exploratory` flag. |
 
 ## Install
@@ -251,31 +251,23 @@ follow-on tracks; their order reflects dependencies rather than release dates.
 
 ### Current priorities
 
-- [ ] **Syntactic and valency corpus search:** query parsed SQLite corpora by morphology,
-  dependency relations, and verb argument frames (for example, genitive absolutes, articular
-  infinitives, and case/preposition valency across authors and periods), with optional pre-parsed
-  indexes for core texts.
-- [ ] **Grammatical construction recognition and lexicon sense narrowing:** map `grc-joint-v4`
-  dependency trees into standard Greek grammatical constructions with visual clause/dependency
-  diagrams, and highlight matching LSJ and Abbott-Smith senses from parsed valency frames.
-- [ ] **Interactive scholarly workspace in `aegean browse`:** highlight high-uncertainty tokens
-  using calibrated confidence, support inline annotation edits saved to SQLite or `aegean.bundle`
-  with provenance, and export interlinear handouts and commentary drafts (LaTeX, Markdown, DOCX)
-  with BibTeX citations.
-- [ ] **Expand adjudicated Greek gold:** adjudicate passages from the two archived full
-  tragedy treebanks (*Philoctetes* and *Iphigenia in Tauris*) to broaden held-out verse
-  evaluation beyond Euripides' *Bacchae*, and evaluate cross-sentence subject and pronoun tracking.
-  [Greek development sources](https://github.com/ryanpavlicek/pyaegean/tree/main/training/sources/greek-development-v1)
-- [ ] **Evaluate translation fidelity:** compare grounding and clause-checking options on
-  unseen passages, measuring both corrections and regressions in meaning, roles, negation,
-  qualifications, speaker context, and lexical sense before changing defaults.
-
-### Following those foundations
-
 - [ ] **Compact specialist ONNX models:** train and evaluate torch-free ONNX models for Ancient
   Greek dense semantic and intertextual search (finding quotations, allusions, and parallels across
   the open Greek library) and length-constrained epigraphic and papyrological lacuna restoration
   (labeled exploratory, paired with attested corpus parallels).
+- [ ] **Optional pre-parsed syntactic indexes:** host SHA-256-pinned, pre-parsed SQLite syntactic
+  indexes for core canonical corpora (NT, LXX, and core classical works) so structural and
+  valency searches run immediately without local batch parsing.
+- [ ] **Expand adjudicated Greek gold:** adjudicate passages from the two archived full
+  tragedy treebanks (*Philoctetes* and *Iphigenia in Tauris*) to broaden held-out verse
+  evaluation beyond Euripides' *Bacchae*.
+  [Greek development sources](https://github.com/ryanpavlicek/pyaegean/tree/main/training/sources/greek-development-v1)
+- [ ] **Run live translation fidelity comparisons:** evaluate grounding and clause-checking options
+  across providers on unseen passages using `aegean.translate.evaluate_translation_fidelity`,
+  measuring both corrections and regressions before changing defaults.
+
+### Following those foundations
+
 - [ ] **Parse-grounded local Ancient Greek translation and philology model:** build an optional,
   locally runnable translation and grammatical-commentary model grounded on `grc-joint-v4` parses,
   lexicon senses, and semantic translation memory, targeting untranslated patristic, documentary,
@@ -320,7 +312,7 @@ If pyaegean helped with work you publish, please cite it. In the scholarly spiri
   author  = {Pavlicek, Ryan},
   title   = {{pyaegean: a Python toolkit for Ancient Greek and the Aegean syllabic scripts}},
   year    = {2026},
-  version = {0.75.0},
+  version = {0.76.0},
   url     = {https://github.com/ryanpavlicek/pyaegean}
 }
 ```

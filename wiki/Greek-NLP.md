@@ -75,7 +75,7 @@ upgrade accuracy behind the same function calls.
 
 ## One call: `pipeline()`
 
-> **Available in v0.75.0.** Isolated pipeline instances, multi-schema neural
+> **Available in v0.76.0.** Isolated pipeline instances, multi-schema neural
 > conditioning (`grc-joint-v4`), explicit long-input and runtime-variant
 > selection, analysis receipts, source alignment, typed editorial form states,
 > and lossless CoNLL-U representation are part of the current release.

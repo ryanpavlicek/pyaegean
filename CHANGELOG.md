@@ -4,6 +4,34 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.76.0 (2026-12-01)
+
+### Added
+
+- **Morpho-syntactic corpus search and cross-register verb valency profiling (`aegean.greek.syntactic_search`, `aegean.db`, `aegean db index-syntax`, `aegean greek syntax-search`, `aegean greek valency`)**:
+  - Materialized, trigger-invalidated SQLite syntactic index (`build_syntactic_index`, `syntactic_index_status`) storing normalized morphological features (`COLLATE NOCASE` B-tree indexes), dependency heads, and parent/child fields with read-only full-scan fallback.
+  - Structural tree matcher (`SyntacticNode`, `parse_syntax_query`, `search_syntax`) with backtracking distinct-child matching, UD base-relation matching, negative constraints, and 9 named scholarly patterns (`@genitive_absolute`, `@articular_infinitive`, `@accusative_infinitive`, `@periphrastic`, `@conditional_protasis`, `@purpose_clause`, `@indirect_statement_hoti`, `@dative_instrumental`, `@verb_with_preposition`).
+  - Verb valency profiler and cross-register comparator (`profile_valency`, `compare_valency`) extracting canonical voice and complementation frames (`obj[Case]`, `iobj[Case]`, `obl[prep+Case]`, `ccomp[mark]`, `xcomp[Inf|Part]`, `intransitive`) with share matrices and exact log-likelihood `G2` / `p` statistics.
+- **Deterministic Greek grammatical construction recognition and lexicon sense narrowing (`aegean.greek.constructions`, `aegean greek constructions`)**:
+  - Maps `grc-joint-v4`, UD, and AGDT dependency trees into 23 canonical construction kinds across 16 Smyth and BDF families (`recognize_constructions`, `CONSTRUCTION_CATALOG`): genitive and accusative absolutes, articular/complementary/AcI infinitives, circumstantial/supplementary/attributive/substantive participles, periphrastic tenses, four conditional classes, purpose/result/`ὅτι` clauses, attributive vs. predicative adjective position, substantive adjectives, and dative of possession, agent, and means/manner (with Perseus vs. PROIEL Aorist/Perfect disambiguation and multi-value UD feature handling).
+  - Deterministic LSJ and Abbott-Smith sense narrowing (`extract_valency_context`, `narrow_lexicon_senses`) matching parsed argument frames (`c. gen.`, `c. dat.`, `c. acc.`, `c. inf.`, prepositions, voice) with parent-level LSJ voice heading inheritance while preserving all senses.
+- **Zero-dependency SVG dependency and clause-indentation diagrams (`aegean.greek.diagrams`, `aegean greek diagram`)**:
+  - Pure-stdlib SVG dependency arc renderer (`render_dependency_svg`) with `light`, `dark`, and monochrome `print` themes, crossing-arc lane packing, construction brackets, and calibrated uncertainty rings.
+  - Clause-indentation phrasing trees (`build_clause_tree`, `render_clause_diagram_text`, `render_clause_diagram_svg`) and self-contained HTML / Jupyter `_repr_svg_()` and `_repr_html_()` renderers (`diagram_sentence`, `render_sentence_html`).
+- **Zero-dependency scholarly handout and commentary exporter (`aegean.io.scholarly_export`, `aegean greek handout`)**:
+  - Exports annotated passages and corpora to XeLaTeX/LuaLaTeX (`.tex`), Markdown (`.md`), pure-stdlib OOXML Word (`.docx`), and BibTeX (`.bib`) in `interlinear` and `commentary` templates (`export_latex`, `export_markdown`, `export_docx`, `export_bibtex`, `export_scholarly_handout`).
+- **Interactive scholarly workspace in `aegean browse` (`aegean.browser`)**:
+  - Added calibrated-confidence uncertainty highlighting (`Uncertainty` toggle / `u`, strictly Schema-2 calibrated probabilities), Arcs/Clause Tree SVG switcher with clickable Smyth/BDF construction chips and SVG/HTML downloads, frame-narrowed LSJ/Abbott-Smith senses in the Lexicon tab, exploratory discourse panel in the Context tab, Syntax/Constructions search mode with preset chips, and extended LaTeX/Markdown/DOCX/Commentary/BibTeX/HTML/SVG exports.
+  - Added inline click-to-edit annotation forms with `aegean.io.review`-aligned reviewer provenance (`reviewer`, UTC `reviewed_at`, `lemma_source="user"`, `review_history`) persisted transactionally to SQLite (`POST /api/annotations/save-sqlite`, with symlink/schema preflight and FTS5 updates) or downloaded as verified `aegean-research-bundle/1` `.zip` archives (`POST /api/annotations/export-bundle`).
+- **Exploratory cross-sentence discourse tracking and translation fidelity harness (`aegean.greek.discourse`, `aegean.translate.eval`, `aegean greek discourse`)**:
+  - Rule-and-salience cross-sentence pro-drop subject resolution (including Attic neuter plural agreement and curated impersonal verb exclusion), relative/reflexive/personal/demonstrative anaphora linking, and entity chains (`track_discourse`, `render_discourse_report`, explicitly flagged `exploratory=True`).
+  - Reproducible multi-register translation fidelity evaluation harness (`DEFAULT_FIDELITY_CASES`, `score_translation_case`, `evaluate_translation_fidelity`, `ConfigDelta`, `render_fidelity_report`) measuring corrections vs. regressions across six philological dimensions with deterministic SHA-256 receipts.
+
+### Fixed
+
+- **Browser pre-parsed dependency loading and security (`aegean.browser`)**: fixed string-encoded `"head"` parsing in `_enrich_tokens_and_sentences` so pre-parsed SQLite corpora render trees and constructions directly; guarded rendered URLs (`safeHref`) against non-`http(s)` URIs; fixed legacy `token_order`-less SQLite updates and cleared editable field removal; distinguished OS `PermissionError` from offline guards in `_server.py`.
+- **Biblical bundle cache isolation (`aegean.greek.bible._lxx`, `_editions`)**: keyed in-memory `_LXX_CACHE` and `_EDITIONS_CACHE` by resolved file path, mtime, and size so changing `PYAEGEAN_CACHE` never serves stale bundles from another directory.
+
 ## 0.75.0 (2026-11-30)
 
 ### Added
