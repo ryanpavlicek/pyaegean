@@ -7,7 +7,9 @@ import gzip
 import hashlib
 import importlib
 import json
+import sys
 import threading
+import types
 from collections import OrderedDict
 from dataclasses import asdict
 from pathlib import Path
@@ -187,11 +189,16 @@ def _make_fake_joint_model(
 # ---------------------------------------------------------------------------
 
 
+def _patch_fake_tokenizers(monkeypatch: pytest.MonkeyPatch, from_str_fn: Any) -> None:
+    fake_tok_mod = types.ModuleType("tokenizers")
+    fake_tok_cls = type("Tokenizer", (), {"from_str": staticmethod(from_str_fn)})
+    fake_tok_mod.Tokenizer = fake_tok_cls  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "tokenizers", fake_tok_mod)
+
+
 def test_untruncated_tokenizer_clone_is_cached_thread_safe_and_invalidated(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import tokenizers
-
     from aegean.greek._joint_windowing import full_word_lengths
 
     from_str_calls = 0
@@ -202,7 +209,7 @@ def test_untruncated_tokenizer_clone_is_cached_thread_safe_and_invalidated(
         data = json.loads(payload)
         return _FakeTokenizer(subwords_per_word=int(data["subwords_per_word"]), max_len=999)
 
-    monkeypatch.setattr(tokenizers.Tokenizer, "from_str", staticmethod(_fake_from_str))
+    _patch_fake_tokenizers(monkeypatch, _fake_from_str)
 
     model = _make_fake_joint_model(max_subwords=8, subwords_per_word=2)
     assert full_word_lengths(model, ["α", "β", "γ"]) == [2, 2, 2]
@@ -240,13 +247,11 @@ def test_untruncated_tokenizer_clone_is_cached_thread_safe_and_invalidated(
 def test_in_limit_windowed_analyze_avoids_double_tokenization(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import tokenizers
-
     def _fake_from_str(payload: str) -> _FakeTokenizer:
         data = json.loads(payload)
         return _FakeTokenizer(subwords_per_word=int(data["subwords_per_word"]), max_len=999)
 
-    monkeypatch.setattr(tokenizers.Tokenizer, "from_str", staticmethod(_fake_from_str))
+    _patch_fake_tokenizers(monkeypatch, _fake_from_str)
 
     model = _make_fake_joint_model(max_subwords=10, subwords_per_word=1)
     words = ["ὁ", "λόγος", "ἦν"]
@@ -268,8 +273,6 @@ def test_in_limit_windowed_analyze_avoids_double_tokenization(
 def test_windowed_batch_partitions_in_limit_and_preserves_order_and_top_edits(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import tokenizers
-
     from aegean.greek import joint
     from aegean.greek._joint_streaming import analyze_sentences_impl
 
@@ -277,7 +280,7 @@ def test_windowed_batch_partitions_in_limit_and_preserves_order_and_top_edits(
         data = json.loads(payload)
         return _FakeTokenizer(subwords_per_word=int(data["subwords_per_word"]), max_len=999)
 
-    monkeypatch.setattr(tokenizers.Tokenizer, "from_str", staticmethod(_fake_from_str))
+    _patch_fake_tokenizers(monkeypatch, _fake_from_str)
 
     # max_subwords=6 -> budget = 4 subwords.
     model = _make_fake_joint_model(max_subwords=6, subwords_per_word=1)
@@ -345,15 +348,13 @@ def test_windowed_batch_partitions_in_limit_and_preserves_order_and_top_edits(
 def test_windowed_relation_softmax_deferred_and_mst_cycle_check_linear(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import tokenizers
-
     from aegean.greek import _joint_windowing, calibrate, mst
 
     def _fake_from_str(payload: str) -> _FakeTokenizer:
         data = json.loads(payload)
         return _FakeTokenizer(subwords_per_word=int(data["subwords_per_word"]), max_len=999)
 
-    monkeypatch.setattr(tokenizers.Tokenizer, "from_str", staticmethod(_fake_from_str))
+    _patch_fake_tokenizers(monkeypatch, _fake_from_str)
 
     orig_softmax = calibrate.temperature_softmax
     rel_softmax_calls = 0
