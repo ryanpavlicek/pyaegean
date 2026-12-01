@@ -43,6 +43,7 @@ _OFFLINE_LXX_SAMPLE: dict[str, dict[str, str]] = {
 }
 
 _LXX_CACHE: dict[str, Any] | None = None
+_LXX_CACHE_KEY: tuple[str, int, int] | None = None
 _PART_RE = re.compile(r"^(\d+)(.*)$")
 
 
@@ -120,10 +121,13 @@ class CommentaryExcerpt:
         }
 
 
+def _lxx_file_key(path: Any) -> tuple[str, int, int]:
+    st = path.stat()
+    return (str(path.resolve()), int(st.st_mtime_ns), int(st.st_size))
+
+
 def lxx_loaded() -> bool:
     """Return ``True`` if the full 56-book ``lxx-corpus`` bundle is cached locally."""
-    if _LXX_CACHE is not None:
-        return True
     from ...data import _REMOTE, cache_dir, present_paths
 
     spec = _REMOTE.get("lxx-corpus")
@@ -135,9 +139,7 @@ def _load_lxx_bundle(
     allow_fetch: bool = True,
     force: bool = False,
 ) -> dict[str, Any] | None:
-    global _LXX_CACHE
-    if _LXX_CACHE is not None and not force:
-        return _LXX_CACHE
+    global _LXX_CACHE, _LXX_CACHE_KEY
     from ...data import _REMOTE, cache_dir, fetch, load_gzip_json, present_paths
 
     spec = _REMOTE["lxx-corpus"]
@@ -148,7 +150,11 @@ def _load_lxx_bundle(
         path = fetch("lxx-corpus", force=force)
     else:
         path = paths[0]
+    key = _lxx_file_key(path)
+    if _LXX_CACHE is not None and _LXX_CACHE_KEY == key and not force:
+        return _LXX_CACHE
     _LXX_CACHE = load_gzip_json(path)
+    _LXX_CACHE_KEY = key
     return _LXX_CACHE
 
 

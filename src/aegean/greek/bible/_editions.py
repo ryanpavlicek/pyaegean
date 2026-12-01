@@ -28,6 +28,7 @@ from ...scripts.greek.nt import _parse_ref, _resolve_book
 from ._catalogs import NT_EDITIONS, resolve_edition
 
 _EDITIONS_CACHE: dict[str, Any] | None = None
+_EDITIONS_CACHE_KEY: tuple[str, int, int] | None = None
 _NON_WORD_RE = re.compile(r"[^\w]+", re.UNICODE)
 _APPARATUS_MARKS_RE = re.compile(r"[⸂⸃⸀⸁⸄⸅¶˚\[\]]")
 
@@ -96,18 +97,18 @@ def nt_editions() -> list[dict[str, Any]]:
     return [dict(e) for e in NT_EDITIONS]
 
 
+def _editions_file_key(path: Any) -> tuple[str, int, int]:
+    st = path.stat()
+    return (str(path.resolve()), int(st.st_mtime_ns), int(st.st_size))
+
+
 def _load_editions_bundle(
     *,
     allow_fetch: bool = True,
     required_edition: str | None = None,
 ) -> dict[str, Any]:
-    global _EDITIONS_CACHE
+    global _EDITIONS_CACHE, _EDITIONS_CACHE_KEY
     from ...data import _REMOTE, DataNotAvailableError, cache_dir, fetch, load_gzip_json, present_paths
-
-    if _EDITIONS_CACHE is not None and (
-        required_edition is None or required_edition in _EDITIONS_CACHE.get("editions", {})
-    ):
-        return _EDITIONS_CACHE
 
     paths = present_paths(_REMOTE["nt-editions"], cache_dir())
     if not paths:
@@ -117,10 +118,21 @@ def _load_editions_bundle(
                 "or pass allow_fetch=True"
             )
         path = fetch("nt-editions")
+        key = _editions_file_key(path)
         _EDITIONS_CACHE = load_gzip_json(path)
+        _EDITIONS_CACHE_KEY = key
         return _EDITIONS_CACHE
 
-    bundle = load_gzip_json(paths[0])
+    path = paths[0]
+    key = _editions_file_key(path)
+    if (
+        _EDITIONS_CACHE is not None
+        and _EDITIONS_CACHE_KEY == key
+        and (required_edition is None or required_edition in _EDITIONS_CACHE.get("editions", {}))
+    ):
+        return _EDITIONS_CACHE
+
+    bundle = load_gzip_json(path)
     if required_edition is not None and required_edition not in bundle.get("editions", {}):
         if not allow_fetch:
             raise DataNotAvailableError(
@@ -128,8 +140,10 @@ def _load_editions_bundle(
                 "run `aegean data fetch nt-editions --force` to upgrade to v2 (8 editions)"
             )
         path = fetch("nt-editions", force=True)
+        key = _editions_file_key(path)
         bundle = load_gzip_json(path)
     _EDITIONS_CACHE = bundle
+    _EDITIONS_CACHE_KEY = key
     return _EDITIONS_CACHE
 
 

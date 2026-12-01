@@ -623,7 +623,8 @@ def syntax_search_cmd(
     limit: int = typer.Option(
         50,
         "--limit",
-        help="Maximum matches to return (0 for unlimited).",
+        "--top",
+        help="Maximum matches to return; 0 = all.",
     ),
     offset: int = typer.Option(
         0,

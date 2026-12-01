@@ -128,6 +128,8 @@ _NON_DATA_PRODUCING = {
     ("greek", "strip"),
     ("greek", "ipa"),
     ("greek", "conllu", "export"),
+    ("greek", "diagram"),  # renders SVG/HTML/text diagram output, not tabular JSON
+    ("greek", "handout"),  # exports LaTeX/Markdown/DOCX/BibTeX handouts via -o
 }
 
 

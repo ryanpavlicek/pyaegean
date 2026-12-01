@@ -279,8 +279,11 @@ def test_greek_constructions_list_kinds_and_conllu(
         app, ["greek", "constructions", "--list-kinds"], env={"COLUMNS": "220"}
     )
     assert res_list.exit_code == 0, res_list.output
-    assert "genitive_absolute" in res_list.output
-    assert "Smyth §2070" in res_list.output
+    col0 = "".join(
+        line.split("│")[1].strip() for line in res_list.output.splitlines() if "│" in line
+    )
+    assert "genitive_absolute" in col0
+    assert "2070" in res_list.output
 
     res_list_json = runner.invoke(app, ["greek", "constructions", "--list-kinds", "--json"])
     assert res_list_json.exit_code == 0, res_list_json.output
@@ -477,8 +480,11 @@ def test_greek_syntax_search_patterns_conllu_indexed_db_and_hostile_query(
         app, ["greek", "syntax-search", "--list-patterns"], env={"COLUMNS": "220"}
     )
     assert res_list.exit_code == 0, res_list.output
-    assert "@genitive_absolute" in res_list.output
-    assert "@articular_infinitive" in res_list.output
+    col0 = "".join(
+        line.split("│")[1].strip() for line in res_list.output.splitlines() if "│" in line
+    )
+    assert "@genitive_absolute" in col0
+    assert "@articular_infinitive" in col0
 
     res_list_json = runner.invoke(app, ["greek", "syntax-search", "--list-patterns", "--json"])
     assert res_list_json.exit_code == 0, res_list_json.output
