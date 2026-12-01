@@ -551,6 +551,7 @@ gold data. Supported targets: `ud`, `proiel`, `nt`, `papygreek`, `verse`,
 ```bash
 # fetches gold data and the model on first run:
 aegean greek eval ud --fold perseus --split test --neural
+aegean greek eval ud --fold proiel --split test --schema koine_proiel --neural
 aegean greek eval ud --neural --bootstrap          # percentile CIs over sentences
 aegean greek eval ud --drift                       # POS confusions and per-POS accuracy
 aegean greek eval proiel --drift                   # out-of-AGDT PROIEL gold error breakdown
@@ -563,6 +564,8 @@ selects `dev` or `test`; both validate before fetching. (The legacy `--treebank`
 alias still works with a deprecation warning pointing to `--fold`.) `--output/-o`
 saves results.
 
+- `--schema SCHEMA` (`ud` only): selects an explicit `grc-joint-v4` annotation
+  schema (`agdt_perseus`, `gorman`, `pedalion`, `documentary`, `koine_proiel`).
 - `--bootstrap` (`ud` only): reports percentile confidence intervals as
   `estimate [low, high]`.
 - `--drift` (`ud`, `proiel`, `nt`): prints a gold→predicted POS confusion table,

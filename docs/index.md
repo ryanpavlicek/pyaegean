@@ -70,7 +70,10 @@ and [getting-started notebook](https://colab.research.google.com/github/ryanpavl
 run in Colab, and the [in-browser demo](https://pyaegean.xyz/demo/) runs
 the core pipeline client-side.
 
-Recent releases add the zero-dependency local **Greek visual corpus browser**
+Recent releases add the **multi-schema `grc-joint-v4` Greek neural model**
+(GreBerta-512 with 18 heads, explicit `agdt_perseus`/`koine_proiel`/`documentary`/
+`gorman`/`pedalion` schema conditioning, preverb-aware lemmatization, and updated
+calibration and OOV lemma reranking), the zero-dependency local **Greek visual corpus browser**
 ([`aegean.browser`](api/browser.md) / `aegean browse`, with interlinear glosses, parallel
 translations, grammar/Strong's/LSJ/commentary inspectors, and a visual Library Manager),
 **8 categorized open-licensed Ancient, Classical, Patristic, and Byzantine

@@ -3,7 +3,7 @@ schema_version: 1
 
 context:
   name: pyaegean
-  version: "0.74.0"
+  version: "0.75.0"
   python_min: "3.10"
 
 package:
@@ -12,7 +12,7 @@ package:
 
 source:
   url: https://pypi.org/packages/source/${{ name[0] }}/${{ name }}/${{ name }}-${{ version }}.tar.gz
-  sha256: d87b976210ec7c0289685d2ea28501cecfa43fb3b97264aa56051fbfd6f44de7
+  sha256: f2a7192509cb7ab80b3b841ca7d560f61d1f1269dc0d1ceafaa71d48ffe1174b
 
 build:
   number: 0

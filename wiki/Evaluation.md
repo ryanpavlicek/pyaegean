@@ -307,7 +307,7 @@ gold datasets:
 
 | `eval` target | What it measures |
 | --- | --- |
-| `ud` | Active pipeline on a UD fold (CoNLL 2018 scorer); `--fold perseus\|proiel`, `--split dev\|test`, `--bootstrap`, `--by-genre`, `--drift`, `--documentary`, `--batch-size N` |
+| `ud` | Active pipeline on a UD fold (CoNLL 2018 scorer); `--fold perseus\|proiel`, `--split dev\|test`, `--schema agdt_perseus\|gorman\|pedalion\|documentary\|koine_proiel`, `--bootstrap`, `--by-genre`, `--drift`, `--documentary`, `--batch-size N` |
 | `proiel` | Out-of-AGDT lemma and reconciled POS check; `--drift` for error analysis |
 | `papygreek` | Documentary-Koine fold; `--layer reg\|orig`, `--drift` for UPOS/XPOS convention decomposition, `--documentary`, `--batch-size N` |
 | `dbbe` | Byzantine book-epigram fold (tagging and lemmatization only); `--batch-size N` |
@@ -319,6 +319,7 @@ gold datasets:
 
 ```bash
 aegean greek eval ud --fold perseus --split test --neural   # standard benchmark, shipped model
+aegean greek eval ud --fold proiel --split test --schema koine_proiel --neural
 aegean greek eval ud --fold perseus --bootstrap --neural    # with percentile confidence intervals
 aegean greek eval proiel --neural-lemmatizer                # out-of-AGDT check
 aegean greek eval proiel --drift                            # error breakdown on PROIEL

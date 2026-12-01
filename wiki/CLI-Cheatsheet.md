@@ -666,12 +666,15 @@ aegean greek conllu export treebank.conllu -o checked-copy.conllu --strict
 
 `aegean greek eval TARGET` evaluates fetched gold folds (`ud`, `proiel`, `nt`,
 `papygreek`, `verse`, `dbbe`, `tagger`, `lemmatizer`, `parser`). For `ud`,
-`--fold` selects `perseus` or `proiel` and `--split` selects `dev` or `test`
-(legacy `--treebank` warns and maps to `--fold`). `--drift` reports POS and
-lemma confusion breakdowns; `-o/--output` saves results.
+`--fold` selects `perseus` or `proiel`, `--split` selects `dev` or `test`, and
+`--schema` selects a `grc-joint-v4` annotation schema (`agdt_perseus`, `gorman`,
+`pedalion`, `documentary`, `koine_proiel`). (Legacy `--treebank` warns and maps
+to `--fold`.) `--drift` reports POS and lemma confusion breakdowns; `-o/--output`
+saves results.
 
 ```bash
 aegean greek eval ud --fold perseus --split test --neural
+aegean greek eval ud --fold proiel --split test --schema koine_proiel --neural
 aegean greek eval proiel --drift
 ```
 
