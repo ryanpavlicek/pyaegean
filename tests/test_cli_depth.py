@@ -1,4 +1,4 @@
-"""CLI tests for Track D1 philology and syntax depth commands.
+"""CLI tests for Greek philology, syntax search, diagrams, discourse, and handout commands.
 
 Covers:
 - ``aegean db index-syntax`` (absent -> build -> current -> --force -> --json -> hostile paths)
@@ -53,6 +53,12 @@ _SAMPLE_CONLLU = """# sent_id = demo.s1
 2\tλόγον\tλόγος\tNOUN\t_\tCase=Acc|Gender=Masc|Number=Sing\t1\tobj\t_\t_
 3\t.\t.\tPUNCT\t_\t_\t1\tpunct\t_\t_
 """
+
+
+@pytest.fixture(autouse=True)
+def _reset_cli_console(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Clear the cached Rich Console so per-invocation COLUMNS overrides take effect."""
+    monkeypatch.setattr("aegean.cli._common._console", None)
 
 
 @pytest.fixture(scope="module")
