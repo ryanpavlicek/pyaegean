@@ -16,11 +16,12 @@ import re
 import threading
 import unicodedata
 from collections import Counter, OrderedDict
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any
 
+from . import _workspace
 from ._translations import lookup_doc_translation, lookup_verse_translations
 
 _NLP_STATE_LOCK = threading.RLock()
@@ -64,6 +65,7 @@ __all__ = [
     "activate_lexicon_payload",
     "analyze_text_payload",
     "analyze_word_payload",
+    "apply_annotation_edit",
     "bible_commentaries_payload",
     "bible_commentary_excerpt_payload",
     "bible_editions_payload",
@@ -72,14 +74,20 @@ __all__ = [
     "catalog_payload",
     "collections_payload",
     "configure_engine_payload",
+    "diagram_payload",
+    "discourse_payload",
     "document_payload",
     "engine_status_payload",
+    "export_annotations_bundle",
     "export_payload",
     "library_fetch_payload",
     "library_payload",
     "library_remove_payload",
+    "save_annotations_to_sqlite",
     "scan_lines_payload",
     "search_payload",
+    "syntax_patterns_payload",
+    "syntax_search_payload",
     "word_study_payload",
 ]
 
@@ -797,10 +805,9 @@ def _enrich_tokens_and_sentences(
                     n_head = int(ana.head[pos_in_s])
                     n_rel = ana.deprel[pos_in_s]
                     n_src = ana.lemma_source[pos_in_s].value if ana.lemma_source else "neural"
-                    raw_p_pos = ana.upos_prob[pos_in_s] if ana.upos_prob else None
-                    raw_p_lem = ana.lemma_script_prob[pos_in_s] if ana.lemma_script_prob else None
-                    conf_pos = round(float(raw_p_pos), 4) if raw_p_pos is not None else None
-                    conf_lem = round(float(raw_p_lem), 4) if raw_p_lem is not None else None
+                    cal_confs = _workspace.extract_live_calibrated_confidences(
+                        ana, pos_in_s, cal_active=cal_active
+                    )
                     lemma = gold_lem if (prefer_gold and gold_lem) else n_lem
                     upos = gold_upos if (prefer_gold and gold_upos) else n_upos
                     xpos = n_xpos
@@ -872,16 +879,24 @@ def _enrich_tokens_and_sentences(
                         )
                     xpos = str(ann.get("xpos") or "")
                     feats = str(ann.get("feats") or "")
-                    head_raw = ann.get("head")
-                    head_rel_sent = int(head_raw) if isinstance(head_raw, int) else 0
-                    relation = str(ann.get("deprel") or "")
+                    head_rel_sent = _workspace.parse_head_int(ann.get("head"))
+                    raw_rel = str(ann.get("deprel") or ann.get("relation") or "").strip()
+                    relation = "" if raw_rel == "_" else raw_rel
                     lemma_source = str(
                         ann.get("lemma_source")
                         or ann.get("annotation_source")
                         or ("corpus-gold" if gold_lem else "offline-rule")
                     )
-                    conf_pos = None
-                    conf_lem = None
+                    cal_confs = _workspace.extract_persisted_confidences(ann)
+
+                rev_meta = _workspace.extract_persisted_review_meta(ann)
+                if (
+                    ana is not None
+                    and not rev_meta["lemma_verified"]
+                    and ana.lemma_verified
+                    and pos_in_s < len(ana.lemma_verified)
+                ):
+                    rev_meta["lemma_verified"] = bool(ana.lemma_verified[pos_in_s])
 
                 cache_key = (lookup_surface, lemma)
                 if cache_key not in gloss_cache:
@@ -919,10 +934,14 @@ def _enrich_tokens_and_sentences(
                         "relation": relation,
                         "gloss": gloss_val,
                         "strongs": strongs_val,
-                        "confidence_pos": conf_pos,
-                        "confidence_lemma": conf_lem,
+                        "confidence_pos": cal_confs["confidence_pos"],
+                        "confidence_lemma": cal_confs["confidence_lemma"],
+                        "confidence_morph": cal_confs["confidence_morph"],
+                        "confidence_head": cal_confs["confidence_head"],
+                        "confidence_deprel": cal_confs["confidence_deprel"],
                         "sentence_index": s_idx,
                         "sentence_token_index": pos_in_s,
+                        **rev_meta,
                     }
                 )
                 tok.pop("annotations", None)
@@ -933,17 +952,30 @@ def _enrich_tokens_and_sentences(
                         "text": surface,
                         "lemma": lemma,
                         "upos": upos,
+                        "xpos": xpos,
+                        "feats": feats,
+                        "gloss": gloss_val,
                         "head": head_rel_sent,
                         "relation": relation,
+                        "confidence_pos": cal_confs["confidence_pos"],
+                        "confidence_lemma": cal_confs["confidence_lemma"],
+                        "confidence_morph": cal_confs["confidence_morph"],
+                        "confidence_head": cal_confs["confidence_head"],
+                        "confidence_deprel": cal_confs["confidence_deprel"],
                     }
                 )
 
+            has_deps = any(t["relation"] for t in sent_toks_out)
+            sent_constructions = (
+                _workspace.recognize_sentence_constructions(sent_toks_out) if has_deps else []
+            )
             sent_entry: dict[str, Any] = {
                 "index": s_idx,
                 "ref": enriched[idxs[0]].get("ref") if idxs else None,
                 "text": " ".join(words),
                 "token_ids": idxs,
-                "has_dependencies": any(t["relation"] for t in sent_toks_out),
+                "has_dependencies": has_deps,
+                "constructions": sent_constructions,
                 "tokens": sent_toks_out,
             }
             if sent_warning is not None:
@@ -974,6 +1006,8 @@ def _build_reader_payload(
 ) -> dict[str, Any]:
     """Assemble the unified Reader JSON payload shared by corpus, Bible, and scratchpad views."""
     enriched, sentences = _enrich_tokens_and_sentences(raw_tokens, prefer_gold=prefer_gold)
+    calibration_summary = _workspace.attach_uncertainty_fields(enriched, sentences)
+    constructions_count = sum(len(s.get("constructions") or []) for s in sentences)
     warnings = list(dict.fromkeys(str(s["warning"]) for s in sentences if s.get("warning")))
 
     # Resolve parallel translations (custom > verse-level NT/LXX > doc.translations / sample table)
@@ -1106,12 +1140,15 @@ def _build_reader_payload(
         },
         "blocks": blocks,
         "sentences": sentences,
+        "constructions_count": constructions_count,
+        "calibration_summary": calibration_summary,
         "warnings": warnings,
         "translation": translation_info,
         "stats": {
             "tokens": len(enriched),
             "unique_lemmas": len(lemma_occ),
             "sentences": len(sentences),
+            "constructions_count": constructions_count,
             "pos_counts": dict(pos_counts.most_common()),
             "top_lemmas": top_lemmas,
             "hapax_count": sum(1 for ids in lemma_occ.values() if len(ids) == 1),
@@ -1230,6 +1267,8 @@ def document_payload(
                 context["related_works"] = _json_safe(related)
 
         fstat = _file_stat_sig(raw_target)
+        if fstat is not None and Path(raw_target).suffix.lower() in {".db", ".sqlite", ".sqlite3"}:
+            context["source_db_path"] = str(Path(raw_target).resolve())
         cache_key = (cache_root, "open", raw_target, fstat, bool(offline))
         corpus = _cached_corpus(
             cache_key,
@@ -1283,12 +1322,14 @@ def document_payload(
     all_doc_tokens = list(doc.tokens)
     sliced = all_doc_tokens[safe_offset : safe_offset + safe_limit]
     raw_tokens: list[dict[str, Any]] = []
-    for tok in sliced:
+    for tok_offset, tok in enumerate(sliced):
         ann = dict(tok.annotations or {})
         raw_tokens.append(
             {
                 "text": tok.text,
                 "line_no": tok.line_no or 1,
+                "token_order": safe_offset + tok_offset,
+                "position": tok.position,
                 "ref": ann.get("ref"),
                 "mt_ref": ann.get("mt_ref"),
                 "annotations": ann,
@@ -1405,7 +1446,9 @@ def analyze_word_payload(
     robinson: str | None = None,
     strongs: str | None = None,
     sentence_text: str | None = None,
+    sentence_tokens: Sequence[Mapping[str, Any]] | None = None,
     token_index: int | None = None,
+    zero_based_index: int | None = None,
     book: str | None = None,
     include_study: bool = True,
 ) -> dict[str, Any]:
@@ -1415,6 +1458,7 @@ def analyze_word_payload(
         bible,
         inflect,
         lemmatize,
+        lexicon,
         lexicons,
         morphology,
         normalize,
@@ -1482,14 +1526,27 @@ def analyze_word_payload(
             except Exception:
                 roots_tree = None
 
-        # 4. Multi-dictionary entries across all active hosted lexica + external scholarly links
+        # 4. Multi-dictionary entries across all active hosted lexica + valency sense narrowing
         active_lex_ids = list(lexicons.active_lexica())
         lex_entries: list[dict[str, Any]] = []
+        raw_lex_objects: list[Any] = []
+        lsj_backend = lexicon.active()
+        if lsj_backend is None and "lsj" in lexicons._ACTIVE:
+            lsj_backend = getattr(lexicons._ACTIVE["lsj"], "_b", None)
+
         for lex_id in active_lex_ids:
             hit = None
+            raw_obj: Any = None
             for cand in (resolved_lemma, lookup_word):
                 if not cand:
                     continue
+                if lex_id == "lsj" and lsj_backend is not None and raw_obj is None:
+                    try:
+                        lsj_hit = lsj_backend.lookup(cand)
+                        if lsj_hit is not None:
+                            raw_obj = lsj_hit
+                    except Exception:
+                        raw_obj = None
                 try:
                     hit = lexicons.entry(cand, dictionary=lex_id)
                     if hit is not None:
@@ -1498,6 +1555,34 @@ def analyze_word_payload(
                     hit = None
             if hit is not None:
                 lex_entries.append(_json_safe(hit))
+                raw_lex_objects.append(raw_obj if raw_obj is not None else hit)
+            elif raw_obj is not None:
+                raw_lex_objects.append(raw_obj)
+
+        valency_context: dict[str, Any] | None = None
+        narrowed_lexicon_entries: list[dict[str, Any]] = []
+        if sentence_tokens is not None:
+            if (
+                not isinstance(sentence_tokens, Sequence)
+                or isinstance(sentence_tokens, (str, bytes))
+                or not all(isinstance(t, Mapping) for t in sentence_tokens)
+            ):
+                raise ValueError("'sentence_tokens' must be a list of token objects")
+            resolved_idx = _workspace.resolve_sentence_token_index(
+                sentence_tokens,
+                word,
+                resolved_lemma,
+                token_index,
+                zero_based_hint=zero_based_index,
+            )
+            if resolved_idx is not None:
+                valency_context, narrowed_lexicon_entries = (
+                    _workspace.valency_and_narrowed_lexicon(
+                        sentence_tokens,
+                        resolved_idx,
+                        raw_lex_objects,
+                    )
+                )
 
         external_links: list[dict[str, str]] = []
         for label, svc in (
@@ -1539,18 +1624,19 @@ def analyze_word_payload(
 
                 exp_rows = explain_pipeline(sentence_text.strip())
                 wf = _fold(lookup_word)
+                exp_idx = zero_based_index if zero_based_index is not None else token_index
 
                 def _row_matches(r: Any) -> bool:
                     rt = _strip_edge_punct(str(r.token))
                     return r.token == word or rt == lookup_word or _fold(rt) == wf
 
                 matched_exp: Any = None
-                if token_index is not None and 0 <= token_index < len(exp_rows):
-                    cand_exp = exp_rows[token_index]
+                if exp_idx is not None and 0 <= exp_idx < len(exp_rows):
+                    cand_exp = exp_rows[exp_idx]
                     if _row_matches(cand_exp):
                         matched_exp = cand_exp
-                if matched_exp is None and token_index is not None:
-                    # Pick the matching occurrence closest to `token_index` (handles
+                if matched_exp is None and exp_idx is not None:
+                    # Pick the matching occurrence closest to `exp_idx` (handles
                     # punctuation-split offsets between sentence tokens and explain_pipeline).
                     word_rows = [
                         (pos, r)
@@ -1558,11 +1644,11 @@ def analyze_word_payload(
                             r for r in exp_rows if any(ch.isalpha() or ch.isdigit() for ch in r.token)
                         )
                     ]
-                    if 0 <= token_index < len(word_rows) and _row_matches(word_rows[token_index][1]):
-                        matched_exp = word_rows[token_index][1]
+                    if 0 <= exp_idx < len(word_rows) and _row_matches(word_rows[exp_idx][1]):
+                        matched_exp = word_rows[exp_idx][1]
                     else:
                         cands = [
-                            (abs(i - token_index), r)
+                            (abs(i - exp_idx), r)
                             for i, r in enumerate(exp_rows)
                             if _row_matches(r)
                         ]
@@ -1611,6 +1697,8 @@ def analyze_word_payload(
             "strongs": _json_safe(s_entry) if s_entry is not None else None,
             "roots": roots_tree,
             "lexicon_entries": lex_entries,
+            "valency_context": valency_context,
+            "narrowed_lexicon_entries": narrowed_lexicon_entries,
             "active_lexica": active_lex_ids,
             "available_lexica": [
                 {"id": info.id, "name": info.name, "scope": info.scope, "hosted": info.hosted}
@@ -2133,10 +2221,17 @@ def export_payload(
     title: str,
     sentences: list[dict[str, Any]],
     blocks: list[dict[str, Any]],
-) -> tuple[str, str, str]:
-    """Export currently viewed tokens as JSON, CoNLL-U, or CSV.
+    subtitle: str = "",
+    provenance: Mapping[str, Any] | None = None,
+    translation: Mapping[str, Any] | str | None = None,
+    sentence_index: int | None = None,
+    theme: str = "light",
+    highlight_uncertainty_below: float | None = None,
+) -> tuple[str | bytes, str, str]:
+    """Export currently viewed tokens as JSON, CoNLL-U, CSV, scholarly handouts, or diagrams.
 
-    Returns ``(content, content_type, filename)``.
+    Returns ``(content, content_type, filename)`` where ``content`` is ``str`` for text
+    formats and ``bytes`` for binary OOXML ``.docx`` formats.
     """
     if not isinstance(sentences, list) or not all(isinstance(s, dict) for s in sentences):
         raise ValueError("'sentences' must be a list of objects")
@@ -2145,6 +2240,21 @@ def export_payload(
 
     safe_stem = re.sub(r"[^A-Za-z0-9_.-]+", "_", (title or "passage").strip()).strip("_") or "passage"
     kind = (fmt or "json").strip().lower()
+
+    extended = _workspace.scholarly_export_payload(
+        fmt=kind,
+        title=title,
+        sentences=sentences,
+        blocks=blocks,
+        subtitle=subtitle,
+        provenance=provenance,
+        translation=translation,
+        sentence_index=sentence_index,
+        theme=theme,
+        highlight_uncertainty_below=highlight_uncertainty_below,
+    )
+    if extended is not None:
+        return extended
 
     if kind == "conllu":
         sent_blocks: list[str] = []
@@ -2230,5 +2340,128 @@ def export_payload(
                 )
         return (buf.getvalue(), "text/csv; charset=utf-8", f"{safe_stem}.csv")
 
-    payload = json.dumps({"title": title, "blocks": blocks, "sentences": sentences}, indent=2, ensure_ascii=False)
-    return (payload, "application/json; charset=utf-8", f"{safe_stem}.json")
+    if kind == "json":
+        payload = json.dumps({"title": title, "blocks": blocks, "sentences": sentences}, indent=2, ensure_ascii=False)
+        return (payload, "application/json; charset=utf-8", f"{safe_stem}.json")
+
+    raise ValueError(f"unsupported export format: {fmt!r}")
+
+
+# ── Scholarly Workspace Service Wrappers ─────────────────────────────────────
+
+
+def diagram_payload(
+    sentence_tokens: Sequence[Mapping[str, Any]],
+    *,
+    constructions: Sequence[Any] = (),
+    mode: str = "arcs",
+    theme: str = "light",
+    title: str | None = None,
+    highlight_uncertainty_below: float | None = None,
+) -> dict[str, Any]:
+    """Render SVG dependency arcs, clause tree, text outline, and standalone HTML."""
+    return _workspace.diagram_payload(
+        sentence_tokens,
+        constructions=constructions,
+        mode=mode,
+        theme=theme,
+        title=title,
+        highlight_uncertainty_below=highlight_uncertainty_below,
+    )
+
+
+def discourse_payload(
+    sentences: Sequence[Any],
+    *,
+    blocks: Sequence[Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Run exploratory discourse, pro-drop, and anaphora tracking over displayed sentences."""
+    return _workspace.discourse_payload(sentences, blocks=blocks)
+
+
+def apply_annotation_edit(
+    token: Mapping[str, Any],
+    edits: Mapping[str, Any],
+    *,
+    reviewer: str = "scholar",
+    sentence_tokens: Sequence[Mapping[str, Any]] | None = None,
+) -> dict[str, Any]:
+    """Apply validated inline edits with reviewer provenance and refreshed constructions."""
+    return _workspace.apply_annotation_edit(
+        token,
+        edits,
+        reviewer=reviewer,
+        sentence_tokens=sentence_tokens,
+    )
+
+
+def save_annotations_to_sqlite(
+    db_path: str | Path,
+    *,
+    doc_id: str,
+    title: str,
+    blocks: Sequence[Mapping[str, Any]],
+    sentences: Sequence[Mapping[str, Any]],
+    reviewer: str = "scholar",
+    provenance: Mapping[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Save edited browser annotations into a PyAegean SQLite database and clear corpus cache."""
+    result = _workspace.save_annotations_to_sqlite(
+        db_path,
+        doc_id=doc_id,
+        title=title,
+        blocks=blocks,
+        sentences=sentences,
+        reviewer=reviewer,
+        provenance=provenance,
+    )
+    _clear_corpus_cache()
+    return result
+
+
+def export_annotations_bundle(
+    *,
+    title: str,
+    doc_id: str,
+    blocks: Sequence[Mapping[str, Any]],
+    sentences: Sequence[Mapping[str, Any]],
+    provenance: Mapping[str, Any] | None = None,
+    reviewer: str = "scholar",
+    dataset: str | None = None,
+) -> tuple[bytes, str, str]:
+    """Package annotated browser text into a verified ``.aegean-bundle.zip`` archive."""
+    return _workspace.export_annotations_bundle(
+        title=title,
+        doc_id=doc_id,
+        blocks=blocks,
+        sentences=sentences,
+        provenance=provenance,
+        reviewer=reviewer,
+        dataset=dataset,
+    )
+
+
+def syntax_patterns_payload() -> dict[str, Any]:
+    """Return built-in named Ancient Greek syntactic search patterns."""
+    return _workspace.syntax_patterns_payload()
+
+
+def syntax_search_payload(
+    query: str,
+    *,
+    target: str | None = None,
+    sentences: Sequence[Mapping[str, Any]] | None = None,
+    blocks: Sequence[Mapping[str, Any]] | None = None,
+    limit: int = 30,
+    offline: bool = True,
+) -> dict[str, Any]:
+    """Run structural syntactic search over displayed sentences, a local DB/CoNLL-U, or corpus."""
+    return _workspace.syntax_search_payload(
+        query,
+        target=target,
+        sentences=sentences,
+        blocks=blocks,
+        limit=limit,
+        offline=offline,
+    )
+

@@ -46,6 +46,16 @@
           <button type="button" class="menu-item" data-export="conllu">CoNLL-U Treebank (.conllu)</button>
           <button type="button" class="menu-item" data-export="csv">Annotated Table (.csv)</button>
           <button type="button" class="menu-item" data-export="json">Structured JSON (.json)</button>
+          <div class="menu-divider" role="separator"></div>
+          <button type="button" class="menu-item" data-export="latex">LaTeX Interlinear (.tex)</button>
+          <button type="button" class="menu-item" data-export="markdown">Markdown Handout (.md)</button>
+          <button type="button" class="menu-item" data-export="docx">Word Handout (.docx)</button>
+          <button type="button" class="menu-item" data-export="commentary_md">Commentary Draft (.md)</button>
+          <button type="button" class="menu-item" data-export="commentary_tex">Commentary Draft (.tex)</button>
+          <button type="button" class="menu-item" data-export="bibtex">BibTeX Citations (.bib)</button>
+          <button type="button" class="menu-item" data-export="html">Diagram Sheet (.html)</button>
+          <div class="menu-divider" role="separator"></div>
+          <button type="button" class="menu-item" data-export="bundle">Research Bundle (.zip)</button>
         </div>
       </div>
       <button id="btn-theme" class="icon-btn" type="button" title="Toggle light/dark theme (d)" aria-label="Toggle color theme">
@@ -153,28 +163,59 @@
         </div>
       </div>
 
-      <!-- Tab 4: Cross-Corpus Search & Word Study -->
+      <!-- Tab 4: Cross-Corpus Text & Syntactic Search -->
       <div id="nav-pane-search" class="nav-pane">
         <div class="pane-section">
-          <h3 class="section-label">Cross-Corpus Greek Search (FTS5)</h3>
-          <form id="search-form" class="stack-form">
-            <input id="search-query-input" class="sidebar-input" type="search" placeholder="Greek word or phrase (e.g. λόγος, φῶς)…" />
-            <div class="form-grid">
-              <select id="search-target-select" class="sidebar-select">
-                <option value="bible">Bible (NT + LXX)</option>
-                <option value="nt">New Testament</option>
-                <option value="lxx">Septuagint (LXX)</option>
-                <option value="greek">Greek Samples</option>
-                <option value="PG073">Patrologia Graeca PG073</option>
-                <option value="apostolic-fathers">Apostolic Fathers</option>
-                <option value="chrysostom">John Chrysostom</option>
-                <option value="isicily">I.Sicily Epigraphy</option>
-              </select>
-              <button type="submit" class="btn-primary btn-sm">Find</button>
+          <div class="lib-view-switch" role="tablist" aria-label="Search mode">
+            <button id="search-tab-fts" type="button" class="lib-switch-btn active" data-search-mode="fts" role="tab" aria-selected="true">Text (FTS5)</button>
+            <button id="search-tab-syntax" type="button" class="lib-switch-btn" data-search-mode="syntax" role="tab" aria-selected="false">Syntax / Constructions</button>
+          </div>
+
+          <div id="search-pane-fts">
+            <h3 class="section-label">Cross-Corpus Greek Search (FTS5)</h3>
+            <form id="search-form" class="stack-form">
+              <input id="search-query-input" class="sidebar-input" type="search" placeholder="Greek word or phrase (e.g. λόγος, φῶς)…" />
+              <div class="form-grid">
+                <select id="search-target-select" class="sidebar-select">
+                  <option value="bible">Bible (NT + LXX)</option>
+                  <option value="nt">New Testament</option>
+                  <option value="lxx">Septuagint (LXX)</option>
+                  <option value="greek">Greek Samples</option>
+                  <option value="PG073">Patrologia Graeca PG073</option>
+                  <option value="apostolic-fathers">Apostolic Fathers</option>
+                  <option value="chrysostom">John Chrysostom</option>
+                  <option value="isicily">I.Sicily Epigraphy</option>
+                </select>
+                <button type="submit" class="btn-primary btn-sm">Find</button>
+              </div>
+            </form>
+            <div id="search-meta" class="muted-meta"></div>
+            <div id="search-results" class="item-list"></div>
+          </div>
+
+          <div id="search-pane-syntax" class="hidden">
+            <h3 class="section-label">Structural Syntax &amp; Constructions</h3>
+            <div id="syntax-preset-chips" class="lib-filter-pills" role="group" aria-label="Syntactic pattern presets">
+              <button type="button" class="lib-pill" data-syntax-preset="@genitive_absolute">@genitive_absolute</button>
+              <button type="button" class="lib-pill" data-syntax-preset="@articular_infinitive">@articular_infinitive</button>
+              <button type="button" class="lib-pill" data-syntax-preset="@accusative_infinitive">@accusative_infinitive</button>
+              <button type="button" class="lib-pill" data-syntax-preset="@conditional_protasis">@conditional_protasis</button>
+              <button type="button" class="lib-pill" data-syntax-preset="@purpose_clause">@purpose_clause</button>
             </div>
-          </form>
-          <div id="search-meta" class="muted-meta"></div>
-          <div id="search-results" class="item-list"></div>
+            <form id="syntax-search-form" class="stack-form">
+              <input id="syntax-search-input" class="sidebar-input mono" type="search" placeholder="@genitive_absolute or upos=VERB &gt; [deprel=obj]" />
+              <div class="form-grid">
+                <select id="syntax-search-target" class="sidebar-select" aria-label="Syntax search target">
+                  <option value="active">Active Document (parsed)</option>
+                  <option value="local">Local .db / .conllu file…</option>
+                </select>
+                <button type="submit" class="btn-primary btn-sm">Match</button>
+              </div>
+              <input id="syntax-search-path" class="sidebar-input mono hidden" type="text" placeholder="/path/to/corpus.db or treebank.conllu" />
+            </form>
+            <div id="syntax-search-meta" class="muted-meta"></div>
+            <div id="syntax-search-results" class="item-list"></div>
+          </div>
         </div>
       </div>
 
@@ -239,7 +280,8 @@
           <button id="toggle-interlinear" class="pill-toggle active" type="button" title="Toggle word-by-word interlinear glosses (i)">Interlinear</button>
           <button id="toggle-translation" class="pill-toggle active" type="button" title="Toggle known parallel English translation (t)">Translation</button>
           <button id="toggle-pos-colors" class="pill-toggle" type="button" title="Color-code words by part of speech">POS Colors</button>
-          <button id="toggle-syntax" class="pill-toggle" type="button" title="Show interactive SVG dependency tree for the active sentence">Syntax Arcs</button>
+          <button id="toggle-uncertainty" class="pill-toggle" type="button" title="Highlight tokens with calibrated uncertainty (u)">Uncertainty</button>
+          <button id="toggle-syntax" class="pill-toggle" type="button" title="Show interactive SVG dependency and clause diagrams for the active sentence">Syntax Arcs</button>
           <button id="toggle-scansion" class="pill-toggle" type="button" title="Run metrical scansion on displayed lines">Scansion</button>
           <button id="btn-custom-trans" class="pill-toggle" type="button" title="Attach or edit a custom parallel translation">+ Custom Translation</button>
           <div class="toolbar-spacer"></div>
@@ -266,12 +308,19 @@
         <span class="pos-chip pos-PART">Particle / Adv</span>
       </div>
 
-      <!-- Optional Inline SVG Sentence Dependency Diagram -->
-      <section id="syntax-drawer" class="feature-drawer hidden" aria-label="Sentence dependency tree">
+      <!-- Optional Inline SVG Sentence Dependency & Clause Diagram -->
+      <section id="syntax-drawer" class="feature-drawer hidden" aria-label="Sentence dependency and clause diagram">
         <div class="drawer-header">
           <span id="syntax-sentence-label" class="drawer-title">Sentence Dependency Structure</span>
-          <span class="muted-meta">Hover or click any token in the tree or text</span>
+          <div class="drawer-actions">
+            <button id="btn-syntax-mode-arcs" type="button" class="pill-toggle active" data-diagram-mode="arcs">Arcs (SVG)</button>
+            <button id="btn-syntax-mode-clause" type="button" class="pill-toggle" data-diagram-mode="clause">Clause Tree (SVG)</button>
+            <button id="btn-syntax-dl-svg" type="button" class="btn-subtle btn-sm">Download SVG</button>
+            <button id="btn-syntax-dl-html" type="button" class="btn-subtle btn-sm">Download HTML</button>
+          </div>
         </div>
+        <div id="syntax-constructions-bar" class="constructions-bar hidden" aria-label="Recognized grammatical constructions"></div>
+        <div id="syntax-construction-detail" class="construction-detail hidden"></div>
         <div id="syntax-svg-wrap" class="syntax-svg-wrap"></div>
       </section>
 
@@ -294,6 +343,7 @@
 
       <!-- Scrollable Reading Sheet -->
       <article id="reading-sheet" class="reading-sheet" aria-live="polite">
+        <div id="calibration-banner" class="calibration-banner hidden"></div>
         <div id="translation-banner" class="translation-banner hidden"></div>
         <div id="text-canvas" class="text-canvas"></div>
         <footer id="provenance-footer" class="provenance-footer"></footer>
@@ -376,6 +426,27 @@
         <div class="modal-footer">
           <button id="btn-clear-custom-trans" type="button" class="btn-subtle">Clear Custom</button>
           <button type="submit" class="btn-primary">Apply Translation</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Save Annotations to SQLite Modal -->
+  <div id="save-sqlite-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="save-sqlite-title">
+    <div class="modal-card">
+      <div class="panel-header">
+        <h2 id="save-sqlite-title">Save Annotations to SQLite Corpus</h2>
+        <button id="btn-close-sqlite" class="icon-btn-sm" type="button" aria-label="Close">✕</button>
+      </div>
+      <form id="save-sqlite-form" class="modal-body">
+        <p class="muted-meta">Writes edited lemmas, morphology, dependency parses, scholar notes, and reviewer provenance transactionally to a PyAegean SQLite database (.db, .sqlite, .sqlite3).</p>
+        <label class="field-label" for="sqlite-save-path">SQLite database path</label>
+        <input id="sqlite-save-path" class="sidebar-input mono" type="text" placeholder="/path/to/greek-annotations.db" required />
+        <label class="field-label" for="sqlite-save-reviewer">Reviewer attribution</label>
+        <input id="sqlite-save-reviewer" class="sidebar-input" type="text" value="scholar" placeholder="Your name or initials" required />
+        <div class="modal-footer">
+          <button id="btn-cancel-sqlite" type="button" class="btn-subtle">Cancel</button>
+          <button id="btn-confirm-sqlite" type="submit" class="btn-primary">Save to SQLite</button>
         </div>
       </form>
     </div>

@@ -49,6 +49,7 @@ _CORPUS_FIRST_PATHS: frozenset[tuple[str, ...]] = frozenset(
         ("analyze", "clusters"),
         ("analyze", "structure"),
         ("analyze", "hands"),
+        ("greek", "handout"),
     }
 )
 
@@ -209,6 +210,57 @@ def _dictionary_choices() -> list[tuple[str, str]]:
     ]
 
 
+def _construction_kind_choices() -> list[tuple[str, str]]:
+    from aegean.greek.constructions import CONSTRUCTION_CATALOG
+
+    return [
+        (kind, f"{meta['label']} ({meta['smyth_ref']})")
+        for kind, meta in CONSTRUCTION_CATALOG.items()
+    ]
+
+
+def _named_pattern_choices() -> list[tuple[str, str]]:
+    from aegean.greek.syntactic_search import list_named_patterns
+
+    return [
+        (f"@{p['name']}", f"{p['label']} ({p['reference']})")
+        for p in list_named_patterns()
+    ]
+
+
+def _handout_format_choices() -> list[tuple[str, str]]:
+    from aegean.io.scholarly_export import SCHOLARLY_FORMATS
+
+    descs = {
+        "latex": "XeLaTeX/LuaLaTeX scholarly handout",
+        "markdown": "GitHub-Flavored Markdown handout",
+        "docx": "Word OOXML (.docx) handout",
+        "bibtex": "BibTeX citation entry",
+    }
+    return [(fmt, descs.get(fmt, fmt)) for fmt in SCHOLARLY_FORMATS]
+
+
+def _handout_template_choices() -> list[tuple[str, str]]:
+    from aegean.io.scholarly_export import SCHOLARLY_TEMPLATES
+
+    descs = {
+        "interlinear": "interlinear glossed text layout",
+        "commentary": "critical commentary layout",
+    }
+    return [(tpl, descs.get(tpl, tpl)) for tpl in SCHOLARLY_TEMPLATES]
+
+
+_GREEK_DEPTH_SOURCE_CMDS: frozenset[tuple[str, ...]] = frozenset(
+    {
+        ("greek", "constructions"),
+        ("greek", "diagram"),
+        ("greek", "discourse"),
+        ("greek", "syntax-search"),
+        ("greek", "valency"),
+    }
+)
+
+
 def _option_value_choices(
     cmd_path: tuple[str, ...],
     opt: str,
@@ -272,11 +324,34 @@ def _option_value_choices(
 
     # Greek NLP options
     if cmd_path and cmd_path[0] == "greek":
+        if cmd_path == ("greek", "constructions") and opt == "--kind":
+            return _construction_kind_choices(), True
+        if cmd_path == ("greek", "diagram"):
+            if opt == "--mode":
+                return [
+                    ("arcs", "SVG dependency arc diagram"),
+                    ("clauses", "SVG hierarchical clause indentation"),
+                    ("text", "plain-text clause outline"),
+                    ("html", "standalone interactive HTML"),
+                ], False
+            if opt == "--theme":
+                return [
+                    ("light", "parchment light theme"),
+                    ("dark", "slate dark theme"),
+                    ("print", "black-and-white print theme"),
+                ], False
+        if cmd_path == ("greek", "handout"):
+            if opt in ("-f", "--format"):
+                return _handout_format_choices(), False
+            if opt in ("-t", "--template"):
+                return _handout_template_choices(), False
+        if cmd_path in _GREEK_DEPTH_SOURCE_CMDS and opt in ("-s", "--source"):
+            return _corpus_choices(), False
         if opt in ("-m", "--meter"):
             return _meter_choices(), False
         if opt in ("-d", "--dict", "--dictionary"):
             return _dictionary_choices(), False
-        if opt in ("-p", "--period"):
+        if opt in ("-p", "--period") and cmd_path != ("greek", "syntax-search"):
             return [("attic", "Classical Attic (5th c. BCE)"), ("koine", "Koine (1st c. CE)")], False
         if opt in ("--policy", "--sentence-policy"):
             return [
@@ -466,6 +541,8 @@ def _positional_choices(
                 ("list", "list available volumes"),
             ]
             return verbs + _commentary_book_choices() + _commentary_work_choices()
+        if cmd_path == ("greek", "syntax-search"):
+            return _named_pattern_choices()
         if cmd_path == ("db", "search"):
             return [("ddbdp", "DDbDP documentary papyri SQLite FTS")]
     if cmd_path == ("bible", "commentary") and pos_tokens:

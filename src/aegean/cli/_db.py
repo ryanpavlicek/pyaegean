@@ -165,6 +165,50 @@ def index(
         print(f"tokens indexed: {report['indexed_tokens']:,}")
 
 
+@db_app.command(name="index-syntax")
+def index_syntax(
+    path: Path = typer.Argument(..., help="Existing local writable SQLite corpus database."),
+    status: bool = typer.Option(
+        False,
+        "--status",
+        help="Inspect syntactic index status read-only, without building.",
+    ),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        help="Rebuild the syntactic index even if already current or unsupported.",
+    ),
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Build or inspect the materialized morpho-syntactic SQLite index.
+
+    Extracts morphology and dependency parses into indexed ``syntactic_tokens``
+    rows for fast ``aegean greek syntax-search`` and ``aegean greek valency``
+    queries. Pass ``--status`` to inspect index state read-only without writing.
+    """
+    import sqlite3
+
+    from aegean.db import build_syntactic_index, syntactic_index_status
+
+    if not path.exists():
+        raise fail(f"no database at {path} (use a local file from `aegean db build`)")
+    try:
+        report = (
+            syntactic_index_status(path)
+            if status
+            else build_syntactic_index(path, force=force)
+        )
+    except (FileNotFoundError, OSError, ValueError, sqlite3.Error) as exc:
+        raise fail(str(exc)) from None
+    if emit_result(report, json_output=json_out, output=None):
+        return
+    print(f"syntactic index: {report['state']} ({report['reason']})")
+    if report["indexed_tokens"] is not None:
+        print(f"tokens indexed: {report['indexed_tokens']:,}")
+    if report["parsed_tokens"] is not None:
+        print(f"parsed tokens: {report['parsed_tokens']:,}")
+
+
 @db_app.command()
 def search(
     path: Path = typer.Argument(

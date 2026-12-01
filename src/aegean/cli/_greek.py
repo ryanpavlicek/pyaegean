@@ -20,7 +20,7 @@ from typing import Any, Literal, cast
 
 import typer
 
-from . import _greek_eval, _greek_interop, _greek_works
+from . import _greek_depth, _greek_eval, _greek_interop, _greek_works
 from ._common import (
     JSON_OPT,
     RESULT_OPT,
@@ -87,6 +87,7 @@ greek_app = typer.Typer(
 _greek_interop.register(greek_app)
 _greek_works.register(greek_app)
 _greek_eval.register(greek_app)
+_greek_depth.register(greek_app)
 
 TEXT_ARG = typer.Argument(..., help="Greek text ('-' reads stdin).")
 WORD_ARG = typer.Argument(..., help="One Greek word.")

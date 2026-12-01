@@ -29,7 +29,7 @@ _STATIC_FILES: dict[str, tuple[str, str]] = {
     "/styles.css": ("styles.css", "text/css; charset=utf-8"),
     "/app.js": ("app.js", "application/javascript; charset=utf-8"),
 }
-_MAX_POST_BYTES = 2 * 1024 * 1024
+_MAX_POST_BYTES = 4 * 1024 * 1024
 
 
 class _ThreadingHTTPServerV6(http.server.ThreadingHTTPServer):
@@ -307,6 +307,22 @@ def _make_handler(
                     )
                     return
 
+                if route == "/api/search/syntax-patterns":
+                    self._send_json(200, _service.syntax_patterns_payload())
+                    return
+
+                if route == "/api/search/syntax":
+                    self._send_json(
+                        200,
+                        _service.syntax_search_payload(
+                            self._qs_first(qs, "q"),
+                            target=self._qs_first(qs, "target") or None,
+                            limit=self._qs_int(qs, "limit", 30),
+                            offline=self._effective_offline(qs, default=offline),
+                        ),
+                    )
+                    return
+
                 if route == "/api/word-study":
                     self._send_json(
                         200,
@@ -484,6 +500,219 @@ def _make_handler(
                     self._send_json(200, _service.library_remove_payload(target_name))
                     return
 
+                if route == "/api/word":
+                    raw_tidx = body.get("token_index")
+                    raw_zidx = body.get("sentence_token_index")
+                    tok_idx: int | None = None
+                    if raw_tidx is not None and raw_tidx != "":
+                        if isinstance(raw_tidx, bool):
+                            raise ValueError("'token_index' must be an integer")
+                        tok_idx = int(raw_tidx)
+                    z_idx: int | None = None
+                    if raw_zidx is not None and raw_zidx != "":
+                        if isinstance(raw_zidx, bool):
+                            raise ValueError("'sentence_token_index' must be an integer")
+                        z_idx = int(raw_zidx)
+                    raw_stoks = body.get("sentence_tokens")
+                    sent_tokens_opt: list[dict[str, Any]] | None = None
+                    if raw_stoks is not None:
+                        if not isinstance(raw_stoks, list) or not all(
+                            isinstance(item, dict) for item in raw_stoks
+                        ):
+                            raise ValueError("'sentence_tokens' must be a list of objects")
+                        sent_tokens_opt = raw_stoks
+                    self._send_json(
+                        200,
+                        _service.analyze_word_payload(
+                            str(body.get("surface") or ""),
+                            lemma=str(body.get("lemma") or "") or None,
+                            upos=str(body.get("upos") or "") or None,
+                            xpos=str(body.get("xpos") or "") or None,
+                            feats=str(body.get("feats") or "") or None,
+                            robinson=str(body.get("robinson") or "") or None,
+                            strongs=str(body.get("strongs") or "") or None,
+                            sentence_text=str(body.get("sentence") or body.get("sentence_text") or "") or None,
+                            sentence_tokens=sent_tokens_opt,
+                            token_index=tok_idx,
+                            zero_based_index=z_idx,
+                            book=str(body.get("book") or "") or None,
+                            include_study=bool(body.get("include_study", True)),
+                        ),
+                    )
+                    return
+
+                if route == "/api/diagram":
+                    raw_dtoks = body.get("sentence_tokens")
+                    if raw_dtoks is None:
+                        raw_dtoks = body.get("tokens")
+                    if raw_dtoks is None and isinstance(body.get("sentence"), dict):
+                        raw_dtoks = body["sentence"].get("tokens")
+                    if not isinstance(raw_dtoks, list) or not all(
+                        isinstance(item, dict) for item in raw_dtoks
+                    ):
+                        raise ValueError("'sentence_tokens' must be a list of token objects")
+                    raw_constructions = body.get("constructions")
+                    constructions_arg: list[Any] = []
+                    if raw_constructions is not None:
+                        if not isinstance(raw_constructions, list):
+                            raise ValueError("'constructions' must be a list")
+                        constructions_arg = raw_constructions
+                    raw_unc = body.get("highlight_uncertainty_below")
+                    unc_thresh: float | None = None
+                    if raw_unc is not None and raw_unc != "":
+                        if isinstance(raw_unc, bool):
+                            raise ValueError("'highlight_uncertainty_below' must be a float")
+                        unc_thresh = float(raw_unc)
+                    self._send_json(
+                        200,
+                        _service.diagram_payload(
+                            raw_dtoks,
+                            constructions=constructions_arg,
+                            mode=str(body.get("mode") or "arcs"),
+                            theme=str(body.get("theme") or "light"),
+                            title=str(body.get("title") or "") or None,
+                            highlight_uncertainty_below=unc_thresh,
+                        ),
+                    )
+                    return
+
+                if route == "/api/discourse":
+                    raw_disc_sents = body.get("sentences")
+                    if not isinstance(raw_disc_sents, list):
+                        raise ValueError("'sentences' must be a list")
+                    raw_disc_blocks = body.get("blocks")
+                    disc_blocks: list[dict[str, Any]] | None = None
+                    if raw_disc_blocks is not None:
+                        if not isinstance(raw_disc_blocks, list) or not all(
+                            isinstance(item, dict) for item in raw_disc_blocks
+                        ):
+                            raise ValueError("'blocks' must be a list of objects")
+                        disc_blocks = raw_disc_blocks
+                    self._send_json(
+                        200,
+                        _service.discourse_payload(raw_disc_sents, blocks=disc_blocks),
+                    )
+                    return
+
+                if route == "/api/annotations/edit":
+                    raw_tok = body.get("token")
+                    raw_edits = body.get("edits")
+                    if not isinstance(raw_tok, dict):
+                        raise ValueError("'token' must be an object")
+                    if not isinstance(raw_edits, dict):
+                        raise ValueError("'edits' must be an object")
+                    raw_ed_sent = body.get("sentence_tokens")
+                    ed_sent: list[dict[str, Any]] | None = None
+                    if raw_ed_sent is not None:
+                        if not isinstance(raw_ed_sent, list) or not all(
+                            isinstance(item, dict) for item in raw_ed_sent
+                        ):
+                            raise ValueError("'sentence_tokens' must be a list of objects")
+                        ed_sent = raw_ed_sent
+                    self._send_json(
+                        200,
+                        _service.apply_annotation_edit(
+                            raw_tok,
+                            raw_edits,
+                            reviewer=str(body.get("reviewer") if "reviewer" in body else "scholar"),
+                            sentence_tokens=ed_sent,
+                        ),
+                    )
+                    return
+
+                if route == "/api/annotations/save-sqlite":
+                    db_target = body.get("db_path") if "db_path" in body else body.get("path")
+                    if not isinstance(db_target, str):
+                        raise ValueError("'db_path' (or 'path') must be a string")
+                    raw_s_blocks = body.get("blocks")
+                    raw_s_sents = body.get("sentences")
+                    s_blocks = raw_s_blocks if raw_s_blocks is not None else []
+                    s_sents = raw_s_sents if raw_s_sents is not None else []
+                    if not isinstance(s_blocks, list) or not all(isinstance(b, dict) for b in s_blocks):
+                        raise ValueError("'blocks' must be a list of objects")
+                    if not isinstance(s_sents, list) or not all(isinstance(s, dict) for s in s_sents):
+                        raise ValueError("'sentences' must be a list of objects")
+                    raw_prov = body.get("provenance")
+                    if raw_prov is not None and not isinstance(raw_prov, dict):
+                        raise ValueError("'provenance' must be an object")
+                    self._send_json(
+                        200,
+                        _service.save_annotations_to_sqlite(
+                            db_target,
+                            doc_id=str(body.get("doc_id") or ""),
+                            title=str(body.get("title") or "passage"),
+                            blocks=s_blocks,
+                            sentences=s_sents,
+                            reviewer=str(body.get("reviewer") or "scholar"),
+                            provenance=raw_prov,
+                        ),
+                    )
+                    return
+
+                if route == "/api/annotations/export-bundle":
+                    raw_b_blocks = body.get("blocks")
+                    raw_b_sents = body.get("sentences")
+                    b_blocks = raw_b_blocks if raw_b_blocks is not None else []
+                    b_sents = raw_b_sents if raw_b_sents is not None else []
+                    if not isinstance(b_blocks, list) or not all(isinstance(b, dict) for b in b_blocks):
+                        raise ValueError("'blocks' must be a list of objects")
+                    if not isinstance(b_sents, list) or not all(isinstance(s, dict) for s in b_sents):
+                        raise ValueError("'sentences' must be a list of objects")
+                    raw_b_prov = body.get("provenance")
+                    if raw_b_prov is not None and not isinstance(raw_b_prov, dict):
+                        raise ValueError("'provenance' must be an object")
+                    zip_bytes, ctype, filename = _service.export_annotations_bundle(
+                        title=str(body.get("title") or "passage"),
+                        doc_id=str(body.get("doc_id") or "passage"),
+                        blocks=b_blocks,
+                        sentences=b_sents,
+                        provenance=raw_b_prov,
+                        reviewer=str(body.get("reviewer") or "scholar"),
+                        dataset=str(body.get("dataset") or "") or None,
+                    )
+                    self._send_bytes(
+                        200,
+                        zip_bytes,
+                        ctype,
+                        extra_headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+                    )
+                    return
+
+                if route == "/api/search/syntax":
+                    raw_q = str(body.get("q") if "q" in body else body.get("query") or "")
+                    raw_syn_sents = body.get("sentences")
+                    syn_sents: list[dict[str, Any]] | None = None
+                    if raw_syn_sents is not None:
+                        if not isinstance(raw_syn_sents, list) or not all(
+                            isinstance(s, dict) for s in raw_syn_sents
+                        ):
+                            raise ValueError("'sentences' must be a list of objects")
+                        syn_sents = raw_syn_sents
+                    raw_syn_blocks = body.get("blocks")
+                    syn_blocks: list[dict[str, Any]] | None = None
+                    if raw_syn_blocks is not None:
+                        if not isinstance(raw_syn_blocks, list) or not all(
+                            isinstance(b, dict) for b in raw_syn_blocks
+                        ):
+                            raise ValueError("'blocks' must be a list of objects")
+                        syn_blocks = raw_syn_blocks
+                    raw_lim = body.get("limit", 30)
+                    if isinstance(raw_lim, bool):
+                        raise ValueError("'limit' must be an integer")
+                    eff_off = offline or bool(body.get("offline", offline))
+                    self._send_json(
+                        200,
+                        _service.syntax_search_payload(
+                            raw_q,
+                            target=str(body.get("target") or "") or None,
+                            sentences=syn_sents,
+                            blocks=syn_blocks,
+                            limit=int(raw_lim),
+                            offline=eff_off,
+                        ),
+                    )
+                    return
+
                 if route == "/api/export":
                     raw_sentences = body.get("sentences")
                     raw_blocks = body.get("blocks")
@@ -503,15 +732,37 @@ def _make_handler(
                         blocks_list = raw_blocks
                     else:
                         raise ValueError("'blocks' must be a list of objects")
+                    raw_ex_prov = body.get("provenance")
+                    if raw_ex_prov is not None and not isinstance(raw_ex_prov, dict):
+                        raise ValueError("'provenance' must be an object")
+                    raw_sidx = body.get("sentence_index")
+                    sent_idx_opt: int | None = None
+                    if raw_sidx is not None and raw_sidx != "":
+                        if isinstance(raw_sidx, bool):
+                            raise ValueError("'sentence_index' must be an integer")
+                        sent_idx_opt = int(raw_sidx)
+                    raw_ex_unc = body.get("highlight_uncertainty_below")
+                    ex_unc_opt: float | None = None
+                    if raw_ex_unc is not None and raw_ex_unc != "":
+                        if isinstance(raw_ex_unc, bool):
+                            raise ValueError("'highlight_uncertainty_below' must be a float")
+                        ex_unc_opt = float(raw_ex_unc)
                     content, ctype, filename = _service.export_payload(
                         fmt=str(body.get("format") or "json"),
                         title=str(body.get("title") or "passage"),
                         sentences=sentences_list,
                         blocks=blocks_list,
+                        subtitle=str(body.get("subtitle") or ""),
+                        provenance=raw_ex_prov,
+                        translation=body.get("translation"),
+                        sentence_index=sent_idx_opt,
+                        theme=str(body.get("theme") or "light"),
+                        highlight_uncertainty_below=ex_unc_opt,
                     )
+                    payload_bytes = content if isinstance(content, bytes) else content.encode("utf-8")
                     self._send_bytes(
                         200,
-                        content.encode("utf-8"),
+                        payload_bytes,
                         ctype,
                         extra_headers={"Content-Disposition": f'attachment; filename="{filename}"'},
                     )
@@ -520,7 +771,9 @@ def _make_handler(
                 self._send_error_json(404, f"unknown route: {route}")
             except PermissionError as exc:
                 self._send_error_json(403, str(exc), kind="OfflineError")
-            except (ValueError, KeyError) as exc:
+            except FileNotFoundError as exc:
+                self._send_error_json(404, str(exc), kind="FileNotFoundError")
+            except (ValueError, KeyError, TypeError) as exc:
                 self._send_error_json(400, str(exc), kind=type(exc).__name__)
             except Exception as exc:
                 self._send_error_json(500, str(exc), kind=type(exc).__name__)

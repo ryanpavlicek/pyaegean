@@ -13,13 +13,20 @@
     orderedTokenIds: [],
     selectedTokenId: null,
     wordCache: new Map(),
+    diagramCache: new Map(),
+    editRevision: 0,
     lemmaHighlight: null,
+    activeConstructionKey: null,
     customTranslation: null,
     showInterlinear: true,
     showTranslation: true,
     showPosColors: false,
+    showUncertainty: false,
     showSyntax: false,
     showScansion: false,
+    diagramMode: "arcs",
+    searchMode: "fts",
+    reviewerName: "scholar",
     greekFontRem: 1.38,
     worksOffset: 0,
     worksLimit: 40,
@@ -71,32 +78,58 @@
 
   // ── Theme & Layout Controls ──────────────────────────────────────────────
 
+  function currentTheme() {
+    return document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
+  }
+
   function applyTheme(theme) {
     document.documentElement.setAttribute("data-theme", theme);
     try { localStorage.setItem("aegean-browser-theme", theme); } catch (_) {}
+    state.diagramCache.clear();
+    if (state.showSyntax && state.selectedTokenId !== null && state.doc) {
+      const tok = state.tokensById.get(state.selectedTokenId);
+      if (tok) renderSyntaxSvg(state.doc.sentences[tok.sentence_index], tok.id);
+    }
   }
 
   function toggleTheme() {
-    const cur = document.documentElement.getAttribute("data-theme") || "light";
-    applyTheme(cur === "dark" ? "light" : "dark");
+    applyTheme(currentTheme() === "dark" ? "light" : "dark");
   }
 
   function applyFontSize() {
     document.documentElement.style.setProperty("--greek-size", `${state.greekFontRem.toFixed(2)}rem`);
   }
 
+  function renderCalibrationBanner() {
+    const banner = $("#calibration-banner");
+    if (!banner) return;
+    const cal = state.doc && state.doc.calibration_summary;
+    if (!state.showUncertainty || !cal) {
+      banner.classList.add("hidden");
+      return;
+    }
+    banner.textContent = cal.note || (cal.calibrated
+      ? `${cal.flagged_count || 0} calibrated token(s) flagged for review.`
+      : "No calibrated confidence scores present; enable Schema-2 Calibration with the neural pipeline.");
+    banner.classList.remove("hidden");
+  }
+
   function syncReadingClasses() {
     const sheet = $("#reading-sheet");
     sheet.classList.toggle("interlinear-on", state.showInterlinear);
     sheet.classList.toggle("pos-colors-on", state.showPosColors);
+    sheet.classList.toggle("uncertainty-on", state.showUncertainty);
     $("#toggle-interlinear").classList.toggle("active", state.showInterlinear);
     $("#toggle-translation").classList.toggle("active", state.showTranslation);
     $("#toggle-pos-colors").classList.toggle("active", state.showPosColors);
+    const uncBtn = $("#toggle-uncertainty");
+    if (uncBtn) uncBtn.classList.toggle("active", state.showUncertainty);
     $("#toggle-syntax").classList.toggle("active", state.showSyntax);
     $("#toggle-scansion").classList.toggle("active", state.showScansion);
     $("#pos-legend").classList.toggle("hidden", !state.showPosColors);
     $("#syntax-drawer").classList.toggle("hidden", !state.showSyntax);
     $("#scansion-drawer").classList.toggle("hidden", !state.showScansion);
+    renderCalibrationBanner();
     renderTranslationVisibility();
   }
 
@@ -163,7 +196,7 @@
       <div class="toggle-row">
         <div>
           <strong>OOV Lemma Reranker</strong>
-          <div class="muted-meta">Stage 1B domain-robust OOV recovery</div>
+          <div class="muted-meta">Domain-robust OOV lemma recovery</div>
         </div>
         <select id="eng-reranker" class="toolbar-select" ${eng.neural_installed ? "" : "disabled"}>
           <option value="off" ${eng.oov_reranker === "off" ? "selected" : ""}>Off</option>
@@ -389,6 +422,100 @@
       });
     } catch (err) {
       $("#search-meta").textContent = err.message;
+    }
+  }
+
+  function switchSearchMode(mode) {
+    state.searchMode = mode === "syntax" ? "syntax" : "fts";
+    $$("[data-search-mode]").forEach((btn) => {
+      const active = btn.dataset.searchMode === state.searchMode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    const ftsPane = $("#search-pane-fts");
+    const synPane = $("#search-pane-syntax");
+    if (ftsPane) ftsPane.classList.toggle("hidden", state.searchMode !== "fts");
+    if (synPane) synPane.classList.toggle("hidden", state.searchMode !== "syntax");
+  }
+
+  async function runSyntaxSearch(e) {
+    if (e) e.preventDefault();
+    const q = ($("#syntax-search-input").value || "").trim();
+    if (!q) return;
+    const targetMode = $("#syntax-search-target").value;
+    const meta = $("#syntax-search-meta");
+    const wrap = $("#syntax-search-results");
+    meta.textContent = "Matching dependency structures…";
+    try {
+      let data;
+      if (targetMode === "active") {
+        if (!state.doc || !state.doc.sentences || !state.doc.sentences.length) {
+          meta.textContent = "Open a parsed Greek document first.";
+          wrap.innerHTML = "";
+          return;
+        }
+        data = await apiPost("/api/search/syntax", {
+          q,
+          sentences: state.doc.sentences,
+          blocks: state.doc.blocks,
+          limit: 50,
+        });
+      } else {
+        const localPath = ($("#syntax-search-path").value || "").trim();
+        if (!localPath) {
+          meta.textContent = "Enter a local .db or .conllu file path.";
+          return;
+        }
+        const offlineFlag = state.offline ? "1" : "0";
+        data = await apiGet(
+          `/api/search/syntax?q=${encodeURIComponent(q)}&target=${encodeURIComponent(localPath)}&limit=50&offline=${offlineFlag}`
+        );
+      }
+
+      meta.textContent = `${data.count} match${data.count === 1 ? "" : "es"} in ${data.target}`;
+      if (!data.hits || !data.hits.length) {
+        wrap.innerHTML = `<div class="muted-meta">No structural matches found. Ensure the passage has dependency parses (enable Neural Pipeline or open a parsed .db/.conllu).</div>`;
+        return;
+      }
+      wrap.innerHTML = data.hits
+        .map(
+          (h, idx) => `
+          <button class="nav-item" type="button" data-syn-hit="${idx}">
+            <div class="nav-item-title">
+              <span>${esc(h.sentence_id || h.doc_id || "Match")}</span>
+              <span class="tag-badge accent">${esc(h.source || "syntax")}</span>
+            </div>
+            <div class="nav-item-sub greek-inline">${esc((h.snippet || h.sentence_text || "").slice(0, 150))}</div>
+          </button>`
+        )
+        .join("");
+
+      wrap.querySelectorAll("[data-syn-hit]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const hit = data.hits[Number(btn.dataset.synHit)];
+          if (hit.source === "active-document") {
+            clearConstructionHighlight();
+            const tids = hit.matched_token_ids || [];
+            for (const tid of tids) {
+              const el = document.querySelector(`.tok[data-tid="${tid}"]`);
+              if (el) el.classList.add("is-construction");
+            }
+            if (tids.length) {
+              selectToken(tids[0], { scroll: true });
+            } else if (hit.sentence_index != null && state.doc && state.doc.sentences[hit.sentence_index]) {
+              const firstId = state.doc.sentences[hit.sentence_index].token_ids[0];
+              if (firstId != null) selectToken(firstId, { scroll: true });
+            }
+          } else if (hit.open_target) {
+            const opts = {};
+            if (hit.doc_index !== null && hit.doc_index !== undefined) opts.doc = Number(hit.doc_index);
+            openTarget(hit.open_target, opts);
+          }
+        });
+      });
+    } catch (err) {
+      meta.textContent = err.message;
+      wrap.innerHTML = "";
     }
   }
 
@@ -835,6 +962,8 @@
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "tok";
+        if (tok.uncertainty_flagged) btn.classList.add("is-uncertain");
+        if (tok.edited) btn.classList.add("is-edited");
         btn.dataset.tid = String(tok.id);
         btn.dataset.upos = tok.upos || "";
         btn.dataset.lemmaFolded = tok.lemma_folded || "";
@@ -872,6 +1001,12 @@
     }
     canvas.appendChild(frag);
 
+    state.diagramCache.clear();
+    clearConstructionHighlight();
+    if (doc.context && doc.context.source_db_path && $("#syntax-search-path")) {
+      $("#syntax-search-path").value = doc.context.source_db_path;
+    }
+
     // Provenance footer
     const prov = doc.provenance || {};
     const provParts = [prov.source, prov.license].filter(Boolean);
@@ -897,6 +1032,48 @@
     }
   }
 
+  function refreshTokenDom(tok) {
+    const btn = document.querySelector(`.tok[data-tid="${tok.id}"]`);
+    if (!btn) return;
+    btn.dataset.upos = tok.upos || "";
+    btn.dataset.lemmaFolded = tok.lemma_folded || "";
+    btn.classList.toggle("is-uncertain", Boolean(tok.uncertainty_flagged));
+    btn.classList.toggle("is-edited", Boolean(tok.edited));
+    const il = btn.querySelector(".tok-interlinear");
+    if (il) {
+      il.innerHTML = `
+        <span class="tok-lemma">${esc(tok.lemma || "")}</span>
+        <span class="tok-meta-mini">${esc(tok.upos || "")}${tok.strongs ? ` · ${esc(tok.strongs)}` : ""}</span>
+        ${tok.gloss ? `<span class="tok-gloss">${esc(tok.gloss)}</span>` : ""}
+      `;
+    }
+  }
+
+  function buildSentenceTokensForApi(sent) {
+    if (!sent || !sent.tokens) return [];
+    return sent.tokens.map((st, idx) => {
+      const full = st.id != null ? state.tokensById.get(st.id) : null;
+      return {
+        id: st.id,
+        index: st.index || idx + 1,
+        text: (full && full.text) || st.text,
+        lemma: (full && full.lemma) || st.lemma || "",
+        upos: (full && full.upos) || st.upos || "",
+        xpos: (full && full.xpos) || st.xpos || "",
+        feats: (full && full.feats) || st.feats || "",
+        gloss: (full && full.gloss) || st.gloss || "",
+        head: full && full.head_sent != null ? full.head_sent : st.head,
+        relation: full && full.relation !== undefined ? full.relation : (st.relation || ""),
+        confidence_pos: full ? full.confidence_pos : st.confidence_pos,
+        confidence_lemma: full ? full.confidence_lemma : st.confidence_lemma,
+        confidence_morph: full ? full.confidence_morph : st.confidence_morph,
+        confidence_head: full ? full.confidence_head : st.confidence_head,
+        confidence_deprel: full ? full.confidence_deprel : st.confidence_deprel,
+        uncertainty_score: full ? full.uncertainty_score : st.uncertainty_score,
+      };
+    });
+  }
+
   // ── Hover Highlighting, Syntactic Relations & Micro-Tooltip ──────────────
 
   function getDependentIds(tokId) {
@@ -905,6 +1082,20 @@
       if (t.head_global === tokId && id !== tokId) deps.push(id);
     }
     return deps;
+  }
+
+  function formatCalibratedSummary(tok) {
+    const parts = [];
+    for (const [key, lbl] of [
+      ["confidence_pos", "POS"],
+      ["confidence_lemma", "Lem"],
+      ["confidence_morph", "Morph"],
+      ["confidence_head", "Head"],
+      ["confidence_deprel", "Rel"],
+    ]) {
+      if (tok[key] != null) parts.push(`${lbl} ${Math.round(Number(tok[key]) * 100)}%`);
+    }
+    return parts.join(" · ");
   }
 
   function onTokenHover(tokId, ev) {
@@ -928,9 +1119,12 @@
     const tt = $("#word-tooltip");
     const relStr = tok.relation ? ` · ${tok.relation}` : "";
     const strStr = tok.strongs ? ` · ${tok.strongs}` : "";
+    const calLine = formatCalibratedSummary(tok);
     tt.innerHTML = `
       <div class="tt-head">${esc(tok.text)} → ${esc(tok.lemma || tok.text)}</div>
       <div class="tt-sub">${esc(tok.upos || "")}${esc(relStr)}${esc(strStr)}${tok.gloss ? ` — “${esc(tok.gloss)}”` : ""}</div>
+      ${calLine ? `<div class="tt-sub mono">Cal: ${esc(calLine)}</div>` : ""}
+      ${tok.scholar_note ? `<div class="tt-sub">Note: ${esc(tok.scholar_note.slice(0, 72))}</div>` : ""}
     `;
     tt.classList.remove("hidden");
     moveTooltip(ev);
@@ -971,7 +1165,7 @@
       if (opts.scroll) el.scrollIntoView({ behavior: "smooth", block: "center" });
     }
 
-    // Update SVG dependency tree for this word's sentence
+    // Update SVG dependency / clause diagram for this word's sentence
     const sent = state.doc && state.doc.sentences ? state.doc.sentences[tok.sentence_index] : null;
     renderSyntaxSvg(sent, tokId);
 
@@ -979,7 +1173,7 @@
     renderGrammarTab(tok, null, sent);
 
     const tokIdxStr = tok.sentence_token_index != null ? String(tok.sentence_token_index) : "";
-    const cacheKey = `${tok.text}|${tok.lemma}|${tok.strongs}|${tokIdxStr}|${sent ? sent.text : ""}`;
+    const cacheKey = `${state.editRevision}|${tok.text}|${tok.lemma}|${tok.upos}|${tok.feats}|${tok.strongs}|${tokIdxStr}|${sent ? sent.text : ""}`;
     if (state.wordCache.has(cacheKey)) {
       const detail = state.wordCache.get(cacheKey);
       renderGrammarTab(tok, detail, sent);
@@ -989,7 +1183,8 @@
 
     $("#insp-pane-lexicon").innerHTML = `<div class="empty-state"><p class="muted-meta">Looking up lexica &amp; Strong's for <span class="greek-inline">${esc(tok.lemma || tok.text)}</span>…</p></div>`;
 
-    const qs = new URLSearchParams({
+    const sentTokensPayload = sent ? buildSentenceTokensForApi(sent) : null;
+    const wordReqBody = {
       surface: tok.text,
       lemma: tok.lemma || "",
       upos: tok.upos || "",
@@ -998,12 +1193,14 @@
       robinson: tok.robinson || "",
       strongs: tok.strongs || "",
       sentence: sent ? sent.text : "",
-      token_index: tokIdxStr,
+      sentence_tokens: sentTokensPayload,
+      token_index: tok.sentence_token_index != null ? tok.sentence_token_index + 1 : null,
+      sentence_token_index: tok.sentence_token_index != null ? tok.sentence_token_index : null,
       book: (state.doc && state.doc.context && state.doc.context.book) || "",
-      include_study: "0",
-    });
+      include_study: false,
+    };
     try {
-      const detail = await apiGet(`/api/word?${qs}`);
+      const detail = await apiPost("/api/word", wordReqBody);
       state.wordCache.set(cacheKey, detail);
       if (state.selectedTokenId === tokId) {
         renderGrammarTab(tok, detail, sent);
@@ -1012,6 +1209,49 @@
     } catch (err) {
       $("#insp-pane-lexicon").innerHTML = `<div class="empty-state"><p class="muted-meta">${esc(err.message)}</p></div>`;
     }
+  }
+
+  function renderConfidenceMetersCard(tok) {
+    const rows = [
+      ["UPOS", tok.confidence_pos],
+      ["Lemma", tok.confidence_lemma],
+      ["Morph", tok.confidence_morph],
+      ["Head", tok.confidence_head],
+      ["Deprel", tok.confidence_deprel],
+    ].filter(([, v]) => v != null);
+    if (!rows.length) return "";
+    return `
+      <div class="insp-card">
+        <div class="section-row" style="margin-bottom:8px">
+          <h3 style="margin:0">Calibrated Confidence</h3>
+          ${tok.uncertainty_flagged ? `<span class="tag-badge ochre">Review flagged</span>` : `<span class="tag-badge ok">Calibrated</span>`}
+        </div>
+        <div class="conf-meter-list">
+          ${rows
+            .map(([label, val]) => {
+              const pct = Math.max(0, Math.min(100, Number(val) * 100));
+              const cls = pct < 85 ? "low" : pct < 95 ? "medium" : "";
+              return `
+                <div class="conf-meter-row">
+                  <span class="mono">${esc(label)}</span>
+                  <div class="conf-meter-track"><div class="conf-meter-fill ${cls}" style="width:${pct.toFixed(1)}%"></div></div>
+                  <span class="mono" style="text-align:right">${pct.toFixed(1)}%</span>
+                </div>`;
+            })
+            .join("")}
+        </div>
+      </div>`;
+  }
+
+  function openSaveSqliteModal() {
+    const pathInput = $("#sqlite-save-path");
+    const revInput = $("#sqlite-save-reviewer");
+    if (pathInput && !pathInput.value.trim()) {
+      const srcDb = state.doc && state.doc.context && state.doc.context.source_db_path;
+      if (srcDb) pathInput.value = srcDb;
+    }
+    if (revInput) revInput.value = state.reviewerName || "scholar";
+    $("#save-sqlite-modal").classList.remove("hidden");
   }
 
   function renderGrammarTab(tok, detail, sent) {
@@ -1056,14 +1296,64 @@
           ${tok.strongs ? `<span class="tag-badge indigo">${esc(tok.strongs)}</span>` : ""}
           ${tok.relation ? `<span class="tag-badge">${esc(tok.relation)}</span>` : ""}
           ${tok.lemma_source ? `<span class="tag-badge">${esc(tok.lemma_source)}</span>` : ""}
+          ${tok.edited ? `<span class="tag-badge ok">edited${tok.reviewer ? ` · ${esc(tok.reviewer)}` : ""}</span>` : ""}
+          ${tok.uncertainty_flagged ? `<span class="tag-badge ochre">uncertain</span>` : ""}
           ${confPos ? `<span class="tag-badge ok">${esc(confPos)}</span>` : ""}
           ${confLem ? `<span class="tag-badge ok">${esc(confLem)}</span>` : ""}
         </div>
+        ${tok.scholar_note ? `<div class="scholar-note-box"><strong>Scholar Note:</strong> ${esc(tok.scholar_note)}${tok.reviewed_at ? `<div class="muted-meta">${esc(tok.reviewer || "scholar")} · ${esc(tok.reviewed_at)}</div>` : ""}</div>` : ""}
         <div style="margin-top:8px">
           <button type="button" class="btn-subtle btn-sm" id="btn-highlight-lemma">Highlight all occurrences</button>
           <button type="button" class="btn-subtle btn-sm" id="btn-jump-lexicon">Open Dictionary →</button>
         </div>
       </div>
+
+      ${renderConfidenceMetersCard(tok)}
+
+      <details class="edit-panel" ${tok.edited ? "open" : ""}>
+        <summary>Edit Annotation</summary>
+        <form id="inline-edit-form">
+          <div class="edit-grid">
+            <div class="edit-field">
+              <label for="edit-lemma">Lemma</label>
+              <input id="edit-lemma" class="greek-input" type="text" value="${esc(tok.lemma || "")}" />
+            </div>
+            <div class="edit-field">
+              <label for="edit-upos">UPOS</label>
+              <input id="edit-upos" class="mono" type="text" value="${esc(tok.upos || "")}" />
+            </div>
+            <div class="edit-field full">
+              <label for="edit-feats">Morphology / UD FEATS</label>
+              <input id="edit-feats" class="mono" type="text" value="${esc(tok.feats || "")}" placeholder="Case=Nom|Gender=Masc|Number=Sing" />
+            </div>
+            <div class="edit-field">
+              <label for="edit-head">Head Index (0 = root)</label>
+              <input id="edit-head" class="mono" type="number" min="0" value="${tok.head_sent != null ? esc(tok.head_sent) : 0}" />
+            </div>
+            <div class="edit-field">
+              <label for="edit-relation">Deprel</label>
+              <input id="edit-relation" class="mono" type="text" value="${esc(tok.relation || "")}" placeholder="nsubj, obj, root…" />
+            </div>
+            <div class="edit-field full">
+              <label for="edit-gloss">Gloss</label>
+              <input id="edit-gloss" type="text" value="${esc(tok.gloss || "")}" />
+            </div>
+            <div class="edit-field full">
+              <label for="edit-scholar-note">Scholar Note</label>
+              <textarea id="edit-scholar-note" rows="2" placeholder="Editorial commentary or justification…">${esc(tok.scholar_note || "")}</textarea>
+            </div>
+            <div class="edit-field full">
+              <label for="edit-reviewer">Reviewer</label>
+              <input id="edit-reviewer" type="text" value="${esc(tok.reviewer || state.reviewerName || "scholar")}" />
+            </div>
+          </div>
+          <div class="edit-actions">
+            <button type="submit" id="btn-apply-edit" class="btn-primary btn-sm">Apply Edit</button>
+            <button type="button" id="btn-save-sqlite" class="btn-subtle btn-sm">Save to SQLite…</button>
+            <button type="button" id="btn-export-bundle" class="btn-subtle btn-sm">Export Research Bundle (.zip)</button>
+          </div>
+        </form>
+      </details>
 
       <div class="insp-card">
         <h3>Grammatical Tagging &amp; Morphology</h3>
@@ -1169,6 +1459,64 @@
     if (lexBtn) {
       lexBtn.addEventListener("click", () => switchInspectorTab("lexicon"));
     }
+
+    const editForm = $("#inline-edit-form");
+    if (editForm) {
+      editForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const reviewer = ($("#edit-reviewer").value || "").trim() || "scholar";
+        state.reviewerName = reviewer;
+        try { localStorage.setItem("aegean-browser-reviewer", reviewer); } catch (_) {}
+        const edits = {
+          lemma: ($("#edit-lemma").value || "").trim(),
+          upos: ($("#edit-upos").value || "").trim(),
+          feats: ($("#edit-feats").value || "").trim(),
+          head_sent: Number($("#edit-head").value || 0),
+          relation: ($("#edit-relation").value || "").trim(),
+          gloss: ($("#edit-gloss").value || "").trim(),
+          scholar_note: ($("#edit-scholar-note").value || "").trim(),
+        };
+        const btn = $("#btn-apply-edit");
+        btn.disabled = true;
+        btn.textContent = "Applying…";
+        try {
+          const sentTokens = sent ? buildSentenceTokensForApi(sent) : null;
+          const res = await apiPost("/api/annotations/edit", {
+            token: tok,
+            edits,
+            reviewer,
+            sentence_tokens: sentTokens,
+          });
+          Object.assign(tok, res.token);
+          if (sent && res.sentence_tokens) {
+            sent.tokens = res.sentence_tokens;
+            sent.constructions = res.constructions || [];
+            sent.has_dependencies = Boolean(res.has_dependencies);
+          }
+          if (state.doc) {
+            state.doc.constructions_count = (state.doc.sentences || []).reduce(
+              (acc, s) => acc + ((s.constructions && s.constructions.length) || 0),
+              0
+            );
+          }
+          state.editRevision += 1;
+          state.diagramCache.clear();
+          state.wordCache.clear();
+          refreshTokenDom(tok);
+          renderStatsTab(state.doc);
+          showToast(`Updated ${tok.text} (${(res.edited_fields || []).join(", ") || "note saved"})`);
+          await selectToken(tok.id, { scroll: false });
+        } catch (err) {
+          showToast(`Edit failed: ${err.message}`, 4500);
+          btn.disabled = false;
+          btn.textContent = "Apply Edit";
+        }
+      });
+    }
+    const saveSqlBtn = $("#btn-save-sqlite");
+    if (saveSqlBtn) saveSqlBtn.addEventListener("click", openSaveSqliteModal);
+    const bundleBtn = $("#btn-export-bundle");
+    if (bundleBtn) bundleBtn.addEventListener("click", triggerBundleExport);
   }
 
   function renderRootTreeHtml(node) {
@@ -1181,6 +1529,102 @@
         <span>${esc(node.gloss || "")}</span>
         ${children ? `<div class="root-tree">${children}</div>` : ""}
       </div>`;
+  }
+
+  function formatCueBadge(cue) {
+    const raw = String(cue || "");
+    const parts = raw.split(":");
+    const kind = parts[0];
+    const val = parts.slice(1).join(":");
+    if (kind === "voice" || kind === "inherited_voice") {
+      if (val === "Mid") return "Med.";
+      if (val === "Pass") return "Pass.";
+      if (val === "Act") return "Act.";
+      return val || raw;
+    }
+    if (kind === "case") return `c. ${val}.`;
+    if (kind === "prep") return `c. ${val}`;
+    if (kind === "infinitive") return "c. inf.";
+    if (kind === "participle") return "c. part.";
+    if (kind === "double_acc") return "double acc.";
+    if (kind === "reflexive") return "refl.";
+    if (kind === "clause") return val || "clause";
+    return raw;
+  }
+
+  function renderValencyCard(vc) {
+    if (!vc) return "";
+    const chips = [];
+    if (vc.summary) chips.push(vc.summary);
+    else {
+      if (vc.voice) chips.push(`${vc.voice}.`);
+      for (const c of vc.complement_cases || []) chips.push(`obj[${c}]`);
+      for (const pair of vc.prepositions || []) chips.push(`${pair[0]}${pair[1] ? `+${pair[1]}` : ""}`);
+      if (vc.has_infinitive_comp) chips.push("+inf.");
+      if (vc.has_participle_comp) chips.push("+part.");
+      if (vc.is_reflexive) chips.push("refl.");
+    }
+    if (!chips.length) return "";
+    return `
+      <div class="insp-card">
+        <h3>Parsed Argument Frame</h3>
+        <div class="valency-bar">
+          ${chips.map((c) => `<span class="valency-chip">${esc(c)}</span>`).join("")}
+        </div>
+      </div>`;
+  }
+
+  function renderHostedDictionariesHtml(detail) {
+    const narrowed = detail.narrowed_lexicon_entries || [];
+    if (narrowed.length) {
+      return narrowed
+        .map((entry) => {
+          const senses = entry.senses || [];
+          const hlCount = (entry.highlighted_indices || []).length;
+          return `
+            <div class="edition-diff-box">
+              <div class="nav-item-title">
+                <span class="greek-inline">${esc(entry.headword)}</span>
+                <span>
+                  ${hlCount > 0 ? `<span class="tag-badge accent">${hlCount} frame match${hlCount === 1 ? "" : "es"}</span> ` : ""}
+                  <span class="tag-badge ok">${esc(entry.lexicon)}</span>
+                </span>
+              </div>
+              <div class="sense-list">
+                ${senses
+                  .map(
+                    (s) => `
+                    <div class="sense-row ${s.is_highlighted ? "is-highlighted" : ""}">
+                      <div class="sense-head-row">
+                        ${s.marker ? `<span class="sense-marker">${esc(s.marker)}</span>` : ""}
+                        ${(s.matched_cues || [])
+                          .map((cue) => `<span class="cue-badge">${esc(formatCueBadge(cue))}</span>`)
+                          .join("")}
+                      </div>
+                      <div>${esc(s.text)}</div>
+                    </div>`
+                  )
+                  .join("")}
+              </div>
+            </div>`;
+        })
+        .join("");
+    }
+    if (detail.lexicon_entries && detail.lexicon_entries.length) {
+      return detail.lexicon_entries
+        .map(
+          (e) => `
+          <div class="edition-diff-box">
+            <div class="nav-item-title">
+              <span class="greek-inline">${esc(e.headword)}</span>
+              <span class="tag-badge ok">${esc(e.lexicon)}</span>
+            </div>
+            <div style="margin-top:4px">${esc(e.body || e.gloss)}</div>
+          </div>`
+        )
+        .join("");
+    }
+    return `<p class="muted-meta" style="margin:0 0 8px">Activate any PyAegean hosted lexicon below to see full classical, Homeric, or Koine entries inline:</p>`;
   }
 
   function renderLexiconTab(tok, detail) {
@@ -1198,6 +1642,8 @@
         ${st && st.translit ? `<div class="muted-meta">${esc(st.translit)} · ${esc(st.morph || "")} · ${esc(st.source || "")}</div>` : ""}
         ${st && st.gloss ? `<div class="word-hero-gloss">${esc(st.gloss)}</div>` : ""}
       </div>
+
+      ${renderValencyCard(detail.valency_context)}
 
       ${
         st
@@ -1222,22 +1668,7 @@
 
       <div class="insp-card">
         <h3>Hosted Greek Dictionaries</h3>
-        ${
-          detail.lexicon_entries && detail.lexicon_entries.length
-            ? detail.lexicon_entries
-                .map(
-                  (e) => `
-                  <div class="edition-diff-box">
-                    <div class="nav-item-title">
-                      <span class="greek-inline">${esc(e.headword)}</span>
-                      <span class="tag-badge ok">${esc(e.lexicon)}</span>
-                    </div>
-                    <div style="margin-top:4px">${esc(e.body || e.gloss)}</div>
-                  </div>`
-                )
-                .join("")
-            : `<p class="muted-meta" style="margin:0 0 8px">Activate any PyAegean hosted lexicon below to see full classical, Homeric, or Koine entries inline:</p>`
-        }
+        ${renderHostedDictionariesHtml(detail)}
         <div class="badge-row">
           <button type="button" class="link-chip" data-activate-lex="strongs">Extended Strong's (11k)</button>
           ${(detail.available_lexica || [])
@@ -1377,7 +1808,108 @@
       .join("");
   }
 
-  // ── Context Tab (Biblical Commentaries / Collations / Witnesses OR Classical Related) ─
+  // ── Context Tab (Biblical Commentaries / Collations / Witnesses + Discourse) ──
+
+  function discourseCardHtml() {
+    return `
+      <div class="insp-card">
+        <div class="section-row" style="margin-bottom:8px">
+          <h3 style="margin:0">Discourse &amp; Pro-Drop Tracking</h3>
+          <span class="tag-badge ochre">Exploratory</span>
+        </div>
+        <p class="muted-meta" style="margin:0 0 8px">Heuristic cross-sentence tracking of omitted finite verb subjects (pro-drop), impersonal verbs, anaphoric pronouns, and entity chains.</p>
+        <button type="button" id="btn-run-discourse" class="btn-subtle btn-sm">Analyze Pro-Drop &amp; Anaphora</button>
+        <div id="discourse-out" style="margin-top:10px"></div>
+      </div>`;
+  }
+
+  function findGlobalTokenId(doc, sentIdx, tokIdx1) {
+    if (!doc || !doc.sentences || !doc.sentences[sentIdx]) return null;
+    const st = doc.sentences[sentIdx].tokens && doc.sentences[sentIdx].tokens[tokIdx1 - 1];
+    return st && st.id != null ? st.id : null;
+  }
+
+  function wireDiscourseCard(doc) {
+    const btn = $("#btn-run-discourse");
+    const out = $("#discourse-out");
+    if (!btn || !out) return;
+    btn.addEventListener("click", async () => {
+      btn.disabled = true;
+      btn.textContent = "Analyzing discourse…";
+      out.innerHTML = `<div class="muted-meta">Tracking pro-drop subjects and anaphora…</div>`;
+      try {
+        const res = await apiPost("/api/discourse", {
+          sentences: (doc.sentences || []).map((s) => ({
+            ...s,
+            tokens: buildSentenceTokensForApi(s),
+          })),
+          blocks: doc.blocks || [],
+        });
+        const proDrops = res.pro_drop_subjects || [];
+        const links = res.anaphora_links || [];
+        const chains = res.entity_chains || [];
+
+        const jumpChip = (sentIdx, tokIdx1, label) => {
+          const gid = findGlobalTokenId(doc, sentIdx, tokIdx1);
+          if (gid != null) {
+            return `<button type="button" class="link-chip" data-disc-tid="${gid}"><span class="greek-inline">${esc(label)}</span> <span class="mono">S${sentIdx + 1}:${tokIdx1}</span></button>`;
+          }
+          return `<span class="greek-inline">${esc(label)}</span>`;
+        };
+
+        out.innerHTML = `
+          <div class="exploratory-note"><strong>Exploratory:</strong> ${esc(res.note || "Heuristic rule-based analysis; verify philologically.")}</div>
+          <div class="section-label">Pro-Drop &amp; Impersonal Verbs (${proDrops.length})</div>
+          ${
+            proDrops.length
+              ? proDrops
+                  .slice(0, 14)
+                  .map((p) => {
+                    const ant = p.antecedent
+                      ? ` → ${jumpChip(p.antecedent.sentence_index, p.antecedent.token_index, p.antecedent.form)} <span class="tag-badge">${esc(p.confidence_band)}</span>`
+                      : ` <span class="tag-badge">${esc(p.status)}</span>`;
+                    return `<div class="discourse-row">${jumpChip(p.sentence_index, p.verb_index, p.verb_form)} ${ant}${p.evidence && p.evidence.length ? `<div class="muted-meta">${esc(p.evidence.join("; "))}</div>` : ""}</div>`;
+                  })
+                  .join("")
+              : `<div class="muted-meta" style="margin-bottom:8px">No pro-drop subjects detected on this passage.</div>`
+          }
+          <div class="section-label" style="margin-top:8px">Anaphoric Pronoun Links (${links.length})</div>
+          ${
+            links.length
+              ? links
+                  .slice(0, 14)
+                  .map((a) => {
+                    const ant = a.antecedent
+                      ? ` → ${jumpChip(a.antecedent.sentence_index, a.antecedent.token_index, a.antecedent.form)} <span class="tag-badge">${esc(a.confidence_band)}</span>`
+                      : ` <span class="tag-badge">unresolved</span>`;
+                    return `<div class="discourse-row">${jumpChip(a.sentence_index, a.pronoun_index, a.pronoun_form)} <span class="tag-badge indigo">${esc(a.kind)}</span>${ant}</div>`;
+                  })
+                  .join("")
+              : `<div class="muted-meta" style="margin-bottom:8px">No anaphoric pronoun links detected.</div>`
+          }
+          ${
+            chains.length
+              ? `<div class="section-label" style="margin-top:8px">Entity Chains (${chains.length})</div>
+                 ${chains
+                   .slice(0, 10)
+                   .map(
+                     (c) => `<div class="discourse-row"><strong class="greek-inline">${esc(c.canonical_lemma || c.canonical_form)}</strong> · ${(c.mentions || []).length} mention(s), ${(c.pro_drop_verbs || []).length} pro-drop verb(s)</div>`
+                   )
+                   .join("")}`
+              : ""
+          }
+        `;
+        out.querySelectorAll("[data-disc-tid]").forEach((jbtn) => {
+          jbtn.addEventListener("click", () => selectToken(Number(jbtn.dataset.discTid), { scroll: true }));
+        });
+      } catch (err) {
+        out.innerHTML = `<div class="muted-meta">${esc(err.message)}</div>`;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Analyze Pro-Drop & Anaphora";
+      }
+    });
+  }
 
   function renderContextTab(doc) {
     const body = $("#context-body");
@@ -1402,6 +1934,8 @@
               </div>`
             : ""
         }
+
+        ${discourseCardHtml()}
 
         <div class="insp-card">
           <h3>Linked Patristic Commentaries (${comms.length})</h3>
@@ -1536,6 +2070,8 @@
           </div>
         </div>
 
+        ${discourseCardHtml()}
+
         <div class="insp-card">
           <h3>Related Greek Works (${related.length})</h3>
           ${
@@ -1573,12 +2109,16 @@
         btn.addEventListener("click", () => openTarget(btn.dataset.openRel));
       });
     }
+
+    wireDiscourseCard(doc);
   }
 
   // ── Document Stats & Clickable Lemma Frequency Table ─────────────────────
 
   function renderStatsTab(doc) {
+    if (!doc) return;
     const st = doc.stats || {};
+    const cCount = doc.constructions_count ?? st.constructions_count ?? 0;
     const body = $("#stats-body");
     body.innerHTML = `
       <div class="insp-card">
@@ -1588,6 +2128,7 @@
           <div class="kv-key">Unique Lemmas</div><div class="kv-val mono">${(st.unique_lemmas || 0).toLocaleString()}</div>
           <div class="kv-key">Hapax Legomena</div><div class="kv-val mono">${(st.hapax_count || 0).toLocaleString()}</div>
           <div class="kv-key">Sentences</div><div class="kv-val mono">${(st.sentences || 0).toLocaleString()}</div>
+          <div class="kv-key">Constructions</div><div class="kv-val mono">${Number(cCount).toLocaleString()}</div>
         </div>
       </div>
 
@@ -1642,20 +2183,77 @@
     $("#lemma-filter-pill").classList.add("hidden");
   }
 
-  // ── Inline SVG Dependency Tree Renderer ──────────────────────────────────
+  // ── Inline SVG Dependency / Clause Diagram & Construction Chips ──────────
 
-  function renderSyntaxSvg(sent, activeTokId) {
+  function clearConstructionHighlight() {
+    state.activeConstructionKey = null;
+    $$(".tok.is-construction").forEach((el) => el.classList.remove("is-construction"));
+    $$(".construction-chip.active").forEach((el) => el.classList.remove("active"));
+    const detail = $("#syntax-construction-detail");
+    if (detail) {
+      detail.classList.add("hidden");
+      detail.innerHTML = "";
+    }
+  }
+
+  function renderConstructionsBar(sent) {
+    const bar = $("#syntax-constructions-bar");
+    const detail = $("#syntax-construction-detail");
+    if (!bar || !detail) return;
+    const list = (sent && sent.constructions) || [];
+    if (!list.length) {
+      bar.classList.add("hidden");
+      bar.innerHTML = "";
+      detail.classList.add("hidden");
+      return;
+    }
+    bar.innerHTML = list
+      .map((c, idx) => {
+        const refPart = c.smyth_ref ? ` · ${c.smyth_ref}` : (c.bdf_ref ? ` · ${c.bdf_ref}` : "");
+        const key = `${sent.index}:${idx}`;
+        return `<button type="button" class="construction-chip ${state.activeConstructionKey === key ? "active" : ""}" data-const-idx="${idx}">${esc(c.label || c.kind)}${esc(refPart)}</button>`;
+      })
+      .join("");
+    bar.classList.remove("hidden");
+
+    bar.querySelectorAll("[data-const-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.dataset.constIdx);
+        const key = `${sent.index}:${idx}`;
+        if (state.activeConstructionKey === key) {
+          clearConstructionHighlight();
+          return;
+        }
+        clearConstructionHighlight();
+        state.activeConstructionKey = key;
+        btn.classList.add("active");
+        const c = list[idx];
+        const indices = c.token_indices || [];
+        let firstEl = null;
+        for (const ti1 of indices) {
+          const st = sent.tokens && sent.tokens[ti1 - 1];
+          if (st && st.id != null) {
+            const el = document.querySelector(`.tok[data-tid="${st.id}"]`);
+            if (el) {
+              el.classList.add("is-construction");
+              if (!firstEl) firstEl = el;
+            }
+          }
+        }
+        if (firstEl) firstEl.scrollIntoView({ behavior: "smooth", block: "center" });
+        const refs = [c.smyth_ref, c.bdf_ref].filter(Boolean).join(" · ");
+        detail.innerHTML = `
+          <div><strong>${esc(c.label || c.kind)}</strong>${refs ? ` <span class="tag-badge indigo">${esc(refs)}</span>` : ""}</div>
+          ${c.span_text ? `<div class="greek-inline" style="margin-top:3px">${esc(c.span_text)}</div>` : ""}
+          ${c.explanation ? `<div style="margin-top:3px">${esc(c.explanation)}</div>` : ""}
+        `;
+        detail.classList.remove("hidden");
+      });
+    });
+  }
+
+  function renderClientFallbackSvg(sent, activeTokId) {
     const wrap = $("#syntax-svg-wrap");
-    if (!sent || !sent.tokens || !sent.tokens.length) {
-      wrap.innerHTML = `<div class="muted-meta">Select a word to view its sentence dependency tree.</div>`;
-      return;
-    }
-    $("#syntax-sentence-label").textContent = `Sentence ${sent.index + 1}${sent.ref ? ` (${sent.ref})` : ""} — ${sent.tokens.length} tokens`;
-    if (!sent.has_dependencies) {
-      wrap.innerHTML = `<div class="muted-meta">No dependency arcs on this sentence yet. Enable <strong>Neural Pipeline (grc-joint-v4)</strong> in the Engine menu for full UD parsing.</div>`;
-      return;
-    }
-
     const toks = sent.tokens;
     const colW = 84;
     const padX = 28;
@@ -1667,7 +2265,6 @@
     const arcAreaH = Math.min(130, 38 + maxSpan * 14);
     const baselineY = arcAreaH + 14;
     const height = baselineY + 46;
-
     const xOf = (idx1) => padX + (idx1 - 1) * colW + colW / 2;
 
     let arcsSvg = "";
@@ -1700,7 +2297,7 @@
       const x = xOf(t.index);
       const isSel = t.id === activeTokId;
       wordsSvg += `
-        <g class="svg-tok" data-svg-tid="${t.id}" style="cursor:pointer">
+        <g class="svg-tok" data-token-index="${t.index}" data-svg-tid="${t.id}" style="cursor:pointer">
           <text x="${x}" y="${baselineY + 16}" text-anchor="middle" font-size="14" font-family="var(--font-greek)" font-weight="${isSel ? "700" : "400"}" fill="${isSel ? "var(--accent)" : "var(--ink-primary)"}">${esc(t.text.slice(0, 11))}</text>
           <text x="${x}" y="${baselineY + 32}" text-anchor="middle" font-size="10" font-family="var(--font-mono)" fill="var(--ink-muted)">${esc(t.upos)}</text>
         </g>
@@ -1711,6 +2308,75 @@
     wrap.querySelectorAll("[data-svg-tid]").forEach((g) => {
       g.addEventListener("click", () => selectToken(Number(g.dataset.svgTid), { scroll: true }));
     });
+  }
+
+  function bindDiagramTokenClicks(wrap, sent) {
+    wrap.querySelectorAll("[data-token-index]").forEach((el) => {
+      el.addEventListener("click", () => {
+        const idx1 = Number(el.getAttribute("data-token-index"));
+        const st = sent && sent.tokens && sent.tokens[idx1 - 1];
+        if (st && st.id != null) {
+          selectToken(Number(st.id), { scroll: true });
+        }
+      });
+    });
+  }
+
+  let diagramRequestSeq = 0;
+
+  async function renderSyntaxSvg(sent, activeTokId) {
+    const wrap = $("#syntax-svg-wrap");
+    renderConstructionsBar(sent);
+    if (!sent || !sent.tokens || !sent.tokens.length) {
+      wrap.innerHTML = `<div class="muted-meta">Select a word to view its sentence dependency or clause diagram.</div>`;
+      return;
+    }
+    const constCount = (sent.constructions || []).length;
+    $("#syntax-sentence-label").textContent = `Sentence ${sent.index + 1}${sent.ref ? ` (${sent.ref})` : ""} — ${sent.tokens.length} tokens${constCount ? ` · ${constCount} construction${constCount === 1 ? "" : "s"}` : ""}`;
+    if (!sent.has_dependencies) {
+      wrap.innerHTML = `<div class="muted-meta">No dependency arcs on this sentence yet. Enable <strong>Neural Pipeline (grc-joint-v4)</strong> in the Engine menu or open a parsed SQLite corpus for full UD parsing.</div>`;
+      return;
+    }
+
+    const theme = currentTheme();
+    const uncThreshold = state.showUncertainty ? 0.85 : null;
+    const cacheKey = `${state.editRevision}|${sent.index}|${theme}|${uncThreshold}`;
+    const mySeq = ++diagramRequestSeq;
+
+    const mountSvg = (diag) => {
+      const svgMarkup = state.diagramMode === "clause" ? diag.clause_svg : diag.dependency_svg;
+      wrap.innerHTML = svgMarkup;
+      bindDiagramTokenClicks(wrap, sent);
+    };
+
+    if (state.diagramCache.has(cacheKey)) {
+      mountSvg(state.diagramCache.get(cacheKey));
+      return;
+    }
+
+    // Immediate client fallback while server-rendered SVG loads
+    renderClientFallbackSvg(sent, activeTokId);
+
+    try {
+      const diag = await apiPost("/api/diagram", {
+        sentence_tokens: buildSentenceTokensForApi(sent),
+        constructions: sent.constructions || [],
+        mode: state.diagramMode,
+        theme,
+        title: sent.ref ? `${state.doc ? state.doc.title : ""} (${sent.ref})`.trim() : null,
+        highlight_uncertainty_below: uncThreshold,
+      });
+      state.diagramCache.set(cacheKey, diag);
+      if (mySeq === diagramRequestSeq) {
+        if (diag.constructions && (!sent.constructions || !sent.constructions.length)) {
+          sent.constructions = diag.constructions;
+          renderConstructionsBar(sent);
+        }
+        mountSvg(diag);
+      }
+    } catch (_) {
+      // Fallback client SVG is already rendered cleanly.
+    }
   }
 
   // ── Metrical Scansion ────────────────────────────────────────────────────
@@ -1745,10 +2411,55 @@
     }
   }
 
-  // ── Export Download ──────────────────────────────────────────────────────
+  // ── Export & Research Bundle Downloads ───────────────────────────────────
+
+  function downloadBlobResponse(res, fallbackName) {
+    return res.blob().then((blob) => {
+      const disp = res.headers.get("Content-Disposition") || "";
+      const match = disp.match(/filename="([^"]+)"/);
+      const fname = match ? match[1] : fallbackName;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+      showToast(`Exported ${fname}`);
+    });
+  }
+
+  async function triggerBundleExport() {
+    if (!state.doc) return;
+    try {
+      const res = await fetch("/api/annotations/export-bundle", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: state.doc.title,
+          doc_id: state.doc.doc_id || "passage",
+          blocks: state.doc.blocks,
+          sentences: state.doc.sentences,
+          provenance: state.doc.provenance || {},
+          reviewer: state.reviewerName || "scholar",
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: `Bundle export failed (${res.status})` }));
+        throw new Error(err.error || `Bundle export failed (${res.status})`);
+      }
+      await downloadBlobResponse(res, "passage.aegean-bundle.zip");
+    } catch (err) {
+      showToast(err.message, 4500);
+    }
+  }
 
   async function triggerExport(fmt) {
     if (!state.doc) return;
+    if (fmt === "bundle") {
+      await triggerBundleExport();
+      return;
+    }
+    const activeTok = state.selectedTokenId !== null ? state.tokensById.get(state.selectedTokenId) : null;
+    const sentIdx = activeTok && activeTok.sentence_index != null ? activeTok.sentence_index : null;
     try {
       const res = await fetch("/api/export", {
         method: "POST",
@@ -1756,21 +2467,23 @@
         body: JSON.stringify({
           format: fmt,
           title: state.doc.title,
+          subtitle: state.doc.subtitle || "",
           blocks: state.doc.blocks,
           sentences: state.doc.sentences,
+          provenance: state.doc.provenance || {},
+          translation: state.customTranslation
+            ? { available: true, source: "User translation", document_text: state.customTranslation }
+            : state.doc.translation || {},
+          sentence_index: sentIdx,
+          theme: currentTheme(),
+          highlight_uncertainty_below: state.showUncertainty ? 0.85 : null,
         }),
       });
-      if (!res.ok) throw new Error(`Export failed (${res.status})`);
-      const blob = await res.blob();
-      const disp = res.headers.get("Content-Disposition") || "";
-      const match = disp.match(/filename="([^"]+)"/);
-      const fname = match ? match[1] : `passage.${fmt}`;
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob);
-      a.download = fname;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1500);
-      showToast(`Exported ${fname}`);
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: `Export failed (${res.status})` }));
+        throw new Error(err.error || `Export failed (${res.status})`);
+      }
+      await downloadBlobResponse(res, `passage.${fmt}`);
     } catch (err) {
       showToast(err.message, 4000);
     }
@@ -1796,6 +2509,17 @@
       b.setAttribute("aria-selected", String(active));
     });
     $$(".insp-pane").forEach((p) => p.classList.toggle("active", p.id === `insp-pane-${tabId}`));
+  }
+
+  function setDiagramMode(mode) {
+    state.diagramMode = mode === "clause" ? "clause" : "arcs";
+    $$("[data-diagram-mode]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.diagramMode === state.diagramMode);
+    });
+    if (state.selectedTokenId !== null && state.doc) {
+      const tok = state.tokensById.get(state.selectedTokenId);
+      if (tok) renderSyntaxSvg(state.doc.sentences[tok.sentence_index], tok.id);
+    }
   }
 
   function bindEvents() {
@@ -1868,11 +2592,33 @@
       loadWorksPage();
     });
 
-    // Search & Library
+    // Search (Text FTS5 & Structural Syntax) & Library
     $("#search-form").addEventListener("submit", runSearch);
+    $$("[data-search-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => switchSearchMode(btn.dataset.searchMode));
+    });
+    if ($("#syntax-search-form")) {
+      $("#syntax-search-form").addEventListener("submit", runSyntaxSearch);
+    }
+    if ($("#syntax-search-target")) {
+      $("#syntax-search-target").addEventListener("change", (e) => {
+        const isLocal = e.target.value === "local";
+        $("#syntax-search-path").classList.toggle("hidden", !isLocal);
+        if (isLocal && !$("#syntax-search-path").value.trim() && state.doc && state.doc.context && state.doc.context.source_db_path) {
+          $("#syntax-search-path").value = state.doc.context.source_db_path;
+        }
+      });
+    }
+    $$("[data-syntax-preset]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("#syntax-search-input").value = btn.dataset.syntaxPreset || "";
+        runSyntaxSearch();
+      });
+    });
+
     $("#btn-refresh-library").addEventListener("click", loadLibrary);
     $("#library-filter").addEventListener("input", (e) => renderLibraryItems(e.target.value));
-    $$(".lib-switch-btn").forEach((btn) => {
+    $$("[data-lib-view]").forEach((btn) => {
       btn.addEventListener("click", () => switchLibraryView(btn.dataset.libView));
     });
     $$("[data-lib-status]").forEach((btn) => {
@@ -1912,6 +2658,20 @@
       state.showPosColors = !state.showPosColors;
       syncReadingClasses();
     });
+    if ($("#toggle-uncertainty")) {
+      $("#toggle-uncertainty").addEventListener("click", () => {
+        state.showUncertainty = !state.showUncertainty;
+        syncReadingClasses();
+        const cal = state.doc && state.doc.calibration_summary;
+        if (state.showUncertainty && cal && !cal.calibrated) {
+          showToast(cal.note || "Calibrated confidence is not active yet.", 5000);
+        }
+        if (state.showSyntax && state.selectedTokenId !== null && state.doc) {
+          const tok = state.tokensById.get(state.selectedTokenId);
+          if (tok) renderSyntaxSvg(state.doc.sentences[tok.sentence_index], tok.id);
+        }
+      });
+    }
     $("#toggle-syntax").addEventListener("click", () => {
       state.showSyntax = !state.showSyntax;
       syncReadingClasses();
@@ -1920,6 +2680,18 @@
         if (tok && state.doc) renderSyntaxSvg(state.doc.sentences[tok.sentence_index], tok.id);
       }
     });
+    $$("[data-diagram-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => setDiagramMode(btn.dataset.diagramMode));
+    });
+    if ($("#btn-syntax-dl-svg")) {
+      $("#btn-syntax-dl-svg").addEventListener("click", () => {
+        triggerExport(state.diagramMode === "clause" ? "clause_svg" : "svg");
+      });
+    }
+    if ($("#btn-syntax-dl-html")) {
+      $("#btn-syntax-dl-html").addEventListener("click", () => triggerExport("html"));
+    }
+
     $("#toggle-scansion").addEventListener("click", () => {
       state.showScansion = !state.showScansion;
       syncReadingClasses();
@@ -1994,6 +2766,42 @@
       syncReadingClasses();
     });
 
+    // Save-to-SQLite Modal
+    const closeSqliteModal = () => $("#save-sqlite-modal").classList.add("hidden");
+    if ($("#btn-close-sqlite")) $("#btn-close-sqlite").addEventListener("click", closeSqliteModal);
+    if ($("#btn-cancel-sqlite")) $("#btn-cancel-sqlite").addEventListener("click", closeSqliteModal);
+    if ($("#save-sqlite-form")) {
+      $("#save-sqlite-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        if (!state.doc) return;
+        const dbPath = ($("#sqlite-save-path").value || "").trim();
+        const reviewer = ($("#sqlite-save-reviewer").value || "").trim() || "scholar";
+        state.reviewerName = reviewer;
+        try { localStorage.setItem("aegean-browser-reviewer", reviewer); } catch (_) {}
+        const btn = $("#btn-confirm-sqlite");
+        btn.disabled = true;
+        btn.textContent = "Saving…";
+        try {
+          const res = await apiPost("/api/annotations/save-sqlite", {
+            db_path: dbPath,
+            doc_id: state.doc.doc_id || "passage",
+            title: state.doc.title || "passage",
+            blocks: state.doc.blocks,
+            sentences: state.doc.sentences,
+            reviewer,
+            provenance: state.doc.provenance || {},
+          });
+          closeSqliteModal();
+          showToast(`Saved ${res.updated_tokens} token(s) to ${res.path}`, 4500);
+        } catch (err) {
+          showToast(`SQLite save failed: ${err.message}`, 5000);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Save to SQLite";
+        }
+      });
+    }
+
     // Keyboard shortcuts (non-intrusive when typing in inputs/textareas)
     document.addEventListener("keydown", (e) => {
       const tag = (document.activeElement && document.activeElement.tagName) || "";
@@ -2006,11 +2814,15 @@
         $("#export-menu").classList.add("hidden");
         $("#sandbox-modal").classList.add("hidden");
         $("#trans-modal").classList.add("hidden");
+        if ($("#save-sqlite-modal")) $("#save-sqlite-modal").classList.add("hidden");
       } else if (e.key === "i") {
         state.showInterlinear = !state.showInterlinear;
         syncReadingClasses();
       } else if (e.key === "t") {
         state.showTranslation = !state.showTranslation;
+        syncReadingClasses();
+      } else if (e.key === "u") {
+        state.showUncertainty = !state.showUncertainty;
         syncReadingClasses();
       } else if (e.key === "d") {
         toggleTheme();
@@ -2037,6 +2849,8 @@
     try {
       const savedTheme = localStorage.getItem("aegean-browser-theme");
       if (savedTheme === "dark" || savedTheme === "light") applyTheme(savedTheme);
+      const savedReviewer = localStorage.getItem("aegean-browser-reviewer");
+      if (savedReviewer && savedReviewer.trim()) state.reviewerName = savedReviewer.trim();
     } catch (_) {}
     applyFontSize();
     bindEvents();

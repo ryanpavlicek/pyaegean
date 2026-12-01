@@ -1,0 +1,1049 @@
+"""Philology and syntax depth commands for ``aegean greek``.
+
+Exposes deterministic grammatical construction recognition, dependency and
+clause-indentation diagramming, exploratory cross-sentence discourse tracking,
+structural syntactic search, verb valency profiling and cross-register
+comparison, and scholarly handout export (LaTeX, Markdown, DOCX, BibTeX).
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import sys
+from pathlib import Path
+from typing import Any, Literal, cast
+
+import typer
+
+from ._common import (
+    JSON_OPT,
+    RESULT_OPT,
+    emit_result,
+    fail,
+    load_corpus,
+    read_text,
+    table,
+    writing,
+)
+
+_NEURAL_OPT = typer.Option(
+    False,
+    "--neural",
+    help="Activate the joint neural pipeline (~179 MB model, \\[neural] extra).",
+)
+_PARSER_OPT = typer.Option(
+    False,
+    "--parser",
+    help="Activate the pure-Python arc-eager parser (trains on first use).",
+)
+
+_CONLLU_SUFFIXES: frozenset[str] = frozenset({".conllu", ".conll", ".conll-u"})
+_SQLITE_SUFFIXES: frozenset[str] = frozenset({".db", ".sqlite", ".sqlite3"})
+_SQLITE_MAGIC = b"SQLite format 3\x00"
+_SENTENCE_END_PUNCT: frozenset[str] = frozenset({".", ";", "\u037e", "?", "!"})
+_DIAGRAM_MODES: tuple[str, ...] = ("arcs", "clauses", "text", "html")
+_DIAGRAM_THEMES: tuple[str, ...] = ("light", "dark", "print")
+
+
+def _clean_ann(value: Any) -> str:
+    """Return a trimmed annotation string, mapping None and '_' to ''."""
+    if value is None:
+        return ""
+    text = str(value).strip()
+    return "" if text == "_" else text
+
+
+def _parse_head(raw: Any) -> int | None:
+    """Parse a non-negative integer dependency head from int or string annotations."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw if raw >= 0 else None
+    if isinstance(raw, str):
+        stripped = raw.strip()
+        if not stripped or stripped == "_":
+            return None
+        try:
+            parsed = int(stripped)
+        except ValueError:
+            return None
+        return parsed if parsed >= 0 else None
+    return None
+
+
+def _parse_positive_int(raw: Any) -> int | None:
+    """Parse a strictly positive integer token index when present."""
+    val = _parse_head(raw)
+    return val if val is not None and val > 0 else None
+
+
+def _ends_sentence(text: str, kind: str) -> bool:
+    stripped = text.strip()
+    if not stripped:
+        return False
+    if kind == "punct" and stripped in _SENTENCE_END_PUNCT:
+        return True
+    return stripped[-1] in _SENTENCE_END_PUNCT
+
+
+def _split_chunk_on_punct(chunk: list[Any]) -> list[list[Any]]:
+    heads = [_parse_head((tok.annotations or {}).get("head")) for tok in chunk]
+    root_count = sum(1 for h in heads if h == 0)
+    parsed_count = sum(1 for h in heads if h is not None)
+    if parsed_count > 0 and root_count <= 1:
+        return [chunk]
+    out: list[list[Any]] = []
+    current: list[Any] = []
+    for tok in chunk:
+        current.append(tok)
+        kind_val = tok.kind.value if hasattr(tok.kind, "value") else str(tok.kind)
+        if _ends_sentence(tok.text, kind_val):
+            out.append(current)
+            current = []
+    if current:
+        out.append(current)
+    return out
+
+
+def _tokens_to_dicts(chunk: list[Any]) -> list[dict[str, Any]]:
+    dep_indices = [
+        _parse_positive_int((tok.annotations or {}).get("dependency_index"))
+        for tok in chunk
+    ]
+    use_dep_idx = (
+        all(idx is not None for idx in dep_indices)
+        and len(set(dep_indices)) == len(chunk)
+    )
+    rows: list[dict[str, Any]] = []
+    for pos, tok in enumerate(chunk, start=1):
+        ann = tok.annotations or {}
+        dep_idx = dep_indices[pos - 1]
+        tok_id = dep_idx if (use_dep_idx and dep_idx is not None) else pos
+        lemma = _clean_ann(ann.get("lemma"))
+        upos = _clean_ann(ann.get("upos") or ann.get("pos")).upper()
+        xpos = _clean_ann(ann.get("xpos") or ann.get("postag"))
+        feats = _clean_ann(ann.get("feats"))
+        morph = _clean_ann(ann.get("morph"))
+        if not upos and morph:
+            from aegean.scripts.greek.nt import robinson_to_upos
+
+            upos = robinson_to_upos(morph)
+        if not upos and hasattr(tok.kind, "value") and tok.kind.value == "punct":
+            upos = "PUNCT"
+        head = _parse_head(ann.get("head"))
+        deprel = _clean_ann(ann.get("deprel") or ann.get("relation"))
+        gloss = _clean_ann(ann.get("gloss"))
+        row: dict[str, Any] = {
+            "id": tok_id,
+            "form": tok.text,
+            "text": tok.text,
+            "lemma": lemma,
+            "upos": upos,
+            "xpos": xpos,
+            "feats": feats,
+            "head": head,
+            "deprel": deprel,
+            "relation": deprel,
+        }
+        if morph:
+            row["morph"] = morph
+        if gloss:
+            row["gloss"] = gloss
+        rows.append(row)
+    return rows
+
+
+def _extract_corpus_sentences(corpus: Any) -> list[list[dict[str, Any]]]:
+    """Extract sentence token-dict lists from a loaded Corpus or Document."""
+    docs = corpus.documents if hasattr(corpus, "documents") else [corpus]
+    sentences: list[list[dict[str, Any]]] = []
+    for doc in docs:
+        toks = list(doc.tokens)
+        if not toks:
+            continue
+        has_dep_sent_id = any(
+            isinstance((t.annotations or {}).get("dependency_sentence_id"), str)
+            and str((t.annotations or {}).get("dependency_sentence_id")).strip()
+            for t in toks
+        )
+        if has_dep_sent_id:
+            groups: list[tuple[bool, list[Any]]] = []
+            cur_key: str | None = None
+            cur_items: list[Any] = []
+            for tok in toks:
+                raw_sid = (tok.annotations or {}).get("dependency_sentence_id")
+                sid = str(raw_sid).strip() if isinstance(raw_sid, str) and raw_sid.strip() else ""
+                if not sid:
+                    if cur_key is not None and cur_key != "":
+                        groups.append((True, cur_items))
+                        cur_items = []
+                    cur_key = ""
+                    cur_items.append(tok)
+                else:
+                    if cur_key is not None and sid != cur_key:
+                        groups.append((cur_key != "", cur_items))
+                        cur_items = []
+                    cur_key = sid
+                    cur_items.append(tok)
+            if cur_items:
+                groups.append((bool(cur_key), cur_items))
+            for explicit, chunk in groups:
+                if explicit:
+                    sentences.append(_tokens_to_dicts(chunk))
+                else:
+                    for sub in _split_chunk_on_punct(chunk):
+                        sentences.append(_tokens_to_dicts(sub))
+            continue
+
+        distinct_lines = {t.line_no for t in toks if t.line_no is not None}
+        if len(distinct_lines) > 1:
+            line_chunks: list[list[Any]] = []
+            cur_line = toks[0].line_no
+            buf: list[Any] = []
+            for tok in toks:
+                if tok.line_no != cur_line and buf:
+                    line_chunks.append(buf)
+                    buf = []
+                    cur_line = tok.line_no
+                buf.append(tok)
+            if buf:
+                line_chunks.append(buf)
+            for chunk in line_chunks:
+                for sub in _split_chunk_on_punct(chunk):
+                    sentences.append(_tokens_to_dicts(sub))
+            continue
+
+        for sub in _split_chunk_on_punct(toks):
+            sentences.append(_tokens_to_dicts(sub))
+    return sentences
+
+
+def _records_to_sentence_dicts(records: list[Any]) -> list[list[dict[str, Any]]]:
+    by_sent: dict[int, list[dict[str, Any]]] = {}
+    for rec in records:
+        by_sent.setdefault(rec.sentence, []).append(
+            {
+                "id": rec.index,
+                "form": rec.text,
+                "text": rec.text,
+                "lemma": rec.lemma,
+                "upos": rec.upos,
+                "xpos": rec.xpos or "",
+                "feats": rec.feats or "",
+                "head": rec.head,
+                "deprel": rec.relation or "",
+                "relation": rec.relation or "",
+            }
+        )
+    return [by_sent[k] for k in sorted(by_sent)]
+
+
+def _load_parsed_sentences(
+    text: str | None,
+    *,
+    source: str | None = None,
+    neural: bool = False,
+    parser: bool = False,
+    allow_unparsed: bool = False,
+) -> list[Any]:
+    """Load parsed Greek sentences from CoNLL-U, a corpus/DB source, or raw text."""
+    from aegean import greek
+
+    from . import _greek
+
+    if text is not None and source is not None:
+        raise fail("pass either TEXT or --source, not both")
+    if text is None and source is None:
+        raise fail("provide Greek TEXT (or '-' for stdin) or --source <file|corpus>")
+
+    if source is not None:
+        path = Path(source)
+        if path.suffix.lower() in _CONLLU_SUFFIXES:
+            if not path.exists():
+                raise fail(f"CoNLL-U file not found: {source}")
+            try:
+                ud_sents = list(greek.load_conllu(path))
+            except (OSError, UnicodeError, ValueError) as exc:
+                raise fail(f"could not load CoNLL-U file {source!r}: {exc}") from None
+            if not ud_sents:
+                raise fail(f"no sentences found in {source!r}")
+            return ud_sents
+        corpus = load_corpus(source)
+        sents = _extract_corpus_sentences(corpus)
+        if not sents:
+            raise fail(f"no tokens found in {source!r}")
+        return sents
+
+    assert text is not None
+    raw = read_text(text)
+    if not raw.strip():
+        raise fail("input text is empty")
+    _greek._activate(neural=neural, parser=parser)
+    try:
+        records = greek.pipeline(raw, parse=True)
+    except greek.ParserNotLoadedError:
+        if allow_unparsed:
+            records = greek.pipeline(raw, parse=False)
+        else:
+            raise fail(
+                "no parser active; pass --neural (recommended), --parser, "
+                "or --source <file.conllu|.db>"
+            ) from None
+    except (greek.NeuralInputTooLongError, greek.NeuralWindowingError, ValueError) as exc:
+        raise fail(str(exc)) from None
+    sents = _records_to_sentence_dicts(records)
+    if not sents:
+        raise fail("input text produced no tokens")
+    return sents
+
+
+def _resolve_syntax_source(spec: str) -> Any:
+    """Resolve a syntactic search or valency source to a Path (SQLite/CoNLL-U) or Corpus."""
+    path = Path(spec)
+    suffix = path.suffix.lower()
+    if suffix in _CONLLU_SUFFIXES:
+        if not path.exists():
+            raise fail(f"CoNLL-U file not found: {spec}")
+        return path
+    if suffix in _SQLITE_SUFFIXES:
+        if not path.exists():
+            raise fail(f"database not found: {spec}")
+        return path
+    if path.exists() and path.is_file():
+        try:
+            with path.open("rb") as fh:
+                magic = fh.read(len(_SQLITE_MAGIC))
+        except OSError as exc:
+            raise fail(f"could not open source {spec!r}: {exc}") from None
+        if magic == _SQLITE_MAGIC:
+            return path
+    if spec == "ddbdp":
+        from ._db import _resolve_db
+
+        return _resolve_db(path)
+    return load_corpus(spec)
+
+
+def _format_grammar_refs(smyth_ref: str, bdf_ref: str) -> str:
+    parts = [p for p in (smyth_ref, bdf_ref) if p]
+    return " / ".join(parts)
+
+
+def _parse_labeled_source(spec: str, used_labels: set[str]) -> tuple[str, str]:
+    """Split ``LABEL=PATH`` into ``(label, path)`` or derive a unique label from ``PATH``."""
+    raw = spec.strip()
+    if not raw:
+        raise fail("empty --source value")
+    if "=" in raw and not Path(raw).exists():
+        label_part, _, target_part = raw.partition("=")
+        label = label_part.strip()
+        target = target_part.strip()
+        if not label or not target:
+            raise fail(f"invalid labeled source {spec!r}; expected LABEL=PATH")
+    else:
+        target = raw
+        p = Path(target)
+        label = p.stem if p.suffix else target
+        if not label:
+            label = target
+    base = label
+    suffix = 2
+    while label in used_labels:
+        label = f"{base}#{suffix}"
+        suffix += 1
+    used_labels.add(label)
+    return label, target
+
+
+def _write_text_atomic(output: Path, content: str) -> None:
+    from aegean._atomic import atomic_path
+
+    with writing(output):
+        with atomic_path(output) as tmp:
+            tmp.write_text(content, encoding="utf-8", newline="\n")
+    print(f"wrote {output}", file=sys.stderr)
+
+
+# ── Commands ─────────────────────────────────────────────────────────────────
+
+
+def constructions_cmd(
+    text: str | None = typer.Argument(
+        None,
+        help="Greek text ('-' reads stdin). Omit when using --source or --list-kinds.",
+    ),
+    source: str | None = typer.Option(
+        None,
+        "--source",
+        "-s",
+        help="Parsed input: .conllu file, .db/.sqlite/.json corpus, or registered corpus ID.",
+    ),
+    kinds: list[str] | None = typer.Option(
+        None,
+        "--kind",
+        help="Filter to specific construction kind(s) (repeatable or comma-separated; see --list-kinds).",
+    ),
+    list_kinds: bool = typer.Option(
+        False,
+        "--list-kinds",
+        help="List all 23 recognized Ancient Greek construction kinds with Smyth and BDF references.",
+    ),
+    neural: bool = _NEURAL_OPT,
+    parser: bool = _PARSER_OPT,
+    output: Path | None = RESULT_OPT,
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Recognize canonical Ancient Greek grammatical constructions with Smyth and BDF citations."""
+    from aegean.greek.constructions import CONSTRUCTION_CATALOG, recognize_constructions
+
+    if list_kinds:
+        catalog_rows = [
+            {
+                "kind": kind,
+                "label": meta["label"],
+                "category": meta["category"],
+                "smyth_ref": meta["smyth_ref"],
+                "bdf_ref": meta["bdf_ref"],
+                "description": meta["description"],
+            }
+            for kind, meta in CONSTRUCTION_CATALOG.items()
+        ]
+        if emit_result(catalog_rows, json_output=json_out, output=output):
+            return
+        table(
+            f"Greek Grammatical Constructions ({len(catalog_rows)})",
+            ["Kind", "Label", "Category", "Smyth / BDF", "Description"],
+            [
+                [
+                    row["kind"],
+                    row["label"],
+                    row["category"],
+                    _format_grammar_refs(row["smyth_ref"], row["bdf_ref"]),
+                    row["description"],
+                ]
+                for row in catalog_rows
+            ],
+        )
+        return
+
+    requested_kinds: list[str] | None = None
+    if kinds:
+        parsed_kinds: list[str] = []
+        for entry in kinds:
+            for item in entry.split(","):
+                cleaned = item.strip()
+                if cleaned:
+                    if cleaned not in CONSTRUCTION_CATALOG:
+                        raise fail(
+                            f"unknown construction kind {cleaned!r}; pass --list-kinds to list valid kinds"
+                        )
+                    if cleaned not in parsed_kinds:
+                        parsed_kinds.append(cleaned)
+        requested_kinds = parsed_kinds or None
+
+    sents = _load_parsed_sentences(text, source=source, neural=neural, parser=parser)
+    all_rows: list[dict[str, Any]] = []
+    for sent_idx, sent in enumerate(sents, start=1):
+        try:
+            matches = recognize_constructions(sent, kinds=requested_kinds)
+        except (ValueError, TypeError) as exc:
+            raise fail(str(exc)) from None
+        for match in matches:
+            row = match.to_dict()
+            row["sentence"] = sent_idx
+            all_rows.append(row)
+
+    payload = {
+        "sentence_count": len(sents),
+        "count": len(all_rows),
+        "constructions": all_rows,
+    }
+    if emit_result(payload, json_output=json_out, output=output):
+        return
+    if not all_rows:
+        print(f"no grammatical constructions recognized in {len(sents)} sentence(s)")
+        return
+    table(
+        f"Recognized Constructions ({len(all_rows)} in {len(sents)} sentence(s))",
+        ["Kind", "Label", "Smyth / BDF", "Span", "Explanation"],
+        [
+            [
+                row["kind"],
+                row["label"],
+                _format_grammar_refs(row["smyth_ref"], row["bdf_ref"]),
+                row["span_text"],
+                row["explanation"],
+            ]
+            for row in all_rows
+        ],
+    )
+
+
+def diagram_cmd(
+    text: str | None = typer.Argument(
+        None,
+        help="Greek text ('-' reads stdin). Omit when passing --source.",
+    ),
+    source: str | None = typer.Option(
+        None,
+        "--source",
+        "-s",
+        help="Parsed input: .conllu file, .db/.sqlite/.json corpus, or registered corpus ID.",
+    ),
+    sentence: int = typer.Option(
+        1,
+        "--sentence",
+        help="1-based sentence index to diagram.",
+    ),
+    mode: str = typer.Option(
+        "arcs",
+        "--mode",
+        help="Output diagram view: arcs (SVG), clauses (SVG), text (outline), or html.",
+    ),
+    theme: str = typer.Option(
+        "light",
+        "--theme",
+        help="Visual palette for SVG/HTML output: light, dark, or print.",
+    ),
+    no_constructions: bool = typer.Option(
+        False,
+        "--no-constructions",
+        help="Skip automatic grammatical construction recognition overlays.",
+    ),
+    neural: bool = _NEURAL_OPT,
+    parser: bool = _PARSER_OPT,
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help="Write rendered SVG/HTML/text atomically to FILE instead of stdout.",
+    ),
+) -> None:
+    """Render SVG dependency arcs, clause-indentation diagrams, text outlines, or standalone HTML."""
+    from aegean.greek.constructions import recognize_constructions
+    from aegean.greek.diagrams import (
+        render_clause_diagram_svg,
+        render_clause_diagram_text,
+        render_dependency_svg,
+        render_sentence_html,
+    )
+
+    mode_norm = mode.strip().lower()
+    if mode_norm not in _DIAGRAM_MODES:
+        raise fail(f"invalid --mode {mode!r}; expected one of {', '.join(_DIAGRAM_MODES)}")
+    theme_norm = theme.strip().lower()
+    if theme_norm not in _DIAGRAM_THEMES:
+        raise fail(f"invalid --theme {theme!r}; expected one of {', '.join(_DIAGRAM_THEMES)}")
+    if sentence < 1:
+        raise fail("--sentence must be >= 1")
+
+    sents = _load_parsed_sentences(text, source=source, neural=neural, parser=parser)
+    if sentence > len(sents):
+        raise fail(f"--sentence {sentence} out of range (source has {len(sents)} sentence(s))")
+    target = sents[sentence - 1]
+
+    constructions = [] if no_constructions else recognize_constructions(target)
+    theme_lit = cast(Literal["light", "dark", "print"], theme_norm)
+    try:
+        if mode_norm == "arcs":
+            rendered = render_dependency_svg(target, constructions=constructions, theme=theme_lit)
+        elif mode_norm == "clauses":
+            rendered = render_clause_diagram_svg(target, constructions=constructions, theme=theme_lit)
+        elif mode_norm == "text":
+            rendered = render_clause_diagram_text(target, constructions=constructions)
+        else:
+            rendered = render_sentence_html(target, constructions=constructions, theme=theme_lit)
+    except (ValueError, TypeError) as exc:
+        raise fail(str(exc)) from None
+
+    if output is not None:
+        _write_text_atomic(output, rendered)
+        return
+    sys.stdout.write(rendered)
+    if not rendered.endswith("\n"):
+        sys.stdout.write("\n")
+
+
+def discourse_cmd(
+    text: str | None = typer.Argument(
+        None,
+        help="Greek passage ('-' reads stdin). Omit when passing --source.",
+    ),
+    source: str | None = typer.Option(
+        None,
+        "--source",
+        "-s",
+        help="Parsed input: .conllu file, .db/.sqlite/.json corpus, or registered corpus ID.",
+    ),
+    max_distance: int = typer.Option(
+        5,
+        "--max-distance",
+        help="Maximum sentence lookback distance for pro-drop and anaphora linking.",
+    ),
+    neural: bool = _NEURAL_OPT,
+    parser: bool = _PARSER_OPT,
+    output: Path | None = RESULT_OPT,
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Run exploratory rule-based pro-drop, anaphora, and entity-chain tracking across sentences."""
+    from aegean.greek.discourse import render_discourse_report, track_discourse
+
+    if max_distance < 1:
+        raise fail("--max-distance must be >= 1")
+
+    sents = _load_parsed_sentences(
+        text,
+        source=source,
+        neural=neural,
+        parser=parser,
+        allow_unparsed=True,
+    )
+    try:
+        analysis = track_discourse(sents, max_sentence_distance=max_distance)
+    except (ValueError, TypeError) as exc:
+        raise fail(str(exc)) from None
+
+    payload = analysis.to_dict()
+    if emit_result(payload, json_output=json_out, output=output):
+        return
+    print(render_discourse_report(analysis))
+
+
+def syntax_search_cmd(
+    query: str | None = typer.Argument(
+        None,
+        help="Structural syntactic query or @named_pattern (optional with --list-patterns).",
+    ),
+    source: str | None = typer.Option(
+        None,
+        "--source",
+        "-s",
+        help="Parsed source: .db/.sqlite, .conllu, .json corpus, or registered corpus ID.",
+    ),
+    limit: int = typer.Option(
+        50,
+        "--limit",
+        help="Maximum matches to return (0 for unlimited).",
+    ),
+    offset: int = typer.Option(
+        0,
+        "--offset",
+        help="Number of initial matches to skip.",
+    ),
+    period: str | None = typer.Option(
+        None,
+        "--period",
+        help="Filter documents by metadata period.",
+    ),
+    site: str | None = typer.Option(
+        None,
+        "--site",
+        help="Filter documents by metadata site.",
+    ),
+    doc_id: str | None = typer.Option(
+        None,
+        "--doc-id",
+        help="Filter matches to one document ID.",
+    ),
+    no_index: bool = typer.Option(
+        False,
+        "--no-index",
+        help="Bypass any materialized SQLite syntactic index and scan tokens directly.",
+    ),
+    list_patterns: bool = typer.Option(
+        False,
+        "--list-patterns",
+        help="List all 9 named scholarly syntactic patterns and exit.",
+    ),
+    output: Path | None = RESULT_OPT,
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Search parsed Greek corpora for morpho-syntactic dependency tree patterns."""
+    from aegean.greek.syntactic_search import list_named_patterns, search_syntax
+
+    if list_patterns:
+        patterns = list_named_patterns()
+        rows = [{"pattern": f"@{p['name']}", **p} for p in patterns]
+        if emit_result(rows, json_output=json_out, output=output):
+            return
+        table(
+            f"Named Syntactic Patterns ({len(rows)})",
+            ["Pattern", "Reference", "Description", "Query"],
+            [
+                [r["pattern"], r["reference"], r["description"], r["query"]]
+                for r in rows
+            ],
+        )
+        return
+
+    if not query or not query.strip():
+        raise fail("provide a syntax QUERY (or pass --list-patterns)")
+    if not source:
+        raise fail("--source is required (pass a .db, .conllu, .json file, or corpus ID)")
+    if limit < 0:
+        raise fail("--limit must be >= 0")
+    if offset < 0:
+        raise fail("--offset must be >= 0")
+
+    resolved = _resolve_syntax_source(source)
+    try:
+        matches = search_syntax(
+            resolved,
+            query,
+            limit=limit,
+            offset=offset,
+            period=period,
+            site=site,
+            doc_id=doc_id,
+            use_index=not no_index,
+        )
+    except (FileNotFoundError, OSError, ValueError, TypeError, sqlite3.Error) as exc:
+        raise fail(str(exc)) from None
+
+    payload = {
+        "query": query,
+        "source": source,
+        "count": len(matches),
+        "matches": [m.to_dict() for m in matches],
+    }
+    if emit_result(payload, json_output=json_out, output=output):
+        return
+    if not matches:
+        print(f"no matches for {query!r}")
+        return
+
+    table_rows: list[list[str]] = []
+    for match in matches:
+        by_idx = {int(t["index"]): str(t["form"]) for t in match.tokens if "index" in t and "form" in t}
+        matched_tokens = ", ".join(by_idx.get(i, str(i)) for i in match.matched_indices)
+        table_rows.append([match.doc_id, match.sentence_id, matched_tokens, match.snippet])
+    table(
+        f"Syntactic matches for {query!r} ({len(matches)})",
+        ["Doc", "Sentence", "Matched Tokens", "Snippet"],
+        table_rows,
+    )
+
+
+def valency_cmd(
+    lemma: str = typer.Argument(
+        ...,
+        help="Greek verb lemma to profile (diacritic- and final-sigma-insensitive).",
+    ),
+    more_sources: list[str] | None = typer.Argument(
+        None,
+        help="Optional additional sources (PATH or LABEL=PATH) for cross-corpus comparison.",
+    ),
+    sources: list[str] | None = typer.Option(
+        None,
+        "--source",
+        "-s",
+        help="Parsed source as PATH or LABEL=PATH (repeat for cross-corpus comparison).",
+    ),
+    compare: bool = typer.Option(
+        False,
+        "--compare",
+        help="Compare valency distributions across 2+ sources (automatic when 2+ sources are given).",
+    ),
+    max_examples: int = typer.Option(
+        3,
+        "--max-examples",
+        help="Maximum example snippets to retain per valency frame.",
+    ),
+    output: Path | None = RESULT_OPT,
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Profile verb complementation frames in one corpus or compare registers across corpora."""
+    from aegean.greek.syntactic_search import compare_valency, profile_valency
+
+    if max_examples < 0:
+        raise fail("--max-examples must be >= 0")
+
+    all_specs = list(sources or []) + list(more_sources or [])
+    if not all_specs:
+        raise fail("--source is required (pass PATH or LABEL=PATH; repeat to compare corpora)")
+    if compare and len(all_specs) < 2:
+        raise fail("--compare requires at least 2 sources")
+
+    used_labels: set[str] = set()
+    labeled_specs = [_parse_labeled_source(spec, used_labels) for spec in all_specs]
+    resolved_sources = {label: _resolve_syntax_source(target) for label, target in labeled_specs}
+
+    if len(labeled_specs) >= 2:
+        try:
+            comp = compare_valency(lemma, resolved_sources, max_examples=max_examples)
+        except (FileNotFoundError, OSError, ValueError, TypeError, sqlite3.Error) as exc:
+            raise fail(str(exc)) from None
+        payload = comp.to_dict()
+        if emit_result(payload, json_output=json_out, output=output):
+            return
+        labels = list(comp.profiles.keys())
+        totals_summary = ", ".join(
+            f"{lbl}: n={comp.profiles[lbl].total_occurrences}" for lbl in labels
+        )
+        if all(prof.total_occurrences == 0 for prof in comp.profiles.values()):
+            print(f"no verbal occurrences of {lemma!r} found ({totals_summary})")
+            return
+        div_by_sig = {str(row["signature"]): row for row in comp.divergent_frames}
+        ordered_sigs = list(div_by_sig.keys()) + [
+            sig for sig in comp.frame_matrix if sig not in div_by_sig
+        ]
+        counts_by_label = {
+            lbl: {frame.signature: frame.count for frame in prof.frames}
+            for lbl, prof in comp.profiles.items()
+        }
+        rows: list[list[str]] = []
+        for sig in ordered_sigs:
+            shares = comp.frame_matrix.get(sig, {})
+            div = div_by_sig.get(sig)
+            row_cells = [sig]
+            for lbl in labels:
+                sh = shares.get(lbl, 0.0)
+                cnt = counts_by_label[lbl].get(sig, 0)
+                row_cells.append(f"{sh * 100:.1f}% ({cnt})")
+            if div is not None:
+                row_cells.append(f"{float(div['max_share_delta']) * 100:.1f}pp")
+                row_cells.append(f"{float(div['g2']):.2f}")
+                row_cells.append(f"{float(div['p_value']):.4f}")
+            else:
+                row_cells.extend(["0.0pp", "0.00", "1.0000"])
+            rows.append(row_cells)
+        table(
+            f"Valency comparison: {comp.lemma} ({totals_summary})",
+            ["Frame", *labels, "Delta", "G2", "p"],
+            rows,
+        )
+        return
+
+    only_label, _only_target = labeled_specs[0]
+    try:
+        prof = profile_valency(
+            resolved_sources[only_label],
+            lemma,
+            max_examples=max_examples,
+            label=only_label,
+        )
+    except (FileNotFoundError, OSError, ValueError, TypeError, sqlite3.Error) as exc:
+        raise fail(str(exc)) from None
+    payload = prof.to_dict()
+    if emit_result(payload, json_output=json_out, output=output):
+        return
+    if prof.total_occurrences == 0:
+        print(f"no verbal occurrences of {lemma!r} found in {only_label}")
+        return
+    table(
+        f"Valency profile: {prof.lemma} ({prof.label}, n={prof.total_occurrences})",
+        ["Frame", "Count", "Share", "Example"],
+        [
+            [
+                frame.signature,
+                str(frame.count),
+                f"{frame.share * 100:.1f}%",
+                str(frame.examples[0]["snippet"]) if frame.examples else "",
+            ]
+            for frame in prof.frames
+        ],
+    )
+
+
+def _build_handout_from_ud(ud_sents: list[Any], *, default_title: str) -> dict[str, Any]:
+    return {
+        "title": default_title,
+        "sentences": [
+            {
+                "index": idx,
+                "ref": sent.sent_id or f"S{idx + 1}",
+                "label": sent.sent_id or f"Sentence {idx + 1}",
+                "text": sent.text or " ".join(tok.form for tok in sent.tokens),
+                "tokens": [
+                    {
+                        "id": tok.id,
+                        "text": tok.form,
+                        "form": tok.form,
+                        "lemma": "" if tok.lemma == "_" else tok.lemma,
+                        "upos": "" if tok.upos == "_" else tok.upos,
+                        "xpos": "" if tok.xpos == "_" else tok.xpos,
+                        "feats": "" if tok.feats == "_" else tok.feats,
+                        "head": tok.head,
+                        "deprel": "" if tok.deprel == "_" else tok.deprel,
+                    }
+                    for tok in sent.tokens
+                ],
+            }
+            for idx, sent in enumerate(ud_sents)
+        ],
+    }
+
+
+def _collect_handout_constructions(sents: list[Any]) -> list[dict[str, Any]]:
+    from aegean.greek.constructions import recognize_constructions
+
+    detected: list[dict[str, Any]] = []
+    for idx, sent in enumerate(sents):
+        for match in recognize_constructions(sent):
+            item = match.to_dict()
+            item["sentence_index"] = idx
+            detected.append(item)
+    return detected
+
+
+def handout_cmd(
+    source: str | None = typer.Argument(
+        None,
+        help="Source passage: .db/.json/.conllu file or corpus ID (omit when passing --text).",
+    ),
+    text: str | None = typer.Option(
+        None,
+        "--text",
+        help="Inline Greek text ('-' reads stdin) instead of SOURCE.",
+    ),
+    fmt: str = typer.Option(
+        "markdown",
+        "--format",
+        "-f",
+        help="Output format: latex, markdown, docx, or bibtex.",
+    ),
+    template: str = typer.Option(
+        "interlinear",
+        "--template",
+        "-t",
+        help="Handout layout template: interlinear or commentary.",
+    ),
+    title: str = typer.Option(
+        "",
+        "--title",
+        help="Override the exported handout title.",
+    ),
+    citation: str = typer.Option(
+        "",
+        "--citation",
+        help="Override the passage bibliographic citation.",
+    ),
+    with_constructions: bool = typer.Option(
+        False,
+        "--with-constructions",
+        help="Recognize grammatical constructions and attach them to the handout.",
+    ),
+    output: Path | None = typer.Option(
+        None,
+        "--output",
+        "-o",
+        help="Destination file path (required for --format docx).",
+    ),
+) -> None:
+    """Export an annotated Greek passage to LaTeX, Markdown, DOCX, or BibTeX."""
+    from aegean import greek
+    from aegean.io.scholarly_export import (
+        SCHOLARLY_FORMATS,
+        SCHOLARLY_TEMPLATES,
+        export_scholarly_handout,
+    )
+
+    fmt_norm = fmt.strip().lower()
+    if fmt_norm not in SCHOLARLY_FORMATS:
+        raise fail(
+            f"unsupported --format {fmt!r}; expected one of {', '.join(SCHOLARLY_FORMATS)}"
+        )
+    tpl_norm = template.strip().lower()
+    if tpl_norm not in SCHOLARLY_TEMPLATES:
+        raise fail(
+            f"unsupported --template {template!r}; expected one of {', '.join(SCHOLARLY_TEMPLATES)}"
+        )
+    if fmt_norm == "docx" and output is None:
+        raise fail("docx format requires --output / -o <file.docx>")
+    if source is not None and text is not None:
+        raise fail("pass either SOURCE or --text, not both")
+    if source is None and text is None:
+        raise fail("provide a SOURCE (.db/.json/.conllu or corpus ID) or --text")
+
+    passage_source: Any
+    constructions: list[dict[str, Any]] = []
+
+    if text is not None:
+        raw = read_text(text)
+        if not raw.strip():
+            raise fail("input text is empty")
+        try:
+            records = greek.pipeline(raw, parse=True)
+        except greek.ParserNotLoadedError:
+            records = greek.pipeline(raw, parse=False)
+        except (greek.NeuralInputTooLongError, greek.NeuralWindowingError, ValueError) as exc:
+            raise fail(str(exc)) from None
+        sents = _records_to_sentence_dicts(records)
+        if not sents:
+            raise fail("input text produced no tokens")
+        passage_source = {
+            "title": title or "Greek Passage",
+            "sentences": [
+                {
+                    "index": idx,
+                    "ref": f"S{idx + 1}",
+                    "label": f"Sentence {idx + 1}",
+                    "text": " ".join(tok["form"] for tok in sent),
+                    "tokens": sent,
+                }
+                for idx, sent in enumerate(sents)
+            ],
+        }
+        if with_constructions:
+            constructions = _collect_handout_constructions(sents)
+    else:
+        assert source is not None
+        path = Path(source)
+        if path.suffix.lower() in _CONLLU_SUFFIXES:
+            if not path.exists():
+                raise fail(f"CoNLL-U file not found: {source}")
+            try:
+                ud_sents = list(greek.load_conllu(path))
+            except (OSError, UnicodeError, ValueError) as exc:
+                raise fail(f"could not load CoNLL-U file {source!r}: {exc}") from None
+            if not ud_sents:
+                raise fail(f"no sentences found in {source!r}")
+            passage_source = _build_handout_from_ud(ud_sents, default_title=title or path.stem)
+            if with_constructions:
+                constructions = _collect_handout_constructions(ud_sents)
+        else:
+            corpus = load_corpus(source)
+            passage_source = corpus
+            if with_constructions:
+                constructions = _collect_handout_constructions(_extract_corpus_sentences(corpus))
+
+    try:
+        if output is not None:
+            with writing(output):
+                export_scholarly_handout(
+                    passage_source,
+                    fmt=fmt_norm,
+                    template=tpl_norm,
+                    output=output,
+                    title=title,
+                    citation=citation,
+                    constructions=constructions,
+                )
+            print(f"wrote {output}", file=sys.stderr)
+            return
+        rendered = export_scholarly_handout(
+            passage_source,
+            fmt=fmt_norm,
+            template=tpl_norm,
+            output=None,
+            title=title,
+            citation=citation,
+            constructions=constructions,
+        )
+    except (ValueError, TypeError, OSError) as exc:
+        raise fail(str(exc)) from None
+
+    assert isinstance(rendered, str)
+    sys.stdout.write(rendered)
+    if not rendered.endswith("\n"):
+        sys.stdout.write("\n")
+
+
+def register(greek_app: typer.Typer) -> None:
+    """Attach the philology and syntax depth commands to ``greek_app``."""
+    greek_app.command("constructions")(constructions_cmd)
+    greek_app.command("diagram")(diagram_cmd)
+    greek_app.command("discourse")(discourse_cmd)
+    greek_app.command("syntax-search")(syntax_search_cmd)
+    greek_app.command("valency")(valency_cmd)
+    greek_app.command("handout")(handout_cmd)
