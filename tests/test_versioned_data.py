@@ -61,8 +61,9 @@ def test_shipped_history_carries_the_real_recovered_v1_sha(name: str, sha: str) 
 
 
 # Datasets whose superseded releases stay hosted: the six 0.29.0-era epigraphy corpora
-# (v1 recovered), the assets rebuilt in the 0.39.0 fidelity pass, and the evaluation
-# folds rebuilt in the 0.44.0 conversion-correction pass.
+# (v1 recovered), the assets rebuilt in the 0.39.0 fidelity pass, the evaluation
+# folds rebuilt in the 0.44.0 conversion-correction pass, and grc-joint (v3 kept
+# alongside grc-joint-v4).
 _KEPT_HISTORY = set(_RECOVERED_V1) | {
     "sigla-corpus",
     "papygreek-fold",
@@ -76,6 +77,7 @@ _KEPT_HISTORY = set(_RECOVERED_V1) | {
     "nt-editions",
     "lxx-corpus",
     "workbench-app",
+    "grc-joint",
 }
 
 

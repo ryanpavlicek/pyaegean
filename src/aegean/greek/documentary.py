@@ -627,8 +627,15 @@ class _DocumentaryModel:
         long_input: str = "strict",
         domain: str | None = None,
         policy: Any = None,
+        schema: str | int | None = None,
     ) -> SentenceAnalysis:
-        if with_probs or long_input != "strict" or domain is not None or policy is not None:
+        if (
+            with_probs
+            or long_input != "strict"
+            or domain is not None
+            or policy is not None
+            or schema is not None
+        ):
             kwargs: dict[str, Any] = {
                 "with_probs": with_probs,
                 "long_input": long_input,
@@ -637,6 +644,8 @@ class _DocumentaryModel:
                 kwargs["domain"] = domain
             if policy is not None:
                 kwargs["policy"] = policy
+            if schema is not None:
+                kwargs["schema"] = schema
             return self._apply(self.inner.analyze(words, **kwargs))
         return self._apply(self.inner.analyze(words))
 
@@ -648,8 +657,15 @@ class _DocumentaryModel:
         long_input: str = "strict",
         domain: str | None = None,
         policy: Any = None,
+        schema: str | int | None = None,
     ) -> list[SentenceAnalysis]:
-        if with_probs or long_input != "strict" or domain is not None or policy is not None:
+        if (
+            with_probs
+            or long_input != "strict"
+            or domain is not None
+            or policy is not None
+            or schema is not None
+        ):
             kwargs: dict[str, Any] = {
                 "with_probs": with_probs,
                 "long_input": long_input,
@@ -658,6 +674,8 @@ class _DocumentaryModel:
                 kwargs["domain"] = domain
             if policy is not None:
                 kwargs["policy"] = policy
+            if schema is not None:
+                kwargs["schema"] = schema
             analyses = self.inner.analyze_batch(sentences, **kwargs)
         else:
             analyses = self.inner.analyze_batch(sentences)

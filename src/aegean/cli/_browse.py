@@ -43,7 +43,7 @@ def browse(
     neural: bool = typer.Option(
         False,
         "--neural",
-        help="Pre-activate the neural joint Greek pipeline (grc-joint-v3) on startup.",
+        help="Pre-activate the neural joint Greek pipeline (grc-joint-v4) on startup.",
     ),
     offline: bool = typer.Option(
         False,

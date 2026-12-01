@@ -571,7 +571,7 @@ def test_data_fetch_warm_cache_skips_rehash_and_detects_tamper(
     assert hash_calls == 0
 
     # Tampering on disk changes stat signature -> forces re-verification & re-download
-    p1.write_bytes(b"TAMPERED-asset-payload-1234567890")
+    p1.write_bytes(b"TAMPERED-asset-payload-1234567890-corrupt")
     p3 = data_mod.fetch("warm-test-ds")
     assert p3.read_bytes() == payload
     assert hash_calls >= 1

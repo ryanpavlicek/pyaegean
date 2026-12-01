@@ -15,6 +15,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+_V4_EVIDENCE = "training/results/v4-locked-test-qualification-2026-11-30.json"
 
 
 def _claims() -> dict:
@@ -27,21 +28,29 @@ def _read(rel: str) -> str:
 
 def test_registry_agrees_with_the_remeasure_evidence() -> None:
     """Every neural accuracy row must equal the newest full-protocol evidence file
-    (the 2026-07-18 decoder-v2 remeasurement). Older decoder-v1 files remain
-    historical evidence for their own fixes and quantization claims."""
+    (the 2026-11-30 grc-joint-v4 one-shot locked-test qualification). Earlier v3 files
+    remain immutable historical evidence for their own historical diagnostics."""
     claims = _claims()
-    rem = json.loads(_read("training/results/decoder-v2-remeasure-2026-07-18.json"))
-    res = rem["results_full_precision"]
+    ev = json.loads(_read(_V4_EVIDENCE))
+    res = ev["results_full_precision"]
     row = claims["neural_ud_perseus_test"]
-    for metric in ("lemma", "uas", "las", "upos", "ufeats", "xpos"):
+    for metric in ("lemma", "uas", "las", "upos", "ufeats", "xpos", "clas"):
         assert row[metric] == round(res["perseus_test"][metric] * 100, 2), metric
+    for metric in ("tokens", "sentences", "upos", "xpos", "ufeats", "lemma", "lemma_with_oov_reranker", "uas", "las"):
+        assert row["raw_text"][metric] == round(res["perseus_test_raw_text"][metric] * 100, 2), metric
+
     prow = claims["neural_ud_proiel_test"]
-    for metric in ("lemma", "uas", "las", "upos", "ufeats"):
-        assert prow[metric] == round(res["proiel_ud_test"][metric] * 100, 2), metric
-    nt_ev = json.loads(_read("training/results/lemma-remeasure-2026-07-09.json"))
-    nt_res = nt_ev["results_full_precision"]["nt_whole"]
+    assert prow["schema"] == "koine_proiel"
+    for metric in ("lemma", "uas", "las", "upos", "ufeats", "clas"):
+        assert prow[metric] == round(res["proiel_ud_test_koine_proiel"][metric] * 100, 2), metric
+        assert prow["default_agdt_schema"][metric] == round(
+            res["proiel_ud_test_agdt_perseus"][metric] * 100, 2
+        ), f"default_agdt_schema.{metric}"
+
+    nt_res = res["nt_whole"]
     nt = claims["neural_nt"]
     assert nt["lemma"] == round(nt_res["lemma"] * 100, 2)
+    assert nt["lemma_with_oov_reranker"] == round(nt_res["lemma_with_oov_reranker"] * 100, 2)
     assert nt["upos_reconciled"] == round(nt_res["upos_reconciled"] * 100, 2)
     assert nt["n_tokens"] == nt_res["n_tokens"]
 
@@ -52,7 +61,7 @@ def test_doc_confidence_intervals_match_the_bootstrap_evidence() -> None:
     claims = _claims()["neural_ud_perseus_test"]
     doc = _read("docs/benchmarks.md")
     page = _read("wiki/Benchmarks.md")
-    ev = json.loads(_read("training/results/decoder-v2-remeasure-2026-07-18.json"))
+    ev = json.loads(_read(_V4_EVIDENCE))
     for metric, interval in ev["perseus_bootstrap_95_percent"].items():
         assert round(interval["point"] * 100, 2) == claims[metric], metric
         cell = f"[{interval['low'] * 100:.2f}, {interval['high'] * 100:.2f}]"
@@ -64,32 +73,42 @@ def test_calibration_doc_cells_match_the_registry_and_evidence() -> None:
     """The calibration section's temperatures and ECE percentages must derive from the
     registry block, which must itself match the evidence file (full precision)."""
     reg = _claims()["calibration_ece"]
-    ev = json.loads(_read("training/results/calibration-2026-07-11.json"))
-    cal = ev["calibration"]
+    ev = json.loads(_read(_V4_EVIDENCE))
+    cal = ev["calibration_scalar"]["calibration"]
+    te = ev["calibration_scalar"]["perseus_test_ece"]
     assert round(cal["temperature"]["upos"], 4) == reg["upos_temperature"]
     assert round(cal["temperature"]["lemma"], 4) == reg["lemma_temperature"]
-    doc = _read("docs/benchmarks.md")
-    assert f"| UPOS | {reg['upos_temperature']:.2f} | " in doc
-    assert f"| Lemma | {reg['lemma_temperature']:.2f} | " in doc
-    for key, pct in (
-        ("dev_ece_upos_before", "0.94%"), ("dev_ece_upos_after", "0.19%"),
-        ("dev_ece_lemma_before", "8.77%"), ("dev_ece_lemma_after", "5.39%"),
-        ("test_ece_upos_uncalibrated", "1.95%"), ("test_ece_upos", "1.11%"),
-        ("test_ece_lemma", "6.29%"),
-    ):
-        assert f"{reg[key] * 100:.2f}%" == pct, key
-        assert pct in doc, key
+    assert round(cal["ece_before"]["upos"], 4) == reg["dev_ece_upos_before"]
+    assert round(cal["ece_after"]["upos"], 4) == reg["dev_ece_upos_after"]
+    assert round(cal["ece_before"]["lemma"], 4) == reg["dev_ece_lemma_before"]
+    assert round(cal["ece_after"]["lemma"], 4) == reg["dev_ece_lemma_after"]
+    assert round(te["test_ece_upos_uncalibrated"], 4) == reg["test_ece_upos_uncalibrated"]
+    assert round(te["test_ece_upos"], 4) == reg["test_ece_upos"]
+    assert round(te["test_ece_lemma_uncalibrated"], 4) == reg["test_ece_lemma_uncalibrated"]
+    assert round(te["test_ece_lemma"], 4) == reg["test_ece_lemma"]
+    for rel in ("docs/benchmarks.md", "wiki/Benchmarks.md"):
+        doc = _read(rel)
+        assert f"| UPOS | {reg['upos_temperature']:.2f} | " in doc, rel
+        assert f"| Lemma | {reg['lemma_temperature']:.2f} | " in doc, rel
+        for key, pct in (
+            ("dev_ece_upos_before", "0.96%"), ("dev_ece_upos_after", "0.21%"),
+            ("dev_ece_lemma_before", "2.39%"), ("dev_ece_lemma_after", "2.73%"),
+            ("test_ece_upos_uncalibrated", "1.94%"), ("test_ece_upos", "0.82%"),
+            ("test_ece_lemma", "3.51%"),
+        ):
+            assert f"{reg[key] * 100:.2f}%" == pct, key
+            assert pct in doc, f"{key} ({pct}) missing from {rel}"
     # the shipped bundled calibration carries exactly the fitted temperatures
     bundled = json.loads(_read("src/aegean/data/bundled/greek/calibration.json"))
     assert bundled["temperature"] == cal["temperature"]
 
 
 def test_papygreek_row_matches_registry_and_evidence() -> None:
+    from aegean.data import _REMOTE
+
     claims = _claims()["neural_papygreek_test"]
-    ev = json.loads(
-        _read("training/results/apparatus-lemma-remeasure-2026-08-11.json")
-    )
-    res = ev["results_full_precision"]["regularized"]
+    ev = json.loads(_read(_V4_EVIDENCE))
+    res = ev["results_full_precision"]["papygreek_regularized"]
     for metric in ("upos", "xpos", "ufeats", "lemma", "uas", "las", "clas"):
         assert claims[metric] == round(res[metric] * 100, 2), metric
     assert claims["n_words"] == res["n_words"]
@@ -99,22 +118,20 @@ def test_papygreek_row_matches_registry_and_evidence() -> None:
     )
     assert correction["counts"]["new_regularized_tokens"] == res["n_words"]
     assert correction["counts"]["new_regularized_sentences"] == res["n_sentences"]
-    assert correction["artifacts"]["new_regularized"]["sha256"] == ev["folds"]["regularized"][
-        "archive_sha256"
-    ]
+    assert correction["artifacts"]["new_regularized"]["sha256"] == _REMOTE["papygreek-fold"].sha256
     assert correction["counts"]["removed_sentences"] == 145
     assert correction["counts"]["removed_tokens"] == 1878
     assert "complete coverage" in ev["protocol"]
-    assert ev["folds"]["regularized"]["work_disjoint"] is True
-    doc = _read("docs/benchmarks.md")
-    for metric in ("upos", "xpos", "ufeats", "lemma", "uas", "las", "clas"):
-        assert f"{claims[metric]:.2f}" in doc, metric
-    assert f"{claims['n_words']:,}" in doc
+    for rel in ("docs/benchmarks.md", "wiki/Benchmarks.md"):
+        doc = _read(rel)
+        for metric in ("upos", "xpos", "ufeats", "lemma", "uas", "las", "clas"):
+            assert f"{claims[metric]:.2f}" in doc, f"papygreek {metric} missing from {rel}"
+        assert f"{claims['n_words']:,}" in doc, rel
 
 
 def test_papygreek_decomposition_matches_registry_and_evidence() -> None:
-    """The PapyGreek convention decomposition (measurement only) stays pinned:
-    registry block == evidence file == the doc echoes, mirroring the PROIEL one."""
+    """The historical grc-joint-v3 PapyGreek convention decomposition (measurement only)
+    stays pinned: registry block == evidence file == the doc echoes."""
     reg = _claims()["papygreek_convention_decomposition"]
     ev = json.loads(
         _read("training/results/papygreek-convention-decomp-v2-2026-07-15.json")
@@ -145,11 +162,7 @@ def test_papygreek_decomposition_matches_registry_and_evidence() -> None:
     assert reg["coordinator_share_of_upos_errors"] == round(
         u["coordinator_share_of_upos_errors_pct"], 2
     )
-    # the decomposition reproduced the pinned row before partitioning it
-    row = _claims()["neural_papygreek_test"]
-    rc = ev["reproduce_check"]
-    assert round(rc["official_upos"], 2) == row["upos"]
-    assert round(rc["official_xpos"], 2) == row["xpos"]
+    assert "historical grc-joint-v3" in reg["protocol"]
     for doc in ("docs/benchmarks.md", "wiki/Benchmarks.md"):
         text = _read(doc)
         for token in ("58.79", "13.31", "90.50"):
@@ -157,17 +170,17 @@ def test_papygreek_decomposition_matches_registry_and_evidence() -> None:
 
 
 def test_proiel_decomposition_is_labeled_as_a_batched_diagnostic() -> None:
-    """The convention buckets remain pinned while the one-token difference from the
-    current sequential headline is explicit rather than described as exact agreement."""
+    """The historical grc-joint-v3 PROIEL convention buckets remain pinned while the
+    one-token difference from the historical v3 sequential headline is explicit."""
     reg = _claims()["proiel_convention_decomposition"]
     old = json.loads(_read("training/results/proiel-convention-decomp-2026-07-11.json"))
-    current = json.loads(_read("training/results/decoder-v2-remeasure-2026-07-18.json"))
+    v3_ref = json.loads(_read("training/results/decoder-v2-remeasure-2026-07-18.json"))
     assert reg["ufeats_gap_points"] == round(old["ufeats_decomposition"]["gap_total_pts"], 1)
     assert reg["label_only_tokens"] == old["las_decomposition"]["label_only_errors"]
-    diagnostic = current["proiel_convention_diagnostic"]
+    diagnostic = v3_ref["proiel_convention_diagnostic"]
     diagnostic_uas = diagnostic["uas"]
     assert round(diagnostic_uas * 100, 4) == old["recomputed"]["uas"]
-    sequential_uas = current["results_full_precision"]["proiel_ud_test"]["uas"]
+    sequential_uas = v3_ref["results_full_precision"]["proiel_ud_test"]["uas"]
     assert round(abs(diagnostic_uas - sequential_uas) * old["n_words"]) == 1
     assert diagnostic["difference_from_sequential_headline"]["correct_tokens"] == 1
     assert "batch-size-32 diagnostic" in reg["protocol"]
@@ -175,52 +188,48 @@ def test_proiel_decomposition_is_labeled_as_a_batched_diagnostic() -> None:
 
 
 def test_documentary_lever_variants_match_registry_and_evidence() -> None:
-    """The opt-in documentary-lever variant rows stay pinned to their one-shot
-    sequential test-fold evidence; the baseline PapyGreek row is untouched by them."""
+    """The opt-in documentary-lever variant row stays pinned to its one-shot
+    sequential test-fold evidence; the baseline PapyGreek row is untouched by it."""
     row = _claims()["neural_papygreek_test"]
     ev = json.loads(_read(row["variant_evidence"]))
     assert row["variant_evidence"] in _read("docs/benchmarks.md")
-    for variant in ("documentary_reconciliation", "documentary_full"):
-        res = ev["results_full_precision"][variant]
-        reg = row[variant]
-        for metric in ("upos", "xpos", "ufeats", "lemma", "uas", "las", "clas"):
-            assert reg[metric] == round(res[metric] * 100, 2), f"{variant}.{metric}"
-    # the variants share every metric with the baseline except the ones each lever moves
+    res = ev["results_full_precision"]["papygreek_documentary_reconciliation"]
     rec = row["documentary_reconciliation"]
+    for metric in ("upos", "xpos", "ufeats", "lemma", "uas", "las", "clas"):
+        assert rec[metric] == round(res[metric] * 100, 2), f"documentary_reconciliation.{metric}"
+    assert rec["reconciled_upos_cells"] == res["reconciled_cells"]["upos"] == 102
+    assert rec["reconciled_xpos_cells"] == res["reconciled_cells"]["xpos"] == 99
+    # Lever A shares every metric with the baseline except UPOS and XPOS
     assert rec["ufeats"] == row["ufeats"] and rec["lemma"] == row["lemma"]
     assert rec["uas"] == row["uas"] and rec["las"] == row["las"]
-    full = row["documentary_full"]
-    assert full["upos"] == rec["upos"] and full["xpos"] == rec["xpos"]
-    assert full == {**rec, "note": full["note"]}
-    old = json.loads(_read("training/results/documentary-levers-v3-2026-07-15.json"))
-    assert old["scope_validation"]["reconciliation_to_full_prediction_diffs"] == {
-        "form": 0,
-        "lemma": 0,
-        "upos": 0,
-        "xpos": 0,
-        "feats": 0,
-        "head": 0,
-        "deprel": 0,
-    }
+    for rel in ("docs/benchmarks.md", "wiki/Benchmarks.md"):
+        doc = _read(rel)
+        assert f"{rec['upos']:.2f}" in doc and f"{rec['xpos']:.2f}" in doc, rel
 
 
 def test_verse_fold_row_matches_registry_and_evidence() -> None:
     """The small-sample verse row (a leakage-clean tragedy evaluation) stays pinned
-    to the canonical sequential evidence. The fold is tragedy-only since v2: the
-    sliver once labeled hexameter was the Maximus prose paraphrase, so neither a
-    'hexameter' nor an 'all' track may appear as a pinned registry row."""
+    to the canonical sequential evidence. The fold is tragedy-only since v2."""
     reg = _claims()["neural_verse_test"]
-    ev = json.loads(_read("training/results/verse-eval-v2-2026-07-11.json"))
-    res = ev["results_full_precision"]
-    for metric in ("upos", "xpos", "ufeats", "lemma", "uas", "las"):
-        assert reg["tragedy"][metric] == round(res["tragedy"][metric] * 100, 2), metric
-    assert reg["tragedy"]["n_words"] == res["tragedy"]["n_words"] == 735
+    ev = json.loads(_read(_V4_EVIDENCE))
+    res = ev["results_full_precision"]["verse_tragedy"]
+    for metric in ("upos", "xpos", "ufeats", "lemma", "uas", "las", "clas"):
+        assert reg["tragedy"][metric] == round(res[metric] * 100, 2), metric
+    assert reg["tragedy"]["n_words"] == res["n_words"] == 735
+    assert reg["tragedy"]["las_ci_95"] == res["bootstrap_999"]["las_ci_95"]
     assert "hexameter" not in reg, "the prose-paraphrase sliver must never be a pinned track"
     assert "all" not in reg, "the fold is tragedy-only; an 'all' row would duplicate tragedy"
     assert "small-sample" in reg["note"]
-    doc = _read("docs/benchmarks.md")
-    for token in (f"{reg['tragedy']['las']:.2f}", f"{reg['tragedy']['uas']:.2f}"):
-        assert token in doc, f"verse tragedy {token} missing from docs/benchmarks.md"
+    for rel in ("docs/benchmarks.md", "wiki/Benchmarks.md"):
+        doc = _read(rel)
+        for token in (
+            f"{reg['tragedy']['upos']:.2f}",
+            f"{reg['tragedy']['ufeats']:.2f}",
+            f"{reg['tragedy']['lemma']:.2f}",
+            f"{reg['tragedy']['uas']:.2f}",
+            f"{reg['tragedy']['las']:.2f}",
+        ):
+            assert token in doc, f"verse tragedy {token} missing from {rel}"
 
 
 def test_orig_layer_and_dbbe_rows_match_registry_and_evidence() -> None:
@@ -230,29 +239,34 @@ def test_orig_layer_and_dbbe_rows_match_registry_and_evidence() -> None:
     row = reg["neural_papygreek_test"]["orig_layer"]
     ev = json.loads(_read(row["source_evidence"]))
     for metric in ("upos", "xpos", "ufeats", "lemma", "uas", "las", "clas"):
-        value = ev["results_full_precision"]["diplomatic"][metric]
+        value = ev["results_full_precision"]["papygreek_diplomatic"][metric]
         assert row[metric] == round(value * 100, 2), metric
-    assert ev["folds"]["diplomatic"]["same_sentences_and_gold_as_regularized"] is True
-    assert ev["folds"]["diplomatic"]["form_differences"] == 1453
     drow = reg["neural_dbbe_test"]
     ev2 = json.loads(_read(drow["source_evidence"]))
-    for metric in ("upos", "xpos", "ufeats", "lemma"):
-        assert drow[metric] == round(ev2["results_full_precision"][metric] * 100, 2), metric
+    for metric in ("upos", "xpos", "ufeats", "lemma", "lemma_with_oov_reranker"):
+        assert drow[metric] == round(ev2["results_full_precision"]["dbbe_test"][metric] * 100, 2), metric
     assert all(drow.get(metric) is None for metric in ("uas", "las", "clas"))
     assert "tagging only" in drow["note"]
     doc = _read("docs/benchmarks.md")
     assert row["source_evidence"] in doc and drow["source_evidence"] in doc
     precision = ev["results_full_precision"]
-    lemma_delta = (precision["regularized"]["lemma"] - precision["diplomatic"]["lemma"]) * 100
+    lemma_delta = (precision["papygreek_regularized"]["lemma"] - precision["papygreek_diplomatic"]["lemma"]) * 100
     assert f"−{lemma_delta:.2f} points" in doc
-    for token in (f"{row['lemma']:.2f}", f"{drow['upos']:.2f}"):
-        assert token in doc, f"{token} missing from docs/benchmarks.md"
+    for rel in ("docs/benchmarks.md", "wiki/Benchmarks.md"):
+        text = _read(rel)
+        for token in (
+            f"{row['lemma']:.2f}",
+            f"{row['las']:.2f}",
+            f"{drow['upos']:.2f}",
+            f"{drow['xpos']:.2f}",
+            f"{drow['ufeats']:.2f}",
+            f"{drow['lemma']:.2f}",
+        ):
+            assert token in text, f"{token} missing from {rel}"
 
 
 def test_procrustes_null_matches_registry_and_evidence() -> None:
-    """The measured Procrustes null (an exploratory negative result) stays pinned:
-    registry block == evidence file, so a change that suddenly finds cross-script
-    signal must arrive as a deliberate re-measure, never silent drift."""
+    """The measured Procrustes null (an exploratory negative result) stays pinned."""
     reg = _claims()["procrustes_null"]
     ev = json.loads(_read("training/results/procrustes-null-2026-07-11.json"))
     loo = ev["leave_one_out_null"]
@@ -269,11 +283,14 @@ def test_procrustes_null_matches_registry_and_evidence() -> None:
 
 def test_registry_agrees_with_the_quantize_size_evidence() -> None:
     claims = _claims()
-    v3 = json.loads(_read("training/results/v3-quantize-report.json"))
+    ev = json.loads(_read(_V4_EVIDENCE))
     q = claims["quantization"]
-    assert q["tar_gz_bytes"] == v3["shipped_bytes"]["tar_gz"]
-    assert q["onnx_bytes"] == v3["shipped_bytes"]["model.onnx"]
-    assert q["fp32_tar_gz_bytes"] == v3["shipped_bytes"]["fp32_reference"]["tar_gz"]
+    assert q["tar_gz_bytes"] == ev["model"]["tar_gz_bytes"]
+    assert q["onnx_bytes"] == ev["model"]["onnx_bytes"]
+    assert q["fp32_onnx_bytes"] == ev["model"]["fp32_onnx_bytes"]
+    assert q["min_18_head_parity"] == ev["quantization_parity"]["perseus_dev_200sent_3931tok_min_18_head_parity"]
+    assert q["dynamic_batch4_parity"] == ev["quantization_parity"]["dynamic_batch4_64sent_1280tok_min_18_head_parity"]
+    assert q["gpu_vs_cpu_parity"] == ev["quantization_parity"]["gpu_vs_cpu_200sent_3931tok_min_18_head_parity"]
 
 
 def test_registry_agrees_with_the_seed_replicate_evidence() -> None:
@@ -284,7 +301,7 @@ def test_registry_agrees_with_the_seed_replicate_evidence() -> None:
     assert round(summary["uas"]["mean"], 2) == claims["uas_mean"]
     assert round(summary["uas"]["std"], 2) == claims["uas_std"]
     assert claims["decoder"] == "pyaegean-release-single-root-mst-v1"
-    assert claims["claim_status"] == "historical training evidence; not decoder-v2 replication"
+    assert "historical training evidence" in claims["claim_status"]
 
 
 def test_benchmarks_doc_carries_the_neural_rows() -> None:
@@ -295,7 +312,9 @@ def test_benchmarks_doc_carries_the_neural_rows() -> None:
             assert f"{v:.2f}" in doc, f"Perseus {metric} {v} missing from docs/benchmarks.md"
     for metric in ("lemma", "uas", "las", "upos", "ufeats"):
         v = claims["neural_ud_proiel_test"][metric]
-        assert f"{v:.2f}" in doc, f"PROIEL {metric} {v} missing from docs/benchmarks.md"
+        assert f"{v:.2f}" in doc, f"PROIEL koine_proiel {metric} {v} missing from docs/benchmarks.md"
+        vd = claims["neural_ud_proiel_test"]["default_agdt_schema"][metric]
+        assert f"{vd:.2f}" in doc, f"PROIEL agdt_perseus {metric} {vd} missing from docs/benchmarks.md"
     seeds = claims["neural_seed_replicates"]
     assert f"LAS {seeds['las_mean']:.2f} ± {seeds['las_std']:.2f}" in doc
     assert "historical decoder-v1 training replication" in doc.lower()
@@ -314,24 +333,28 @@ def test_benchmarks_doc_carries_the_nt_row() -> None:
     claims = _claims()["neural_nt"]
     doc = _read("docs/benchmarks.md")
     assert f"{claims['lemma']:.2f}" in doc
+    assert f"{claims['lemma_with_oov_reranker']:.2f}" in doc
     assert f"{claims['upos_reconciled']:.2f}" in doc
     assert f"{claims['n_tokens']:,}" in doc
 
 
 def test_benchmarks_doc_quantization_sizes_match_evidence() -> None:
     q = _claims()["quantization"]
-    doc = _read("docs/benchmarks.md")
-    # the doc states rounded MB figures; they must round from the measured bytes
-    for label, b in (("173 MB", q["tar_gz_bytes"]), ("182 MB", q["onnx_bytes"]),
-                     ("518 MB", q["fp32_tar_gz_bytes"]), ("556 MB", q["fp32_onnx_bytes"])):
-        assert label in doc, label
-        assert int(label.split()[0]) == round(b / 1e6) or int(label.split()[0]) == b // 10**6, label
+    for rel in ("docs/benchmarks.md", "wiki/Benchmarks.md"):
+        doc = _read(rel)
+        # the docs state rounded decimal MB figures; they must round from the measured bytes
+        for label, b in (
+            ("179 MB", q["tar_gz_bytes"]),
+            ("190 MB", q["onnx_bytes"]),
+            ("579 MB", q["fp32_onnx_bytes"]),
+        ):
+            assert label in doc, f"{label} missing from {rel}"
+            assert int(label.split()[0]) == round(b / 1e6) or int(label.split()[0]) == b // 10**6, label
 
 
 def test_throughput_claims_match_the_registry() -> None:
     """The CPU-throughput figures (quantized range + fp32 comparison) must match the
-    registry wherever they are stated — the 450-words/s figure drifted for two model
-    generations before this pin."""
+    registry wherever they are stated."""
     t = _claims()["throughput_cpu"]
     rng = t["quantized_words_per_s"]
     for rel in ("docs/benchmarks.md", "wiki/Greek-NLP.md"):
@@ -364,16 +387,12 @@ def test_benchmarks_doc_out_of_domain_lead_is_reconstructible() -> None:
 
 def test_readme_and_wiki_echoes_match_the_registry() -> None:
     """The 1-decimal headline echoes outside docs/benchmarks.md must round from the
-    registry values (the drift class where an echo outlives a re-measurement).
-    README and Home state them as prose ("97.0 UPOS / ..."); Greek-NLP as a table row,
-    so each page is checked for the rounded values it actually carries. The 1-decimal
-    figures round from the FULL-PRECISION evidence, not from the registry's 2-decimal
-    cells, because re-rounding an already-rounded pin can change the displayed tenth."""
-    rem = json.loads(_read("training/results/decoder-v2-remeasure-2026-07-18.json"))
-    per = rem["results_full_precision"]["perseus_test"]
+    FULL-PRECISION evidence, not from the registry's 2-decimal cells, because
+    re-rounding an already-rounded pin can change the displayed tenth."""
+    ev = json.loads(_read(_V4_EVIDENCE))
+    per = ev["results_full_precision"]["perseus_test"]
     row = _claims()["neural_ud_perseus_test"]
     rounded = {m: f"{per[m] * 100:.1f}" for m in ("upos", "ufeats", "lemma", "uas", "las")}
-    # each 1-decimal echo must also be consistent with the registry's 2-decimal pin
     for m, v in rounded.items():
         assert abs(float(v) - row[m]) < 0.06, m
     prose = f"{rounded['upos']} UPOS / {rounded['ufeats']} UFeats / {rounded['lemma']} lemma"
@@ -382,7 +401,6 @@ def test_readme_and_wiki_echoes_match_the_registry() -> None:
         assert prose in text, f"{rel} headline echo does not match the registry"
         assert f"{rounded['uas']} UAS" in text
         assert f"{rounded['las']} LAS" in text
-    # Greek-NLP.md carries the same figures as a comparison-table row
     table_row = f"**{rounded['upos']}** | **{rounded['ufeats']}** | **{rounded['lemma']}** | **{rounded['uas']}** | **{rounded['las']}**"
     assert table_row in _read("wiki/Greek-NLP.md"), (
         "wiki/Greek-NLP.md neural table row does not match the registry"
@@ -393,7 +411,6 @@ def test_limitations_offline_lemma_claim_matches_the_registry() -> None:
     claims = _claims()["offline_nt_lemma"]
     text = _read("wiki/Limitations.md")
     assert f"~{round(claims['lemma'])}%" in text  # "~67% on the full NT"
-    # the opt-in paradigm-backend lift is stated wherever the base figure is
     lift = f"{claims['with_paradigms']:.2f}%"
     assert lift in text
     assert lift in _read("wiki/Benchmarks.md")
@@ -403,10 +420,8 @@ def test_limitations_offline_lemma_claim_matches_the_registry() -> None:
 
 
 def test_wiki_benchmarks_page_matches_the_registry() -> None:
-    """The public wiki Benchmarks page (which, per the 2026-07 convention override, may now
-    carry the cross-tool comparison tables) must keep every measured figure pinned to the
-    registry — the "accurate and factual" condition the override is granted under. Number drift
-    on that page is a test failure, exactly as for docs/benchmarks.md."""
+    """The public wiki Benchmarks page must keep every measured figure pinned to the
+    registry, exactly as for docs/benchmarks.md."""
     claims = _claims()
     page = _read("wiki/Benchmarks.md")
     for metric, v in claims["neural_ud_perseus_test"].items():
@@ -414,13 +429,16 @@ def test_wiki_benchmarks_page_matches_the_registry() -> None:
             assert f"{v:.2f}" in page, f"Perseus {metric} {v} missing from wiki/Benchmarks.md"
     for metric in ("lemma", "uas", "las", "upos", "ufeats"):
         v = claims["neural_ud_proiel_test"][metric]
-        assert f"{v:.2f}" in page, f"PROIEL {metric} {v} missing from wiki/Benchmarks.md"
+        assert f"{v:.2f}" in page, f"PROIEL koine_proiel {metric} {v} missing from wiki/Benchmarks.md"
+        vd = claims["neural_ud_proiel_test"]["default_agdt_schema"][metric]
+        assert f"{vd:.2f}" in page, f"PROIEL agdt_perseus {metric} {vd} missing from wiki/Benchmarks.md"
     for fold in ("perseus_test", "proiel_test"):
         for metric, v in claims["offline_baseline_ud"][fold].items():
             assert f"{v:.2f}" in page, f"baseline {fold} {metric} {v} missing from wiki/Benchmarks.md"
     assert f"{claims['neural_nt']['lemma']:.2f}" in page
+    assert f"{claims['neural_nt']['lemma_with_oov_reranker']:.2f}" in page
     assert f"{claims['neural_nt']['upos_reconciled']:.2f}" in page
-    assert f"~{round(claims['offline_nt_lemma']['lemma'])}%" in page  # "~66% on the full NT"
+    assert f"~{round(claims['offline_nt_lemma']['lemma'])}%" in page
 
 
 def test_oov_reranker_and_schema2_calibration_match_registry_and_evidence() -> None:
@@ -430,8 +448,9 @@ def test_oov_reranker_and_schema2_calibration_match_registry_and_evidence() -> N
     from aegean.greek.lemma_rerank import LemmaRerankerConfig
 
     claims = _claims()
-    ev = json.loads(_read("training/results/stage1-oov-rerank-and-calibration-2026-11-24.json"))
+    ev = json.loads(_read(_V4_EVIDENCE))
     doc = _read("docs/benchmarks.md")
+    wiki_doc = _read("wiki/Benchmarks.md")
 
     rerank_reg = claims["oov_lemma_reranker_v1"]
     assert LemmaRerankerConfig.bundled().sha256 == rerank_reg["bundled_config_sha256"]
@@ -451,14 +470,15 @@ def test_oov_reranker_and_schema2_calibration_match_registry_and_evidence() -> N
     for fold in ("perseus_test", "proiel_test", "verse_tragedy", "papygreek_test_reg", "papygreek_test_orig"):
         ev_fold = ev["folds"][fold]
         rr_row = rerank_reg["folds"][fold]
-        assert rr_row["v3_baseline"] == round(ev_fold["reranking"]["v3_baseline"]["accuracy"] * 100, 2)
+        assert rr_row["v4_baseline"] == round(ev_fold["reranking"]["v4_baseline"]["accuracy"] * 100, 2)
         assert rr_row["unique_deterministic"] == round(
-            ev_fold["reranking"]["oov_unique_deterministic"]["accuracy"] * 100, 2
+            ev_fold["reranking"]["oov_unique_deterministic"]["accuracy"] * 100, 2,
         )
         assert rr_row["weighted_top10"] == round(
-            ev_fold["reranking"]["oov_weighted_top10"]["accuracy"] * 100, 2
+            ev_fold["reranking"]["oov_weighted_top10"]["accuracy"] * 100, 2,
         )
         assert f"**{rr_row['weighted_top10']:.2f}**" in doc, fold
+        assert f"**{rr_row['weighted_top10']:.2f}**" in wiki_doc, fold
 
         cal_row = cal_reg["folds"][fold]
         assert cal_row["lemma_raw_ece15"] == round(ev_fold["calibration_tasks"]["lemma"]["raw_ece15"] * 100, 2)
@@ -469,4 +489,4 @@ def test_oov_reranker_and_schema2_calibration_match_registry_and_evidence() -> N
         )
         assert f"**{cal_row['lemma_cal_ece15']:.2f}%**" in doc, fold
         assert f"**{cal_row['review_10pct_schema2_recall']:.1f}%**" in doc, fold
-
+        assert f"**{cal_row['lemma_cal_ece15']:.2f}%**" in wiki_doc, fold

@@ -19,7 +19,7 @@ pytestmark = pytest.mark.neural_integration
 
 # The published neural example in wiki/Greek-NLP.md supplies these existing answers.
 WORDS = ["ἐν", "ἀρχῇ", "ἦν", "ὁ", "λόγος"]
-UPOS = ("ADP", "NOUN", "VERB", "DET", "NOUN")
+UPOS = ("ADP", "NOUN", "AUX", "DET", "NOUN")
 LEMMAS = ("ἐν", "ἀρχή", "εἰμί", "ὁ", "λόγος")
 
 

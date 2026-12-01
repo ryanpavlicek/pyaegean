@@ -155,7 +155,7 @@
     body.innerHTML = `
       <div class="toggle-row">
         <div>
-          <strong>Neural Pipeline (grc-joint-v3)</strong>
+          <strong>Neural Pipeline (grc-joint-v4)</strong>
           <div class="muted-meta">${eng.neural_installed ? "Full UPOS, XPOS, UFeats, lemma & UD trees" : "Install pyaegean[neural] to enable"}</div>
         </div>
         <input id="eng-neural" type="checkbox" ${eng.neural_active ? "checked" : ""} ${eng.neural_installed ? "" : "disabled"} />
@@ -1652,7 +1652,7 @@
     }
     $("#syntax-sentence-label").textContent = `Sentence ${sent.index + 1}${sent.ref ? ` (${sent.ref})` : ""} — ${sent.tokens.length} tokens`;
     if (!sent.has_dependencies) {
-      wrap.innerHTML = `<div class="muted-meta">No dependency arcs on this sentence yet. Enable <strong>Neural Pipeline (grc-joint-v3)</strong> in the Engine menu for full UD parsing.</div>`;
+      wrap.innerHTML = `<div class="muted-meta">No dependency arcs on this sentence yet. Enable <strong>Neural Pipeline (grc-joint-v4)</strong> in the Engine menu for full UD parsing.</div>`;
       return;
     }
 

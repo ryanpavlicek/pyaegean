@@ -73,21 +73,23 @@ _REMOTE: dict[str, DataSpec] = {
         note="GreTa seq2seq lemmatizer (int8 ONNX encoder/decoder + tokenizer + gold lookup), ~232 MB tar.gz; the [neural] extra.",
         extract=True,
     ),
-    # The opt-in [neural] joint Greek pipeline: one GreBerta-based model for UPOS, the
-    # 9-position AGDT morphology (rendered as UD FEATS), UD dependency trees (biaffine +
-    # MST), and lemmas (edit-script head + train-only lookup). Trained leakage-clean on
-    # AGDT + Gorman + Pedalion; measured UD Ancient Greek (Perseus) results and the
-    # comparison protocol are in docs/benchmarks.md. URL is pinned to the grc-joint-v3 release asset; set
+    # The opt-in [neural] joint Greek pipeline: one GreBerta-512 model for UPOS, the
+    # 9-position AGDT morphology (rendered as UD FEATS plus PROIEL extra features under
+    # schema="koine_proiel"), UD dependency trees (biaffine + MST), and lemmas (preverb-aware
+    # edit-script head + train-only lookup), conditioned across five annotation schemas.
+    # Trained leakage-clean on AGDT + Gorman + Pedalion plus open CC-licensed Greek corpora;
+    # measured UD Ancient Greek (Perseus/PROIEL), NT, PapyGreek, verse, and DBBE results and
+    # protocol are in docs/benchmarks.md. URL is pinned to the grc-joint-v4 release asset; set
     # PYAEGEAN_GRC_JOINT_URL to fetch from your own mirror instead.
     "grc-joint": DataSpec(
         name="grc-joint",
         url=(
             "https://github.com/ryanpavlicek/pyaegean/releases/download/"
-            "grc-joint-v3/grc-joint.tar.gz"
+            "grc-joint-v4/grc-joint-v4.tar.gz"
         ),
-        sha256="f646d34a08dbf612abbe076c27188f077c2289da0b7bbbc7116bfe807112b06e",
-        license="CC BY-SA 4.0 — derived from AGDT (CC BY-SA 3.0), Gorman (CC BY-SA 4.0), Pedalion (CC BY-SA 4.0)",
-        note="joint tagger-parser-lemmatizer (int8-weight + fp16 ONNX + tokenizer + label maps + lemma scripts/lookup), ~173 MB tar.gz; the [neural] extra (onnxruntime>=1.23).",
+        sha256="f5db1dee127371c3ff8f34196e427b9ef0fa54dbba0b55429e8393ca2ae24210",
+        license="CC BY-SA 4.0 — derived from AGDT (CC BY-SA 3.0), Gorman (CC BY-SA 4.0), Pedalion (CC BY-SA 4.0), and open CC-licensed Greek corpora",
+        note="multi-schema joint tagger-parser-lemmatizer (int8-weight + fp16 ONNX, 512 subwords, preverb-aware lemma codec + lookup), ~179 MB tar.gz; the [neural] extra (onnxruntime>=1.23).",
         extract=True,
     ),
     # Prebuilt Perseus LSJ lemma index (built by greek.lexicon.build_index from
@@ -901,6 +903,17 @@ class HistoricalPin:
 # the default (current) path untouched. Set PYAEGEAN_<NAME>_<VERSION>_URL to fetch a historical
 # pin from your own mirror (e.g. PYAEGEAN_ISICILY_CORPUS_V1_URL).
 _REMOTE_HISTORY: dict[str, list[HistoricalPin]] = {
+    "grc-joint": [
+        HistoricalPin(
+            version="v3",
+            url=(
+                "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+                "grc-joint-v3/grc-joint.tar.gz"
+            ),
+            sha256="f646d34a08dbf612abbe076c27188f077c2289da0b7bbbc7116bfe807112b06e",
+            superseded="v4",
+        ),
+    ],
     "isicily-corpus": [
         HistoricalPin(
             version="v3",

@@ -844,7 +844,7 @@ def _evidence(evidence_id: str, source: str, scope: str, *, kind: str = "claims-
 _CANONICAL = AnnotationProfile(
     profile_id="pyaegean-canonical-v1",
     source_convention="pyaegean canonical AGDT-derived UD convention",
-    source_revision="grc-joint-v3",
+    source_revision="grc-joint-v4",
     source_license="Apache-2.0",
     compatibility="canonical",
     output_fields=("FORM", "LEMMA", "UPOS", "XPOS", "FEATS", "HEAD", "DEPREL"),
@@ -856,7 +856,7 @@ _CANONICAL = AnnotationProfile(
     supported_domains=(),
     raw_requirements=("retain XPOS, source alignment, TokenFormState, and complete segmentation when reconstruction is needed",),
     ambiguities=(),
-    evidence=(_evidence("neural_ud_perseus_test", "training/results/lemma-remeasure-2026-07-09.json", "canonical AGDT/UD held-out evaluation"),),
+    evidence=(_evidence("neural_ud_perseus_test", "training/results/v4-locked-test-qualification-2026-11-30.json", "canonical AGDT/UD held-out evaluation"),),
 )
 
 _AGDT = AnnotationProfile(

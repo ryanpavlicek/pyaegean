@@ -323,7 +323,406 @@
         "slope": 0.852024
       },
       "calibration_id": "21c614ef0e242e1d19c8c2fcfd31aa9fc5f4d4ca56caa64d803c0d5725da7363"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "feats",
+      "source": "neural",
+      "domain": "documentary_native",
+      "fallback": false,
+      "temperature": null,
+      "n": 241,
+      "ece": 0.025575,
+      "brier": 0.063355,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (documentary_native/feats)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.441387,
+        "slope": 0.604969
+      },
+      "calibration_id": "a611acae4e5dcd6bb9d644b91ba020a72c749cec4a51f060d41454351a4b2a5c"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "feats",
+      "source": "neural",
+      "domain": "literary",
+      "fallback": false,
+      "temperature": null,
+      "n": 22135,
+      "ece": 0.004639,
+      "brier": 0.019197,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (literary/feats)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.187001,
+        "slope": 0.787593
+      },
+      "calibration_id": "c3d754b7ba3371c0baa2eca8890e97c3affa0b2607a854b31449c1962aba0db3"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "head",
+      "source": "neural",
+      "domain": "documentary_native",
+      "fallback": false,
+      "temperature": null,
+      "n": 241,
+      "ece": 0.055726,
+      "brier": 0.059971,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (documentary_native/head)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.589265,
+        "slope": 0.571752
+      },
+      "calibration_id": "4b78c04932a7afd2e0e33900b0c8730003839707af23f9dce30b0f2621be2894"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "head",
+      "source": "neural",
+      "domain": "literary",
+      "fallback": false,
+      "temperature": null,
+      "n": 22135,
+      "ece": 0.035835,
+      "brier": 0.076499,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (literary/head)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.161325,
+        "slope": 0.319526
+      },
+      "calibration_id": "ece5be09a0717b5deb03ad19fa74580428a1d634e1947f0d5e01e53b149dea62"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "lemma",
+      "source": "edit_script",
+      "domain": "documentary_native",
+      "fallback": false,
+      "temperature": null,
+      "n": 783,
+      "ece": 0.059986,
+      "brier": 0.172948,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (documentary_native/lemma/edit_script)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -1.348546,
+        "slope": 0.563174
+      },
+      "calibration_id": "49218173a8f2a978d3bcbaed4b9aff5eb9b74aa891e923c3fbfe0e4776659746"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "lemma",
+      "source": "edit_script",
+      "domain": "literary",
+      "fallback": false,
+      "temperature": null,
+      "n": 818,
+      "ece": 0.039199,
+      "brier": 0.167986,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (literary/lemma/edit_script)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.821626,
+        "slope": 0.65422
+      },
+      "calibration_id": "66b6431a6afbba97f71c7395fbf639880f59e04c2953f1c6184afaf3a106aff2"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "lemma",
+      "source": "identity_fallback",
+      "domain": "documentary_native",
+      "fallback": false,
+      "temperature": null,
+      "n": 114,
+      "ece": 0.12903,
+      "brier": 0.168668,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (documentary_native/lemma/identity_fallback)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -1.927088,
+        "slope": 0.445126
+      },
+      "calibration_id": "8b391f56085bb19c323a76d7d8660a272447efa2b3b8d8c0f0978235f4c63434"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "lemma",
+      "source": "lookup_folded_upos",
+      "domain": "documentary_native",
+      "fallback": false,
+      "temperature": null,
+      "n": 126,
+      "ece": 0.154378,
+      "brier": 0.227875,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (documentary_native/lemma/lookup_folded_upos)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": 0.422729,
+        "slope": 0.251644
+      },
+      "calibration_id": "6fb6ba196bf542cb5128752ea91716c35400c1285b9cf35747f8411aa690de99"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "lemma",
+      "source": "lookup_folded_upos",
+      "domain": "literary",
+      "fallback": false,
+      "temperature": null,
+      "n": 79,
+      "ece": 0.082658,
+      "brier": 0.115804,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (literary/lemma/lookup_folded_upos)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": 0.539013,
+        "slope": 0.515601
+      },
+      "calibration_id": "fcf2bf0add3b2350ebb52f766ef44c5ec48606dd1b8fbb13b5005b79b5fc2616"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "lemma",
+      "source": "lookup_form",
+      "domain": "documentary_native",
+      "fallback": false,
+      "temperature": null,
+      "n": 77,
+      "ece": 0.214165,
+      "brier": 0.211032,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (documentary_native/lemma/lookup_form)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": 0.952796,
+        "slope": 0.136845
+      },
+      "calibration_id": "b0044db66ccf96e344ade77f41be7787821a74c0039e8744bdef12285ed0dcc7"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "lemma",
+      "source": "lookup_form_upos",
+      "domain": "documentary_native",
+      "fallback": false,
+      "temperature": null,
+      "n": 4123,
+      "ece": 0.033588,
+      "brier": 0.042976,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (documentary_native/lemma/lookup_form_upos)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": 0.928329,
+        "slope": 0.463861
+      },
+      "calibration_id": "24e03147b4fdbbe82fef9c78fe8fbdcdf84aa46f7fcccebf71a263357d180fee"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "lemma",
+      "source": "lookup_form_upos",
+      "domain": "literary",
+      "fallback": false,
+      "temperature": null,
+      "n": 21149,
+      "ece": 0.015617,
+      "brier": 0.021102,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (literary/lemma/lookup_form_upos)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": 0.684028,
+        "slope": 0.613484
+      },
+      "calibration_id": "8dcfbc70d272277407cee9b7b54fa95e817b5f28397e75a78e1cad02627765bc"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "lemma",
+      "source": "lookup_koine_upos",
+      "domain": "documentary_native",
+      "fallback": false,
+      "temperature": null,
+      "n": 75,
+      "ece": 0.147648,
+      "brier": 0.26184,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (documentary_native/lemma/lookup_koine_upos)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.137564,
+        "slope": 0.34818
+      },
+      "calibration_id": "397003aba7541a5017994a68bb7f8a558cf77eea8fadb3922fa4494b4ba62aa3"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "lemma",
+      "source": null,
+      "domain": "documentary_native",
+      "fallback": true,
+      "temperature": null,
+      "n": 5317,
+      "ece": 0.024915,
+      "brier": 0.100808,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF pooled source-fallback (documentary_native/lemma)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.010648,
+        "slope": 0.478348
+      },
+      "calibration_id": "f7a9402ee6ae784c0d727cbe10ddd5084c40a9dac8dd78719300cf91ba2737b6"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "lemma",
+      "source": null,
+      "domain": "literary",
+      "fallback": true,
+      "temperature": null,
+      "n": 22135,
+      "ece": 0.012161,
+      "brier": 0.031061,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF pooled source-fallback (literary/lemma)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": 0.403843,
+        "slope": 0.620774
+      },
+      "calibration_id": "00740c5644655dce1be5cde8c763a81fd1457b5893224065cc631bb2c209688b"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "relation",
+      "source": "neural",
+      "domain": "documentary_native",
+      "fallback": false,
+      "temperature": null,
+      "n": 197,
+      "ece": 0.083149,
+      "brier": 0.087563,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (documentary_native/relation)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -1.17131,
+        "slope": 0.430314
+      },
+      "calibration_id": "bd9a9da06c0fe4cc7f791183da3bb5fc56ee30c3a08e6ef5644a9587d54686c8"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "relation",
+      "source": "neural",
+      "domain": "literary",
+      "fallback": false,
+      "temperature": null,
+      "n": 20998,
+      "ece": 0.041545,
+      "brier": 0.112942,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (literary/relation)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.765974,
+        "slope": 0.275691
+      },
+      "calibration_id": "8292d49cb143af315fe99a4cbe34a9055f104c5b645f50b4f03033abcc102733"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "upos",
+      "source": "neural",
+      "domain": "documentary_native",
+      "fallback": false,
+      "temperature": null,
+      "n": 241,
+      "ece": 0.017472,
+      "brier": 0.029624,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (documentary_native/upos)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.676002,
+        "slope": 0.560221
+      },
+      "calibration_id": "39ee584cb548dfb4a16bee25cee173e272f1052e9f52347b093ac6e1569cdbe2"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "upos",
+      "source": "neural",
+      "domain": "literary",
+      "fallback": false,
+      "temperature": null,
+      "n": 22135,
+      "ece": 0.005226,
+      "brier": 0.012337,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (literary/upos)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.242399,
+        "slope": 0.680169
+      },
+      "calibration_id": "be7ad27c5b47d4f7ce8defef723936c97bee14fd58c5c1aaacb466ff05ab901c"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "xpos",
+      "source": "neural",
+      "domain": "documentary_native",
+      "fallback": false,
+      "temperature": null,
+      "n": 241,
+      "ece": 0.035132,
+      "brier": 0.078781,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (documentary_native/xpos)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.740229,
+        "slope": 0.618273
+      },
+      "calibration_id": "7197ffcb7807e87ee98c2a617770f45882c2800fa778ea42f967ae55571b9f04"
+    },
+    {
+      "schema_version": 2,
+      "model": "grc-joint-v4",
+      "task": "xpos",
+      "source": "neural",
+      "domain": "literary",
+      "fallback": false,
+      "temperature": null,
+      "n": 22135,
+      "ece": 0.005894,
+      "brier": 0.028315,
+      "notes": "Phase 5 dev-only 5-fold grouped OOF (literary/xpos)",
+      "calibrator": "logit_affine",
+      "parameters": {
+        "intercept": -0.244005,
+        "slope": 0.718723
+      },
+      "calibration_id": "17cd0fac9d79b6475451013211914614e50b63f3ac24954e7f0ff73fcbb87e47"
     }
   ],
-  "sha256": "b0f7be6d719856a2a3798f595086dae37dc06979e1fe73ffa5635303b97e2aa6"
+  "sha256": "a92f4aa8660c8d3fda1a981b66b5abbccfeea76d3e9f01aba533c0dacbd76a39"
 }

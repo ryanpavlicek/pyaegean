@@ -169,34 +169,37 @@ replacement (`greek.bootstrap_ud`, default 999 resamples).
 
 ### Measured neural pipeline scores
 
-The shipped joint model (`grc-joint-v3`, activated via
-`greek.use_neural_pipeline()` with the `[neural]` extra) uses a single GreBerta
-encoder to predict UPOS, XPOS, UD FEATS, dependency trees (single-root
-Chu-Liu/Edmonds MST decoding, supporting non-projective trees), and lemmas.
-Measured through pyaegean's own CPU sequential inference path:
+The shipped joint model (`grc-joint-v4`, activated via
+`greek.use_neural_pipeline()` with the `[neural]` extra) uses a single
+domain-adapted GreBerta-512 encoder with multi-schema conditioning to predict
+UPOS, XPOS, UD FEATS, five PROIEL-schema auxiliary features, dependency trees
+(single-root Chu-Liu/Edmonds MST decoding, supporting non-projective trees), and
+preverb-aware edit-script lemmas. Measured once through pyaegean's own CPU
+sequential inference path:
 
 | Test fold | Lemma | UAS | LAS | UPOS | UFeats | XPOS |
 | --- | --- | --- | --- | --- | --- | --- |
-| UD Perseus (in family) | 94.27 | 90.24 | 85.65 | 97.02 | 96.03 | 93.47 |
-| UD PROIEL (out of domain) | 90.51 | 82.47 | 63.50 | 86.68 | 59.43 | n/a |
+| UD Perseus (in family) | 95.02 | 90.89 | 86.47 | 97.36 | 96.55 | 94.36 |
+| UD PROIEL (`schema="koine_proiel"`, OOD) | 91.15 | 82.66 | 74.37 | 87.94 | 88.10 | n/a |
+| UD PROIEL (default `agdt_perseus`, OOD) | 91.21 | 82.66 | 63.64 | 87.36 | 59.40 | n/a |
 
-Historical decoder-v1 training has five seed replicates; across those five
-seeds, UD Perseus test mean ± standard deviation was LAS 85.58 ± 0.10, UAS
-90.15 ± 0.12, UPOS 97.00 ± 0.06, UFeats 96.06 ± 0.04, lemma 94.30 ± 0.02, and
-XPOS 93.52 ± 0.05 (PROIEL LAS 63.50 ± 0.04). Those numbers document historical
-decoder-v1 training variance and are not decoder-v2 replicates. Within-fold 95%
-percentile bootstrap confidence intervals (999 resamples) accompany every
+Historical decoder-v1 training of the earlier `v2`/`v3` recipe has five seed
+replicates; across those five seeds, UD Perseus test mean ± standard deviation
+was LAS 85.58 ± 0.10, UAS 90.15 ± 0.12, UPOS 97.00 ± 0.06, UFeats 96.06 ± 0.04,
+lemma 94.30 ± 0.02, and XPOS 93.52 ± 0.05 (PROIEL LAS 63.50 ± 0.04). Within-fold
+95% percentile bootstrap confidence intervals (999 resamples) accompany every
 headline figure on [Benchmarks](Benchmarks).
 
 Out-of-domain PROIEL scores are always reported alongside in-family Perseus
-scores because no pyaegean model trains on PROIEL. Much of the PROIEL UFeats and
-LAS drop stems from annotation-scheme divergence between the two UD conversions:
-PROIEL encodes feature types absent from Perseus and uses an incompatible XPOS
-tagset.
+scores because no pyaegean model trains on PROIEL. Under default `agdt_perseus`,
+PROIEL UFeats and LAS reflect annotation-scheme divergence; passing
+`schema="koine_proiel"` on the same `grc-joint-v4` checkpoint closes most of
+that convention gap (UFeats 88.10, LAS 74.37) with zero PROIEL training data.
 
 A second out-of-domain test evaluates the pipeline against the **Nestle 1904**
-Greek New Testament (`greek.evaluate_on_nt()`): lemma 87.96 and reconciled UPOS
-86.75 across 137,303 tokens. No NT text enters training.
+Greek New Testament (`greek.evaluate_on_nt()`): lemma 90.20 (90.97 with opt-in
+OOV reranker) and reconciled UPOS 89.68 across 137,303 tokens. No NT text enters
+training.
 
 ### Zero-dependency baseline
 
@@ -213,9 +216,9 @@ score reflects generalization. Accuracy claims rest on the neural pipeline.
 from aegean import greek
 
 greek.use_neural_pipeline()
-greek.evaluate_on_ud("perseus", "test")   # in-family
-greek.evaluate_on_ud("proiel", "test")    # out of domain
-greek.evaluate_on_nt()                    # Koine / NT, out of domain
+greek.evaluate_on_ud("perseus", "test")                        # in-family
+greek.evaluate_on_ud("proiel", "test", schema="koine_proiel")  # out of domain
+greek.evaluate_on_nt()                                         # Koine / NT, out of domain
 ```
 
 ```bash
@@ -253,9 +256,9 @@ AGDT, making its Perseus score an in-training upper bound and its PROIEL score
 the out-of-domain figure.
 
 Licensing enforces the same split: models train exclusively on CC BY-SA
-treebanks (AGDT, Gorman, Pedalion), while CC BY-NC-SA evaluation treebanks (UD
-Perseus, UD PROIEL, PROIEL) are fetched solely for evaluation and never enter
-training (§5).
+treebanks (AGDT, Gorman, Pedalion) and open CC-licensed Greek corpora, while CC
+BY-NC-SA evaluation treebanks (UD Perseus, UD PROIEL, PROIEL) are fetched solely
+for evaluation and never enter training (§5).
 
 ---
 
@@ -270,35 +273,40 @@ recorded runs live in
 
 ### Data splits
 
-- **Train:** AGDT + Gorman + Pedalion (~1.41M tokens), minus all sentences in
-  the UD-Perseus dev+test exclusion manifest (`greek.agdt_ud_overlap()`).
-- **Dev:** AGDT sentences corresponding to the UD-Perseus dev fold, used for
-  early stopping, checkpoint selection, schedule tuning, and quantization
-  gating.
-- **Test:** Disjoint from train and dev; scored once via
-  `greek.evaluate_on_ud("perseus", "test")` against the finished model.
+- **Train:** AGDT + Gorman + Pedalion (~1.41M tokens) plus leakage-filtered open
+  CC-licensed Greek corpora for continued pretraining and 5-teacher silver
+  distillation, minus all sentences in the UD-Perseus dev+test exclusion
+  manifest (`greek.agdt_ud_overlap()`) and all PROIEL/Herodotus/PapyGreek
+  overlaps.
+- **Dev:** UD-Perseus dev and PapyGreek dev folds, used for early stopping,
+  checkpoint selection, OOV reranker weight fitting, calibration fitting, and
+  quantization gating.
+- **Test:** Disjoint from train and dev; scored once against the finished model.
 
 `training/data/` and `training/out/` are gitignored; datasets rebuild
 deterministically from cached upstream sources.
 
 ### Model stages
 
-A single **GreBerta** encoder backs all tasks in one forward pass, built across
-five stages:
+A single domain-adapted **GreBerta-512** encoder backs all 18 output heads in
+one forward pass:
 
-- **Stage A (encoder selection):** Fine-tune UPOS across candidate encoders
-  under an equal budget; select on dev accuracy, unseen-form generalization,
-  size, and license. GreBerta (Apache-2.0 RoBERTa for Ancient Greek) is the
-  shipped base encoder.
-- **Stage B (joint tagger):** Predict UPOS, XPOS, and UD FEATS on UD-convention
-  labels converted from AGDT.
-- **Stage C (biaffine parser):** Add Dozat–Manning arc and relation scorers on
-  the shared encoder with single-root Chu-Liu/Edmonds MST decoding.
-- **Stage D (lemmatizer):** Add a word-level Chrupała edit-script classifier
-  plus a train-only form lookup on the same checkpoint.
-- **Stage E (export and quantization):** Export torch-free fp32 ONNX (hosted as
-  `grc-joint-v2` for reproducibility), then apply weight-only quantization to
-  build the shipped `grc-joint-v3` asset.
+- **Continued pretraining:** Adapt GreBerta (Apache-2.0 RoBERTa for Ancient
+  Greek) on open CC-licensed Greek corpora across literary, documentary, and
+  post-Classical registers.
+- **Multi-schema joint tagging and morphology:** Predict UPOS, 9-position AGDT
+  XPOS, UD FEATS, and five PROIEL-schema auxiliary morphological features
+  conditioned on explicit schema embeddings (`agdt_perseus`, `gorman`,
+  `pedalion`, `documentary`, `koine_proiel`).
+- **Biaffine parser:** Dozat–Manning arc and relation scorers on the shared
+  encoder with single-root Chu-Liu/Edmonds MST decoding.
+- **Preverb-aware lemmatizer:** `PreverbStemCodec` edit-script classifier plus a
+  train-only form lookup on the same checkpoint, paired with annealed diplomatic
+  orthographic training.
+- **Ensemble distillation & export:** Distill a 5-teacher ensemble into a single
+  compact student, export torch-free ONNX, and apply weight-only quantization to
+  build the shipped `grc-joint-v4` asset (historical `grc-joint-v3` and fp32
+  `grc-joint-v2` remain archived for reproducibility).
 
 Candidate joint checkpoints adhere to the dependency-free
 `pyaegean-neural-preprocessing-v1` contract across training, evaluation, and
@@ -306,8 +314,8 @@ runtime inference. Checkpoints record their annotation profile, NFC
 normalization, pretokenized RoBERTa policy, alignment rules, and subword limit;
 export validates each field against the serialized tokenizer, requires a unique
 model identity, rejects stale or foreign output files, and writes a schema-1
-content manifest. The published `grc-joint-v3` asset retains its original
-manifest, behavior, and measured numbers unchanged.
+content manifest. Historical `grc-joint-v3` retains its original legacy manifest
+and measured numbers unchanged.
 
 Successor training receipts bind the exact selection-policy file and digest so a
 checkpoint stays tied to its selection criteria. Operational records bind the
@@ -318,7 +326,7 @@ archives for passing candidates.
 The runtime registry defines four variant labels (`default`, `fast`, `compact`,
 and optional `balanced`) independently of any successor model:
 
-- `default`: the release-selected artifact (currently `grc-joint-v3`); makes no
+- `default`: the release-selected artifact (currently `grc-joint-v4`); makes no
   speed or size claim.
 - `compact`: artifact size ≤ 90% of the reference.
 - `fast`: five same-environment full CPU runs with median latency ≤ 90% of the
@@ -334,29 +342,30 @@ timing series.
 
 ### Quantization
 
-The shipped `grc-joint-v3` archive is **173 MB** (`tar.gz`; 182 MB uncompressed
-`model.onnx`), roughly 3× smaller than the fp32 `grc-joint-v2` reference
-(518 MB `tar.gz`; 556 MB uncompressed). In the recorded decoder-v1 comparison,
-UD Perseus test scores matched fp32 within ±0.02 points (UPOS 97.0, UFeats 96.0,
-lemma 94.3, UAS 90.2, LAS 85.7). The recipe applies **weight-only int8 + fp16
-with fp32 activations**: ONNX Runtime `MatMulNBits` (block size 128, symmetric)
-on MatMul weights, fp16 on remaining weights (including the ~160 MB word
-embedding table), and fp32 activations throughout.
+The shipped `grc-joint-v4` archive is **179 MB** (`tar.gz`, 171.2 MiB; **190 MB**
+uncompressed `model.onnx`), roughly 3× smaller than the uncompressed fp32
+reference (**579 MB** `model.onnx`). On 200 Perseus dev sentences (3,931 tokens),
+quantization achieved **99.92% minimum parity across all 18 output heads**,
+**100.00%** on all five `koine_proiel` feature heads, **100.00%** dynamic batch-4
+parity, and **100.00%** GPU-vs-CPU parity. The recipe applies **weight-only int8
++ fp16 with fp32 activations**: ONNX Runtime `MatMulNBits` (block size 128,
+symmetric) on MatMul weights, fp16 on remaining weights, and fp32 activations
+throughout.
 
 Full int8 quantization (quantized activations) collapses the GreBerta encoder
 because of activation outliers: recorded dynamic and static int8 runs dropped
 UPOS from 97 to 16–32 and LAS from 86 to 1–13, exceeding the ≤ 0.3-point
 acceptance gate. Those excluded runs are recorded in
-`training/results/gate-report.json`, and shipped sizes and accuracy comparisons
-in `training/results/v3-quantize-report.json`.
+`training/results/gate-report.json`, and shipped `v4` sizes and parity checks in
+`training/results/v4-locked-test-qualification-2026-11-30.json`.
 
 Weight-only quantization trades CPU throughput for download size: `MatMulNBits`
-CPU kernels run at roughly 20–70 words/s versus ~300 words/s for fp32 on the
-development machine. Throughput varies by hardware and sentence length and is
-illustrative rather than a pinned benchmark. Throughput-sensitive workloads can
-fetch the fp32 `grc-joint-v2` release asset instead. The quantized asset
-requires `onnxruntime >= 1.23` for its 8-bit `MatMulNBits` CPU kernel. Both
-models run torch-free on `numpy` + `onnxruntime` and load only when activated.
+CPU kernels run at roughly 20–70 words/s on plain laptop CPU versus ~300 words/s
+for the historical fp32 reference on the development machine. Throughput varies
+by hardware and sentence length and is illustrative rather than a pinned
+benchmark. The quantized asset requires `onnxruntime >= 1.23` for its 8-bit
+`MatMulNBits` CPU kernel. Models run torch-free on `numpy` + `onnxruntime` and
+load only when activated.
 
 ### Annotation and domain profile records
 
@@ -366,15 +375,17 @@ output labels, relation schemes, segmentation, normalization, mapping direction,
 and reversibility/loss. `DomainProfile` records describe source scope and
 editorial layer; they are caller-supplied metadata, not text-profile detectors.
 
-Inference emits the canonical Perseus/AGDT-derived UD convention. Differences
-between Perseus/AGDT and UD-PROIEL (POS collapse, token splits, missing
-features, dependency restructuring) are documented as diagnostic comparisons and
-can be non-invertible. Native-PROIEL XML evaluation strips `#N` homograph
-suffixes and omits empty tokens; exact UD-fold evaluation does not. The
-PapyGreek `orig` fold swaps in diplomatic `FORM` spellings while retaining
-regularized-layer gold analyses. Receipt schema 4 binds the runtime variant,
-composed output profile, and ordered post-processing steps; schemas 1–3 remain
-readable for hosted evidence, and `grc-joint-v3`'s identity stays unchanged.
+Default inference emits the canonical Perseus/AGDT-derived UD convention, while
+`grc-joint-v4` also supports explicit `schema="koine_proiel"` conditioning for
+PROIEL-convention morphology and relations. Differences between Perseus/AGDT and
+UD-PROIEL (POS collapse, token splits, missing features, dependency
+restructuring) are documented as diagnostic comparisons and can be
+non-invertible. Native-PROIEL XML evaluation strips `#N` homograph suffixes and
+omits empty tokens; exact UD-fold evaluation does not. The PapyGreek `orig` fold
+swaps in diplomatic `FORM` spellings while retaining regularized-layer gold
+analyses. Receipt schema 4 binds the runtime variant, composed output profile,
+and ordered post-processing steps; schemas 1–3 remain readable for archived
+historical evidence.
 
 ---
 

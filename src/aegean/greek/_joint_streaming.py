@@ -56,6 +56,7 @@ def iter_analyze_sentences_impl(
     long_input: LongInputMode = "strict",
     domain: str | None = None,
     policy: AbstentionPolicy | None = None,
+    schema: str | int | None = None,
 ) -> Iterator[SentenceAnalysis]:
     """Core implementation of ``aegean.greek.joint.iter_analyze_sentences``."""
     if (domain is not None or policy is not None) and not with_probs:
@@ -92,13 +93,19 @@ def iter_analyze_sentences_impl(
             captured_confidence = captured
 
     use_options = (
-        with_probs or long_input != "strict" or domain is not None or policy is not None
+        with_probs
+        or long_input != "strict"
+        or domain is not None
+        or policy is not None
+        or schema is not None
     )
     kwargs: dict[str, Any] = {"with_probs": with_probs, "long_input": long_input}
     if domain is not None:
         kwargs["domain"] = domain
     if policy is not None:
         kwargs["policy"] = policy
+    if schema is not None:
+        kwargs["schema"] = schema
 
     def _iterator() -> Iterator[SentenceAnalysis]:
         source = iter(sentences)
@@ -222,10 +229,12 @@ def analyze_sentences_impl(
     long_input: LongInputMode = "strict",
     domain: str | None = None,
     policy: AbstentionPolicy | None = None,
+    schema: str | int | None = None,
 ) -> list[SentenceAnalysis]:
     """Core implementation of ``aegean.greek.joint.analyze_sentences``."""
     if type(length_bucket) is not bool:
         raise TypeError("length_bucket must be a bool")
+    extra_kw: dict[str, Any] = {"schema": schema} if schema is not None else {}
     if (
         length_bucket
         and type(batch_size) is int
@@ -246,6 +255,7 @@ def analyze_sentences_impl(
                     long_input=long_input,
                     domain=domain,
                     policy=policy,
+                    **extra_kw,
                 )
             )
         order = sorted(range(len(materialized)), key=lambda i: len(materialized[i]))
@@ -257,6 +267,7 @@ def analyze_sentences_impl(
                 long_input=long_input,
                 domain=domain,
                 policy=policy,
+                **extra_kw,
             )
         )
         restored: list[SentenceAnalysis] = [bucketed[0]] * len(bucketed)
@@ -272,5 +283,6 @@ def analyze_sentences_impl(
             long_input=long_input,
             domain=domain,
             policy=policy,
+            **extra_kw,
         )
     )

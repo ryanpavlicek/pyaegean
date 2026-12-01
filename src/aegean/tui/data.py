@@ -819,7 +819,7 @@ def greek_neural_available() -> tuple[bool, str]:
     fetched = (
         root is not None and "grc-joint" in _REMOTE and is_downloaded(_REMOTE["grc-joint"], root)
     )
-    return True, "" if fetched else "downloads the model (~173 MB) on first run"
+    return True, "" if fetched else "downloads the model (~179 MB) on first run"
 
 
 def _greek_neural(text: str, *, use_oov: bool = False) -> AnalysisResult:

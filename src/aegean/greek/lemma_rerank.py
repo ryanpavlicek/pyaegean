@@ -995,10 +995,17 @@ class _OovRerankModel:
         long_input: str = "strict",
         domain: str | None = None,
         policy: Any = None,
+        schema: str | int | None = None,
     ) -> "SentenceAnalysis":
         enabled, cfg = self._state()
         kwargs: dict[str, Any] = {}
-        if with_probs or long_input != "strict" or domain is not None or policy is not None:
+        if (
+            with_probs
+            or long_input != "strict"
+            or domain is not None
+            or policy is not None
+            or schema is not None
+        ):
             kwargs = {
                 "with_probs": with_probs,
                 "long_input": long_input,
@@ -1007,6 +1014,8 @@ class _OovRerankModel:
                 kwargs["domain"] = domain
             if policy is not None:
                 kwargs["policy"] = policy
+            if schema is not None:
+                kwargs["schema"] = schema
         if enabled and cfg is not None:
             from . import joint
 
@@ -1029,10 +1038,17 @@ class _OovRerankModel:
         long_input: str = "strict",
         domain: str | None = None,
         policy: Any = None,
+        schema: str | int | None = None,
     ) -> list["SentenceAnalysis"]:
         enabled, cfg = self._state()
         kwargs: dict[str, Any] = {}
-        if with_probs or long_input != "strict" or domain is not None or policy is not None:
+        if (
+            with_probs
+            or long_input != "strict"
+            or domain is not None
+            or policy is not None
+            or schema is not None
+        ):
             kwargs = {
                 "with_probs": with_probs,
                 "long_input": long_input,
@@ -1041,6 +1057,8 @@ class _OovRerankModel:
                 kwargs["domain"] = domain
             if policy is not None:
                 kwargs["policy"] = policy
+            if schema is not None:
+                kwargs["schema"] = schema
         if enabled and cfg is not None:
             from . import joint
 

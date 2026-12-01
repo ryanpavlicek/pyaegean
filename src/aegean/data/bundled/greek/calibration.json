@@ -1,17 +1,17 @@
 {
   "temperature": {
-    "upos": 1.3409716818268338,
-    "lemma": 0.6644609912371262
+    "upos": 1.612494336966943,
+    "lemma": 1.2599210498948732
   },
-  "fitted_on": "UD Ancient Greek-Perseus dev fold (grc-joint v3, CPU, batch_size=32)",
-  "date": "2026-07-11",
+  "fitted_on": "UD Ancient Greek-Perseus dev fold (grc-joint-v4, CPU, sequential)",
+  "date": "2026-11-30",
   "ece_before": {
-    "upos": 0.009355745112904506,
-    "lemma": 0.08770604874595654
+    "upos": 0.009582112009360955,
+    "lemma": 0.023895528711791153
   },
   "ece_after": {
-    "upos": 0.0018907988820069973,
-    "lemma": 0.053889998212149265
+    "upos": 0.002133591679323139,
+    "lemma": 0.027256951016010226
   },
   "n": {
     "upos": 22135,

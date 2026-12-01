@@ -39,7 +39,7 @@ Verify the install:
 
 ```bash
 python -c "import aegean; print(aegean.__version__, aegean.registered_scripts())"
-# 0.74.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
+# 0.75.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
 ### What `[dev]` installs
@@ -158,7 +158,7 @@ Wheel check confirming code and JSON only (no binaries):
 
 ```bash
 python scripts/check_footprint.py --wheel "dist/*.whl"
-# wheel dist/pyaegean-0.74.0-py3-none-any.whl: ... KB uncompressed, ... files
+# wheel dist/pyaegean-0.75.0-py3-none-any.whl: ... KB uncompressed, ... files
 # OK  nothing-heavy-bundled
 ```
 
@@ -166,7 +166,7 @@ Metadata check for PyPI:
 
 ```bash
 python -m twine check dist/*
-# Checking dist/pyaegean-0.74.0-py3-none-any.whl: PASSED
+# Checking dist/pyaegean-0.75.0-py3-none-any.whl: PASSED
 ```
 
 ### The footprint guard in detail
@@ -291,8 +291,8 @@ Until the `v4` Greek NLP work completes, pre-1.0 APIs may change directly when
 needed, with user-visible changes recorded in `CHANGELOG.md` and synced across
 the manifest, docs, and tests. Compatibility remains mandatory for currently
 hosted assets, models, and published evidence. Fetched artifacts version forward
-under new content-addressed names; a `v4` candidate must never overwrite or
-mutate `grc-joint-v3`.
+under new content-addressed names; a successor candidate must never overwrite or
+mutate an already-published asset (`grc-joint-v3`, `grc-joint-v4`).
 
 ---
 

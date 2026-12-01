@@ -196,11 +196,11 @@ class GreekPipelineConfig:
                 raise ValueError("variant award and qualification hashes must appear together")
             if evidence[0] is None and (
                 self.runtime_variant != "default"
-                or self.model_id != _V3_MODEL_ID
+                or self.model_id not in {_V3_MODEL_ID, "grc-joint-v4"}
                 or self.dataset != _V3_DATASET
             ):
                 raise ValueError(
-                    "only the immutable grc-joint-v3 default may omit variant award evidence"
+                    "only the immutable grc-joint-v4/grc-joint-v3 default may omit variant award evidence"
                 )
 
     def to_dict(self) -> dict[str, Any]:
@@ -1039,6 +1039,7 @@ class GreekPipeline:
         long_input: LongInputMode = "strict",
         confidence_domain: str | None = None,
         confidence_policy: AbstentionPolicy | None = None,
+        schema: str | int | None = None,
     ) -> SentenceAnalysis:
         """Analyze one pre-tokenized sentence with this instance's neural backend."""
         from .joint import analyze_sentence
@@ -1047,16 +1048,15 @@ class GreekPipeline:
             raise ValueError("a confidence policy requires with_probs=True")
         if confidence_domain is not None and not with_probs:
             raise ValueError("a confidence domain requires with_probs=True")
+        kwargs: dict[str, Any] = {"with_probs": with_probs, "long_input": long_input}
+        if confidence_domain is not None:
+            kwargs["domain"] = confidence_domain
+        if confidence_policy is not None:
+            kwargs["policy"] = confidence_policy
+        if schema is not None:
+            kwargs["schema"] = schema
         with _bind(self):
-            if confidence_domain is not None or confidence_policy is not None:
-                return analyze_sentence(
-                    words,
-                    with_probs=with_probs,
-                    long_input=long_input,
-                    domain=confidence_domain,
-                    policy=confidence_policy,
-                )
-            return analyze_sentence(words, with_probs=with_probs, long_input=long_input)
+            return analyze_sentence(words, **kwargs)
 
     def analyze_sentences(
         self,
@@ -1068,6 +1068,7 @@ class GreekPipeline:
         long_input: LongInputMode = "strict",
         confidence_domain: str | None = None,
         confidence_policy: AbstentionPolicy | None = None,
+        schema: str | int | None = None,
     ) -> list[SentenceAnalysis]:
         """Analyze pre-tokenized sentences with this instance's neural backend."""
         from .joint import analyze_sentences
@@ -1076,24 +1077,20 @@ class GreekPipeline:
             raise ValueError("a confidence policy requires with_probs=True")
         if confidence_domain is not None and not with_probs:
             raise ValueError("a confidence domain requires with_probs=True")
+        kwargs: dict[str, Any] = {
+            "batch_size": batch_size,
+            "length_bucket": length_bucket,
+            "with_probs": with_probs,
+            "long_input": long_input,
+        }
+        if confidence_domain is not None:
+            kwargs["domain"] = confidence_domain
+        if confidence_policy is not None:
+            kwargs["policy"] = confidence_policy
+        if schema is not None:
+            kwargs["schema"] = schema
         with _bind(self):
-            if confidence_domain is not None or confidence_policy is not None:
-                return analyze_sentences(
-                    sentences,
-                    batch_size=batch_size,
-                    length_bucket=length_bucket,
-                    with_probs=with_probs,
-                    long_input=long_input,
-                    domain=confidence_domain,
-                    policy=confidence_policy,
-                )
-            return analyze_sentences(
-                sentences,
-                batch_size=batch_size,
-                length_bucket=length_bucket,
-                with_probs=with_probs,
-                long_input=long_input,
-            )
+            return analyze_sentences(sentences, **kwargs)
 
     def iter_analyze_sentences(
         self,
@@ -1104,6 +1101,7 @@ class GreekPipeline:
         long_input: LongInputMode = "strict",
         confidence_domain: str | None = None,
         confidence_policy: AbstentionPolicy | None = None,
+        schema: str | int | None = None,
     ) -> Iterator[SentenceAnalysis]:
         """Yield analyses lazily from this instance's captured neural backend."""
 
@@ -1116,22 +1114,19 @@ class GreekPipeline:
         # `iter_analyze_sentences` is a normal function returning a nested generator: it
         # captures this bound backend synchronously, so no ContextVar token spans yields or
         # follows the consumer to another thread.
+        kwargs: dict[str, Any] = {
+            "batch_size": batch_size,
+            "with_probs": with_probs,
+            "long_input": long_input,
+        }
+        if confidence_domain is not None:
+            kwargs["domain"] = confidence_domain
+        if confidence_policy is not None:
+            kwargs["policy"] = confidence_policy
+        if schema is not None:
+            kwargs["schema"] = schema
         with _bind(self):
-            if confidence_domain is not None or confidence_policy is not None:
-                return iter_analyze_sentences(
-                    sentences,
-                    batch_size=batch_size,
-                    with_probs=with_probs,
-                    long_input=long_input,
-                    domain=confidence_domain,
-                    policy=confidence_policy,
-                )
-            return iter_analyze_sentences(
-                sentences,
-                batch_size=batch_size,
-                with_probs=with_probs,
-                long_input=long_input,
-            )
+            return iter_analyze_sentences(sentences, **kwargs)
 
 
 _BOUND: ContextVar[GreekPipeline | None] = ContextVar("pyaegean_greek_pipeline", default=None)

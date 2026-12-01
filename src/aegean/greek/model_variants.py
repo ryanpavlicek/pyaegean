@@ -40,6 +40,14 @@ _REGISTRY_RESOURCE = "data/bundled/greek/neural-runtime-variants.json"
 _V3_MODEL_ID = "grc-joint-v3"
 _V3_DATASET = "grc-joint"
 _V3_ASSET_SHA256 = "f646d34a08dbf612abbe076c27188f077c2289da0b7bbbc7116bfe807112b06e"
+_V4_MODEL_ID = "grc-joint-v4"
+_V4_ASSET_SHA256 = "f5db1dee127371c3ff8f34196e427b9ef0fa54dbba0b55429e8393ca2ae24210"
+_SHIPPED_DEFAULTS = frozenset(
+    {
+        (_V3_MODEL_ID, _V3_DATASET, _V3_ASSET_SHA256),
+        (_V4_MODEL_ID, _V3_DATASET, _V4_ASSET_SHA256),
+    }
+)
 _QUALIFICATION_GATE_SHA256 = "d1d451aa87ce5f9128c325ca60d7a06b4a7dc4b9f28f46701c77c097ab3094e3"
 _VARIANT_POLICY_SHA256 = "563ee211e5e0d20acabea515c9d502e3d8173a90c8041134e18e50fa27c1c224"
 _AWARD_FORMAT = "pyaegean-runtime-variant-award/1"
@@ -133,15 +141,11 @@ class NeuralRuntimeVariant:
         if self.label == "default" and self.award_sha256 is None:
             if self.qualification_sha256 is not None:
                 raise NeuralVariantError(
-                    "the legacy default cannot carry qualification without an award"
+                    "the shipped default cannot carry qualification without an award"
                 )
-            if (
-                self.model_id != _V3_MODEL_ID
-                or self.dataset != _V3_DATASET
-                or self.asset_sha256 != _V3_ASSET_SHA256
-            ):
+            if (self.model_id, self.dataset, self.asset_sha256) not in _SHIPPED_DEFAULTS:
                 raise NeuralVariantError(
-                    "only the immutable grc-joint-v3 default may omit variant-award evidence"
+                    "only the immutable grc-joint-v4/grc-joint-v3 default may omit variant-award evidence"
                 )
         elif self.award_sha256 is None or self.qualification_sha256 is None:
             raise NeuralVariantError(

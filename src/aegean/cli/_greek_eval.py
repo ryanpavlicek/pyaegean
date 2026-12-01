@@ -20,7 +20,7 @@ from ._common import (
 _TAGGER_OPT = typer.Option(False, "--tagger", help="Activate the generalizing POS tagger (trains from the AGDT on first use).")
 _LEMMATIZER_OPT = typer.Option(False, "--lemmatizer", help="Activate the edit-tree lemmatizer (trains from the AGDT on first use).")
 _NEURAL_LEMM_OPT = typer.Option(False, "--neural-lemmatizer", help="Activate the seq2seq lemmatizer (~232 MB model, \\[neural] extra).")
-_NEURAL_OPT = typer.Option(False, "--neural", help="Activate the joint neural pipeline (~173 MB model, \\[neural] extra).")
+_NEURAL_OPT = typer.Option(False, "--neural", help="Activate the joint neural pipeline (~179 MB model, \\[neural] extra).")
 
 
 def evaluate(
@@ -36,6 +36,11 @@ def evaluate(
         None, "--treebank", hidden=True, help="Deprecated alias for --fold."
     ),
     split: str = typer.Option("test", "--split", help="For ud: dev or test."),
+    schema: str | None = typer.Option(
+        None, "--schema",
+        help="For ud with grc-joint-v4: annotation schema conditioning "
+             "(agdt_perseus, gorman, pedalion, documentary, or koine_proiel).",
+    ),
     track: str = typer.Option(
         "all", "--track",
         help="For verse: tragedy or all. Small-sample, wide CIs.",
@@ -97,6 +102,14 @@ def evaluate(
         raise fail("--fold must be perseus or proiel")
     if split not in ("dev", "test"):
         raise fail("--split must be dev or test")
+    if schema is not None:
+        if target != "ud" or drift:
+            raise fail("--schema applies to `eval ud` score, bootstrap, or --by-genre runs (not --drift)")
+        from aegean.greek._v4_codec import SCHEMA_IDS
+
+        if schema not in SCHEMA_IDS:
+            allowed = ", ".join(sorted(SCHEMA_IDS))
+            raise fail(f"--schema must be one of: {allowed}")
     if track != "all" and target != "verse":
         raise fail("--track applies to `eval verse` (tragedy/all)")
     if track == "hexameter":
@@ -227,16 +240,20 @@ def evaluate(
                 return
             emit_drift(greek.ud_error_analysis(treebank=fold, split=split))
             return
+        schema_kw: dict[str, object] = {"schema": schema} if schema is not None else {}
         if by_genre:
             # batch_size is forwarded only when given, so the default invocation stays
             # identical to the recorded protocol's call (same pattern below).
             if batch_size is not None:
                 by = greek.evaluate_by_genre(
                     fold, split, bootstrap=bootstrap, progress=live_progress,
-                    batch_size=batch_size,
+                    batch_size=batch_size, **schema_kw,  # type: ignore[arg-type]
                 )
             else:
-                by = greek.evaluate_by_genre(fold, split, bootstrap=bootstrap, progress=live_progress)
+                by = greek.evaluate_by_genre(
+                    fold, split, bootstrap=bootstrap, progress=live_progress,
+                    **schema_kw,  # type: ignore[arg-type]
+                )
             unmapped = by.pop("_unmapped", {}).get("authors", [])
             if emit_result({**by, "_unmapped": unmapped}, json_output=json_out, output=output):
                 return
@@ -251,17 +268,23 @@ def evaluate(
             return
         with _documentary_scope():
             if bootstrap:
-                cis = greek.bootstrap_ud(treebank=fold, split=split)
+                cis = greek.bootstrap_ud(
+                    treebank=fold, split=split, **schema_kw  # type: ignore[arg-type]
+                )
                 result = {
                     k: f"{ci.estimate:.4f} [{ci.low:.4f}, {ci.high:.4f}]"
                     for k, ci in cis.items()
                 }
             elif batch_size is not None:
                 result = greek.evaluate_on_ud(
-                    treebank=fold, split=split, progress=live_progress, batch_size=batch_size
+                    treebank=fold, split=split, progress=live_progress,
+                    batch_size=batch_size, **schema_kw,  # type: ignore[arg-type]
                 )
             else:
-                result = greek.evaluate_on_ud(treebank=fold, split=split, progress=live_progress)
+                result = greek.evaluate_on_ud(
+                    treebank=fold, split=split, progress=live_progress,
+                    **schema_kw,  # type: ignore[arg-type]
+                )
     elif target == "proiel":
         if drift:
             emit_drift(greek.proiel_error_analysis())

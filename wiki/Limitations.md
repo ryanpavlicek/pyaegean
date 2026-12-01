@@ -30,7 +30,7 @@ Related pages: [Greek NLP](Greek-NLP) · [Meters](Meters) · [Linear A](Linear-A
 | Full Linear B corpus | NonCommercial (CC BY-NC-SA 4.0); fetched on demand (`load("damos")`), not bundled | [Licensing](#limits-of-licensing-fixable-only-by-permission) |
 | SigLA / UD / PROIEL | NonCommercial; fetched for research or evaluation only | [Licensing](#limits-of-licensing-fixable-only-by-permission) |
 | Offline rule morphology | Misses irregular, third-declension, and contract paradigms | [Engineering](#engineering-status-and-remaining-limits) |
-| Neural model download | ~173 MB quantized download (`[neural]` extra) | [Engineering](#engineering-status-and-remaining-limits) |
+| Neural model download | ~179 MB quantized download (`[neural]` extra) | [Engineering](#engineering-status-and-remaining-limits) |
 | Out-of-domain Greek NLP | Accuracy drops on held-out genres and treebanks | [Accuracy](#measured-accuracy-boundaries) |
 | Zero-dependency baselines | Fast offline floors; accuracy claims rest on the neural pipeline | [Accuracy](#measured-accuracy-boundaries) |
 | AI layer | Exploratory hypotheses only, never attested readings | [Trade-offs](#documented-trade-offs-not-on-the-roadmap) |
@@ -190,7 +190,7 @@ Fetched assets and why they stay outside the wheel:
 | `ddbdp` | Documentary papyri (57,331 docs, SQLite + FTS) | CC BY 3.0 | Size (~219 MB download) |
 | `nt` | Greek NT (Nestle 1904, 137,779 tokens) | CC0 / Public Domain | Size (John 1 and Philemon bundled offline) |
 | UD / PROIEL folds | Evaluation treebanks | CC BY-NC-SA | NonCommercial; evaluation only |
-| Neural model (`grc-joint-v3`) | Joint tagger, parser, lemmatizer | CC BY-SA 4.0 | Size (~173 MB); `[neural]` extra |
+| Neural model (`grc-joint-v4`) | Joint multi-schema tagger, parser, lemmatizer | CC BY-SA 4.0 | Size (~179 MB); `[neural]` extra |
 | Facsimile mirror | Linear A photos and drawings | © rightsholders | Redistribution restricted |
 
 Local bring-your-own editions are also supported: point
@@ -254,27 +254,24 @@ literary prose near its training distribution and drops on held-out domains
 such as UD PROIEL (which never enters training). Both folds are always reported
 together:
 
-| Metric | UD Perseus (in family) | UD PROIEL (out of domain) |
-| --- | --- | --- |
-| Lemma | 94.27 | 90.51 |
-| UPOS | 97.02 | 86.68 |
-| UFeats | 96.03 | 59.43 (convention-capped) |
-| UAS | 90.24 | 82.47 |
-| LAS | 85.65 | 63.50 (scheme-capped) |
+| Metric | UD Perseus (in family) | UD PROIEL (`schema="koine_proiel"`, OOD) | UD PROIEL (default `agdt_perseus`, OOD) |
+| --- | --- | --- | --- |
+| Lemma | 95.02 | 91.15 | 91.21 |
+| UPOS | 97.36 | 87.94 | 87.36 |
+| UFeats | 96.55 | 88.10 | 59.40 (convention-capped) |
+| UAS | 90.89 | 82.66 | 82.66 |
+| LAS | 86.47 | 74.37 | 63.64 (scheme-capped) |
 
-PROIEL UFeats and LAS limits reflect scheme differences between the Perseus and
-PROIEL UD conversions in addition to domain shift. Full tables, bootstrap CIs,
+Under `agdt_perseus`, PROIEL UFeats and LAS reflect scheme differences between
+the Perseus and PROIEL UD conversions in addition to domain shift; passing
+`schema="koine_proiel"` on the same `grc-joint-v4` checkpoint closes most of
+that convention gap with zero PROIEL training data. Full tables, bootstrap CIs,
 and documentary/verse/Byzantine rows appear on [Benchmarks](Benchmarks). Tier
 activation is documented on [Greek NLP](Greek-NLP).
 
-### Known training artifact: bare apposition labeled `cc`
-
-The AGDT→UD converter used to generate `grc-joint-v3`'s training labels mapped
-leaf `APOS` relations (an appositive attached directly under its antecedent) to
-`cc`. The converter and AGDT-derived evaluation folds now emit `appos`, but the
-shipped `grc-joint-v3` weights still predict `cc` on bare appositives. This
-confusion is already priced into the published LAS figures; until a retrained
-checkpoint ships, inspect `cc` labels attached to nouns as probable apposition.
+*(Note: the earlier `grc-joint-v3` converter artifact that mapped bare leaf
+apposition `APOS` to `cc` is resolved in `grc-joint-v4`, which trains directly
+on the corrected `APOS` → `appos` conversion.)*
 
 ---
 

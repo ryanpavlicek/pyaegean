@@ -13,7 +13,7 @@ core wheel with no Node.js runtime or extra web framework dependencies.
 aegean browse                        # opens bundled John 1:1-18
 aegean browse "Gen 1:1-5"            # bundled Septuagint Genesis sample
 aegean browse greek                  # bundled classical/koine Greek samples
-aegean browse "John 1:1-18" --neural # pre-activate grc-joint-v3 ONNX neural pipeline
+aegean browse "John 1:1-18" --neural # pre-activate grc-joint-v4 ONNX neural pipeline
 aegean browse isicily --doc 0        # open a fetched epigraphic corpus
 aegean browse ogc002060              # open an Open Greek Corpus work
 aegean browse mytext.txt             # open a local UTF-8 Greek text file
@@ -47,7 +47,7 @@ the currently open corpus or passage.
 | `-p`, `--port INT` | `8765` | Local HTTP port. |
 | `--auto-port` / `--no-auto-port` | `--auto-port` | Pick the next free port automatically if `--port` is in use. |
 | `--no-browser` | off | Print the local URL without opening a system browser window. |
-| `--neural` | off | Pre-activate the opt-in ONNX neural Greek pipeline (`grc-joint-v3`) on startup. |
+| `--neural` | off | Pre-activate the opt-in ONNX neural Greek pipeline (`grc-joint-v4`) on startup. |
 | `--offline` | off | Serve strictly from bundled and cached data without fetching missing corpora. |
 | `-e`, `--edition TEXT` | `nestle1904` | Default Greek NT edition (`nestle1904`, `sblgnt`, `srgnt`, `bhp`, `tisch`, `wh`, `byz`, `antoniades`, `tr`). |
 | `-d`, `--doc INT` | `0` | Initial document index for multi-document corpora. |
@@ -80,7 +80,7 @@ The browser renders a three-pane scholarly reader:
    - **Hover & click highlighting:** hovering over a token highlights the word
      and, when parsed, its syntactic head and dependents; clicking pins the word
      in the right inspector.
-   - **Tools bar:** live NLP engine toggles (baseline vs. neural `grc-joint-v3`,
+   - **Tools bar:** live NLP engine toggles (baseline vs. neural `grc-joint-v4`,
      OOV reranker, calibration registry, lexica), metrical scansion overlay
      (all 10 supported metres), FTS5 search, and CoNLL-U / CSV / JSON export.
 

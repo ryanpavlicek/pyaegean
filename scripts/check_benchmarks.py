@@ -10,7 +10,7 @@ lemmatizer, parser, treebank data, or scoring path changed.
 
 The neural rows are deliberately NOT re-measured here: they are pinned by an immutable
 sha256 release asset (a new model is a new asset name), so they cannot drift without an
-explicit asset change, and re-running them needs a ~173 MB fetch.
+explicit asset change, and re-running them needs a ~179 MB fetch.
 
 Needs the network on first run (UD folds, the agdt-derived backends, the NT corpus fetch
 to cache). Exit 0 = every cell reproduces; exit 1 = drift, with a per-cell report.

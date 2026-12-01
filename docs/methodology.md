@@ -78,7 +78,7 @@ work, `GreekPipeline()` builds an isolated baseline and `GreekPipeline.neural()`
 builds an isolated neural runtime. Its immutable configuration records the model,
 tokenizer, annotation profile, normalization, backend segmentation contract, and
 execution provider. The baseline contract is `pyaegean-punctuation-v1`. For the
-published `grc-joint-v3` bundle the neural contract is `pretokenized`: the model
+published `grc-joint-v4` bundle the neural contract is `pretokenized`: the model
 receives sentence-sized word lists and does not choose document boundaries.
 Neither backend identity is the per-call document splitter. `sentence_policy` is
 the separate choice that groups raw or typed text before analysis.
@@ -131,19 +131,22 @@ syntactic heads and relations, and `with_confidence=True` persists calibrated
 per-token confidence for risk-prioritized review queues. Keep the source corpus
 separately when comparing gold annotations with model output.
 
-The `grc-joint` data entry currently resolves to the published `grc-joint-v3`
-neural artifact. It uses a GreBerta encoder with task heads for part of speech
-and morphology, a biaffine dependency parser, and an edit-script lemma head with
-a training-only lookup. Dependency decoding uses a single-root Chu-Liu/Edmonds
-maximum spanning tree, so it supports non-projective trees. The `grc-joint-v2`
-fp32 artifact stays available from its archived release as a reproducibility
-reference.
+The `grc-joint` data entry currently resolves to the published `grc-joint-v4`
+neural artifact. It uses a domain-adapted GreBerta-512 encoder with multi-schema
+conditioning (`agdt_perseus`, `gorman`, `pedalion`, `documentary`, `koine_proiel`),
+18 task heads (including five PROIEL-schema auxiliary feature heads), a biaffine
+dependency parser, and a preverb-aware edit-script lemma head with a
+training-only lookup. Dependency decoding uses a single-root Chu-Liu/Edmonds
+maximum spanning tree, so it supports non-projective trees. Historical
+`grc-joint-v3` and fp32 `grc-joint-v2` artifacts stay available from their
+archived releases as reproducibility references.
 
-The v3 export uses weight-only int8 MatMulNBits for matrix weights, fp16
+The v4 export uses weight-only int8 MatMulNBits for matrix weights, fp16
 elsewhere, and fp32 activations. Quantization is accepted by comparing decoded
-predictions and evaluation metrics against the fp32 artifact, not by assuming
-that a smaller file is equivalent. CPU throughput depends on the hardware and is
-reported only as an illustration, not as a portable benchmark.
+predictions and evaluation metrics against the fp32 artifact (99.92% minimum
+18-head parity on Perseus dev; 100.00% dynamic batch-4 and GPU-vs-CPU parity),
+not by assuming that a smaller file is equivalent. CPU throughput depends on the
+hardware and is reported only as an illustration, not as a portable benchmark.
 
 ### Evaluation protocol
 
@@ -193,17 +196,18 @@ convention differences separately, rather than rewriting the gold.
 
 ### Train, development, and test separation
 
-The joint model trains on the permitted AGDT, Gorman, and Pedalion material. UD
-Perseus evaluation material is excluded by normalized form-sequence identity, not
-by filename or corpus label, because an aggregator can hold the same sentence
-under a different provenance path. PROIEL is not a training source. The
-additional folds are leakage-checked sentence by sentence. PapyGreek adds a
-stronger source-native work-identity guard before the sentence check: any
-PapyGreek document whose Trismegistos identity appears in Pedalion's documentary
-training source is excluded whole, and the retained sentences are then checked by
-full and punctuation-stripped NFC form tuples against all three training sources.
-This catches both cross-repository work copies and sentence copies filed under a
-different provenance path.
+The joint model trains on the permitted AGDT, Gorman, and Pedalion material
+(plus leakage-filtered open CC-licensed Greek corpora for continued pretraining
+and teacher-ensemble silver distillation). UD Perseus evaluation material is
+excluded by normalized form-sequence identity, not by filename or corpus label,
+because an aggregator can hold the same sentence under a different provenance
+path. PROIEL is not a training source. The additional folds are leakage-checked
+sentence by sentence. PapyGreek adds a stronger source-native work-identity guard
+before the sentence check: any PapyGreek document whose Trismegistos identity
+appears in Pedalion's documentary training source is excluded whole, and the
+retained sentences are then checked by full and punctuation-stripped NFC form
+tuples against all training sources. This catches both cross-repository work
+copies and sentence copies filed under a different provenance path.
 
 Development material drives early stopping, checkpoint selection, schedule
 decisions, calibration, and the export or quantization gates. A locked test fold
@@ -257,13 +261,14 @@ detector. An `AbstentionPolicy` is likewise caller-owned: its thresholds produce
 accept, review, or unavailable decisions and carry a canonical policy hash. No
 threshold is bundled, and no out-of-domain claim is implied. A locked-test-qualified
 Schema-2 calibration registry (`calibration_registry_v2.json`, loaded via
-`greek.use_calibration_registry()`) is now bundled for `grc-joint-v3`: its
-logit-affine parameters were fitted strictly on development folds (`literary` on
-UD Perseus dev and `documentary_native` on PapyGreek dev) across all six tasks and
-all four lemma routes, then verified one-shot on the five locked test folds
-(`training/results/stage1-oov-rerank-and-calibration-2026-11-24.json`). The
-legacy Schema-1 scalar calibration (`use_calibration()`) stays available for
-backward compatibility and is never generalized across domains by label.
+`greek.use_calibration_registry()`) is bundled for `grc-joint-v4` (preserving
+entries for historical `grc-joint-v3`): its logit-affine parameters were fitted
+strictly on development folds (`literary` on UD Perseus dev and
+`documentary_native` on PapyGreek dev) across all six tasks and all lemma routes,
+then verified one-shot on the five locked test folds
+(`training/results/v4-locked-test-qualification-2026-11-30.json`). The legacy
+Schema-1 scalar calibration (`use_calibration()`) stays available for backward
+compatibility and is never generalized across domains by label.
 
 The evaluation suite exposes its scope limits on purpose:
 
@@ -274,11 +279,10 @@ The evaluation suite exposes its scope limits on purpose:
 - PapyGreek separates editorially regularized forms from diplomatic forms.
 - The Byzantine DBBE material supplies tagging and lemma gold, not dependency
   trees.
-- PROIEL uses features and dependency conventions that the Perseus-derived
-  training scheme does not always express.
-- The frozen v3 model learned an older apposition-label conversion, so corrected
-  gold exposes that known error until a future model trains on the corrected
-  convention.
+- PROIEL uses features and dependency conventions that the default `agdt_perseus`
+  scheme does not express; `grc-joint-v4` exposes explicit `schema="koine_proiel"`
+  conditioning (with five auxiliary PROIEL feature heads) while keeping PROIEL
+  strictly out of training.
 
 pyaegean reports these properties of the evidence rather than smoothing them
 over.
@@ -311,9 +315,9 @@ indices without external lexicon leakage), or a paradigm resource contributes
 to production neural output, receipt schema 4 binds the composed output profile
 ID and SHA-256, the ordered post-processing identity, the runtime label, and the
 registry and evidence digests. Receipt schemas 1 through 3 stay readable for the
-current hosted evidence; the current pipeline configuration is schema 2. The
-published `grc-joint-v3` identity is unchanged. This binding is provenance, not a
-model or accuracy claim.
+historical hosted evidence; the current pipeline configuration is schema 2.
+Historical `grc-joint-v3` receipts and archived evidence remain readable. This
+binding is provenance, not a model or accuracy claim.
 
 ### Training reproducibility environment
 
@@ -340,8 +344,8 @@ composition order. Training and evaluation import the same dependency-free
 implementation that package inference uses. Export validates those checkpoint
 fields against the serialized tokenizer, requires a new model and asset identity,
 and writes a content-addressed schema-1 manifest for each exported graph variant.
-The published `grc-joint-v3` artifact keeps its exact legacy manifest, behavior,
-and measurements.
+The shipped `grc-joint-v4` archive carries a native schema-1 manifest, while the
+historical `grc-joint-v3` artifact keeps its legacy manifest and measurements.
 
 A completed successor-model training receipt also binds the exact declarative
 selection-gate file and its canonical digest. This keeps the policy that selected
@@ -357,8 +361,8 @@ measured record rather than inferred from an ONNX numeric format.
 
 The runtime-label registry freezes four names independently of any successor
 artifact. `default` means the release-selected artifact and makes no operational
-claim; it stays the exact `grc-joint-v3` asset. `fast`, `compact`, and the
-optional `balanced` stay unavailable until a qualified optimization earns a
+claim; it currently resolves to the `grc-joint-v4` asset. `fast`, `compact`, and
+the optional `balanced` stay unavailable until a qualified optimization earns a
 runtime-variant award. `compact` requires artifact bytes no greater than 90% of
 the reference. `fast` requires five same-environment complete CPU runs, a median
 latency no greater than 90% of the reference, and at least four candidate runs

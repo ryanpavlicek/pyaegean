@@ -4,14 +4,14 @@ One-page index of every `aegean` command and its key flags with runnable
 examples. For guided explanations and worked outputs, see [CLI](CLI). If you are
 new to the terminal, start with [Getting Started](Getting-Started).
 
-> **Available in v0.74.0.** All commands, Greek library collections, Septuagint
+> **Available in v0.75.0.** All commands, Greek library collections, Septuagint
 > parity flags, research bundles, multi-script workbench flags, TUI review
 > options, and Greek pipeline controls below match the current release.
 
 ```bash
 pip install "pyaegean[cli]"     # adds typer + rich; core library stays zero-dependency
 aegean --help                   # command map
-aegean --version                # pyaegean 0.74.0
+aegean --version                # pyaegean 0.75.0
 ```
 
 The core package installs the `aegean` entry point; executing commands requires
@@ -540,7 +540,7 @@ Each flag corresponds to a `use_*()` activation in Python:
 | `--lemmatizer` | edit-tree lemmatizer | shared prebuilt AGDT bundle; source training fallback |
 | `--parser` | pure-Python arc-eager dependency parser | shared prebuilt AGDT bundle; source training fallback |
 | `--neural-lemmatizer` | GreTa seq2seq lemmatizer (`[neural]`) | ~232 MB model |
-| `--neural` | joint neural tagger/parser/lemmatizer (`[neural]`) | ~173 MB model |
+| `--neural` | joint neural tagger/parser/lemmatizer (`[neural]`) | ~179 MB model |
 | `--neural-variant LABEL` | Runtime artifact for `--neural` (only `default` currently exists) | no extra download unless a new artifact is released |
 
 ```bash

@@ -24,7 +24,6 @@ from ._joint_types import (
 from .confidence import TokenConfidence
 from .lemmatize import LemmaSource
 from .mst import decode_mst
-from .udfeats import feats_from_xpos
 
 
 def window_body_budget(model: Any) -> int:
@@ -182,6 +181,7 @@ def analyze_windowed(
     *,
     calibration: Any = None,
     context: dict[str, Any] | None = None,
+    schema: str | int | None = None,
 ) -> SentenceAnalysis:
     """Analyze windows and reconcile owner fields plus one global dependency tree."""
     np = model._np
@@ -207,6 +207,7 @@ def analyze_windowed(
 
     upos = ["X"] * n
     xpos = ["---------"] * n
+    feats = ["_"] * n
     lemma = list(forms)
     resolved = [False] * n
     lemma_source = [LemmaSource.IDENTITY] * n
@@ -270,7 +271,7 @@ def analyze_windowed(
 
     for wi, (ws, we) in enumerate(windows):
         chunk = forms[ws:we]
-        raw = model._run(chunk)
+        raw = model._run(chunk, schema=schema) if schema is not None else model._run(chunk)
         if raw.get("_kept") != list(range(we - ws)):
             raise NeuralWindowingError(
                 "windowed tokenizer failed to return every complete word in a window"
@@ -288,6 +289,7 @@ def analyze_windowed(
                 continue
             upos[token] = local.upos[local_i]
             xpos[token] = local.xpos[local_i]
+            feats[token] = local.feats[local_i]
             lemma[token] = local.lemma[local_i]
             resolved[token] = local.lemma_resolved[local_i]
             lemma_source[token] = local.lemma_source[local_i]
@@ -572,7 +574,7 @@ def analyze_windowed(
         tokens=tuple(forms),
         upos=tuple(upos),
         xpos=tuple(xpos),
-        feats=tuple(feats_from_xpos(x) for x in xpos),
+        feats=tuple(feats),
         head=tuple(heads),
         deprel=tuple(deprel),
         lemma=tuple(lemma),

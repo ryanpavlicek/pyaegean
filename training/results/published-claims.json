@@ -1,23 +1,45 @@
 {
  "_comment": "The canonical registry of every measured number docs/benchmarks.md publishes. tests/test_benchmark_claims.py asserts the docs (and their README/wiki echoes) carry exactly these values, so a doc edit and a re-measurement can only land together; scripts/check_benchmarks.py --measure re-runs the offline-stack rows against this registry (the neural rows are pinned by the immutable sha256 release asset plus the evidence files named in source_evidence). To change a number: re-measure, update this file, the docs, and the evidence file in the same commit.",
  "neural_ud_perseus_test": {
-  "lemma": 94.27,
-  "uas": 90.24,
-  "las": 85.65,
-  "upos": 97.02,
-  "ufeats": 96.03,
-  "xpos": 93.47,
-  "source_evidence": "training/results/decoder-v2-remeasure-2026-07-18.json (full-protocol current decoder-v2 remeasurement). Earlier decoder-v1 and quantize-era records remain immutable historical evidence for their own runtime and quantization claims.",
-  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_ud('perseus','test'); gold tokenization; CoNLL-2018 evaluator"
+  "lemma": 95.02,
+  "uas": 90.89,
+  "las": 86.47,
+  "upos": 97.36,
+  "ufeats": 96.55,
+  "xpos": 94.36,
+  "clas": 86.3,
+  "raw_text": {
+   "tokens": 99.97,
+   "sentences": 98.7,
+   "upos": 97.31,
+   "xpos": 94.31,
+   "ufeats": 96.51,
+   "lemma": 94.99,
+   "lemma_with_oov_reranker": 95.42,
+   "uas": 90.78,
+   "las": 86.37
+  },
+  "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json",
+  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_ud('perseus','test'); grc-joint-v4; gold tokenization; CPU sequential windowed; CoNLL-2018 evaluator"
  },
  "neural_ud_proiel_test": {
-  "lemma": 90.51,
-  "uas": 82.47,
-  "las": 63.5,
-  "upos": 86.68,
-  "ufeats": 59.43,
-  "source_evidence": "training/results/decoder-v2-remeasure-2026-07-18.json",
-  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_ud('proiel','test'); out of domain (never trained on PROIEL)"
+  "lemma": 91.15,
+  "uas": 82.66,
+  "las": 74.37,
+  "upos": 87.94,
+  "ufeats": 88.1,
+  "clas": 74.1,
+  "schema": "koine_proiel",
+  "default_agdt_schema": {
+   "lemma": 91.21,
+   "uas": 82.66,
+   "las": 63.64,
+   "upos": 87.36,
+   "ufeats": 59.4,
+   "clas": 60.9
+  },
+  "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json",
+  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_ud('proiel','test', schema='koine_proiel'); grc-joint-v4; out of domain (never trained on PROIEL); default_agdt_schema records schema=None (agdt_perseus)"
  },
  "neural_seed_replicates": {
   "las_mean": 85.58,
@@ -25,15 +47,16 @@
   "uas_mean": 90.15,
   "uas_std": 0.12,
   "decoder": "pyaegean-release-single-root-mst-v1",
-  "claim_status": "historical training evidence; not decoder-v2 replication",
+  "claim_status": "historical training evidence (grc-joint-v2/v3); not grc-joint-v4 replication",
   "source_evidence": "training/results/seed-grc-joint-v2/summary.json"
  },
  "neural_nt": {
-  "lemma": 87.96,
-  "upos_reconciled": 86.75,
+  "lemma": 90.2,
+  "lemma_with_oov_reranker": 90.97,
+  "upos_reconciled": 89.68,
   "n_tokens": 137303,
-  "source_evidence": "training/results/lemma-remeasure-2026-07-09.json",
-  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_nt(); whole Nestle 1904 NT, corrected gold"
+  "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json",
+  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_nt(); grc-joint-v4; whole Nestle 1904 NT, corrected gold, CPU sequential windowed"
  },
  "offline_baseline_ud": {
   "perseus_test": {
@@ -61,42 +84,45 @@
   "with_paradigms_note": "the opt-in use_paradigms() backend (UniMorph-derived, fetched, grc-paradigms-v2) under the honesty guards (capitalized-surface skip, intra-table-ambiguity skip, rule-first ordering); evidence: training/results/paradigms-guards-2026-07-11.json; the base row stays the no-backends protocol"
  },
  "quantization": {
-  "tar_gz_bytes": 173068548,
-  "onnx_bytes": 182121265,
-  "fp32_tar_gz_bytes": 518437922,
-  "fp32_onnx_bytes": 556555703,
-  "source_evidence": "training/results/v3-quantize-report.json"
+  "tar_gz_bytes": 179498683,
+  "onnx_bytes": 190232263,
+  "fp32_onnx_bytes": 579447371,
+  "min_18_head_parity": 0.999237,
+  "dynamic_batch4_parity": 1.0,
+  "gpu_vs_cpu_parity": 1.0,
+  "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json"
  },
  "throughput_cpu": {
   "quantized_words_per_s": "20–70",
   "fp32_words_per_s_approx": 300,
   "measured": "2026-07-03",
-  "note": "development machine, plain CPU, sentence-length dependent; the quantized MatMulNBits kernels trade CPU throughput for the 3x size win. Hardware-dependent and illustrative, NOT a pinned benchmark like the accuracy rows: check_benchmarks.py does not re-measure it (CI runners differ). Stated in docs/benchmarks.md and wiki/Greek-NLP.md. Dependency-drift trigger: re-measure on the same machine class only when the grc-joint model or the onnxruntime floor changes."
+  "note": "development machine, plain CPU, sentence-length dependent; the quantized MatMulNBits kernels trade CPU throughput for the ~3x size win. Hardware-dependent and illustrative, NOT a pinned benchmark like the accuracy rows: check_benchmarks.py does not re-measure it (CI runners differ). Stated in docs/benchmarks.md and wiki/Greek-NLP.md. Dependency-drift trigger: re-measure on the same machine class only when the grc-joint model or the onnxruntime floor changes."
  },
  "bootstrap": {
   "n_resamples": 999,
   "note": "greek.bootstrap_ud's default; docs/benchmarks.md states the same so the reproduction command matches"
  },
  "out_of_domain_lead": {
-  "pyaegean_proiel_uas": 82.47,
+  "pyaegean_proiel_uas": 82.66,
   "stanza_perseus_proiel_uas": 59.0,
-  "stated_lead": 23,
-  "note": "~23 = round(82.47 - 59.00); the cited Perseus-trained baseline is Stanza-perseus (OdyCy paper)"
+  "stated_lead": 24,
+  "note": "~24 = round(82.66 - 59.00); the cited Perseus-trained baseline is Stanza-perseus (OdyCy paper)"
  },
  "calibration_ece": {
-  "upos_temperature": 1.341,
-  "lemma_temperature": 0.6645,
-  "dev_ece_upos_before": 0.0094,
-  "dev_ece_upos_after": 0.0019,
-  "dev_ece_lemma_before": 0.0877,
-  "dev_ece_lemma_after": 0.0539,
-  "test_ece_upos_uncalibrated": 0.0195,
-  "test_ece_upos": 0.0111,
-  "test_ece_lemma": 0.0629,
+  "upos_temperature": 1.6125,
+  "lemma_temperature": 1.2599,
+  "dev_ece_upos_before": 0.0096,
+  "dev_ece_upos_after": 0.0021,
+  "dev_ece_lemma_before": 0.0239,
+  "dev_ece_lemma_after": 0.0273,
+  "test_ece_upos_uncalibrated": 0.0194,
+  "test_ece_upos": 0.0082,
+  "test_ece_lemma_uncalibrated": 0.0349,
+  "test_ece_lemma": 0.0351,
   "n_dev_tokens": 22135,
   "n_test_tokens": 20959,
-  "source_evidence": "training/results/calibration-2026-07-11.json",
-  "protocol": "temperature fitted on the UD Perseus DEV fold only (the checkpoint-selection fold); test ECE is report-only, one shot; 15-bin equal-width ECE; CPU, batch_size=32; the lemma head calibrates the argmax-script probability against composed-lemma-vs-gold correctness (a documented proxy)",
+  "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json",
+  "protocol": "temperature fitted on the UD Perseus DEV fold only (grc-joint-v4, CPU sequential); test ECE is report-only, one shot; 15-bin equal-width ECE; the lemma head calibrates the argmax-script probability against composed-lemma-vs-gold correctness (a documented proxy)",
   "note": "the shipped bundled calibration (src/aegean/data/bundled/greek/calibration.json) carries exactly these temperatures; confidence is exposed ONLY through this calibration, never raw softmax; fitted on literary prose (the genre caveat travels with the number)"
  },
  "proiel_convention_decomposition": {
@@ -110,53 +136,45 @@
   "las_label_only_points": 19.0,
   "label_only_tokens": 2526,
   "top5_label_confusion_share": 68.9,
-  "source_evidence": "training/results/proiel-convention-decomp-2026-07-11.json; current decoder-v2 check: training/results/decoder-v2-remeasure-2026-07-18.json",
-  "protocol": "greek.proiel_convention_report(); UD-PROIEL test, neural pipeline, batch-size-32 diagnostic decomposition; measurement only. The detailed buckets are unchanged under decoder v2. Its 82.4771 batched UAS is 0.0075 points above the current 82.4696 sequential headline (one token), so it is not represented as an exact reproduction of that row."
+  "source_evidence": "training/results/proiel-convention-decomp-2026-07-11.json; historical grc-joint-v3 decoder-v2 check: training/results/decoder-v2-remeasure-2026-07-18.json",
+  "protocol": "greek.proiel_convention_report(); historical grc-joint-v3 (agdt_perseus) UD-PROIEL test batch-size-32 diagnostic decomposition; measurement only. Its detailed buckets motivated grc-joint-v4's schema='koine_proiel' conditioning, and its 82.4771 batched UAS sits 0.0075 points (one token) above the historical v3 sequential headline (82.4696), so it is not represented as an exact reproduction of that row."
  },
  "neural_papygreek_test": {
-  "upos": 91.53,
-  "xpos": 77.19,
-  "ufeats": 88.73,
-  "lemma": 89.63,
-  "uas": 85.51,
-  "las": 79.57,
-  "clas": 75.41,
+  "upos": 93.77,
+  "xpos": 83.11,
+  "ufeats": 91.52,
+  "lemma": 91.32,
+  "uas": 86.42,
+  "las": 81.11,
+  "clas": 76.98,
   "n_words": 22227,
   "n_sentences": 1551,
-  "source_evidence": "training/results/apparatus-lemma-remeasure-2026-08-11.json",
-  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_papygreek(); documentary Koine, out of domain, scheme-matched (AGDT->UD); work- and sentence-form-disjoint papygreek-fold-v4; CPU sequential; batch_size=None; complete-word windowed coverage; official CoNLL-2018 evaluator",
-  "historical_note": "The prior 24,105-token row remains historical: it included 145 sentences from 29 training-overlapping works and silently used placeholder tails for one over-limit retained sentence. The model weights are unchanged; the current row corrects the fold and coverage protocol.",
+  "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json",
+  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_papygreek(); grc-joint-v4; documentary Koine, out of domain, scheme-matched (AGDT->UD); work- and sentence-form-disjoint papygreek-fold-v4; CPU sequential; batch_size=None; complete-word windowed coverage; official CoNLL-2018 evaluator",
+  "historical_note": "The prior 24,105-token row remains historical: it included 145 sentences from 29 training-overlapping works and silently used placeholder tails for one over-limit retained sentence. The current fold corrects both work-level leakage and windowed coverage.",
   "documentary_reconciliation": {
-   "upos": 94.66,
-   "xpos": 80.36,
-   "ufeats": 88.73,
-   "lemma": 89.63,
-   "uas": 85.51,
-   "las": 79.57,
-   "clas": 75.41,
-   "note": "opt-in Lever A, conservative coordinator reconciliation (use_documentary_reconciliation); only UPOS/XPOS move, every other metric byte-identical to the baseline run"
+   "upos": 94.19,
+   "xpos": 83.51,
+   "ufeats": 91.52,
+   "lemma": 91.32,
+   "uas": 86.42,
+   "las": 81.11,
+   "clas": 76.98,
+   "reconciled_upos_cells": 102,
+   "reconciled_xpos_cells": 99,
+   "note": "opt-in Lever A, conservative coordinator reconciliation (use_documentary_reconciliation) on grc-joint-v4; only 102 UPOS and 99 XPOS cells move, every other metric byte-identical to the baseline run"
   },
-  "documentary_full": {
-   "upos": 94.66,
-   "xpos": 80.36,
-   "ufeats": 88.73,
-   "lemma": 89.63,
-   "uas": 85.51,
-   "las": 79.57,
-   "clas": 75.41,
-   "note": "opt-in Levers A+B (reconciliation + guarded seed/paradigm lemma rescue); on the corrected fold the lemma rescue fires no additional successful prediction, so this row is byte-identical to documentary_reconciliation and no lemma lift is claimed"
-  },
-  "variant_evidence": "training/results/apparatus-lemma-remeasure-2026-08-11.json",
+  "variant_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json",
   "orig_layer": {
-   "upos": 90.57,
-   "xpos": 74.64,
-   "ufeats": 86.15,
-   "lemma": 85.62,
-   "uas": 84.32,
-   "las": 77.57,
-   "clas": 72.97,
+   "upos": 93.16,
+   "xpos": 80.76,
+   "ufeats": 89.18,
+   "lemma": 88.68,
+   "uas": 85.58,
+   "las": 79.73,
+   "clas": 75.36,
    "note": "the diplomatic-orthography surface of the SAME sentences and gold (papygreek-fold-orig); the delta vs the reg row isolates the cost of the scribes' non-standard documentary usage (spelling and a minority of morphosyntactic regularizations)",
-   "source_evidence": "training/results/apparatus-lemma-remeasure-2026-08-11.json"
+   "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json"
   }
  },
  "papygreek_convention_decomposition": {
@@ -171,7 +189,7 @@
   "xpos_convention_encoding_subtotal_points": 13.31,
   "xpos_forgiving_convention_pct": 90.5,
   "source_evidence": "training/results/papygreek-convention-decomp-v2-2026-07-15.json",
-  "protocol": "greek.papygreek_convention_report(); corrected work-disjoint papygreek-fold-v4; cached full-coverage CPU-sequential baseline predictions; reproduces the official evaluator exactly; measurement only"
+  "protocol": "greek.papygreek_convention_report(); historical grc-joint-v3 diagnostic on corrected work-disjoint papygreek-fold-v4; full-coverage CPU-sequential predictions; measurement only"
  },
  "procrustes_null": {
   "n_pairs": 53,
@@ -193,145 +211,147 @@
  },
  "neural_verse_test": {
   "tragedy": {
-   "upos": 90.88,
-   "xpos": 82.31,
-   "ufeats": 92.79,
-   "lemma": 87.89,
-   "uas": 79.73,
-   "las": 73.33,
+   "upos": 92.79,
+   "xpos": 85.17,
+   "ufeats": 93.06,
+   "lemma": 89.25,
+   "uas": 81.36,
+   "las": 74.15,
+   "clas": 70.7,
    "n_words": 735,
    "n_sentences": 36,
    "las_ci_95": [
-    69.75,
-    78.28
+    69.98,
+    78.68
    ]
   },
   "note": "small-sample genre-conditioned datapoint (wide bootstrap CIs), never a headline number; a leakage-clean tragedy evaluation (no prior one is known to us); the fold is tragedy-only since v2 (the sliver once labeled hexameter was the Maximus prose paraphrase and was removed)",
-  "source_evidence": "training/results/verse-eval-v2-2026-07-11.json",
-  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_verse(track='tragedy'); verse fold verse-fold-v2 (Euripides Bacchae 1-169, tragedy-only), out of domain, scheme-matched (AGDT->UD); CPU sequential"
+  "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json",
+  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_verse(track='tragedy'); grc-joint-v4; verse fold verse-fold-v2 (Euripides Bacchae 1-169, tragedy-only), out of domain, scheme-matched (AGDT->UD); CPU sequential"
  },
  "neural_dbbe_test": {
-  "upos": 86.75,
-  "xpos": 76.39,
-  "ufeats": 85.86,
-  "lemma": 76.69,
+  "upos": 87.94,
+  "xpos": 77.34,
+  "ufeats": 86.53,
+  "lemma": 84.25,
+  "lemma_with_oov_reranker": 85.39,
   "n_words": 9191,
   "n_sentences": 825,
   "note": "tagging only (the gold has no trees); Byzantine book epigrams, unedited scribal orthography; DBBE tagset mapped to UPOS; lemma scored against normalized Attic headwords",
-  "source_evidence": "training/results/dbbe-remeasure-2026-08-11.json",
-  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_dbbe(); CPU sequential; fold dbbe-lingann-fold-v2"
+  "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json",
+  "protocol": "greek.use_neural_pipeline(); greek.evaluate_on_dbbe(); grc-joint-v4; CPU sequential; fold dbbe-lingann-fold-v2"
  },
  "oov_lemma_reranker_v1": {
-  "bundled_config_sha256": "0381ebad51c2e0fe5b2ce535225c14529e2f50b9bcfabb8588904b9bd16cea52",
+  "bundled_config_sha256": "f00513884b20230cfd8757d722c5f30b32fea96b831967b8156a47ead19dff53",
   "aggregate_tokens": 79462,
-  "aggregate_helped": 1645,
-  "aggregate_harmed": 145,
-  "aggregate_net": 1500,
+  "aggregate_helped": 839,
+  "aggregate_harmed": 74,
+  "aggregate_net": 765,
   "folds": {
    "perseus_test": {
     "tokens": 20959,
-    "v3_baseline": 94.27,
-    "unique_deterministic": 94.47,
-    "weighted_top10": 94.96,
-    "helped": 162,
-    "harmed": 18,
-    "net": 144
+    "v4_baseline": 95.02,
+    "unique_deterministic": 95.0,
+    "weighted_top10": 95.44,
+    "helped": 102,
+    "harmed": 13,
+    "net": 89
    },
    "proiel_test": {
     "tokens": 13314,
-    "v3_baseline": 90.51,
-    "unique_deterministic": 90.63,
-    "weighted_top10": 91.47,
-    "helped": 148,
-    "harmed": 20,
-    "net": 128
+    "v4_baseline": 91.15,
+    "unique_deterministic": 90.93,
+    "weighted_top10": 91.82,
+    "helped": 103,
+    "harmed": 14,
+    "net": 89
    },
    "verse_tragedy": {
     "tokens": 735,
-    "v3_baseline": 87.89,
-    "unique_deterministic": 88.44,
-    "weighted_top10": 89.39,
-    "helped": 14,
-    "harmed": 3,
-    "net": 11
+    "v4_baseline": 89.25,
+    "unique_deterministic": 88.84,
+    "weighted_top10": 90.2,
+    "helped": 9,
+    "harmed": 2,
+    "net": 7
    },
    "papygreek_test_reg": {
     "tokens": 22227,
-    "v3_baseline": 89.63,
-    "unique_deterministic": 90.42,
-    "weighted_top10": 91.66,
-    "helped": 505,
-    "harmed": 52,
-    "net": 453
+    "v4_baseline": 91.32,
+    "unique_deterministic": 91.18,
+    "weighted_top10": 92.39,
+    "helped": 261,
+    "harmed": 22,
+    "net": 239
    },
    "papygreek_test_orig": {
     "tokens": 22227,
-    "v3_baseline": 85.63,
-    "unique_deterministic": 87.65,
-    "weighted_top10": 89.06,
-    "helped": 816,
-    "harmed": 52,
-    "net": 764
+    "v4_baseline": 88.68,
+    "unique_deterministic": 88.81,
+    "weighted_top10": 90.21,
+    "helped": 364,
+    "harmed": 23,
+    "net": 341
    }
   },
-  "source_evidence": "training/results/stage1-oov-rerank-and-calibration-2026-11-24.json",
-  "protocol": "greek.use_neural_pipeline(); greek.use_oov_lemma_reranker(config='weighted'); frozen dev-fitted weights with top-10 neural edit-script candidates; OOV-gated (exact neural_lookup tokens untouched); one-shot locked test qualification, CPU sequential windowed"
+  "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json",
+  "protocol": "greek.use_neural_pipeline(); greek.use_oov_lemma_reranker(config='weighted'); grc-joint-v4; frozen dev-fitted weights (oov_only_train=True) with top-10 neural edit-script candidates; OOV-gated (exact neural_lookup tokens untouched); one-shot locked test qualification, CPU sequential windowed"
  },
  "calibration_registry_v2": {
-  "bundled_registry_sha256": "b0f7be6d719856a2a3798f595086dae37dc06979e1fe73ffa5635303b97e2aa6",
+  "bundled_registry_sha256": "a92f4aa8660c8d3fda1a981b66b5abbccfeea76d3e9f01aba533c0dacbd76a39",
   "folds": {
    "perseus_test": {
     "domain": "literary",
     "tokens": 20959,
-    "lemma_raw_ece15": 8.83,
-    "lemma_cal_ece15": 2.92,
-    "lemma_raw_brier": 0.0868,
-    "lemma_cal_brier": 0.0403,
-    "review_10pct_raw_recall": 44.3,
-    "review_10pct_schema2_recall": 51.6
+    "lemma_raw_ece15": 3.49,
+    "lemma_cal_ece15": 2.39,
+    "lemma_raw_brier": 0.0457,
+    "lemma_cal_brier": 0.038,
+    "review_10pct_raw_recall": 54.1,
+    "review_10pct_schema2_recall": 55.7
    },
    "proiel_test": {
     "domain": "literary",
     "tokens": 13314,
-    "lemma_raw_ece15": 9.21,
-    "lemma_cal_ece15": 4.49,
-    "lemma_raw_brier": 0.0993,
-    "lemma_cal_brier": 0.0625,
-    "review_10pct_raw_recall": 43.2,
-    "review_10pct_schema2_recall": 48.0
+    "lemma_raw_ece15": 5.74,
+    "lemma_cal_ece15": 4.47,
+    "lemma_raw_brier": 0.0747,
+    "lemma_cal_brier": 0.0678,
+    "review_10pct_raw_recall": 40.0,
+    "review_10pct_schema2_recall": 42.6
    },
    "verse_tragedy": {
     "domain": "literary",
     "tokens": 735,
-    "lemma_raw_ece15": 8.01,
-    "lemma_cal_ece15": 2.96,
-    "lemma_raw_brier": 0.0949,
-    "lemma_cal_brier": 0.0524,
-    "review_10pct_raw_recall": 48.3,
-    "review_10pct_schema2_recall": 59.6
+    "lemma_raw_ece15": 4.17,
+    "lemma_cal_ece15": 3.35,
+    "lemma_raw_brier": 0.0629,
+    "lemma_cal_brier": 0.0552,
+    "review_10pct_raw_recall": 59.5,
+    "review_10pct_schema2_recall": 63.3
    },
    "papygreek_test_reg": {
     "domain": "documentary_native",
     "tokens": 22227,
-    "lemma_raw_ece15": 7.3,
-    "lemma_cal_ece15": 2.9,
-    "lemma_raw_brier": 0.0856,
-    "lemma_cal_brier": 0.0451,
-    "review_10pct_raw_recall": 51.1,
-    "review_10pct_schema2_recall": 71.9
+    "lemma_raw_ece15": 3.52,
+    "lemma_cal_ece15": 2.06,
+    "lemma_raw_brier": 0.062,
+    "lemma_cal_brier": 0.0465,
+    "review_10pct_raw_recall": 52.3,
+    "review_10pct_schema2_recall": 66.3
    },
    "papygreek_test_orig": {
     "domain": "documentary_native",
     "tokens": 22227,
-    "lemma_raw_ece15": 7.37,
-    "lemma_cal_ece15": 1.74,
-    "lemma_raw_brier": 0.0985,
-    "lemma_cal_brier": 0.054,
-    "review_10pct_raw_recall": 42.7,
-    "review_10pct_schema2_recall": 60.2
+    "lemma_raw_ece15": 4.57,
+    "lemma_cal_ece15": 2.26,
+    "lemma_raw_brier": 0.0774,
+    "lemma_cal_brier": 0.0556,
+    "review_10pct_raw_recall": 45.9,
+    "review_10pct_schema2_recall": 62.2
    }
   },
-  "source_evidence": "training/results/stage1-oov-rerank-and-calibration-2026-11-24.json",
-  "protocol": "greek.use_calibration_registry(); Schema-2 logit-affine calibrators fitted on dev folds only (5-fold grouped OOF); one-shot locked test qualification across literary and documentary_native domains, CPU sequential windowed"
+  "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json",
+  "protocol": "greek.use_calibration_registry(); Schema-2 logit-affine calibrators fitted on dev folds only (5-fold grouped OOF) for grc-joint-v4 (with historical grc-joint-v3 entries preserved); one-shot locked test qualification across literary and documentary_native domains, CPU sequential windowed"
  }
 }

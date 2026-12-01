@@ -1262,6 +1262,7 @@ def pipeline_conllu(
     batch_size: int | None = None,
     long_input: Literal["strict", "partial", "windowed"] = "strict",
     on_unsupported: Literal["project", "error"] = "project",
+    schema: str | int | None = None,
 ) -> str:
     """Run the active pyaegean pipeline over gold-tokenized sentences, emitting CoNLL-U.
 
@@ -1314,6 +1315,11 @@ def pipeline_conllu(
     total = len(sentences)
     analyses: Iterator[joint.SentenceAnalysis] | None = None
     batch_model = joint.active() if batch_size is not None else None
+    call_kw: dict[str, Any] = {}
+    if long_input != "strict":
+        call_kw["long_input"] = long_input
+    if schema is not None:
+        call_kw["schema"] = schema
     if batch_model is not None and batch_size is not None:
         m, bs = batch_model, batch_size
 
@@ -1321,10 +1327,10 @@ def pipeline_conllu(
             for start in range(0, total, bs):
                 chunk = sentences[start : start + bs]
                 forms_batch = [[t.form for t in s.tokens] for s in chunk]
-                if long_input == "strict":
-                    yield from m.analyze_batch(forms_batch)
+                if call_kw:
+                    yield from m.analyze_batch(forms_batch, **call_kw)
                 else:
-                    yield from m.analyze_batch(forms_batch, long_input=long_input)
+                    yield from m.analyze_batch(forms_batch)
 
         analyses = _batched()
     lines: list[str] = []
@@ -1336,11 +1342,11 @@ def pipeline_conllu(
         if model is not None:  # the neural pipeline: one encoder pass fills every column
             if analyses is not None:
                 ana = next(analyses)
-            elif long_input == "strict":
+            elif call_kw:
+                ana = model.analyze(forms, **call_kw)
+            else:
                 # Preserve the historical call shape for strict mode and simple model doubles.
                 ana = model.analyze(forms)
-            else:
-                ana = model.analyze(forms, long_input=long_input)
             if sent.sent_id:
                 lines.append(f"# sent_id = {sent.sent_id}")
             if sent.text:
@@ -1413,6 +1419,7 @@ def evaluate_on_ud(
     parse: bool | None = None,
     progress: Callable[[int, int], None] | None = None,
     batch_size: int | None = None,
+    schema: str | int | None = None,
 ) -> dict[str, Any]:
     """Score the active pipeline on a UD Ancient Greek fold with the official evaluator.
 
@@ -1435,7 +1442,10 @@ def evaluate_on_ud(
         from . import joint, syntax
 
         parse = joint.active() is not None or syntax.active() is not None
-    system = pipeline_conllu(sentences, parse=parse, progress=progress, batch_size=batch_size)
+    extra_kw: dict[str, Any] = {"schema": schema} if schema is not None else {}
+    system = pipeline_conllu(
+        sentences, parse=parse, progress=progress, batch_size=batch_size, **extra_kw
+    )
 
     ev = _eval_module()
     with tempfile.TemporaryDirectory() as td:
@@ -1604,6 +1614,7 @@ def bootstrap_ud(
     seed: int = 0,
     source: Path | str | None = None,
     parse: bool | None = None,
+    schema: str | int | None = None,
 ) -> dict[str, BootstrapCI]:
     """Percentile bootstrap CIs for :func:`evaluate_on_ud`'s metrics, over the fold's sentences.
 
@@ -1620,7 +1631,8 @@ def bootstrap_ud(
         from . import joint, syntax
 
         parse = joint.active() is not None or syntax.active() is not None
-    system_text = pipeline_conllu(sentences, parse=parse)
+    extra_kw: dict[str, Any] = {"schema": schema} if schema is not None else {}
+    system_text = pipeline_conllu(sentences, parse=parse, **extra_kw)
     # utf-8-sig: ``gold_path`` may be a caller-supplied fold, and a leading byte-order
     # mark belongs to the encoding, not to the first ``#`` comment line.
     gold_text = gold_path.read_text(encoding="utf-8-sig")
@@ -1667,6 +1679,7 @@ def evaluate_by_genre(
     min_sentences: int = 20,
     progress: Callable[[int, int], None] | None = None,
     batch_size: int | None = None,
+    schema: str | int | None = None,
 ) -> dict[str, dict[str, Any]]:
     """Score the active pipeline on a UD fold, sliced by literary genre.
 
@@ -1690,7 +1703,10 @@ def evaluate_by_genre(
 
         parse = joint.active() is not None or syntax.active() is not None
     wanted = [m for m in metrics if parse or m not in ("uas", "las")]
-    system_text = pipeline_conllu(sentences, parse=parse, progress=progress, batch_size=batch_size)
+    extra_kw: dict[str, Any] = {"schema": schema} if schema is not None else {}
+    system_text = pipeline_conllu(
+        sentences, parse=parse, progress=progress, batch_size=batch_size, **extra_kw
+    )
     # utf-8-sig: ``gold_path`` may be a caller-supplied fold, and a leading byte-order
     # mark belongs to the encoding, not to the first ``#`` comment line.
     gold_blocks = _split_conllu_sentences(gold_path.read_text(encoding="utf-8-sig"))

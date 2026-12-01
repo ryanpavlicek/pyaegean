@@ -2,7 +2,7 @@
 
 ## Scope
 
-This card describes the data roles behind the shipped `grc-joint-v3` model and its
+This card describes the data roles behind the shipped `grc-joint-v4` model and its
 published Greek NLP measurements. It does not describe every corpus loadable through
 pyaegean. The broader catalogue, provenance, and licensing record is the wiki's
 [Data and Provenance](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance)
@@ -12,8 +12,8 @@ page.
 
 | Role | Sources | Use |
 | --- | --- | --- |
-| Training | AGDT, Gorman, Pedalion | Joint tags, morphology, dependency parsing, and lemma learning |
-| Development | UD Ancient Greek Perseus development material, plus declared successor-gate development sources | Early stopping, model selection, development diagnostics, and permitted calibration |
+| Training | AGDT, Gorman, Pedalion, plus leakage-filtered open CC-licensed Greek corpora | Continued pretraining, joint tags, morphology, dependency parsing, lemma learning, and 5-teacher silver distillation |
+| Development | UD Ancient Greek Perseus development material and work-disjoint PapyGreek development folds | Early stopping, model selection, OOV reranker weight fitting, calibration fitting, and quantization gating |
 | Primary locked test | UD Ancient Greek Perseus test | In-family report after candidate freeze |
 | Out-of-domain test | UD Ancient Greek PROIEL test | Separate generalization and convention-sensitive report; never a training source |
 | Additional evaluation | Greek New Testament, documentary PapyGreek, a small tragedy fold, Byzantine verse, and DBBE where the task is supported | Domain-specific rows reported separately, with their own tasks and caveats |
@@ -32,8 +32,8 @@ annotation scheme differ.
 
 Development evidence may guide candidate choices. Locked test evidence may not. A
 future candidate is selected against a predeclared development population and policy,
-then evaluated once on the locked matrix after freeze. The shipped v3 evidence remains
-immutable while successor work proceeds.
+then evaluated once on the locked matrix after freeze. Historical `grc-joint-v3`
+evidence remains archived and immutable alongside the shipped `grc-joint-v4` record.
 
 ## Annotation and representation
 

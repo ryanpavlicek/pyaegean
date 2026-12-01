@@ -57,14 +57,14 @@ under its `bundled` key (sizes in bytes):
 | `cyprominoan/signs.json` | 12,580 | Unicode UCD (Cypro-Minoan block) |
 | `geo/site_coordinates.json` | 10,748 | GORILA / Younger / public gazetteers |
 | `greek/benchmark_gold.json` | 6,451 | gold benchmark fixtures |
-| `greek/calibration.json` | 694 | legacy Schema-1 dev-fitted scalar temperature (`grc-joint-v3`) |
-| `greek/calibration_registry_v2.json` | 9,846 | locked-test-qualified Schema-2 calibration registry (`grc-joint-v3`) |
+| `greek/calibration.json` | 691 | legacy Schema-1 dev-fitted scalar temperature (`grc-joint-v4`) |
+| `greek/calibration_registry_v2.json` | 21,920 | locked-test-qualified Schema-2 calibration registry (`grc-joint-v4` + historical `grc-joint-v3`) |
 | `greek/dodson.json` | 712,301 | Dodson Greek Lexicon (CC0) |
 | `greek/idioms.json` | 6,445 | bundled idiom / MWE gloss lexicon |
 | `greek/lemmata.json` | 1,494 | bundled gold lemma seed |
 | `greek/neural-runtime-variants.json` | 1,330 | stable neural runtime-variant registry |
 | `greek/nt_sample.json` | 132,814 | Nestle 1904: John 1 + Philemon 1 sample (CC0) |
-| `greek/oov_lemma_reranker_v1.json` | 824 | frozen dev-fitted weights for opt-in OOV lemma reranker (`grc-joint-v3`) |
+| `greek/oov_lemma_reranker_v1.json` | 823 | frozen dev-fitted weights for opt-in OOV lemma reranker (`grc-joint-v4`) |
 | `greek/sample_texts.json` | 1,017 | public-domain Greek snippets |
 | `greek/works_catalogue.json` | 281,097 | Perseus + First1KGreek work index (metadata only; built by `scripts/build_greek_catalogue.py`) |
 | `lineara/inscriptions.json` | 720,766 | GORILA via mwenge/lineara.xyz |
@@ -150,7 +150,7 @@ point any dataset at a custom mirror or local licensed copy.
 | `grc-paradigms` | Nominal paradigm table (form→lemma+features) for `use_paradigms()` | ~233 KB | CC BY-SA 3.0 (derived from UniMorph grc) | Project-hosted derivative; rebuild: `scripts/build_paradigm_table.py` |
 | `ddbdp-uris` | DDbDP document-identifier map (file stem→ddb-hybrid) for papyri.info URIs in RDF export | ~337 KB | CC BY 3.0 (derived from papyri.info idp.data) | Project-hosted derivative; rebuild: `scripts/build_ddbdp_uri_map.py` |
 | `grc-lemma-neural` | GreTa seq2seq lemmatizer (int8 ONNX + tokenizer + gold lookup) | ~232 MB tar.gz | CC BY-SA 4.0: derived from AGDT (3.0) + Pedalion (4.0) + Gorman (4.0) | `[neural]` extra; fine-tuned from `bowphs/GreTa` (Apache-2.0 base) |
-| `grc-joint` | Joint tagger-parser-lemmatizer (quantized ONNX + tokenizer + label maps + lemma scripts/lookup) | ~173 MB tar.gz | CC BY-SA 4.0: derived from AGDT (3.0) + Gorman (4.0) + Pedalion (4.0) | `[neural]` extra; GreBerta-based (Apache-2.0 base), eval folds excluded |
+| `grc-joint` | Multi-schema joint tagger-parser-lemmatizer (`grc-joint-v4`: quantized ONNX + tokenizer + label maps + preverb-aware lemma codec/lookup) | ~179 MB tar.gz | CC BY-SA 4.0: derived from AGDT (3.0) + Gorman (4.0) + Pedalion (4.0) + open CC-licensed Greek corpora | `[neural]` extra; GreBerta-based (Apache-2.0 base), eval folds excluded |
 | `sigla-corpus` | SigLA Linear A dataset v4: 802 docs, 1,895 word-division groups (plus standalone single signs as `WORD` tokens) + commodity ideograms | ~1.3 MB JSON | CC BY-NC-SA 4.0 (SigLA: Salgarella & Castellan) | Decoded from SigLA web-app payload; drawings remain at sigla.phis.me |
 | `damos-corpus` | DAMOS Linear B corpus v2: ~5,900 tablets, transliterations + metadata | ~3 MB JSON | CC BY-NC-SA 4.0 (DAMOS: F. Aurora) | Decoded from DAMOS public API; no imagery |
 | `nt-corpus` | Greek NT (Nestle 1904): 260 chapters / ~137,800 tokens, gold lemma + Robinson morph + Strong's + UD UPOS | ~16 MB JSON | CC0-1.0 (morphology/lemmas/Strong's); base text public domain | From `biblicalhumanities/Nestle1904`; redistributable (CC0) |
@@ -284,11 +284,11 @@ model carries CC BY-SA 4.0 and stays outside the Apache-2.0 wheel. See
 `aegean.greek.use_neural_pipeline()` loads one joint model predicting UPOS, full
 morphology (UD FEATS), UD dependency trees, and lemmas in a single forward pass
 (see [Greek NLP → The neural pipeline](Greek-NLP#the-neural-pipeline-opt-in) and
-[Benchmarks](Benchmarks)). The ~173 MB SHA-256-pinned tar.gz contains the
-quantized ONNX graph, tokenizer, label maps, and lemma scripts/lookup, running
+[Benchmarks](Benchmarks)). The ~179 MB (171.2 MiB) SHA-256-pinned tar.gz contains the
+quantized ONNX graph, tokenizer, label maps, and preverb-aware lemma codec/lookup, running
 torch-free on numpy and `onnxruntime>=1.23`. Weights use int8 weight-only MatMul
-and fp16 elsewhere with fp32 activations, scoring within ±0.02 of fp32 on UD
-Ancient Greek. The fp32 build remains hosted under `grc-joint-v2` for
+and fp16 elsewhere with fp32 activations (99.92% minimum 18-head parity on Perseus
+dev). Historical `grc-joint-v3` and fp32 `grc-joint-v2` builds remain hosted for
 reproducibility.
 
 The bundled `neural-runtime-variants.json` registry maps the stable `default`
@@ -607,7 +607,7 @@ data.cache_dir()    # e.g. WindowsPath('C:/Users/you/.cache/pyaegean')
 from aegean import data
 v = data.versions()
 
-v["package"]                                  # '0.74.0'  (installed version)
+v["package"]                                  # '0.75.0'  (installed version)
 v["bundled"]["lineara/inscriptions.json"]     # {'sha256': '4705b2b2…', 'bytes': 720766}
 v["fetched"]["nt-corpus"]
 # {'url': 'https://github.com/ryanpavlicek/pyaegean/releases/download/nt-corpus-v1/nt-corpus.json',
@@ -672,7 +672,7 @@ corpus.provenance.license
 corpus.provenance.cite()
 # 'Godart, L. & Olivier, J.-P. (1976–1985). Recueil des inscriptions en linéaire A. — https://github.com/mwenge/lineara.xyz'
 corpus.provenance.data_version
-# '0.74.0'
+# '0.75.0'
 
 corpus.to_dict()["_meta"]
 # tool, schemaVersion, scriptId, documentCount, source, license, citation
@@ -771,10 +771,11 @@ its `alt` tuple so variants survive both EpiDoc and JSON round-trips.
 - **Greek neural lemmatizer (`grc-lemma-neural`, `[neural]`)**: GreTa seq2seq
   (Apache-2.0 base) fine-tuned on AGDT (CC BY-SA 3.0), Pedalion (CC BY-SA 4.0),
   and Gorman (CC BY-SA 4.0); released under CC BY-SA 4.0 (~232 MB), fetched.
-- **Greek neural joint pipeline (`grc-joint`, `[neural]`)**: GreBerta-based joint
-  model (Apache-2.0 base) fine-tuned on AGDT (CC BY-SA 3.0), Gorman (CC BY-SA
-  4.0), and Pedalion (CC BY-SA 4.0) with eval folds excluded; released under CC
-  BY-SA 4.0 (~173 MB), fetched.
+- **Greek neural joint pipeline (`grc-joint`, `[neural]`)**: GreBerta-based
+  multi-schema joint model (`grc-joint-v4`, Apache-2.0 base) trained on AGDT (CC
+  BY-SA 3.0), Gorman (CC BY-SA 4.0), Pedalion (CC BY-SA 4.0), and open
+  CC-licensed Greek corpora with eval folds excluded; released under CC BY-SA
+  4.0 (~179 MB), fetched.
 - **PROIEL / UD evaluation sets**: UD-Perseus (CC BY-NC-SA 2.5), PROIEL and
   UD-PROIEL (CC BY-NC-SA 3.0); fetched for evaluation only, never bundled or
   trained on.

@@ -482,7 +482,12 @@ class CalibrationRegistry:
         except (KeyError, TypeError, ValueError) as exc:
             raise ValueError(f"invalid legacy calibration: {exc}") from exc
         fitted = legacy.fitted_on.lower().replace(" ", "-")
-        model = "grc-joint-v3" if "grc-joint-v3" in fitted else "legacy"
+        if "grc-joint-v4" in fitted:
+            model = "grc-joint-v4"
+        elif "grc-joint-v3" in fitted:
+            model = "grc-joint-v3"
+        else:
+            model = "legacy"
         entries = tuple(
             CalibrationEntry(
                 model=model,
