@@ -321,7 +321,7 @@ prebuilt index to the local cache (noted on stderr); later runs stay offline.
 | `--lemmatizer` | edit-tree lemmatizer | shared prebuilt AGDT bundle; source training fallback |
 | `--parser` | pure-Python arc-eager dependency parser | shared prebuilt AGDT bundle; source training fallback |
 | `--neural-lemmatizer` | GreTa seq2seq lemmatizer (`[neural]`) | ~232 MB model |
-| `--neural` | joint neural tagger/parser/lemmatizer (`[neural]`) | ~173 MB model |
+| `--neural` | joint neural tagger/parser/lemmatizer (`[neural]`) | ~179 MB model |
 | `--neural-variant LABEL` | Runtime artifact for `--neural`: `default`, `fast`, `compact`, `balanced` (only `default` currently exists) | no extra download unless a separate artifact is released |
 | `--lsj` | LSJ glossing (implied by `greek gloss`) | ~15 MB prebuilt index; ~270 MB source fallback |
 

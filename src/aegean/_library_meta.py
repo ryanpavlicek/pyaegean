@@ -249,12 +249,12 @@ _DATASET_META: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...], str |
     ),
     # Models & linguistic tables
     "grc-joint": (
-        "Joint Neural Greek Tagger/Parser/Lemmatizer (grc-joint-v3)",
+        "Joint Neural Greek Tagger/Parser/Lemmatizer (grc-joint-v4)",
         "model",
         ("model",),
         ("joint", "neural-joint"),
         None,
-        "~173 MB",
+        "~179 MB",
     ),
     "grc-lemma-neural": (
         "Neural Greek Seq2Seq Lemmatizer (GreTa ONNX)",
@@ -446,9 +446,9 @@ PACKS: tuple[LibraryPack, ...] = (
     LibraryPack(
         id="neural",
         title="Greek Neural NLP Pack",
-        description="Joint neural tagger/parser/lemmatizer (grc-joint-v3) + UniMorph paradigms.",
+        description="Joint neural tagger/parser/lemmatizer (grc-joint-v4) + UniMorph paradigms.",
         items=("grc-joint", "grc-paradigms"),
-        size_hint="~173 MB",
+        size_hint="~179 MB",
         aliases=("models", "nlp"),
     ),
 )

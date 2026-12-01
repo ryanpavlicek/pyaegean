@@ -43,7 +43,7 @@ The no-extra baseline provides limited rule/lookup analysis. Neural output remai
 model prediction, including when a dependency tree is structurally valid. Preserve
 configuration and analysis receipts with exported results. Use explicit long-input
 policies and inspect coverage; a partial annotation is not a complete analysis.
-Two opt-in neural refinements are bundled without changing the default `grc-joint-v3`
+Two opt-in neural refinements are bundled without changing the default `grc-joint-v4`
 weights: `greek.use_oov_lemma_reranker(config="weighted")` recovers unfamiliar, poetic,
 and documentary spellings using the model's top-10 edit candidates plus train-only
 indices, and `greek.use_calibration_registry()` enables domain-scoped probability

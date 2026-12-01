@@ -74,7 +74,7 @@ def test_registry_reserves_labels_without_claiming_artifacts() -> None:
         ("balanced", "reserved"),
     ]
     assert neural_variants(available_only=True) == (records[0],)
-    assert neural_variant().model_id == "grc-joint-v3"
+    assert neural_variant().model_id == "grc-joint-v4"
     assert len(variant_registry_sha256()) == 64
     assert greek.neural_variant is neural_variant
     assert greek.neural_variants is neural_variants
@@ -86,7 +86,7 @@ def test_default_registry_pin_is_the_unchanged_data_asset() -> None:
     default = neural_variant()
     spec = _REMOTE[default.dataset]
     assert default.asset_sha256 == spec.sha256
-    assert spec.url.endswith("grc-joint-v3/grc-joint.tar.gz")
+    assert spec.url.endswith("grc-joint-v4/grc-joint-v4.tar.gz")
     assert default.award_sha256 is None
     assert default.qualification_sha256 is None
     evidence = json.loads(
@@ -94,7 +94,7 @@ def test_default_registry_pin_is_the_unchanged_data_asset() -> None:
             __import__("pathlib").Path(__file__).parents[1]
             / "training"
             / "results"
-            / "decoder-v2-papygreek-remeasure-2026-07-18.json"
+            / "v4-locked-test-qualification-2026-11-30.json"
         ).read_text(encoding="utf-8")
     )
     assert default.model_id == evidence["model"]["model_id"]

@@ -29,7 +29,7 @@ unrelated source annotations remain intact.
 
 `neural_variants()` returns the four stable runtime labels and their exact artifact/evidence
 identities; pass `available_only=True` to hide reservations. `neural_variant(label)` inspects
-one record without fetching a model. `default` remains the current `grc-joint-v3` artifact and
+one record without fetching a model. `default` resolves to the current `grc-joint-v4` artifact and
 makes no speed or size claim. `fast`, `compact`, and `balanced` are reserved until a qualified
 successor artifact earns the corresponding operational label.
 
@@ -75,7 +75,7 @@ identity as a measured confidence value.
 
 `use_oov_lemma_reranker(config="weighted")` activates the bundled,
 locked-test-qualified OOV lemma reranker (`LemmaRerankerConfig.bundled()`) on
-top of the active neural pipeline without modifying the `grc-joint-v3` weights.
+top of the active neural pipeline without modifying the `grc-joint-v4` weights.
 When a word was not seen during training, the reranker gathers the joint model's
 top-10 edit-script predictions together with train-only orthographic, Koine
 phonetic, and preverb-stripped candidates and scores them with frozen
@@ -88,7 +88,8 @@ top-10 capture imposes zero overhead.
 Call `use_calibration_registry()` with no arguments to load the bundled Schema-2
 logit-affine calibration registry (`CalibrationRegistry.bundled()`), covering
 `literary` and `documentary_native` domains across all six tasks (`upos`, `xpos`,
-`feats`, `lemma`, `head`, `relation`) and all four lemma routes. Pass a custom
+`feats`, `lemma`, `head`, `relation`) and all lemma routes (for both `grc-joint-v4`
+and historical `grc-joint-v3`). Pass a custom
 path or `CalibrationRegistry` instance to override it, or call
 `disable_calibration()` to turn calibration off.
 
@@ -99,7 +100,7 @@ source-path, domain, calibration, and explicit unavailable-reason fields. `Abste
 caller-supplied and hashed into each decision; no default threshold or automatic OOD claim
 is provided. For the shipped canonical runtime, schema-4 `AnalysisReceipt` output records
 calibration/policy hashes together with the composed output and post-processing identity.
-Schemas 1 through 3 remain readable where current hosted evidence uses them, without
+Schemas 1 through 3 remain readable where historical hosted evidence uses them, without
 fabricating runtime-label provenance.
 
 For development data, `fit_temperature(logits, correct)` fits a top-1 temperature and
@@ -145,5 +146,5 @@ documented fallbacks.
 When a composed output profile or documentary post-processing chain is attached,
 receipt schema 4 binds its output/composed profile ID and SHA-256 plus the ordered
 post-processing identity and runtime-variant evidence. Receipt schemas 1 through 3
-remain readable for current hosted evidence, and the `grc-joint-v3` model identity is
-unchanged.
+remain readable for historical hosted evidence, and historical `grc-joint-v3`
+receipts remain verifiable.

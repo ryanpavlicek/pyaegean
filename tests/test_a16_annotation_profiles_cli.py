@@ -126,5 +126,5 @@ def test_builtin_registry_cli_journey() -> None:
     assert shown.exit_code == 0, shown.output
     shown_payload = json.loads(shown.stdout)
     assert shown_payload["kind"] == "annotation"
-    assert shown_payload["source_revision"] == "grc-joint-v3"
+    assert shown_payload["source_revision"] == "grc-joint-v4"
     assert len(shown_payload["sha256"]) == 64

@@ -46,7 +46,7 @@ aegean library remove biblical              # remove all datasets in a pack (bun
 | `epigraphy` | `inscriptions` | `isicily-corpus`, `iip-corpus`, `iospe-corpus`, `igcyr-corpus`, `aphrodisias-corpus`, `crete-corpus`, `edh-corpus` | ~9.1 MB |
 | `literary` | `epic`, `scholia` | `homer-scholia-corpus`, `byzantine-corpus` | ~8.0 MB |
 | `lexica` | `dictionaries`, `lexicons` | `lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index` | ~19.3 MB |
-| `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~173 MB |
+| `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~179 MB |
 
 In Python, `aegean.library` exposes `summary()`, `list_packs()`, `list_items()`,
 `search()`, `install()`, and `remove()`. In the TUI (`aegean tui`), press `l`.
@@ -648,7 +648,7 @@ aegean doctor
 │    │ check    │ value                     │
 ├────┼──────────┼───────────────────────────┤
 │ OK │ python   │ 3.14.4                    │
-│ OK │ pyaegean │ 0.74.0                    │
+│ OK │ pyaegean │ 0.75.0                    │
 │ OK │ platform │ Windows-11-10.0.26200-SP0 │
 └────┴──────────┴───────────────────────────┘
 …four more tables: optional extras, data store, neural model bundles, analysis cache…

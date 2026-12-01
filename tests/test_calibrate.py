@@ -547,18 +547,22 @@ def test_brier_and_coverage_risk_are_deterministic_and_keep_unavailable_none():
 
 def test_bundled_schema2_registry_loads_and_resolves_exact_scopes(monkeypatch):
     reg = calibrate.use_calibration_registry()
-    assert reg.sha256 == "b0f7be6d719856a2a3798f595086dae37dc06979e1fe73ffa5635303b97e2aa6"
+    assert reg.sha256 == "a92f4aa8660c8d3fda1a981b66b5abbccfeea76d3e9f01aba533c0dacbd76a39"
     assert calibrate.active_registry() == reg
     assert calibrate.active() is None
-    for domain in ("literary", "documentary_native"):
-        for task in ("upos", "xpos", "feats", "head", "relation"):
-            res = reg.resolve("grc-joint-v3", task, "neural", domain)
-            assert res.available and res.scope == "exact" and res.entry is not None
-        for src in ("lookup_form_upos", "edit_script", "identity_fallback"):
-            res = reg.resolve("grc-joint-v3", "lemma", src, domain)
-            assert res.available and res.scope == "exact" and res.entry is not None
+    for model_id in ("grc-joint-v4", "grc-joint-v3"):
+        for domain in ("literary", "documentary_native"):
+            for task in ("upos", "xpos", "feats", "head", "relation"):
+                res = reg.resolve(model_id, task, "neural", domain)
+                assert res.available and res.scope == "exact" and res.entry is not None
+            for src in ("lookup_form_upos", "edit_script"):
+                res = reg.resolve(model_id, "lemma", src, domain)
+                assert res.available and res.scope == "exact" and res.entry is not None
+            fb = reg.resolve(model_id, "lemma", "identity_fallback", domain)
+            expected_scope = "source_fallback" if (model_id == "grc-joint-v4" and domain == "literary") else "exact"
+            assert fb.available and fb.scope == expected_scope and fb.entry is not None
     # Unknown domain still refuses rather than fabricating a fallback
-    unknown = reg.resolve("grc-joint-v3", "upos", "neural", "byzantine_uncalibrated")
+    unknown = reg.resolve("grc-joint-v4", "upos", "neural", "byzantine_uncalibrated")
     assert not unknown.available and unknown.reason == "unsupported_domain"
 
     # Missing bundled file fails loudly with UncalibratedConfidenceError

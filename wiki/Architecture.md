@@ -88,7 +88,7 @@ This seam stays independent of script plugins and model runtimes. Per-call
 `sentence_policy` governs how raw or typed text is split. By contrast,
 `GreekPipelineConfig.segmentation` records the backend's versioned preprocessing
 identity (`pyaegean-punctuation-v1` for baseline; copied from
-`ModelBundleManifest`, `pretokenized` for `grc-joint-v3`, for neural instances).
+`ModelBundleManifest`, `pretokenized` for `grc-joint-v4`, for neural instances).
 The neural model receives pre-split word lists and never chooses document
 boundaries. Configuration schema 2 records the explicit runtime-variant label,
 registry digest, and qualification/award digests; restoring a configuration

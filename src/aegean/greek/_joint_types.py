@@ -52,6 +52,7 @@ def _extract_top_k_edits_for_word(
     row = np.asarray(logits_row, dtype=np.float64)
     if row.ndim != 1 or row.size == 0 or not np.isfinite(row).all():
         return ()
+    from ._v4_codec import PreverbStemCodec
     from .lemmatizer import apply_tree
 
     shifted = row - float(row.max())
@@ -71,7 +72,11 @@ def _extract_top_k_edits_for_word(
     out: list[tuple[str, float]] = []
     for idx in top_idx:
         ti = int(idx)
-        pred_l = apply_tree(trees[ti], probe)
+        tree_obj = trees[ti]
+        if isinstance(tree_obj, list) and len(tree_obj) == 3 and tree_obj[0] == "pv":
+            pred_l = PreverbStemCodec.apply(tree_obj, probe)
+        else:
+            pred_l = apply_tree(tree_obj, probe)
         if pred_l and pred_l != "_":
             out.append((pred_l, float(probs[ti])))
     return tuple(out)

@@ -5,10 +5,10 @@
     {
       "label": "default",
       "availability": "available",
-      "model_id": "grc-joint-v3",
+      "model_id": "grc-joint-v4",
       "dataset": "grc-joint",
-      "asset_sha256": "f646d34a08dbf612abbe076c27188f077c2289da0b7bbbc7116bfe807112b06e",
-      "bundle_manifest_sha256": "db17b79df0a88d927870a708ecd666f3afdfd5cd890302854cab700b581ade5b",
+      "asset_sha256": "f5db1dee127371c3ff8f34196e427b9ef0fa54dbba0b55429e8393ca2ae24210",
+      "bundle_manifest_sha256": "b7bd3587660516deb580a47b355fa3634306f15094fc2df128026a70055191dc",
       "award_sha256": null,
       "qualification_sha256": null
     },
@@ -43,5 +43,5 @@
       "qualification_sha256": null
     }
   ],
-  "registry_sha256": "0d20622e2f9f3743c253bbaa7c18873f31aea0cda636930f361affc7ca6c3e63"
+  "registry_sha256": "44cbaae8d49d7d05a8268fdd5457b428a47b5733c1e757b9eb0b5869b3b4c027"
 }

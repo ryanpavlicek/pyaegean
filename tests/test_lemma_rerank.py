@@ -318,7 +318,7 @@ def test_bundled_weighted_preset_and_top10_edit_capture() -> None:
     from aegean.greek.lemmatize import LemmaSource
 
     bundled = LemmaRerankerConfig.bundled()
-    assert bundled.sha256 == "0381ebad51c2e0fe5b2ce535225c14529e2f50b9bcfabb8588904b9bd16cea52"
+    assert bundled.sha256 == "f00513884b20230cfd8757d722c5f30b32fea96b831967b8156a47ead19dff53"
     assert bundled.oov_only is True
     assert bundled.feature_names == FEATURE_NAMES
 

@@ -81,7 +81,7 @@ Additional options:
   python -c "import aegean; print(aegean.__version__)"
   ```
 
-- **Pin a release** for reproducibility: `pip install pyaegean==0.74.0`.
+- **Pin a release** for reproducibility: `pip install pyaegean==0.75.0`.
 - **Cached datasets persist across upgrades.** Downloaded assets live in your
   cache directory (see
   [Where are downloaded/fetched files stored?](#where-are-downloadedfetched-files-stored))
@@ -464,7 +464,7 @@ local cache and work offline thereafter:
   (one shared ~15 MB AGDT-derived bundle), each falling back to building from
   upstream source if unreachable.
 - Neural models under `[neural]`: `greek.use_neural_lemmatizer()` (~232 MB) and
-  `greek.use_neural_pipeline()` (~173 MB, quantized, requiring
+  `greek.use_neural_pipeline()` (~179 MB, quantized, requiring
   `onnxruntime>=1.23`).
 - Optional assets: Linear A facsimile imagery (`data.fetch`) and the local
   multi-script browser workbench (`workbench-app-v2.1.0`).
@@ -536,12 +536,12 @@ Opt-in backends raise accuracy above that baseline:
 
 - **Neural pipeline (`greek.use_neural_pipeline()`, `[neural]` extra):** one
   joint model for POS, morphology, UD dependency parsing, and lemmatization,
-  measured at 97.0 UPOS / 96.0 UFeats / 94.3 lemma / 90.2 UAS / 85.7 LAS on the
+  measured at 97.4 UPOS / 96.5 UFeats / 95.0 lemma / 90.9 UAS / 86.5 LAS on the
   UD Perseus test fold with gold tokenization (see
   [Benchmarks](Benchmarks) and [Greek NLP](Greek-NLP#the-neural-pipeline-opt-in)).
 - **Opt-in neural refinements (bundled with the neural pipeline, zero extra
   download):** `greek.use_oov_lemma_reranker(config="weighted")` recovers unseen
-  poetic and documentary lemmas (+0.69 to +3.43 pp across the five locked test
+  poetic and documentary lemmas (+0.42 to +1.53 pp across the five locked test
   folds), and `greek.use_calibration_registry()` provides calibrated
   probabilities across literary prose and documentary papyri.
 - **Lighter tiers:** `greek.use_treebank()` returns attested, accented lemmas,

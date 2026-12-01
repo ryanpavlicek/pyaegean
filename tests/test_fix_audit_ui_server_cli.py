@@ -46,8 +46,7 @@ def _raw_http_request(
     body: bytes | None = None,
     ipv6: bool = False,
 ) -> tuple[int, dict[str, str], bytes]:
-    conn_host = f"[{host}]" if ipv6 and ":" in host else host
-    conn = http.client.HTTPConnection(conn_host, port, timeout=5)
+    conn = http.client.HTTPConnection(host.strip("[]"), port, timeout=5)
     try:
         conn.putrequest(method, path, skip_host=True, skip_accept_encoding=True)
         hdrs = dict(headers or {})

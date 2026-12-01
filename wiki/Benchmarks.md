@@ -35,30 +35,38 @@ All metrics are percentages against human-annotated gold (higher is better):
 
 ## The neural pipeline (shipped)
 
-The shipped joint model (`grc-joint-v3`) is a single GreBerta-encoder checkpoint
-predicting UPOS, XPOS, UD FEATS, dependency trees (decoded by single-root
-Chu-Liu/Edmonds MST, supporting non-projective trees natively), and lemmas in
-one forward pass. It is trained leakage-clean on the audited AGDT + Gorman +
-Pedalion corpus (1.41 M tokens). Measured through pyaegean's own inference code
-with gold tokenization and the official CoNLL 2018 evaluator:
+The shipped joint model (`grc-joint-v4`) is a single domain-adapted GreBerta-512
+checkpoint with 18 output heads: UPOS, 9-position AGDT XPOS, UD FEATS, five
+PROIEL-schema auxiliary feature heads (`Definite`, `PronType`, `Polarity`,
+`Reflex`, `Poss`), dependency trees (decoded by single-root Chu-Liu/Edmonds MST,
+supporting non-projective trees natively), and preverb-aware edit-script lemmas
+in one forward pass. It supports explicit multi-schema conditioning
+(`agdt_perseus`, `gorman`, `pedalion`, `documentary`, `koine_proiel`), diplomatic
+orthographic robustness, and 5-teacher probability-space distillation on top of
+the leakage-audited AGDT + Gorman + Pedalion training corpus. Measured once
+through pyaegean's own inference code with gold tokenization, CPU sequential
+windowing, and the official CoNLL 2018 evaluator (evidence:
+`training/results/v4-locked-test-qualification-2026-11-30.json`):
 
 | Test fold | Lemma | UAS | LAS | UPOS | UFeats | XPOS |
 | --- | --- | --- | --- | --- | --- | --- |
-| UD Perseus | **94.27** | **90.24** | **85.65** | 97.02 | 96.03 | 93.47 |
-| UD PROIEL | 90.51 | 82.47 | 63.50 | 86.68 | 59.43 | n/a |
+| UD Perseus | **95.02** | **90.89** | **86.47** | 97.36 | 96.55 | 94.36 |
+| UD PROIEL (`schema="koine_proiel"`) | 91.15 | 82.66 | 74.37 | 87.94 | 88.10 | n/a |
+| UD PROIEL (default `agdt_perseus`) | 91.21 | 82.66 | 63.64 | 87.36 | 59.40 | n/a |
 
 UD PROIEL is an **out-of-domain** fold that no pyaegean model trains on (see
-[Leakage controls](#leakage-controls)). Its lower LAS and UFeats scores reflect
-annotation convention differences between the two UD conversions (PROIEL marks
-five feature types absent from Perseus and uses a different XPOS tagset) in
-addition to domain shift.
+[Leakage controls](#leakage-controls)). Under the default `agdt_perseus` schema,
+PROIEL LAS (63.64) and UFeats (59.40) reflect annotation-convention differences
+between the two UD conversions; passing `schema="koine_proiel"` on the same
+checkpoint lifts PROIEL UFeats to 88.10 (+28.70 points) and LAS to 74.37 (+10.73
+points) with zero PROIEL training data.
 
-**Historical seed replication.** Five decoder-v1 training runs of this recipe
-averaged **LAS 85.58 ± 0.10**, UAS 90.15 ± 0.12, UPOS 97.00 ± 0.06, UFeats
-96.06 ± 0.04, lemma 94.30 ± 0.02, and XPOS 93.52 ± 0.05 (PROIEL LAS
-63.50 ± 0.04). These runs document training stability across seeds under decoder
-v1; the current checkpoint scores and confidence intervals below were measured
-with decoder v2.
+**Historical seed replication.** Five decoder-v1 training runs of the earlier
+`v2`/`v3` recipe averaged **LAS 85.58 ± 0.10**, UAS 90.15 ± 0.12, UPOS
+97.00 ± 0.06, UFeats 96.06 ± 0.04, lemma 94.30 ± 0.02, and XPOS 93.52 ± 0.05
+(PROIEL LAS 63.50 ± 0.04). These runs document earlier training stability across
+seeds; the shipped checkpoint scores and confidence intervals below were measured
+on `grc-joint-v4`.
 
 The table below lists pyaegean's UD Perseus scores and 95% confidence intervals
 beside cited published results. The margin column shows the arithmetic
@@ -66,16 +74,19 @@ difference:
 
 | Metric | pyaegean | 95% CI | cited comparison | margin |
 | --- | --- | --- | --- | --- |
-| UPOS | 97.02 | [96.76, 97.29] | 95.83 (2023) | +1.19 |
-| XPOS | 93.47 | [93.09, 93.90] | 91.09 (2023) | +2.38 |
-| UFeats | 96.03 | [95.75, 96.33] | 92.56 (odyCy 2023) | +3.47 |
-| Lemma | 94.27 | [93.89, 94.62] | 91.14 (GreTa+Chars 2023) | +3.13 |
-| UAS | 90.24 | [89.62, 90.80] | 88.20 (2023) | +2.04 |
-| LAS | 85.65 | [84.94, 86.29] | 83.98 (2023) | +1.67 |
+| UPOS | 97.36 | [97.09, 97.59] | 95.83 (2023) | +1.53 |
+| XPOS | 94.36 | [93.98, 94.70] | 91.09 (2023) | +3.27 |
+| UFeats | 96.55 | [96.27, 96.82] | 92.56 (odyCy 2023) | +3.99 |
+| Lemma | 95.02 | [94.68, 95.33] | 91.14 (GreTa+Chars 2023) | +3.88 |
+| UAS | 90.89 | [90.29, 91.51] | 88.20 (2023) | +2.69 |
+| LAS | 86.47 | [85.75, 87.14] | 83.98 (2023) | +2.49 |
 
 Confidence intervals are sentence-level percentile bootstraps with 999 resamples
-(the default of `greek.bootstrap_ud()`). The lower bounds (LAS 84.94, UAS 89.62)
-remain above the cited 83.98 / 88.20 numbers. Full citations appear in
+(the default of `greek.bootstrap_ud()`). The lower bounds (LAS 85.75, UAS 90.29,
+Lemma 94.68) remain above the cited 83.98 / 88.20 / 91.14 numbers; CLAS is
+86.30. On raw text end-to-end (pyaegean's own tokenizer, tokens F1 99.97,
+sentences F1 98.70), `grc-joint-v4` scores LAS 86.37 / UAS 90.78 / UPOS 97.31 /
+Lemma 94.99 (95.42 with the opt-in OOV reranker). Full citations appear in
 [Cross-tool comparison](#cross-tool-comparison-with-citations).
 
 ## Legacy aggregate calibration
@@ -83,80 +94,83 @@ remain above the cited 83.98 / 88.20 numbers. Full citations appear in
 Schema-1 aggregate calibration remains available via `use_calibration()` and the
 legacy flat confidence fields. It applies temperature scaling fitted on the UD
 Perseus **dev** fold (one scalar temperature per head) as an unscoped UPOS and
-composed-lemma proxy for `grc-joint-v3`:
+composed-lemma proxy for `grc-joint-v4`:
 
 | Head | Temperature | Dev ECE (raw → calibrated) | Test ECE (calibrated) |
 | --- | --- | --- | --- |
-| UPOS | 1.34 | 0.94% → 0.19% | 1.11% (raw was 1.95%) |
-| Lemma | 0.66 | 8.77% → 5.39% | 6.29% |
+| UPOS | 1.61 | 0.96% → 0.21% | 0.82% (raw was 1.94%) |
+| Lemma | 1.26 | 2.39% → 2.73% | 3.51% (raw was 3.49%) |
 
-The lemma row calibrates the edit-script head against composed-lemma accuracy.
-Offline lexicon, rule, seed, and paradigm outputs carry no neural confidence.
-These figures measure literary-prose calibration for `grc-joint-v3` and do not
-function as an out-of-domain detector. Full protocol details are in
-`docs/benchmarks.md`; evidence is stored in
-`training/results/calibration-2026-07-11.json`.
+The lemma row calibrates the edit-script head against composed-lemma accuracy;
+because `grc-joint-v4` is already well-calibrated on Perseus prose, a single
+scalar temperature does not improve over raw lemma ECE, whereas the route-aware
+Schema-2 registry below cuts Perseus lemma ECE15 from 3.49% to 2.39%. Offline
+lexicon, rule, seed, and paradigm outputs carry no neural confidence. Full
+protocol details are in `docs/benchmarks.md`; evidence is stored in
+`training/results/v4-locked-test-qualification-2026-11-30.json`.
 
 The typed confidence API (`token_confidence`, `sentence_confidence`) attaches
 task, source, and domain scope together with explicit unavailability reasons. A
 locked-test-qualified **Schema-2 calibration registry**
 (`calibration_registry_v2.json`, loaded via `greek.use_calibration_registry()`)
-is bundled for `grc-joint-v3`. Its logit-affine parameters were fitted strictly
-on development folds (`literary` on UD Perseus dev and `documentary_native` on
-PapyGreek dev) across all six tasks (`upos`, `xpos`, `feats`, `lemma`, `head`,
-`relation`) and all four lemma routes, then evaluated once on the five locked
-test folds (`training/results/stage1-oov-rerank-and-calibration-2026-11-24.json`).
-No default abstention threshold is bundled; callers set thresholds via
-`AbstentionPolicy` or rank review sheets with
-`priority="calibrated_risk", budget=N`.
+is bundled for `grc-joint-v4` (preserving entries for historical `grc-joint-v3`).
+Its logit-affine parameters were fitted strictly on development folds (`literary`
+on UD Perseus dev and `documentary_native` on PapyGreek dev) across all six
+tasks (`upos`, `xpos`, `feats`, `lemma`, `head`, `relation`) and all lemma
+routes, then evaluated once on the five locked test folds
+(`training/results/v4-locked-test-qualification-2026-11-30.json`). No default
+abstention threshold is bundled; callers set thresholds via `AbstentionPolicy`
+or rank review sheets with `priority="calibrated_risk", budget=N`.
 
-| Locked test fold (`confidence_domain`) | Lemma ECE15 (raw → calibrated) | Brier (raw → calibrated) |
-| --- | --- | --- |
-| UD Perseus test (`literary`) | 0.0566 → 0.0138 | 0.0598 → 0.0493 |
-| UD PROIEL test (`literary`) | 0.0882 → 0.0363 | 0.0955 → 0.0752 |
-| Tragedy — *Bacchae* (`literary`) | 0.1118 → 0.0545 | 0.1257 → 0.0972 |
-| PapyGreek `reg` (`documentary_native`) | 0.0819 → 0.0258 | 0.0957 → 0.0772 |
-| PapyGreek `orig` (`documentary_native`) | 0.1252 → 0.0609 | 0.1455 → 0.1149 |
+| Locked test fold (`confidence_domain`) | Lemma ECE15 (raw → calibrated) | Lemma Brier (raw → calibrated) | Top-10% review recall (raw → calibrated) |
+| --- | --- | --- | --- |
+| UD Perseus test (`literary`) | 3.49% → **2.39%** | 0.0457 → **0.0380** | 54.1% → **55.7%** |
+| UD PROIEL test, `koine_proiel` (`literary`) | 5.74% → **4.47%** | 0.0747 → **0.0678** | 40.0% → **42.6%** |
+| Tragedy, *Bacchae* (`literary`) | 4.17% → **3.35%** | 0.0629 → **0.0552** | 59.5% → **63.3%** |
+| PapyGreek `reg` (`documentary_native`) | 3.52% → **2.06%** | 0.0620 → **0.0465** | 52.3% → **66.3%** |
+| PapyGreek `orig` (`documentary_native`) | 4.57% → **2.26%** | 0.0774 → **0.0556** | 45.9% → **62.2%** |
 
 ## Opt-in weighted OOV lemma reranker
 
 `greek.use_oov_lemma_reranker(config="weighted")` enables a bundled opt-in
-post-processor (`oov_lemma_reranker_v1.json`) that leaves `grc-joint-v3` weights
+post-processor (`oov_lemma_reranker_v1.json`) that leaves `grc-joint-v4` weights
 untouched and incurs zero overhead when inactive. For out-of-vocabulary words,
 it combines the joint model's top-10 edit-script predictions with train-only
 orthographic, Koine phonetic, and preverb-stripped candidates using frozen
 dev-fitted weights with no external dictionary leakage. Across all 79,462 tokens
-of the five locked test folds, it corrected 1,645 lemmas while regressing 145
-(net +1,500 tokens, >11:1 win/loss ratio; evidence in
-`training/results/stage1-oov-rerank-and-calibration-2026-11-24.json`):
+of the five locked test folds, it corrected 839 lemmas while regressing 74
+(net +765 tokens, 11.3:1 win/loss ratio; evidence in
+`training/results/v4-locked-test-qualification-2026-11-30.json`):
 
-| Locked test fold | `grc-joint-v3` default Lemma | + weighted OOV reranker | Gain (pp) |
+| Locked test fold | `grc-joint-v4` default Lemma | + weighted OOV reranker | Gain (pp) |
 | --- | --- | --- | --- |
-| UD Perseus test | 94.27 | **94.96** | +0.69 |
-| UD PROIEL test | 90.51 | **91.47** | +0.96 |
-| Tragedy (*Bacchae* 1–169) | 87.89 | **89.39** | +1.50 |
-| PapyGreek (`reg`) | 89.63 | **91.66** | +2.03 |
-| PapyGreek (`orig` diplomatic) | 85.62 | **89.06** | +3.43 |
+| UD Perseus test | 95.02 | **95.44** | +0.42 |
+| UD PROIEL test (`koine_proiel`) | 91.15 | **91.82** | +0.67 |
+| Tragedy (*Bacchae* 1–169) | 89.25 | **90.20** | +0.95 |
+| PapyGreek (`reg`) | 91.32 | **92.39** | +1.07 |
+| PapyGreek (`orig` diplomatic) | 88.68 | **90.21** | +1.53 |
 
 ## Out of domain: Koine / New Testament
 
 `greek.evaluate_on_nt()` scores the shipped neural pipeline against the
 **Nestle 1904** New Testament's own gold lemmas and morphology. Because the
-model trains on AGDT, Gorman, and Pedalion and never on the NT, this provides an
-out-of-domain Koine check independent of PROIEL's NT annotation.
+model trains on AGDT, Gorman, and Pedalion (plus leakage-filtered non-NT open
+silver text) and never on the NT, this provides an out-of-domain Koine check
+independent of PROIEL's NT annotation.
 
-| Test set | Lemma | UPOS (reconciled) | scored tokens |
-| --- | --- | --- | --- |
-| Nestle 1904 NT (whole) | 87.96 | 86.75 | 137,303 |
+| Test set | Lemma | Lemma (+ OOV reranker) | UPOS (reconciled) | scored tokens |
+| --- | --- | --- | --- | --- |
+| Nestle 1904 NT (whole) | 90.20 | 90.97 | 89.68 | 137,303 |
 
-Nestle 1904 lemma accuracy sits below the PROIEL-NT row (90.51) mainly because
-Nestle 1904 lemma conventions differ from AGDT (principal-part choices,
+Nestle 1904 lemma accuracy sits slightly below the PROIEL-NT row (91.15) mainly
+because Nestle 1904 lemma conventions differ from AGDT (principal-part choices,
 proper-noun citation forms, movable-nu). UPOS is reconciled (`PROPN` → `NOUN`,
 `SCONJ` → `CCONJ`, `AUX` → `VERB`) to isolate genuine POS errors from
 Robinson-versus-UD tagset differences. UFeats, UAS, and LAS are omitted because
 Robinson morphology does not map one-to-one onto UD FEATS and Nestle 1904 has no
 dependency trees. For out-of-domain Koine parsing, the UD PROIEL test fold
-above (mostly New Testament text, UAS 82.47) is the closest measured figure.
+above (mostly New Testament text, UAS 82.66, LAS 74.37 under
+`schema="koine_proiel"`) is the closest measured figure.
 
 ## Documentary Koine: the PapyGreek fold
 
@@ -183,64 +197,62 @@ complete clauses. Full accounting is in
 
 | Test set | UPOS | XPOS | UFeats | Lemma | UAS | LAS | CLAS |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PapyGreek (documentary Koine) | 91.53 | 77.19 | 88.73 | 89.63 | 85.51 | 79.57 | 75.41 |
+| PapyGreek (documentary Koine) | 93.77 | 83.11 | 91.52 | 91.32 | 86.42 | 81.11 | 76.98 |
 
-Scheme-matched out-of-domain parsing scores about +16 LAS points higher than the
-convention-divergent PROIEL row. Reproduce with `aegean greek eval papygreek`.
-Evaluation runs CPU-sequential (`batch_size=None`) with whole-word windowing for
-sentences exceeding the single-pass token limit; partial placeholder tails are
-never scored.
+Reproduce with `aegean greek eval papygreek`. Evaluation runs CPU-sequential
+(`batch_size=None`) with whole-word windowing for sentences exceeding the
+single-pass token limit; partial placeholder tails are never scored.
 
-The two weakest cells in the row are heavily shaped by annotation conventions,
-quantified by `aegean greek eval papygreek --drift`: 4.98 of the 8.47 UPOS gap
-points (58.79% of all UPOS errors) fall on coordinating conjunctions alone
-(`καί`, `δέ`, `τε`, which carry three incompatible tags across the merged
-training treebanks), and 13.31 of the 22.81 XPOS gap points come from convention
-or encoding mismatches (coordinator pos-code, common gender `c`, and a gold
-`_`-slot artifact). Forgiving those three buckets brings XPOS to 90.50%. This
-breakdown is diagnostic only and leaves the published row unchanged.
+In the historical `grc-joint-v3` convention decomposition (`aegean greek eval
+papygreek --drift`), 4.98 of `v3`'s 8.47 UPOS gap points (58.79% of all UPOS
+errors) fell on coordinating conjunctions alone (`καί`, `δέ`, `τε`), and 13.31
+of `v3`'s 22.81 XPOS gap points came from convention or encoding mismatches
+(forgiving those three buckets brought `v3` XPOS to 90.50%). `grc-joint-v4`
+resolves most of that coordinator and `APOS`→`appos` drift directly in the
+model weights (lifting baseline PapyGreek UPOS from 91.53 to 93.77 and XPOS from
+77.19 to 83.11).
 
 ### Opt-in documentary levers
 
 Two opt-in, default-off post-processing layers adjust neural output for
-documentary Greek while keeping default output byte-identical to `grc-joint-v3`.
+documentary Greek while keeping default output byte-identical to `grc-joint-v4`.
 Each carries its own registry variant row so the baseline PapyGreek row remains
 untouched.
 
 - **Lever A** (`greek.use_documentary_reconciliation()`) relabels the closed
   coordinator class (`καί`, `δέ`, `τε`, …) only when the model outputs the
-  invalid `X`/`b` tag. On the corrected fold, it modifies 775 UPOS and 783 XPOS
-  cells (+3.13 UPOS, +3.18 XPOS) while leaving all other fields identical.
-  Earlier dev-selection deltas predated the work-level fold correction and are
-  historical. The aggressive `ADV`/`d` option regresses literary text and is
-  recommended against.
+  invalid `X`/`b` tag. On `grc-joint-v4`, it modifies 102 UPOS and 99 XPOS
+  cells (+0.42 UPOS to 94.19, +0.40 XPOS to 83.51; down from 775/783 cells on
+  `v3`) while leaving all other fields identical. The aggressive `ADV`/`d`
+  option regresses literary text and is recommended against.
 - **Lever B** (`greek.use_documentary_lemma_rescue()`) looks up unresolved
   neural lemmas in the guarded seed and paradigm tables only (ending-stripping
   rules are excluded because they break even on documentary text and regress
   literary text), recording the result under `SEED` or `PARADIGM` rather than
-  `NEURAL`. It makes no additional changes on the corrected fold, so no lemma
-  gain is claimed.
+  `NEURAL`. For OOV lemmatization on `grc-joint-v4`, use the opt-in weighted
+  OOV reranker above (+1.07 pp on `reg`, +1.53 pp on `orig`).
 
-Both variants were measured sequentially with full coverage on the pinned fold:
+Measured sequentially with full coverage on the pinned fold:
 
-| Variant on the PapyGreek fold | UPOS / XPOS / UFeats / Lemma / UAS / LAS / CLAS |
+| Variant on the PapyGreek fold (`grc-joint-v4`) | UPOS / XPOS / UFeats / Lemma / UAS / LAS / CLAS |
 | --- | --- |
-| + Lever A (coordinator reconciliation, conservative) | 94.66 / 80.36 / 88.73 / 89.63 / 85.51 / 79.57 / 75.41 |
-| + Lever A + Lever B (lemma OOV rescue, with `use_paradigms`) | 94.66 / 80.36 / 88.73 / 89.63 / 85.51 / 79.57 / 75.41 |
+| + Lever A (coordinator reconciliation, conservative) | 94.19 / 83.51 / 91.52 / 91.32 / 86.42 / 81.11 / 76.98 |
 
 ## Diplomatic orthography and Byzantine verse
 
 The diplomatic (`orig`) PapyGreek fold (identical sentences and gold, 1,453
 surface form differences) measures the effect of unregularized documentary
-spelling: UPOS 90.57 / XPOS 74.64 / UFeats 86.15 / lemma 85.62 / UAS 84.32 /
-LAS 77.57 / CLAS 72.97, compared with 91.53 / 77.19 / 88.73 / 89.63 / 85.51 /
-79.57 / 75.41 on `reg`. Lemmatization shows the sharpest drop (which the opt-in
-weighted OOV reranker above recovers by +3.43 pp to 89.06).
+spelling: UPOS 93.16 / XPOS 80.76 / UFeats 89.18 / lemma 88.68 / UAS 85.58 /
+LAS 79.73 / CLAS 75.36, compared with 93.77 / 83.11 / 91.52 / 91.32 / 86.42 /
+81.11 / 76.98 on `reg`. `grc-joint-v4` on unregularized diplomatic `orig` text
+now outperforms `grc-joint-v3` on editorially regularized `reg` text, and the
+opt-in weighted OOV reranker above lifts diplomatic lemma further to 90.21.
 
 On the DBBE Byzantine book-epigram fold (9,191 tokens of unedited medieval
-verse, tagging only), the neural pipeline scores UPOS 86.75 / XPOS 79.23 /
-UFeats 81.91 / lemma 76.69. Reproduce with
-`aegean greek eval papygreek --layer orig` and `aegean greek eval dbbe`.
+verse, tagging only), `grc-joint-v4` scores UPOS 87.94 / XPOS 77.34 /
+UFeats 86.53 / lemma 84.25 (85.39 with the opt-in weighted OOV reranker).
+Reproduce with `aegean greek eval papygreek --layer orig` and
+`aegean greek eval dbbe`.
 
 ## Verse, out of domain: tragedy
 
@@ -248,10 +260,11 @@ The verse fold (manual gold from UNESP Trees, CC BY-SA 4.0; Euripides *Bacchae*
 1–169, leakage-checked against training) is a leakage-clean tragedy evaluation;
 no prior one is known to us. Because the sample is small (735 tokens), it
 carries wide confidence intervals and is reported with its sample size and CI
-rather than as a headline: UPOS 90.88 / UFeats 88.16 / lemma 87.89 / UAS 79.73 /
-LAS 73.33 (LAS 95% CI [69.75, 78.28]). Tragedy parses roughly 6 LAS points below
-the documentary fold, reflecting the difficulty of poetic word order. Reproduce
-with `aegean greek eval verse --track tragedy`.
+rather than as a headline: UPOS 92.79 / XPOS 85.17 / UFeats 93.06 / lemma 89.25
+(90.20 with OOV reranker) / UAS 81.36 / LAS 74.15 / CLAS 70.70 (LAS 95% CI
+[69.98, 78.68]). Tragedy parses roughly 7 LAS points below the documentary fold,
+reflecting the difficulty of poetic word order. Reproduce with
+`aegean greek eval verse --track tragedy`.
 
 ## Pure-Python offline baseline
 
@@ -313,13 +326,15 @@ to 76.3%. Method details are in
 - **Gold tokenization.** Primary scores run on each fold's gold `FORM` column to
   separate tagging, lemmatization, and parsing from tokenization. End-to-end
   evaluation from raw text through pyaegean's tokenizer achieves tokens F1 99.97
-  on Perseus, tracking gold-tokenization accuracy closely.
+  and LAS 86.37 on Perseus, tracking gold-tokenization accuracy closely.
 - **No tagset reconciliation.** UPOS and lemmas on UD folds are scored verbatim.
   Convention differences count as errors here (unlike `greek.evaluate_on_proiel`,
   which reconciles tagsets).
 - **Train / dev / test separation.** Training uses AGDT, Gorman, and Pedalion
-  minus the UD exclusion manifest. Development folds control early stopping,
-  checkpoint selection, schedule tuning, and quantization gates; test folds are
+  minus the UD exclusion manifest, plus leakage-filtered open CC-licensed Greek
+  corpora for continued pretraining and 5-teacher silver distillation.
+  Development folds control early stopping, checkpoint selection, reranker and
+  calibration fitting, and quantization parity gates; locked test folds are
   scored once on the finished checkpoint. Full training protocol is in
   [`training/README.md`](https://github.com/ryanpavlicek/pyaegean/blob/main/training/README.md).
 - **Lemma scoring.** UD folds use exact string match with no post-normalization
@@ -405,8 +420,9 @@ for context rather than direct table comparison:
   under Stanza's own tokenization: **grc_perseus** UPOS 92.41 / UFeats 91.11 /
   lemma 87.86 / UAS 79.46 / LAS 73.97, and **grc_proiel** (in-domain) UPOS
   97.42 / lemma 97.18 / LAS 79.02. Stanza's self-reported Perseus lemma (87.86)
-  sits 0.28 above the 87.58 in the OdyCy table; pyaegean's 94.27 is +6.4 above
-  Stanza and +3.1 above the GreTa 91.14 comparison row.
+  sits 0.28 above the 87.58 in the OdyCy table; pyaegean's 95.02 is +7.2 above
+  Stanza and +3.9 above the GreTa 91.14 comparison row (95.44 with the opt-in
+  OOV reranker).
 - **DILEMMA** ([repository](https://github.com/ciscoriordan/dilemma)) uses a
   similar torch-free ONNX inference path for Greek tagging and lemmatization. It
   publishes accuracy on its own multi-period datasets (93.7% equiv-adjusted on
@@ -415,29 +431,30 @@ for context rather than direct table comparison:
 
 **Out-of-domain comparison.** Published PROIEL-trained models train on PROIEL
 itself, whereas pyaegean never does. Comparing Perseus-trained systems on the
-PROIEL test fold gives 82.47 UAS for pyaegean versus 59.00 UAS for
-Stanza-perseus (an arithmetic difference of ~23 UAS).
+PROIEL test fold gives 82.66 UAS for pyaegean versus 59.00 UAS for
+Stanza-perseus (an arithmetic difference of ~24 UAS).
 
 ## Model size and throughput
 
-The shipped checkpoint is quantized to about **173 MB** (`tar.gz`; **182 MB**
-uncompressed `model.onnx`), roughly 3× smaller than the fp32 reference
-(**518 MB** `tar.gz` / **556 MB** uncompressed). In the recorded decoder-v1
-quantization check, UD Perseus test scores remained within ±0.02 (UPOS 97.0 /
-UFeats 96.0 / lemma 94.3 / UAS 90.2 / LAS 85.7). Quantization applies
-weight-only int8 (`onnxruntime` `MatMulNBits`, block size 128, symmetric) plus
-fp16 on remaining tensors while keeping activations in fp32. Full int8
-activation quantization breaks the GreBerta encoder due to activation outliers
-(dropping UPOS to 16–32 and LAS to 1–13). The shipped bundle requires
-**`onnxruntime >= 1.23`** (the `[neural]` floor); the fp32 artifact remains
-hosted at the `grc-joint-v2` release for reproducibility.
+The shipped `grc-joint-v4` checkpoint is quantized to about **179 MB** (`tar.gz`,
+171.2 MiB; **190 MB** uncompressed `model.onnx`), roughly 3× smaller than the
+uncompressed fp32 reference (**579 MB** `model.onnx`). On 200 Perseus dev
+sentences (3,931 tokens), quantization preserved **99.92% minimum parity across
+all 18 output heads**, **100.00% parity** on all five `koine_proiel` auxiliary
+feature heads, **100.00% dynamic batch-4 parity**, and **100.00% GPU-vs-CPU
+parity**. Quantization applies weight-only int8 (`onnxruntime` `MatMulNBits`,
+block size 128, symmetric) plus fp16 on remaining tensors while keeping
+activations in fp32. Full int8 activation quantization breaks the GreBerta
+encoder due to activation outliers (dropping UPOS to 16–32 and LAS to 1–13).
+The shipped bundle requires **`onnxruntime >= 1.23`** (the `[neural]` floor);
+historical `grc-joint-v3` and fp32 `grc-joint-v2` releases remain hosted for
+reproducibility.
 
-On CPU, weight-only int8 kernels run slower than fp32: roughly **20–70 words/s**
-quantized versus roughly **300 words/s** fp32 on the development machine,
-depending on sentence length. Throughput depends on CPU architecture, core
-count, and input length, and is reported as an order-of-magnitude estimate
-rather than a pinned benchmark; it is re-measured when the model or
-`onnxruntime` floor changes.
+On plain laptop CPU, weight-only int8 kernels run slower than fp32: roughly
+**20–70 words/s** quantized versus roughly **300 words/s** fp32 on the
+development machine, depending on sentence length. Throughput depends on CPU
+architecture, core count, and input length, and is reported as an
+order-of-magnitude estimate rather than a pinned benchmark.
 
 ## Reproduce the numbers
 
@@ -446,17 +463,17 @@ Score the shipped neural pipeline with gold tokenization on the UD and NT folds:
 ```python
 from aegean import greek
 greek.use_neural_pipeline()
-greek.evaluate_on_ud("perseus", "test")   # {'upos': …, 'ufeats': …, 'lemma': …, 'uas': …, 'las': …, 'xpos': …}
-greek.evaluate_on_ud("proiel", "test")    # out of domain
-greek.evaluate_on_nt()                    # whole Nestle 1904 NT (≈1 h on plain CPU)
-greek.bootstrap_ud("perseus", "test")     # percentile CIs, 999 resamples
+greek.evaluate_on_ud("perseus", "test")                        # {'upos': …, 'ufeats': …, 'lemma': …, 'uas': …, 'las': …, 'xpos': …}
+greek.evaluate_on_ud("proiel", "test", schema="koine_proiel")  # out of domain (PROIEL schema)
+greek.evaluate_on_nt()                                         # whole Nestle 1904 NT
+greek.bootstrap_ud("perseus", "test")                          # percentile CIs, 999 resamples
 ```
 
 From the shell (`pip install "pyaegean[cli,neural]"`):
 
 ```bash
 aegean greek eval ud --fold perseus --split test --neural
-aegean greek eval ud --fold proiel --split test --neural
+aegean greek eval ud --fold proiel --split test --schema koine_proiel --neural
 aegean greek eval nt --neural
 ```
 

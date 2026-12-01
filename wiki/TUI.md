@@ -228,7 +228,7 @@ popup and runs the first entry immediately:
 - **Greek** (`greek`, `nt`, epigraphy corpora, fetched works):
   - `offline parser / tagger`: zero-dependency token, POS, and lemma table;
   - `neural pipeline`: UPOS, UD FEATS, lemma, and dependency parse (`[neural]`
-    extra; downloads ~173 MB model on first run);
+    extra; downloads ~179 MB model on first run);
   - `neural + OOV reranker (weighted)`: neural pipeline with bundled OOV lemma
     reranking;
   - `lexicon glosses`: Dodson plus any active fetched dictionaries;

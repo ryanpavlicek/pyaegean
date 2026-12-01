@@ -4,6 +4,30 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.75.0 (2026-11-30)
+
+### Added
+
+- **Next-generation multi-schema joint Greek neural model (`grc-joint-v4`, `aegean.greek.joint`, `aegean.greek._v4_codec`)**:
+  - Shipped `grc-joint-v4` as the new default `grc-joint` release asset (`~179 MB` / `171.2 MiB` SHA-256-pinned weight-only int8 + fp16 ONNX bundle; historical `grc-joint-v3` moved to `_REMOTE_HISTORY` and remains readable by existing receipts and Schema-2 calibration entries).
+  - Upgraded the joint architecture to domain-adapted GreBerta-512 with 18 output heads: UPOS, 9-position AGDT XPOS, UD FEATS, five PROIEL-schema auxiliary morphological feature heads (`Definite`, `PronType`, `Polarity`, `Reflex`, `Poss`), biaffine single-root MST dependency parsing, and preverb-aware edit-script lemmatization (`PreverbStemCodec`).
+  - Added explicit multi-schema conditioning (`schema="agdt_perseus" | "gorman" | "pedalion" | "documentary" | "koine_proiel"`) across `greek.pipeline_conllu()`, `greek.evaluate_on_ud()`, `greek.bootstrap_ud()`, `greek.evaluate_by_genre()`, `_JointModel.analyze_sentence()` / `analyze_batch()`, and `aegean greek eval ud --schema`.
+  - Recorded one-shot CPU-sequential locked-test qualification (`training/results/v4-locked-test-qualification-2026-11-30.json`) improving across all six benchmarks over `grc-joint-v3`:
+    - **UD Perseus test** (`20,959` tokens): **LAS 86.47** (+0.82), **UAS 90.89** (+0.65), **UPOS 97.36** (+0.34), **XPOS 94.36** (+0.89), **UFeats 96.55** (+0.52), **Lemma 95.02** (+0.75; **95.44** with opt-in weighted OOV reranker). Raw-text end-to-end: **LAS 86.37 / Lemma 94.99 (95.42 +OOV)**.
+    - **UD PROIEL test** (`13,314` tokens, out of domain, zero PROIEL training): with `schema="koine_proiel"`, **LAS 74.37** (+10.87), **UFeats 88.10** (+28.67), **UPOS 87.94**, **UAS 82.66**, **Lemma 91.15** (**91.82** +OOV); default `agdt_perseus` schema **LAS 63.64 / UFeats 59.40 / Lemma 91.21**.
+    - **Nestle 1904 NT** (`137,303` tokens, out of domain): **UPOS reconciled 89.68** (+2.93), **Lemma 90.20** (+2.24; **90.97** +OOV, +3.01 over `v3`).
+    - **PapyGreek regularized** (`22,227` tokens, out of domain): **LAS 81.11** (+1.54), **UAS 86.42**, **UPOS 93.77** (**94.19** with Lever A), **XPOS 83.11**, **UFeats 91.52**, **Lemma 91.32** (**92.39** +OOV).
+    - **PapyGreek diplomatic `orig`** (`22,227` tokens): **LAS 79.73** (+2.16, exceeding `grc-joint-v3` on regularized text), **UAS 85.58**, **UPOS 93.16**, **Lemma 88.68** (**90.21** +OOV).
+    - **Euripides *Bacchae* tragedy** (`735` tokens, small sample): **LAS 74.15** (95% CI `[69.98, 78.68]`), **UAS 81.36**, **UPOS 92.79**, **UFeats 93.06**, **Lemma 89.25** (**90.20** +OOV).
+    - **DBBE Byzantine book epigrams** (`9,191` tokens, tagging only): **UPOS 87.94**, **XPOS 77.34**, **UFeats 86.53**, **Lemma 84.25** (+7.56; **85.39** +OOV, +8.70 over `v3`).
+
+### Changed
+
+- **Bundled `grc-joint-v4` calibration and OOV reranker artifacts (`src/aegean/data/bundled/greek/`)**:
+  - Updated `oov_lemma_reranker_v1.json` with development-fitted `grc-joint-v4` OOV weights (`+839` helped / `-74` harmed across `79,462` locked-test tokens, `11.3:1` win/loss ratio, plus `+1,290` / `-231` on the full Nestle 1904 NT).
+  - Updated `calibration_registry_v2.json` (38 entries covering both `grc-joint-v4` and historical `grc-joint-v3`) and legacy scalar `calibration.json` (`T_upos = 1.61`, `T_lemma = 1.26`), cutting lemma ECE15 and Brier score across all five locked test folds.
+  - Updated `neural-runtime-variants.json`, `annotation_profiles.py`, library metadata, browser/CLI/TUI labels, `published-claims.json`, and documentation to reflect `grc-joint-v4`.
+
 ## 0.74.0 (2026-11-26)
 
 ### Added

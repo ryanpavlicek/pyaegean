@@ -29,6 +29,7 @@ if TYPE_CHECKING:
     from .annotation_profiles import AnalysisProfile
 
 from ..data import sha256_file
+from ._v4_codec import PROIEL_EXTRA_HEADS, PROIEL_EXTRA_OUTPUT_HEADS
 from .neural_preprocessing import (
     ANNOTATION_PROFILE,
     NORMALIZATION,
@@ -59,6 +60,10 @@ _V3_MODEL_ID = "grc-joint-v3"
 _V3_ASSET_SHA256 = "f646d34a08dbf612abbe076c27188f077c2289da0b7bbbc7116bfe807112b06e"
 _TAG_HEADS = TAG_HEADS
 _OUTPUT_HEADS = (*_TAG_HEADS, "arc", "rel", "lemma")
+_V4_OUTPUT_HEADS = (*_OUTPUT_HEADS, *PROIEL_EXTRA_OUTPUT_HEADS)
+_SUPPORTED_OUTPUT_HEADS: frozenset[tuple[str, ...]] = frozenset(
+    {_OUTPUT_HEADS, _V4_OUTPUT_HEADS}
+)
 _REQUIRED_FILES = frozenset(
     {"labels.json", "lemma-lookup.json", "lemma-scripts.json", "model.onnx", "tokenizer.json"}
 )
@@ -180,7 +185,7 @@ def _validate_files(model_dir: Path, files: Mapping[str, tuple[int, str]]) -> No
             )
 
 
-def _validate_labels(model_dir: Path) -> tuple[tuple[str, ...], int]:
+def _validate_labels(model_dir: Path) -> tuple[tuple[str, ...], int, tuple[str, ...]]:
     labels = _json_object(model_dir / "labels.json")
     try:
         validate_parser_feature_spec(labels)
@@ -204,6 +209,23 @@ def _validate_labels(model_dir: Path) -> tuple[tuple[str, ...], int]:
             raise ModelBundleError(f"labels.json map {head!r} contains a non-integer id")
         if sorted(values) != list(range(len(values))):
             raise ModelBundleError(f"labels.json map {head!r} ids must be contiguous from zero")
+    proiel_extra = labels.get("proiel_extra_heads")
+    expected_outputs: tuple[str, ...] = _OUTPUT_HEADS
+    if proiel_extra is not None:
+        if not isinstance(proiel_extra, dict) or set(proiel_extra.keys()) != set(PROIEL_EXTRA_HEADS):
+            raise ModelBundleError(
+                "labels.json proiel_extra_heads must be an object with keys "
+                f"{list(PROIEL_EXTRA_HEADS)!r}"
+            )
+        for phead in PROIEL_EXTRA_HEADS:
+            vocab = proiel_extra[phead]
+            if not isinstance(vocab, list) or not vocab or any(
+                not isinstance(v, str) or not v for v in vocab
+            ):
+                raise ModelBundleError(
+                    f"labels.json proiel_extra_heads[{phead!r}] must be a non-empty string list"
+                )
+        expected_outputs = _V4_OUTPUT_HEADS
     n_scripts = _positive_int(labels.get("n_scripts"), "labels.n_scripts")
     try:
         scripts = json.loads((model_dir / "lemma-scripts.json").read_text(encoding="utf-8"))
@@ -222,7 +244,7 @@ def _validate_labels(model_dir: Path) -> tuple[tuple[str, ...], int]:
         raise ModelBundleError(
             "lemma-lookup.json must contain object maps form/form_upos/form_lower"
         )
-    return tuple(heads), n_scripts
+    return tuple(heads), n_scripts, expected_outputs
 
 
 def _tokenizer_contract(model_dir: Path) -> tuple[int, str, str]:
@@ -396,7 +418,7 @@ def build_schema1_manifest(
 
     # Validate all sidecars and derive the tokenizer fields before hashing.  This
     # gives callers a clean ModelBundleError for malformed synthetic/checkpoint data.
-    label_heads, _n_scripts = _validate_labels(root)
+    label_heads, _n_scripts, expected_outputs = _validate_labels(root)
     max_subwords, tokenizer_revision, special_policy = _tokenizer_contract(root)
     if special_policy != SPECIAL_TOKEN_POLICY:
         raise ModelBundleError(f"tokenizer special-token policy must be {SPECIAL_TOKEN_POLICY!r}")
@@ -427,7 +449,7 @@ def build_schema1_manifest(
         "normalization": norm,
         "segmentation": segmentation_value,
         "preprocessing_version": preprocessing,
-        "output_heads": list(_OUTPUT_HEADS),
+        "output_heads": list(expected_outputs),
         "label_heads": list(label_heads),
         "max_subwords": max_subwords,
         "tokenizer_revision": tokenizer_revision,
@@ -582,10 +604,10 @@ class ModelBundleManifest:
             ):
                 raise ModelBundleError("invalid model manifest field output_heads")
             output_heads = tuple(declared_outputs)
-            if output_heads != _OUTPUT_HEADS:
+            if output_heads not in _SUPPORTED_OUTPUT_HEADS:
                 raise ModelBundleError(
-                    f"unsupported model output heads: expected {list(_OUTPUT_HEADS)!r}, "
-                    f"got {list(output_heads)!r}"
+                    f"unsupported model output heads: expected {list(_OUTPUT_HEADS)!r} or "
+                    f"{list(_V4_OUTPUT_HEADS)!r}, got {list(output_heads)!r}"
                 )
         else:
             raise ModelBundleError(
@@ -594,9 +616,14 @@ class ModelBundleManifest:
             )
 
         _validate_files(root, files)
-        label_heads, _n_scripts = _validate_labels(root)
+        label_heads, _n_scripts, expected_outputs = _validate_labels(root)
         max_subwords, tokenizer_revision, special_policy = _tokenizer_contract(root)
         if source_schema == _SCHEMA_VERSION:
+            if output_heads != expected_outputs:
+                raise ModelBundleError(
+                    f"manifest output_heads {list(output_heads)!r} disagrees with "
+                    f"labels.json ({list(expected_outputs)!r})"
+                )
             declared_max = _positive_int(raw.get("max_subwords"), "max_subwords")
             if declared_max != max_subwords:
                 raise ModelBundleError(
@@ -802,11 +829,11 @@ class AnalysisReceipt:
                 )
             if award_sha is None and (
                 self.runtime_variant != "default"
-                or self.model_id != _V3_MODEL_ID
+                or self.model_id not in {_V3_MODEL_ID, "grc-joint-v4"}
                 or self.dataset != _DATASET
             ):
                 raise ValueError(
-                    "only the immutable grc-joint-v3 default may omit variant award evidence"
+                    "only the immutable grc-joint-v4/grc-joint-v3 default may omit variant award evidence"
                 )
             if (self.output_profile_id is None) != (profile_sha is None):
                 raise ValueError(

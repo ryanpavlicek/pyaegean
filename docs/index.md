@@ -11,12 +11,12 @@ in one small, dependency-light library.
 [Benchmarks](benchmarks.md){ .md-button }
 [PyPI](https://pypi.org/project/pyaegean/){ .md-button }
 
-**Latest PyPI release: v0.74.0 (beta).** See the
+**Latest PyPI release: v0.75.0 (beta).** See the
 [scholarly workflow](scholarly-workflow.md) for source preservation, optional review,
 counting choices, and translation evidence.
 
 The core installs with zero third-party dependencies and runs offline. The opt-in neural
-pipeline scores **97.0 UPOS / 96.0 UFeats / 94.3 lemma / 90.2 UAS / 85.7 LAS** end-to-end on
+pipeline (`grc-joint-v4`) scores **97.4 UPOS / 96.5 UFeats / 95.0 lemma / 90.9 UAS / 86.5 LAS** end-to-end on
 the UD Ancient Greek (Perseus) test fold ([protocol and tables](benchmarks.md)). Structural
 and generative outputs on undeciphered scripts (Linear A, Cypro-Minoan) carry an `exploratory`
 flag.

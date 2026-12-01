@@ -70,10 +70,10 @@ upgrade accuracy behind the same function calls.
 
 ## One call: `pipeline()`
 
-> **Available in v0.74.0.** Isolated pipeline instances, explicit long-input and
-> runtime-variant selection, analysis receipts, source alignment, typed editorial
-> form states, and lossless CoNLL-U representation are part of the current
-> release.
+> **Available in v0.75.0.** Isolated pipeline instances, multi-schema neural
+> conditioning (`grc-joint-v4`), explicit long-input and runtime-variant
+> selection, analysis receipts, source alignment, typed editorial form states,
+> and lossless CoNLL-U representation are part of the current release.
 
 `pipeline()` chains tokenization, sentence splitting, POS tagging,
 lemmatization, and optional dependency parsing in one call, returning one
@@ -295,7 +295,7 @@ ten-column output after edits while preserving extension comments (`# text_en =
 …`, `# sent_id_orig = …`). The CLI exposes this through
 `aegean greek conllu inspect` and `aegean greek conllu export`.
 
-This is a lossless representation layer only: the shipped `grc-joint-v3` model
+This is a lossless representation layer only: the shipped `grc-joint-v4` model
 still analyzes and predicts syntactic words alone, and does not generate
 multiword rows, empty nodes, or enhanced arcs. Preserved gold annotations are
 never copied into system output or scores, and the model's CoNLL-U projection
@@ -329,12 +329,15 @@ genre and task.
 Activate the joint model with `greek.use_neural_pipeline()` and call
 `greek.pipeline(...)` or `greek.analyze_sentence(...)`.
 
-The shipped model (`grc-joint-v3`) combines a GreBerta encoder, tagging heads,
-a biaffine dependency parser with single-root MST decoding (handling
-non-projective trees natively), and an edit-script lemmatizer to produce
-**UPOS, UD FEATS, dependency trees, and lemmas** in a single forward pass. It
-is trained leakage-clean on AGDT + Gorman + Pedalion (1.41M tokens, excluding
-all sentences overlapping the evaluation folds).
+The shipped model (`grc-joint-v4`) combines a domain-adapted GreBerta-512
+encoder, multi-schema conditioning (`agdt_perseus`, `gorman`, `pedalion`,
+`documentary`, `koine_proiel`), 18 tagging and morphological heads (including
+five PROIEL-schema auxiliary feature heads), a biaffine dependency parser with
+single-root MST decoding (handling non-projective trees natively), and a
+preverb-aware edit-script lemmatizer to produce **UPOS, XPOS, UD FEATS,
+dependency trees, and lemmas** in a single forward pass. It is trained
+leakage-clean on AGDT + Gorman + Pedalion plus leakage-filtered open CC-licensed
+Greek corpora (excluding all sentences overlapping the evaluation folds).
 
 ```bash
 pip install "pyaegean[neural]"     # onnxruntime + tokenizers + numpy; no torch
@@ -342,11 +345,11 @@ pip install "pyaegean[neural]"     # onnxruntime + tokenizers + numpy; no torch
 ```
 
 ```python
-greek.use_neural_pipeline()        # fetches the model bundle (~173 MB, one-time) to the cache
+greek.use_neural_pipeline()        # fetches the model bundle (~179 MB, one-time) to the cache
 
 ana = greek.analyze_sentence(["ἐν", "ἀρχῇ", "ἦν", "ὁ", "λόγος"])
 list(zip(ana.tokens, ana.upos, ana.deprel, ana.lemma))
-# [('ἐν','ADP','case','ἐν'), ('ἀρχῇ','NOUN','root','ἀρχή'), ('ἦν','VERB','cop','εἰμί'),
+# [('ἐν','ADP','case','ἐν'), ('ἀρχῇ','NOUN','root','ἀρχή'), ('ἦν','AUX','cop','εἰμί'),
 #  ('ὁ','DET','det','ὁ'), ('λόγος','NOUN','nsubj','λόγος')]
 ana.feats[1]                       # 'Case=Dat|Gender=Fem|Number=Sing'
 ```
@@ -358,7 +361,7 @@ Four stable labels exist:
 
 | Label | Status | Qualification rule |
 | --- | --- | --- |
-| `default` | Available (`grc-joint-v3`) | Release-selected artifact; the label carries no speed or size guarantee. |
+| `default` | Available (`grc-joint-v4`) | Release-selected artifact; the label carries no speed or size guarantee. |
 | `fast` | Reserved, unavailable | Requires repeated same-environment CPU measurements meeting the frozen latency rule. |
 | `compact` | Reserved, unavailable | Requires a qualified artifact at most 90% the size of its reference. |
 | `balanced` | Reserved, unavailable | Optional; requires the compact size rule plus frozen latency and peak-memory bounds. |
@@ -422,7 +425,7 @@ same_runtime = greek.GreekPipeline.from_config(config)
 
 Each instance owns its model session, tokenizer, annotation profile,
 normalization, backend segmentation contract (`pretokenized` for
-`grc-joint-v3`, distinct from document-level `sentence_policy`), and execution
+`grc-joint-v4`, distinct from document-level `sentence_policy`), and execution
 provider list. Instance calls are context-local, so concurrent pipelines never
 interfere with one another or with module-level state. `GreekPipelineConfig`
 captures immutable configuration identity, while `AnalysisReceipt` records
@@ -488,10 +491,9 @@ require an active neural backend and raise on the baseline pipeline.
 The subword limit comes from the validated bundle contract. Activation verifies
 the manifest, every listed file's size and SHA-256, tokenizer revision and
 special-token settings, label maps, lemma tables, output heads, and schema
-compatibility before enabling the model. Because the frozen v3 archive predates
-versioned manifests, it is accepted solely via its exact published-file
-compatibility record; any different unversioned archive must ship under a new
-model ID and schema.
+compatibility before enabling the model. The shipped `grc-joint-v4` archive
+carries a native Schema-1 bundle manifest; the historical `grc-joint-v3`
+archive remains readable via its exact published-file compatibility record.
 
 Every production `SentenceAnalysis` attaches a canonical, serializable
 `AnalysisReceipt` recording:
@@ -533,22 +535,24 @@ the shipped package, gold tokenization:**
 
 | UD Perseus test | UPOS | UFeats | Lemma | UAS | LAS |
 | --- | --- | --- | --- | --- | --- |
-| neural pipeline | **97.0** | **96.0** | **94.3** | **90.2** | **85.7** |
+| neural pipeline | **97.4** | **96.5** | **95.0** | **90.9** | **86.5** |
 
 Evaluated end-to-end from raw text, pyaegean's tokenizer reaches tokens F1
-99.97 on Perseus and overall scores track the gold-tokenized figures closely.
+99.97 and LAS 86.37 on Perseus, tracking the gold-tokenized figures closely.
 
-Out of domain on UD PROIEL test (never used in training): lemma 90.51, UAS
-82.47, UPOS 86.68. CPU inference runs without PyTorch at roughly
-**20–70 words/s** for the shipped quantized `grc-joint-v3` bundle (depending on
-sentence length); the full-precision `grc-joint-v2` reference asset is faster
-on CPU when download size is less important than throughput. The quantized v3
-archive is ~173 MB (versus 518 MB for fp32) with no measured accuracy drop,
-using weight-only int8 (`onnxruntime` `MatMulNBits`) plus fp16 while keeping
-activations in fp32. It requires **`onnxruntime >= 1.23`** (the `[neural]`
-floor). The bundle is CC BY-SA 4.0, fetched to cache on demand, and never
-bundled; training data, leakage controls, and comparison tables are in
-[Benchmarks](Benchmarks).
+Out of domain on UD PROIEL test (never used in training): with
+`schema="koine_proiel"`, lemma 91.15, UAS 82.66, LAS 74.37, UPOS 87.94, and
+UFeats 88.10 (default `agdt_perseus` schema: lemma 91.21, UAS 82.66, LAS 63.64,
+UPOS 87.36). CPU inference runs without PyTorch at roughly **20–70 words/s** on
+plain laptop CPU for the shipped quantized `grc-joint-v4` bundle (depending on
+sentence length; faster on multi-core server CPUs); the historical full-precision
+`grc-joint-v2` asset remains hosted for reference. The quantized v4 archive is
+~179 MB (171.2 MiB; uncompressed `model.onnx` 190 MB vs 579 MB fp32) with
+99.92% minimum 18-head parity on Perseus dev, using weight-only int8
+(`onnxruntime` `MatMulNBits`) plus fp16 while keeping activations in fp32. It
+requires **`onnxruntime >= 1.23`** (the `[neural]` floor). The bundle is CC
+BY-SA 4.0, fetched to cache on demand, and never bundled; training data,
+leakage controls, and comparison tables are in [Benchmarks](Benchmarks).
 
 ### Confidence, scope, and abstention (opt-in)
 
@@ -606,9 +610,10 @@ greek.disable_oov_lemma_reranker()
 For out-of-vocabulary forms, the reranker combines the joint model's top-10
 edit-script predictions with train-only orthographic, Koine phonetic, and
 preverb-stripped candidates using frozen dev-fitted weights with no external
-dictionary leakage (+0.69 pp on UD Perseus, +0.96 pp on UD PROIEL/NT, +1.50 pp
-on tragedy, +2.03 pp on regularized papyri, and +3.43 pp on diplomatic papyri
-across the five locked test folds; see [Benchmarks](Benchmarks)). Pass
+dictionary leakage (+0.42 pp on UD Perseus, +0.67 pp on UD PROIEL, +0.95 pp
+on tragedy, +1.07 pp on regularized papyri, and +1.53 pp on diplomatic papyri
+across the five locked test folds, plus +0.77 pp on Nestle 1904 NT and +1.14 pp
+on DBBE Byzantine; see [Benchmarks](Benchmarks)). Pass
 `config="unique"` for the conservative unique-match fallback.
 
 ### GPU execution and batching

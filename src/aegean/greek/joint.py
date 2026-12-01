@@ -1,13 +1,15 @@
 """The neural Greek pipeline — one model for tags, morphology, trees, and lemmas.
 
-The opt-in ``[neural]`` backend's flagship: a jointly-trained GreBerta encoder with
-token-classification heads (UPOS + the 9 AGDT postag positions), biaffine arc/relation
-scorers decoded by a single-root MST (`aegean.greek.mst`), and an edit-script lemma head
-composed with a train-only lookup. Trained leakage-clean on AGDT + Gorman + Pedalion
-(1.41M tokens); measured on the UD Ancient Greek (Perseus) test fold at UPOS 97.0,
-UFeats 96.0, lemma 94.3, XPOS 93.5, UAS 90.2, and LAS 85.7. See
-``docs/benchmarks.md`` for the protocol, seeds, comparisons, and bootstrap CIs;
-shipped-artifact numbers are re-measured through this module and recorded there).
+The opt-in ``[neural]`` backend's flagship: a jointly-trained GreBerta-512 encoder with
+multi-schema conditioning (``agdt_perseus``, ``gorman``, ``pedalion``, ``documentary``,
+``koine_proiel``), token-classification heads (UPOS + the 9 AGDT postag positions +
+PROIEL extra feature heads), biaffine arc/relation scorers decoded by a single-root MST
+(`aegean.greek.mst`), and a preverb-aware edit-script lemma head composed with a
+train-only lookup. Trained leakage-clean on AGDT + Gorman + Pedalion plus open CC-licensed
+Greek corpora; measured on the UD Ancient Greek (Perseus) test fold at UPOS 97.4,
+UFeats 96.5, lemma 95.0 (95.4 with the bundled OOV reranker), XPOS 94.4, UAS 90.9, and
+LAS 86.5. See ``docs/benchmarks.md`` for the protocol, comparisons, and bootstrap CIs;
+shipped-artifact numbers are measured through this module and recorded there.
 
 Inference is **torch-free** (onnxruntime + tokenizers + numpy — the ``[neural]`` extra),
 imported only on activation, so ``import aegean`` stays instant. The model bundle (ONNX +
@@ -26,6 +28,7 @@ from __future__ import annotations
 
 import json
 import threading
+import unicodedata
 from collections.abc import Iterable, Iterator
 from contextlib import nullcontext
 from dataclasses import replace
@@ -66,6 +69,19 @@ from ._joint_types import (
     _capture_top_lemma_edits as _capture_top_lemma_edits,
     _extract_top_k_edits_for_word,
     _long_input_mode,
+)
+from ._v4_codec import (
+    PROIEL_EXTRA_FEAT_VOCAB,
+    PROIEL_EXTRA_HEADS,
+    SCHEMA_IDS,
+    PreverbStemCodec,
+    build_v4_lookup_indices,
+    is_accentually_illicit_oov_lemma,
+    render_proiel_ud_feats,
+    resolve_schema_id,
+    safe_koine_phonetic_key,
+    select_licit_v4_lemma_backoff,
+    strip_diacritics_iota_adscript,
 )
 from .confidence import (
     AbstentionPolicy,
@@ -115,17 +131,24 @@ _DATASET = "grc-joint"
 
 
 def _compose_lemma_detail(
-    form: str, upos: str, script_id: int, model: "_JointModel"
+    form: str,
+    upos: str,
+    script_id: int,
+    model: "_JointModel",
+    *,
+    lemma_logits_row: Any = None,
 ) -> tuple[str, bool, LemmaSource, str]:
     """The dev-preferred ``lookup-first`` composition, with an honesty flag: returns
-    ``(lemma, resolved, source)``. ``resolved`` is True when a real analysis was found: a
-    (form|UPOS) or form lookup, a predicted non-identity edit script, or a lowercase
-    lookup — and False for the identity fall-through (the form itself). A lemma that
-    equals the surface form is still ``resolved=True`` when it came from a lookup (a
-    nominative singular is a genuine analysis), so callers must not infer the source
-    from a string compare."""
+    ``(lemma, resolved, source, path)``. ``resolved`` is True when a real analysis was
+    found: a (form|UPOS) or form lookup, a predicted non-identity edit script, or a
+    lowercase/train-only folded lookup — and False for the identity fall-through (the form
+    itself). A lemma that equals the surface form is still ``resolved=True`` when it came
+    from a lookup (a nominative singular is a genuine analysis), so callers must not infer
+    the source from a string compare."""
     from .lemmatizer import apply_tree
 
+    use_preverb = bool(getattr(model, "_use_preverb_scripts", False))
+    apply_fn = PreverbStemCodec.apply if use_preverb else apply_tree
     value, resolved, path = _prep.compose_lemma_detail(
         form,
         upos,
@@ -134,12 +157,55 @@ def _compose_lemma_detail(
         lookup_form=model.lookup_form,
         lookup_lower=model.lookup_lower,
         trees=model.trees,
-        apply_edit_script=apply_tree,
+        apply_edit_script=apply_fn,
     )
     source = {
         "edit_script": LemmaSource.NEURAL_EDIT,
         "identity_fallback": LemmaSource.IDENTITY,
     }.get(path, LemmaSource.NEURAL_LOOKUP)
+    if not use_preverb or path in ("lookup_form_upos", "lookup_form"):
+        return value, resolved, source, path
+
+    probe = _prep._strip_editorial_apparatus(unicodedata.normalize("NFC", form))
+    folded_upos = getattr(model, "_folded_upos", None)
+    if folded_upos:
+        folded_hit = folded_upos.get(f"{strip_diacritics_iota_adscript(probe)}|{upos}")
+        if folded_hit:
+            return folded_hit, True, LemmaSource.NEURAL_LOOKUP, "lookup_folded_upos"
+
+    known_lemmas: frozenset[str] = getattr(model, "_known_lemmas", frozenset())
+    illicit = is_accentually_illicit_oov_lemma(value)
+    if path == "edit_script" and value in known_lemmas and not illicit:
+        return value, True, LemmaSource.NEURAL_EDIT, "edit_script"
+    if path == "lookup_lower" and not illicit:
+        return value, True, LemmaSource.NEURAL_LOOKUP, "lookup_lower"
+
+    kk = safe_koine_phonetic_key(probe)
+    safe_koine_upos = getattr(model, "_safe_koine_upos", None)
+    if safe_koine_upos:
+        koine_upos_hit = safe_koine_upos.get(f"{kk}|{upos}")
+        if koine_upos_hit:
+            return koine_upos_hit, True, LemmaSource.NEURAL_LOOKUP, "lookup_koine_upos"
+    safe_koine_any = getattr(model, "_safe_koine_any", None)
+    if safe_koine_any:
+        koine_any_hit = safe_koine_any.get(kk)
+        if koine_any_hit:
+            return koine_any_hit, True, LemmaSource.NEURAL_LOOKUP, "lookup_koine_any"
+
+    if illicit:
+        np_mod = getattr(model, "_np", None)
+        if lemma_logits_row is not None and np_mod is not None:
+            backoff = select_licit_v4_lemma_backoff(
+                probe,
+                lemma_logits_row,
+                model.trees,
+                known_lemmas=known_lemmas,
+                np=np_mod,
+            )
+            if backoff:
+                return backoff, True, LemmaSource.NEURAL_EDIT, "edit_script"
+        return probe or value, False, LemmaSource.IDENTITY, "identity_fallback"
+
     return value, resolved, source, path
 
 
@@ -251,6 +317,8 @@ class _JointModel:
                 f"expected {list(self.manifest.output_heads)!r}, got {list(actual_outputs)!r}"
             )
         self._output_names: tuple[str, ...] = actual_outputs
+        input_names = {inp.name for inp in self._sess.get_inputs()}
+        self._accepts_schema_ids: bool = "schema_ids" in input_names
         try:
             self._tok = Tokenizer.from_file(str(model_dir / "tokenizer.json"))
         except Exception as e:
@@ -263,6 +331,22 @@ class _JointModel:
         spec = json.loads((model_dir / "labels.json").read_text(encoding="utf-8"))
         maps: dict[str, dict[str, int]] = spec["maps"]
         self.inv = {h: {i: lab for lab, i in m.items()} for h, m in maps.items()}
+        raw_trained = spec.get("trained_schema_ids")
+        self._trained_schema_ids: tuple[int, ...] = (
+            tuple(int(x) for x in raw_trained)
+            if isinstance(raw_trained, list) and raw_trained
+            else tuple(SCHEMA_IDS.values())
+        )
+        self._use_preverb_scripts: bool = bool(spec.get("use_preverb_scripts", False))
+        raw_pfeat = spec.get("proiel_extra_heads")
+        if isinstance(raw_pfeat, dict):
+            self._proiel_extra_heads: dict[str, tuple[str, ...]] = {
+                str(head): tuple(str(v) for v in vals)
+                for head, vals in raw_pfeat.items()
+                if isinstance(vals, list) and vals
+            }
+        else:
+            self._proiel_extra_heads = {}
         scripts: list[str] = json.loads(
             (model_dir / "lemma-scripts.json").read_text(encoding="utf-8")
         )
@@ -271,7 +355,23 @@ class _JointModel:
         self.lookup_form: dict[str, str] = lookup["form"]
         self.lookup_form_upos: dict[str, str] = lookup["form_upos"]
         self.lookup_lower: dict[str, str] = lookup["form_lower"]
+        if self._use_preverb_scripts:
+            (
+                self._known_lemmas,
+                self._folded_upos,
+                self._safe_koine_upos,
+                self._safe_koine_any,
+            ) = build_v4_lookup_indices(self.lookup_form, self.lookup_form_upos)
+        else:
+            self._known_lemmas = frozenset()
+            self._folded_upos = {}
+            self._safe_koine_upos = {}
+            self._safe_koine_any = {}
         self._session_lock = threading.RLock()
+
+    def _resolve_schema_id(self, schema: str | int | None) -> int:
+        trained = getattr(self, "_trained_schema_ids", None)
+        return resolve_schema_id(schema, trained_schema_ids=trained)
 
     def _inference_guard(self) -> Any:
         """Serialize ONNX Runtime session and tokenizer access per model instance.
@@ -336,33 +436,63 @@ class _JointModel:
         )
 
     def _run_encoded(
-        self, ids: list[int], word_pos: list[int], kept: list[int]
+        self,
+        ids: list[int],
+        word_pos: list[int],
+        kept: list[int],
+        *,
+        schema: str | int | None = None,
     ) -> dict[str, Any]:
         """Run one encoder pass from pre-aligned subword IDs without re-tokenizing."""
         np = self._np
-        feed = {
+        accepts_schema = bool(getattr(self, "_accepts_schema_ids", False))
+        schema_id = (
+            self._resolve_schema_id(schema)
+            if (schema is not None or accepts_schema)
+            else SCHEMA_IDS["agdt_perseus"]
+        )
+        feed: dict[str, Any] = {
             "input_ids": np.array([ids], dtype=np.int64),
             "attention_mask": np.ones((1, len(ids)), dtype=np.int64),
             "word_pos": np.array([word_pos or [0]], dtype=np.int64),
         }
+        if accepts_schema:
+            feed["schema_ids"] = np.array([schema_id], dtype=np.int64)
         names = self._session_output_names()
         with self._inference_guard():
             outs = dict(zip(names, self._sess.run(None, feed)))
         outs["_word_pos"] = word_pos
         outs["_kept"] = kept
+        outs["_schema_id"] = schema_id
         return outs
 
-    def _run(self, words: list[str]) -> dict[str, Any]:
+    def _run(
+        self,
+        words: list[str],
+        *,
+        schema: str | int | None = None,
+    ) -> dict[str, Any]:
         """One encoder pass over a pre-tokenized sentence → raw arrays + word bookkeeping."""
         with self._inference_guard():
             ids, word_pos, kept = self._encode(words)
+            if schema is not None:
+                return self._run_encoded(ids, word_pos, kept, schema=schema)
             return self._run_encoded(ids, word_pos, kept)
 
     def _run_batch_encoded(
-        self, encoded: list[tuple[list[int], list[int], list[int]]]
+        self,
+        encoded: list[tuple[list[int], list[int], list[int]]],
+        *,
+        schema: str | int | None = None,
     ) -> list[dict[str, Any]]:
         """Run one padded encoder pass from pre-aligned sentences without re-tokenizing."""
         np = self._np
+        accepts_schema = bool(getattr(self, "_accepts_schema_ids", False))
+        schema_id = (
+            self._resolve_schema_id(schema)
+            if (schema is not None or accepts_schema)
+            else SCHEMA_IDS["agdt_perseus"]
+        )
         max_len = max(len(ids) for ids, _, _ in encoded)
         max_words = max(max((len(wp) for _, wp, _ in encoded), default=0), 1)
         n = len(encoded)
@@ -374,11 +504,13 @@ class _JointModel:
             attention_mask[b, : len(ids)] = 1
             row = wp or [0]  # mirror _run's empty-word_pos feed fallback
             word_pos[b, : len(row)] = row
-        feed = {
+        feed: dict[str, Any] = {
             "input_ids": input_ids,
             "attention_mask": attention_mask,
             "word_pos": word_pos,
         }
+        if accepts_schema:
+            feed["schema_ids"] = np.full((n,), schema_id, dtype=np.int64)
         names = self._session_output_names()
         with self._inference_guard():
             outs = dict(zip(names, self._sess.run(None, feed)))
@@ -387,10 +519,16 @@ class _JointModel:
             one: dict[str, Any] = {name: arr[b : b + 1] for name, arr in outs.items()}
             one["_word_pos"] = wp
             one["_kept"] = kept
+            one["_schema_id"] = schema_id
             results.append(one)
         return results
 
-    def _run_batch(self, batch: list[list[str]]) -> list[dict[str, Any]]:
+    def _run_batch(
+        self,
+        batch: list[list[str]],
+        *,
+        schema: str | int | None = None,
+    ) -> list[dict[str, Any]]:
         """One padded encoder pass over several non-empty sentences → per-sentence
         output dicts shaped exactly like `_run`'s.
 
@@ -402,6 +540,8 @@ class _JointModel:
         precision — batching is a throughput convenience, never the recorded protocol."""
         with self._inference_guard():
             encoded = [self._encode(words) for words in batch]
+            if schema is not None:
+                return self._run_batch_encoded(encoded, schema=schema)
             return self._run_batch_encoded(encoded)
 
     @property
@@ -486,6 +626,7 @@ class _JointModel:
         *,
         calibration: Any = None,
         context: dict[str, Any] | None = None,
+        schema: str | int | None = None,
     ) -> SentenceAnalysis:
         """Analyze windows and reconcile owner fields plus one global dependency tree."""
         return _windowing.analyze_windowed(
@@ -495,6 +636,7 @@ class _JointModel:
             windows,
             calibration=calibration,
             context=context,
+            schema=schema,
         )
 
     def _extract_sentence_top_edits(
@@ -554,6 +696,7 @@ class _JointModel:
         long_input: LongInputMode = "strict",
         domain: str | None = None,
         policy: AbstentionPolicy | None = None,
+        schema: str | int | None = None,
     ) -> SentenceAnalysis:
         """Analyze one pre-tokenized sentence.
 
@@ -569,6 +712,8 @@ class _JointModel:
         ``"windowed"`` uses safe complete-word overlap windows and one global observed-arc
         tree; pathological or unsupported boundaries raise ``NeuralWindowingError``."""
         mode = _long_input_mode(long_input)
+        if schema is not None:
+            self._resolve_schema_id(schema)
         context = _confidence_context(with_probs, domain=domain, policy=policy)
         calibration = None if context is None else context.get("legacy")
         edit_capture = _TOP_LEMMA_EDIT_STATE.get()
@@ -587,6 +732,7 @@ class _JointModel:
                     input_tokens=0, analyzed_tokens=0, truncated=False, context=context
                 ),
             )
+        schema_kw: dict[str, Any] = {"schema": schema} if schema is not None else {}
         if mode == "windowed":
             lengths, reusable = self._measure_for_window(forms)
             budget = self._window_body_budget()
@@ -597,17 +743,19 @@ class _JointModel:
                     and "_run" not in self.__dict__
                     and type(self)._run is _JointModel._run
                 ):
-                    raw = self._run_encoded(*reusable)
+                    raw = self._run_encoded(*reusable, **schema_kw)
                 else:
-                    raw = self._run(forms)
+                    raw = self._run(forms, **schema_kw)
                 if edit_capture is not None:
                     edit_capture[1].append(
                         self._extract_sentence_top_edits(forms, raw, edit_capture[0])
                     )
                 return self._decode(forms, raw, calibration=calibration, context=context)
             windows = self._pack_windows(lengths, budget)
-            return self._analyze_windowed(forms, lengths, windows, calibration=calibration, context=context)
-        raw = self._run(forms)
+            return self._analyze_windowed(
+                forms, lengths, windows, calibration=calibration, context=context, **schema_kw
+            )
+        raw = self._run(forms, **schema_kw)
         analyzed_tokens = len(raw["_kept"])
         truncated = analyzed_tokens != len(forms)
         if truncated and mode == "strict":
@@ -630,6 +778,7 @@ class _JointModel:
         long_input: LongInputMode = "strict",
         domain: str | None = None,
         policy: AbstentionPolicy | None = None,
+        schema: str | int | None = None,
     ) -> list[SentenceAnalysis]:
         """Analyses of several sentences, one padded encoder pass per call.
 
@@ -646,6 +795,8 @@ class _JointModel:
         batched together while over-limit sentences run sequential window reconciliation
         so chunk size cannot change owner or global-tree reconciliation."""
         mode = _long_input_mode(long_input)
+        if schema is not None:
+            self._resolve_schema_id(schema)
         context = _confidence_context(with_probs, domain=domain, policy=policy)
         calibration = None if context is None else context.get("legacy")
         edit_capture = _TOP_LEMMA_EDIT_STATE.get()
@@ -667,6 +818,7 @@ class _JointModel:
         batch_edits: list[tuple[tuple[tuple[str, float], ...], ...]] | None = (
             [() for _ in norm] if edit_capture is not None else None
         )
+        schema_kw: dict[str, Any] = {"schema": schema} if schema is not None else {}
         live = [i for i, forms in enumerate(norm) if forms]
         if mode == "windowed":
             if live:
@@ -708,10 +860,13 @@ class _JointModel:
                                 [
                                     cast(tuple[list[int], list[int], list[int]], item[2])
                                     for item in in_limit
-                                ]
+                                ],
+                                **schema_kw,
                             )
                         else:
-                            results = self._run_batch([item[1] for item in in_limit])
+                            results = self._run_batch(
+                                [item[1] for item in in_limit], **schema_kw
+                            )
                         if len(results) != len(in_limit):
                             raise RuntimeError(
                                 "joint batch backend returned "
@@ -732,9 +887,9 @@ class _JointModel:
                     else:
                         for idx, forms, reusable in in_limit:
                             if reusable is not None and default_run:
-                                res = self._run_encoded(*reusable)
+                                res = self._run_encoded(*reusable, **schema_kw)
                             else:
-                                res = self._run(forms)
+                                res = self._run(forms, **schema_kw)
                             if batch_edits is not None and edit_capture is not None:
                                 batch_edits[idx] = self._extract_sentence_top_edits(
                                     forms, res, edit_capture[0]
@@ -752,6 +907,7 @@ class _JointModel:
                                 windows,
                                 calibration=calibration,
                                 context=context,
+                                **schema_kw,
                             )
                         batch_edits[idx] = sub_edits[0] if sub_edits else ()
                     else:
@@ -761,12 +917,13 @@ class _JointModel:
                             windows,
                             calibration=calibration,
                             context=context,
+                            **schema_kw,
                         )
             if edit_capture is not None and batch_edits is not None:
                 edit_capture[1].extend(batch_edits)
             return out
         if live:
-            results = self._run_batch([norm[i] for i in live])
+            results = self._run_batch([norm[i] for i in live], **schema_kw)
             if len(results) != len(live):
                 raise RuntimeError(
                     "joint batch backend returned "
@@ -844,6 +1001,7 @@ class _JointModel:
 
         upos = ["X"] * n
         xpos = ["---------"] * n
+        feats = ["_"] * n
         head = [0 if i == 0 else 1 for i in range(n)]
         rel = ["root" if i == 0 else "dep" for i in range(n)]
         lemma = list(forms)
@@ -862,6 +1020,13 @@ class _JointModel:
         raw_components: list[dict[str, float]] = [{} for _ in range(n)]
         if context is not None or calibration is not None:
             from . import calibrate
+
+        schema_id = int(out.get("_schema_id", SCHEMA_IDS["agdt_perseus"]))
+        use_proiel_feats = (
+            schema_id == SCHEMA_IDS["koine_proiel"]
+            and all(f"pfeat_{h}" in out for h in PROIEL_EXTRA_HEADS)
+        )
+        pfeat_vocabs = getattr(self, "_proiel_extra_heads", None) or PROIEL_EXTRA_FEAT_VOCAB
 
         if nw:
             heads_w = decode_mst(out["arc"][0, :nw, : nw + 1])
@@ -890,8 +1055,20 @@ class _JointModel:
                     )
                     rel[w] = self.inv["deprel"][selected_rel]
                 lemma[w], resolved[w], lemma_source[w], lemma_source_path[w] = _compose_lemma_detail(
-                    forms[w], upos[w], int(lem_ids[wi]), self
+                    forms[w],
+                    upos[w],
+                    int(lem_ids[wi]),
+                    self,
+                    lemma_logits_row=out["lemma"][0, wi],
                 )
+                if use_proiel_feats:
+                    extra_f = {
+                        h: pfeat_vocabs[h][int(out[f"pfeat_{h}"][0, wi].argmax())]
+                        for h in PROIEL_EXTRA_HEADS
+                    }
+                    feats[w] = render_proiel_ud_feats(xpos[w], upos[w], lemma[w], extra_f)
+                else:
+                    feats[w] = feats_from_xpos(xpos[w])
                 verified[w] = lemma_verified(lemma_source[w])
                 if calibration is not None:
                     # Same logit vectors the argmaxes above read — temperature-scaled.
@@ -1117,7 +1294,7 @@ class _JointModel:
                 )
         return SentenceAnalysis(
             tokens=tuple(forms), upos=tuple(upos), xpos=tuple(xpos),
-            feats=tuple(feats_from_xpos(x) for x in xpos),
+            feats=tuple(feats),
             head=tuple(head), deprel=tuple(rel), lemma=tuple(lemma),
             lemma_resolved=tuple(resolved),
             upos_prob=tuple(upos_prob) if calibration is not None or context is not None else (),
@@ -1150,7 +1327,7 @@ _ACTIVE: Any = _UNSET
 
 def _require_neural_extra() -> None:
     """Probe the ``[neural]`` extra BEFORE fetching, so a user who never installed it is
-    told to ``pip install 'pyaegean[neural]'`` rather than to retry a ~173 MB download.
+    told to ``pip install 'pyaegean[neural]'`` rather than to retry a ~179 MB download.
 
     The same import guard lives in `_JointModel.__init__`, but that runs only after
     `fetch` succeeds — on a fresh machine with no cached model the missing-extra message
@@ -1296,6 +1473,7 @@ def analyze_sentence(
     long_input: LongInputMode = "strict",
     domain: str | None = None,
     policy: AbstentionPolicy | None = None,
+    schema: str | int | None = None,
 ) -> SentenceAnalysis:
     """The full joint analysis of one pre-tokenized sentence (raises if not active).
 
@@ -1312,13 +1490,21 @@ def analyze_sentence(
         )
     # Keep the default call byte-identical to the historical signature (positional
     # ``words`` only), so existing callers and test stubs are unaffected; only a
-    # confidence request threads the keyword through.
-    if with_probs or long_input != "strict" or domain is not None or policy is not None:
+    # confidence or schema request threads keywords through.
+    if (
+        with_probs
+        or long_input != "strict"
+        or domain is not None
+        or policy is not None
+        or schema is not None
+    ):
         kwargs: dict[str, Any] = {"with_probs": with_probs, "long_input": long_input}
         if domain is not None:
             kwargs["domain"] = domain
         if policy is not None:
             kwargs["policy"] = policy
+        if schema is not None:
+            kwargs["schema"] = schema
         return model.analyze(words, **kwargs)
     return model.analyze(words)
 
@@ -1331,6 +1517,7 @@ def iter_analyze_sentences(
     long_input: LongInputMode = "strict",
     domain: str | None = None,
     policy: AbstentionPolicy | None = None,
+    schema: str | int | None = None,
 ) -> Iterator[SentenceAnalysis]:
     """Yield joint analyses lazily from a pre-tokenized sentence iterable.
 
@@ -1373,6 +1560,7 @@ def iter_analyze_sentences(
         long_input=long_input,
         domain=domain,
         policy=policy,
+        schema=schema,
     )
 
 
@@ -1385,6 +1573,7 @@ def analyze_sentences(
     long_input: LongInputMode = "strict",
     domain: str | None = None,
     policy: AbstentionPolicy | None = None,
+    schema: str | int | None = None,
 ) -> list[SentenceAnalysis]:
     """Collect `iter_analyze_sentences` into a list for compatibility.
 
@@ -1409,6 +1598,7 @@ def analyze_sentences(
         long_input=long_input,
         domain=domain,
         policy=policy,
+        schema=schema,
     )
 
 

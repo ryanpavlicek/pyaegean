@@ -98,7 +98,7 @@ Install whole groups at once with `aegean library install <pack>` or `aegean.lib
 | `epigraphy` | `inscriptions` | `isicily-corpus`, `iip-corpus`, `iospe-corpus`, `igcyr-corpus`, `aphrodisias-corpus`, `crete-corpus`, `edh-corpus` | ~9.1 MB |
 | `literary` | `epic`, `scholia` | `homer-scholia-corpus`, `byzantine-corpus` | ~8.0 MB |
 | `lexica` | `dictionaries`, `lexicons` | `lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index` | ~19.3 MB |
-| `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~173 MB |
+| `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~179 MB |
 
 ---
 
