@@ -96,9 +96,11 @@ Accounting for that share is standard practice in quantitative epigraphy.
 `to_parquet`, and `to_dataframe`. Schema-3 JSON and SQLite also preserve
 `TokenFormState`, while CSV and Parquet expose `form_*` columns and a JSON
 `form_segments` cell. Two exceptions apply: the Workbench export format stores
-token text only (so round-tripping through Workbench resets statuses to
-`CERTAIN` and drops form states and annotations), and merging corpora preserves
-`edition_fidelity` only when all inputs share the same value.
+token text and inline Linear A apparatus (erased marks and brackets are
+re-classified on `from_workbench_export`), so round-tripping through Workbench
+drops out-of-band `ReadingStatus` overrides, `TokenFormState`, and
+`Token.annotations`; and merging corpora preserves `edition_fidelity` only when
+all inputs share the same value.
 
 ## The `edition_fidelity` provenance flag
 

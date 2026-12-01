@@ -4,10 +4,9 @@
 pyaegean's Greek corpora, Biblical editions, Greek library collections,
 Perseus/First1KGreek works, lexica, commentaries, and NLP pipeline.
 
-Unlike `aegean workbench` (which serves the Aegean syllabic scripts workbench
-for Linear A, Linear B, Cypriot, and Cypro-Minoan), `aegean browse` is built
-for alphabetic Greek reading and grammatical inspection — and ships inside the
-core wheel with no Node.js runtime or extra web framework dependencies.
+`aegean browse` is built for alphabetic Greek reading and grammatical inspection,
+shipping inside the core wheel with no Node.js runtime or extra web framework
+dependencies.
 
 ```bash
 aegean browse                        # opens bundled John 1:1-18
@@ -59,7 +58,7 @@ the currently open corpus or passage.
 
 The browser renders a three-pane scholarly reader:
 
-1. **Left sidebar — Corpus, Works & Library Navigation**
+1. **Left sidebar: Corpus, Works & Library Navigation**
    - **Quick targets & corpora:** bundled and cached Greek corpora, NT/LXX
      passage bar (with Masoretic/LXX Psalm mapping), and local text paste/upload.
    - **Collections & Catalog:** search across all 3,844 categorized Greek library
@@ -70,7 +69,7 @@ The browser renders a three-pane scholarly reader:
      **Download** / **Install Pack** / **Open** / **Activate Lexicon**, and
      two-click **Remove** (`POST /api/library/remove`) for cached files.
 
-2. **Center pane — Interactive Greek Text Reader**
+2. **Center pane: Interactive Greek Text Reader**
    - **Interlinear toggle:** inline word-by-word lemma, POS, and glosses
      (Dodson, Extended Strong's, or active LSJ/Middle Liddell/Cunliffe/Autenrieth/Abbott-Smith
      lexica).
@@ -84,7 +83,7 @@ The browser renders a three-pane scholarly reader:
      OOV reranker, calibration registry, lexica), metrical scansion overlay
      (all 10 supported metres), FTS5 search, and CoNLL-U / CSV / JSON export.
 
-3. **Right pane — Parallel Word, Lexicon, Context & Stats Inspector**
+3. **Right pane: Parallel Word, Lexicon, Context & Stats Inspector**
    - **Grammar:** surface form, lemma and `LemmaSource`, UPOS, UD FEATS / XPOS,
      dependency head and relation, syllabification, accentuation, reconstructed
      Attic/Koine IPA, sandhi/crasis expansion, and rarity metrics.
@@ -113,10 +112,10 @@ The browser renders a three-pane scholarly reader:
 
 ## See also
 
-- [`aegean.browser` API reference](https://pyaegean.xyz/api/browser/) — Python
+- [`aegean.browser` API reference](https://pyaegean.xyz/api/browser/): Python
   server and JSON payload functions.
-- [The CLI](CLI) and [CLI Cheatsheet](CLI-Cheatsheet) — `aegean browse` alongside
+- [The CLI](CLI) and [CLI Cheatsheet](CLI-Cheatsheet): `aegean browse` alongside
   the rest of the CLI.
-- [The TUI](TUI) — launching the browser from `aegean tui` with `v`.
-- [Biblical & Koine Greek](New-Testament) and [Greek NLP](Greek-NLP) — underlying
+- [The TUI](TUI): launching the browser from `aegean tui` with `v`.
+- [Biblical & Koine Greek](New-Testament) and [Greek NLP](Greek-NLP): underlying
   editions, lexica, commentaries, and NLP backends.

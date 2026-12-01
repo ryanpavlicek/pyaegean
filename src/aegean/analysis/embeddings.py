@@ -63,7 +63,7 @@ def _documents(corpus: Any) -> list[Document]:
 
 
 def _signs_of(token: Any) -> list[str]:
-    """The sign labels of one token — same convention as ``aegean stats``."""
+    """The sign labels of one token, using the same convention as ``aegean stats``."""
     labels = token.signs or (token.text.split("-") if "-" in token.text else [token.text])
     return [s for s in labels if s]
 

@@ -44,7 +44,8 @@ Inscriptions whose `meta.site` is absent from the gazetteer are omitted (see
 | `geo.to_geodataframe(corpus, level="site")` | GeoDataFrame, one row per site with count | yes |
 | `geo.word_distribution(corpus, word)` | GeoDataFrame of sites where `word` occurs | yes |
 | `geo.site_coordinates()` | `dict[str, SiteCoord]` bundled gazetteer | no |
-| `geo.SiteCoord` | Frozen dataclass for one site's coordinates and Pleiades id | no |
+| `geo.unmapped_sites(corpus)` | List `(site_label, count)` pairs omitted from the gazetteer | no |
+| `geo.SiteCoord` | Frozen dataclass for one site's coordinates, Pleiades id, `precision`, and `location_role` | no |
 
 ---
 
@@ -62,15 +63,15 @@ from aegean import geo
 corpus = aegean.load("lineara")
 gdf = geo.to_geodataframe(corpus)            # level="inscription" is the default
 
-gdf.shape        # (1718, 8)
+gdf.shape        # (1718, 9)
 list(gdf.columns)
-# ['id', 'site', 'label', 'region', 'period', 'pleiades', 'contested', 'geometry']
+# ['id', 'site', 'label', 'region', 'period', 'pleiades', 'precision', 'contested', 'geometry']
 gdf.crs          # <Geographic 2D CRS: EPSG:4326> ...
 gdf.head(3)
-#     id           site          label region period  pleiades contested             geometry
-# 0  HT1  Haghia Triada  Haghia Triada  crete   LMIB  589672.0       NaN  POINT (24.79 35.06)
-# 1  HT2  Haghia Triada  Haghia Triada  crete   LMIB  589672.0       NaN  POINT (24.79 35.06)
-# 2  HT3  Haghia Triada  Haghia Triada  crete   LMIB  589672.0       NaN  POINT (24.79 35.06)
+#     id           site          label region period  pleiades precision contested             geometry
+# 0  HT1  Haghia Triada  Haghia Triada  crete   LMIB  589672.0      site       NaN  POINT (24.79 35.06)
+# 1  HT2  Haghia Triada  Haghia Triada  crete   LMIB  589672.0      site       NaN  POINT (24.79 35.06)
+# 2  HT3  Haghia Triada  Haghia Triada  crete   LMIB  589672.0      site       NaN  POINT (24.79 35.06)
 ```
 
 Of the 1,721 Linear A inscriptions, 1,718 carry a site present in the gazetteer.
@@ -80,19 +81,19 @@ Of the 1,721 Linear A inscriptions, 1,718 carry a site present in the gazetteer.
 ```python
 gdf = geo.to_geodataframe(corpus, level="site")
 
-gdf.shape        # (52, 7)
+gdf.shape        # (52, 8)
 list(gdf.columns)
-# ['site', 'label', 'region', 'pleiades', 'inscriptions', 'contested', 'geometry']
+# ['site', 'label', 'region', 'pleiades', 'precision', 'inscriptions', 'contested', 'geometry']
 gdf.head(8)
-#             site             label  region     pleiades  inscriptions contested             geometry
-# 0  Haghia Triada     Haghia Triada   crete     589672.0          1110       NaN  POINT (24.79 35.06)
-# 1         Khania            Khania   crete     589886.0           226       NaN  POINT (24.02 35.51)
-# 2       Phaistos          Phaistos   crete     589987.0            66       NaN  POINT (24.81 35.05)
-# 3        Knossos           Knossos   crete  781961476.0            59       NaN  POINT (25.16 35.3)
-# 4         Zakros            Zakros   crete  650881089.0            53       NaN  POINT (26.26 35.1)
-# 5    Palaikastro       Palaikastro   crete  213924739.0            25       NaN  POINT (26.27 35.2)
-# 6          Malia             Malia   crete     589922.0            22       NaN  POINT (25.49 35.29)
-# 7          Thera  Thera (Akrotiri)  aegean     599478.0            18       NaN  POINT (25.4 36.36)
+#             site             label  region     pleiades precision  inscriptions contested             geometry
+# 0  Haghia Triada     Haghia Triada   crete     589672.0      site          1110       NaN  POINT (24.79 35.06)
+# 1         Khania            Khania   crete     589886.0      site           226       NaN  POINT (24.02 35.51)
+# 2       Phaistos          Phaistos   crete     589987.0      site            66       NaN  POINT (24.81 35.05)
+# 3        Knossos           Knossos   crete  781961476.0      site            59       NaN  POINT (25.16 35.3)
+# 4         Zakros            Zakros   crete  650881089.0      site            53       NaN  POINT (26.26 35.1)
+# 5    Palaikastro       Palaikastro   crete  213924739.0      site            25       NaN  POINT (26.27 35.2)
+# 6          Malia             Malia   crete     589922.0      site            22       NaN  POINT (25.49 35.29)
+# 7          Thera  Thera (Akrotiri)  aegean     599478.0      site            18       NaN  POINT (25.4 36.36)
 ```
 
 Site rows are sorted by inscription count descending (52 located sites in
@@ -108,6 +109,7 @@ Site rows are sorted by inscription count descending (52 located sites in
 | `region` | both | str | One of the nine [region codes](#regions) |
 | `period` | inscription | str | Inscription's `meta.period` (e.g. `LMIB`) |
 | `pleiades` | both | int / null | [Pleiades](#pleiades-alignment) place id, when aligned |
+| `precision` | inscription, site | str | Spatial granularity (`"monument"`, `"site"`, or `"region"`) |
 | `contested` | both | str / null | Reason string if provenance is disputed (e.g. Margiana), else null; see [Contested find-spots](#contested-find-spots) |
 | `inscriptions` | site | int | Number of inscriptions from this site |
 | `count` | `word_distribution` | int | Number of inscriptions at this site containing the word |
@@ -173,17 +175,12 @@ aegean geo lineara --json
 
 Only provenanced inscription corpora yield rows. Aegean-script corpora
 (`lineara`, `linearb`, `cypriot`, `cyprominoan`, `sigla`, `damos`) map most
-fully; Greek epigraphic and papyrological corpora resolve the subset of their
-find-places present in the Aegean-focused gazetteer:
-
-| Corpus | Located sites |
-| --- | --- |
-| `isicily` | 13 of 121 |
-| `iip` | 10 of 144 |
-| `edh` | 6 of 292 |
-| `iospe` | 5 of 81 |
-| `igcyr` | 5 of 19 |
-| `ddbdp` | 3 of 798 |
+fully; Greek epigraphic and papyrological corpora (`aphrodisias`, `crete`,
+`isicily`, `iip`, `iospe`, `igcyr`, `edh`, `ddbdp`) resolve their
+gazetteer-aligned ancient find-places (for example, `aphrodisias` maps 1,437 of
+1,471 documents). Call `geo.unmapped_sites(corpus)` (no `[geo]` extra required)
+or run `aegean geo CORPUS` to audit mapped versus omitted site labels on any
+fetched corpus.
 
 Literary corpora (`greek`, `nt`, and CTS literary works) carry no find-spot
 metadata; `aegean geo` prints a one-line notice for them.
@@ -364,6 +361,7 @@ First feature of the site-level export:
     "label": "Haghia Triada",
     "region": "crete",
     "pleiades": 589672.0,
+    "precision": "site",
     "inscriptions": 1110,
     "contested": null
   },
@@ -412,22 +410,31 @@ the gazetteer:
 | --- | --- | --- | --- |
 | `lineara` | 1,721 | 52 of 52 site labels | 1,718 docs have a mapped site; 3 lack a site label |
 | `linearb` | 18 | 3 of 3 (Knossos, Mycenae, Pylos) | Bundled sample |
-| `cypriot` | 180 | 1 of 5 | Bundled *IG* XV 1 + samples (only generic Cyprus label mapped) |
+| `cypriot` | 180 | 4 of 5 site labels | Bundled *IG* XV 1 + samples (179 docs mapped: Amathus, Cyprus, Kurion, Marion; 1 doc labeled `unbekannt`) |
 | `cyprominoan` | 2 | 2 of 2 (Enkomi, Ugarit) | Bundled sample |
 
-The gazetteer holds 94 entries total, covering all 52 named Linear A sites, the
-other three Aegean scripts, and selected Greek epigraphic and papyrological
-find-places (listed under [`aegean geo` flags](#aegean-geo-flags)).
+The gazetteer holds **144 entries** total (**128 Pleiades-linked** across
+9 regions), covering all 52 named Linear A sites, Linear B / DAMOS, Cypriot
+*IG* XV 1, Cypro-Minoan, SigLA, and Greek epigraphy find-places across
+Aphrodisias, Crete, I.Sicily, IIP, IOSPE, IGCyr, and EDH (listed under
+[`aegean geo` flags](#aegean-geo-flags)). Each `SiteCoord` carries explicit
+`precision` (`"monument"`, `"site"`, or `"region"`) and `location_role`
+(`"findspot"` or `"origin"`) metadata; call `geo.unmapped_sites(corpus)` (no
+`[geo]` extra required) to audit any omitted site labels and their document
+counts.
 
 ---
 
 ## Limitations
 
-- **Site-level precision (~1 km).** Coordinates are approximate points suitable
-  for regional distribution mapping, not archaeological survey or metre-scale
-  distances.
-- **Unmapped inscriptions omitted.** Compare `len(corpus)` against `len(gdf)` to
-  count excluded documents; the CLI prints `*N* located site(s) of *M*`.
+- **Approximate coordinates (`SiteCoord.precision`).** Most entries are
+  site-level points (~1 km), while monument/sanctuary points and region-level
+  placeholders carry explicit `precision` (`"monument"`, `"site"`, `"region"`)
+  and `location_role` metadata; coordinates are for regional distribution
+  mapping rather than archaeological survey.
+- **Unmapped inscriptions omitted.** Call `geo.unmapped_sites(corpus)` (core
+  only) or compare `len(corpus)` against `len(gdf)` to inspect excluded
+  documents; the CLI prints `*N* located site(s) of *M*`.
 - **Zero-hit `word_distribution` returns an empty GeoDataFrame.** Check
   `wd.empty` to distinguish zero attestations from unmapped sites.
 - **Float display of `pleiades`.** Mixed int/null columns render as float in
@@ -443,10 +450,10 @@ See [Limitations](Limitations) for project-wide boundaries.
 
 ## Provenance
 
-Coordinates are compiled from standard archaeological references (GORILA,
-Younger, public gazetteers) via the
-[Linear A Research Workbench](https://github.com/ryanpavlicek/linearaworkbench)
-(Apache-2.0). See [Data & Provenance](Data-and-Provenance) and `NOTICE`.
+Coordinates are compiled from Pleiades JSON records (128 of 144 entries pinned
+in `scripts/gazetteer_pins.json`) and standard archaeological references
+(GORILA, Younger, public gazetteers; initial Aegean subset Apache-2.0). See
+[Data & Provenance](Data-and-Provenance) and `NOTICE`.
 
 ## See also
 

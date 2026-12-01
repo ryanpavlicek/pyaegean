@@ -13,7 +13,7 @@ For a word pair (a, b) across N documents the table is::
     a21 = b only                 a22 = neither
 
 **Exploratory.** On a small, undeciphered corpus these association scores flag
-candidate collocations to inspect — they are not confirmed lexical units.
+candidate collocations to inspect; they are not confirmed lexical units.
 """
 
 from __future__ import annotations
@@ -67,9 +67,9 @@ def chi_squared_2x2(joint: int, count_a: int, count_b: int, total: int) -> float
 def log_likelihood_ratio_2x2(
     joint: int, count_a: int, count_b: int, total: int
 ) -> float:
-    """Log-likelihood ratio (G²) for the 2×2 table — Dunning (1993), the
-    corpus-linguistics standard. ``G² = 2 · Σ O·ln(O/E)`` over the four cells;
-    more robust than χ² for the sparse, low-count pairs of a small corpus.
+    """Log-likelihood ratio (G²) for the 2×2 table (Dunning 1993, the
+    corpus-linguistics standard). ``G² = 2 · Σ O·ln(O/E)`` over the four cells;
+    more reliable than χ² for the sparse, low-count pairs of a small corpus.
     Returns 0 for degenerate tables; larger = stronger association."""
     cells = _cells(joint, count_a, count_b, total)
     if cells is None:
@@ -168,7 +168,7 @@ def sign_bigram_pmi(
     outgoing adjacencies from a (a as the left/previous sign); ``right_total``
     the total incoming adjacencies to b (b as the right/next sign);
     ``grand_total`` all adjacency-pair tokens. Returns
-    ``log₂(joint·grand / (left·right))`` — positive = the pair occurs more often
+    ``log₂(joint·grand / (left·right))``, where positive means the pair occurs more often
     than the two signs' slot frequencies predict, negative = less. Returns
     ``None`` (PMI undefined) when any input is zero, e.g. a never-attested pair.
     Directed: PMI(a→b) ≠ PMI(b→a) in general. Unsmoothed, so rare pairs read high."""
@@ -185,7 +185,7 @@ def sign_bigram_pmis(
 
     ``words`` is an iterable of ``(word, count)`` pairs (hyphen-joined signs, a
     token frequency); adjacencies are token-weighted and subscript sign labels
-    are folded (``RA₂`` → ``RA2``). No boundary markers — interior adjacencies
+    are folded (``RA₂`` → ``RA2``). No boundary markers are added; interior adjacencies
     only. Returns ``{(a, b): pmi}`` over attested pairs (a never-attested pair is
     simply absent, its PMI being undefined)."""
     outgoing: dict[tuple[str, str], int] = defaultdict(int)

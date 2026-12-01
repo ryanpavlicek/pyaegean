@@ -128,7 +128,7 @@ def _work_all(
 
 
 def _bare_textpart(ref: str) -> bool:
-    """A ref that names one plain top-level textpart — the only shape a whole-work
+    """A ref that names one plain top-level textpart, the only shape a whole-work
     ``aegean show`` can reconstruct. Milestones (a letter: '17a'/'1447a10'), nested
     parts and line ranges (a '.'/'-': '1.2'/'1.1-1.50') and sibling lists (a ',')
     address parts that reload as synthetic documents show cannot resolve."""
@@ -169,8 +169,8 @@ def work(
     """Fetch a real Greek work (Perseus canonical-greekLit / First1KGreek, CC BY-SA).
 
     The TEI file is fetched once to the cache (pinned commit = reproducible),
-    parsed into one document per book/chapter — or, with --ref, just the
-    addressed textpart or verse line-range.
+    parsed into one document per book/chapter (or, with --ref, just the
+    addressed textpart or verse line-range).
 
     `aegean greek work all AUTHOR` bulk-fetches every work by an author (case-
     insensitive), e.g. `aegean greek work all homer`; `aegean greek works
@@ -303,7 +303,7 @@ def works(
 ) -> None:
     """List a curated catalog of well-known Greek works loadable with `aegean greek work`.
 
-    Every id here is verified. It is a starting point, not the whole canon — `work` takes
+    Every id here is verified. It is a starting point, not the whole canon; `work` takes
     any Perseus canonical-greekLit / First1KGreek id; browse them at scaife.perseus.org.
 
     `--downloaded` lists instead the works already fetched to your local cache. Delete
@@ -385,7 +385,7 @@ def catalog(
 ) -> None:
     """Search the full discovery catalogue (~1,800 works) of loadable Greek texts.
 
-    Every work with a Greek edition in Perseus canonical-greekLit + First1KGreek — far more
+    Every work with a Greek edition in Perseus canonical-greekLit + First1KGreek, far more
     than the 25 in `aegean greek works`. Bundled metadata, no network. Pass any id to
     `aegean greek work`.
 

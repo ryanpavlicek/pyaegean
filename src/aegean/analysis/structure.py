@@ -7,7 +7,7 @@ token stream. The surrounding React UI (filtering, CSV export, manual
 re-classification) is intentionally not ported.
 
 **Exploratory.** These are content-shape heuristics on an undeciphered script,
-not genre attributions — a researcher is expected to override individual calls.
+not genre attributions; a researcher is expected to override individual calls.
 """
 
 from __future__ import annotations

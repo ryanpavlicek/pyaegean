@@ -2,7 +2,7 @@
 
 Linear A is **undeciphered**: ``word_to_phonetic`` applies the conventional sign→sound values
 (shared with Linear B) as a working hypothesis, never an attested reading. All Linear A output is
-exploratory — see the analysis modules' caveats and [[Data-and-Provenance]]."""
+exploratory; see the analysis modules' caveats and [[Data-and-Provenance]]."""
 
 from __future__ import annotations
 
@@ -35,7 +35,7 @@ __all__ = [
 
 
 class LinearA(Script):
-    """Linear A — the undeciphered Minoan syllabary (all analysis is exploratory)."""
+    """Linear A: the undeciphered Minoan syllabary (all analysis is exploratory)."""
 
     id = "lineara"
     name = "Linear A"

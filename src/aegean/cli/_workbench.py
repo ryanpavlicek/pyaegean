@@ -1,4 +1,4 @@
-"""``aegean workbench`` — fetch and serve the Linear A Research Workbench locally.
+"""``aegean workbench``: fetch and serve the Linear A Research Workbench locally.
 
 The workbench (the browser UI at linearaworkbench.xyz) is published as a small static-build
 release asset; this command fetches it to the cache (sha256-pinned, ~3 MB, the established

@@ -1,4 +1,4 @@
-"""``aegean review`` — the human-in-the-loop review round-trip from the shell.
+"""``aegean review``: the human-in-the-loop review round-trip from the shell.
 
 `export` writes a corpus's machine annotations to a reviewable CSV (one row per word: the
 predicted lemma / POS / morphology, its evidence class, a ``needs_review`` flag, and blank

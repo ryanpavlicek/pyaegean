@@ -151,7 +151,7 @@ Because the central diaeresis is structural rather than a variable word-break,
 
 Tragic and comic dialogue consists of three metra of `× — ⏑ —` (final element
 anceps). Resolvable long elements may split into two shorts, so lines with 13 or
-more syllables can still scan cleanly.
+more syllables can still scan.
 
 ```python
 from aegean import greek

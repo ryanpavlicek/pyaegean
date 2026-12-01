@@ -166,7 +166,7 @@ class IndexLexicon:
         Folding an ACCENTED query onto a differently accented headword is a homograph
         guess, not a hit, and it was answering the commonest words in Greek with the
         wrong entry: εἰ "if" returned εἷ "where", λαός "people" returned λᾶος "stone",
-        and καλῶς "well" returned κάλως "rope". An honest miss lets the caller fall
+        and καλῶς "well" returned κάλως "rope". Returning ``None`` lets the caller fall
         through to the next dictionary."""
         hit = self._data.get(norm(word))
         if hit is not None:

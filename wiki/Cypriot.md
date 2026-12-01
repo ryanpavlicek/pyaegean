@@ -8,7 +8,7 @@ values are deciphered: Greek inscriptions read as Greek, while Eteocypriot
 inscriptions transliterate cleanly without a known translation.
 
 pyaegean supports Cypriot through the standard `Script` plugin interface: a
-55-sign inventory, transliteration to phonetic Latin, a curated Greek-lemma
+55-sign inventory, transliteration to phonetic Latin, a source-cited Greek-lemma
 bridge into [Greek NLP](Greek-NLP), and the bundled 180-document corpus.
 
 ```python
@@ -342,22 +342,12 @@ All standard corpus commands (`aegean search`, `aegean stats`, `aegean export`,
 
 ---
 
-## Browser workbench
+## Export and optional viewer
 
-`aegean workbench` opens the Cypriot corpus directly in the multi-script browser
-workbench (`v2.1.0`) with self-hosted Noto Sans Aegean fonts (rendering
-`U+10800–U+1083F` without system font setup), the 55-sign inventory, and
-phonetic values:
-
-```bash
-aegean workbench --corpus cypriot
-aegean workbench --corpus cypriot --state cypriot-notes.json
-```
-
-From Python, `aegean.io.to_workbench_bundle(corpus, "cypriot-workbench.json")`
-writes the schema-v1 multi-script bundle (`_meta.script = "cypriot"`, `signs`,
-and `phoneticMap`). See [Interoperability](Interoperability) for workspace
-backup round-trips.
+`aegean.io.to_workbench_bundle(corpus, "cypriot-workbench.json")` writes a JSON
+bundle (`aegean workbench --corpus cypriot` launches the optional local viewer).
+See [CLI: Corpora](CLI-Corpora) and [Interoperability](Interoperability) for
+details.
 
 ---
 

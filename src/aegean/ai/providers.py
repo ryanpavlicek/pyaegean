@@ -7,8 +7,8 @@ environment and never logged; the `local` provider needs none.
 
 Default models are configurable (model ids drift): set ``ANTHROPIC_MODEL`` /
 ``OPENAI_MODEL`` / ``XAI_MODEL`` / ``GEMINI_MODEL`` / ``OPENROUTER_MODEL`` to pin the
-current model for each provider. The Anthropic default is a current GA model; point
-``ANTHROPIC_MODEL`` at the latest flagship Claude for maximum capability. OpenRouter
+current model for each provider. The Anthropic default is a current GA model; set
+``ANTHROPIC_MODEL`` to choose a newer or larger Claude model. OpenRouter
 model ids are ``vendor/model`` (e.g. ``anthropic/claude-3.5-sonnet``); set
 ``OPENROUTER_MODEL`` to choose any of its catalogue.
 """
@@ -198,12 +198,12 @@ class LocalClient(_OpenAICompatibleClient):
 
     Configure it with environment variables (or the usual ``model=`` / ``api_key=`` args):
 
-    - ``PYAEGEAN_LOCAL_URL`` — the server's OpenAI-compatible base URL. Defaults to
+    - ``PYAEGEAN_LOCAL_URL``: the server's OpenAI-compatible base URL. Defaults to
       Ollama's ``http://localhost:11434/v1``. LM Studio is ``http://localhost:1234/v1``,
       llama.cpp's server ``http://localhost:8080/v1``.
-    - ``PYAEGEAN_LOCAL_MODEL`` — the model name to request (e.g. an Ollama model you have
+    - ``PYAEGEAN_LOCAL_MODEL``: the model name to request (e.g. an Ollama model you have
       pulled). Required: there is no universal default.
-    - ``PYAEGEAN_LOCAL_API_KEY`` — only if your server enforces one (vLLM's ``--api-key``);
+    - ``PYAEGEAN_LOCAL_API_KEY``: only if your server enforces one (vLLM's ``--api-key``);
       most local servers ignore it, so a placeholder is sent when it is unset.
 
     Uses the ``openai`` SDK, so ``pip install 'pyaegean[openai]'`` is all it needs. A local

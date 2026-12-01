@@ -445,7 +445,7 @@ def confidence_available() -> bool:
     True only when the neural pipeline is active AND a calibration is loaded: confidence
     is model-only, and the project never surfaces a raw (uncalibrated) softmax. A TUI
     surface requests confidence only when this holds, so a pipeline call never raises for
-    a missing calibration — the confidence column appears when the numbers are free."""
+    a missing calibration; the confidence column appears when the numbers are free."""
     from ..greek import joint
     from ..greek.calibrate import active as _calibration_active
 
@@ -976,7 +976,7 @@ def _greek_ipa_result(text: str) -> AnalysisResult:
 
 def translation_available() -> tuple[bool, str]:
     """Whether translation can run: a BYOAI provider must have its API key set. Returns
-    (available, hint). Translation is always optional — it requires an external LLM."""
+    (available, hint). Translation is always optional because it requires an external LLM."""
     providers = _usable_providers()
     if providers:
         return True, "via " + ", ".join(providers)
@@ -989,7 +989,7 @@ def translation_available() -> tuple[bool, str]:
 def _usable_providers() -> list[str]:
     """Provider names configured for use: an API key in the environment (the BYOAI
     signal), or, for the keyless ``local`` provider, its model named
-    (``PYAEGEAN_LOCAL_MODEL`` — the endpoint URL has an Ollama default and the key is
+    (``PYAEGEAN_LOCAL_MODEL``: the endpoint URL has an Ollama default and the key is
     optional, so the model is the one signal that a local server is intended)."""
     import os
 

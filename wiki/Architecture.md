@@ -40,6 +40,7 @@ plugin.
 ```
 L7  interfaces            cli (aegean CLI & REPL) · tui (aegean tui, including
                           tui/screens/review.py + tui/_review_data.py) ·
+                          browser (aegean browse zero-dep Greek visual browser) ·
                           mcp_server (aegean-mcp) · library (aegean.library
                           unified pack/corpus/work/model manager); shared views
                           in aegean._view keep surfaces aligned
@@ -243,7 +244,7 @@ altering the edition text.
 `greek.pipeline_tokens()` selects an explicit `model_input` first, then
 `regularized`, `normalized`, `diplomatic`, and finally legacy `Token.text`. The
 returned `TokenRecord` retains both the state and the chosen input. Token-carrier
-EpiDoc `<choice>` and `<app>` elements populate `TokenFormState`; the six hosted
+EpiDoc `<choice>` and `<app>` elements populate `TokenFormState`; the eight hosted
 epigraphy and papyri corpora remain legacy aggregate-status datasets without
 populated `TokenFormState`.
 
@@ -989,14 +990,13 @@ TEI. For DAMOS-style Linear B EpiDoc, `aegean.scripts.linearb.parse_epidoc` uses
 lxml (`[epidoc]` extra) and re-derives Aegean token kinds from transliteration
 text.
 
-### The Linear A Research Workbench
+### Workbench JSON format
 
 pyaegean exchanges corpus and workspace JSON in both directions with the
-[Linear A Research Workbench](https://linearaworkbench.xyz/). The CLI command
-`aegean workbench` fetches the SHA-256-pinned `workbench-app` `v2.1.0` static
-build (~3.3 MB `tar.gz`, with multi-script Aegean fonts) to the local cache and
-serves it on loopback with optional local bridges (`--corpus`, `--site`,
-`--module`, `--doc`, `--damos`, `--state`).
+optional local browser viewer. The CLI command `aegean workbench` fetches the
+SHA-256-pinned `workbench-app` static build (~3.3 MB `tar.gz`) to the local
+cache and serves it on loopback with optional local bridges (`--corpus`,
+`--site`, `--module`, `--doc`, `--damos`, `--state`).
 
 ```python
 import aegean

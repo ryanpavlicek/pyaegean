@@ -2,18 +2,18 @@
 
 Ported 1:1 from the Linear A Research Workbench's ``src/lib/multivariate.ts``:
 
-- **correspondence analysis** — the biplot behind "which sites/scribes pattern
+- **correspondence analysis**: the biplot behind "which sites/scribes pattern
   with which words/commodities": an SVD of the standardized residuals of a
   contingency table by power iteration with deflation, keeping the top two axes,
   so rows and columns share a plane.
-- **UPGMA with bootstrap support** — average-linkage hierarchical clustering of
+- **UPGMA with bootstrap support**: average-linkage hierarchical clustering of
   labeled count vectors (cosine distance), with feature-resampled bootstrap
   support per node.
-- **label propagation** — Raghavan et al. (2007) weighted community detection
+- **label propagation**: Raghavan et al. (2007) weighted community detection
   with deterministic tie-breaks and a seeded visit order.
 
-All deterministic — power iteration from a fixed start vector, seeded resamples
-(the same ``mulberry32`` stream as the workbench), ordered tie-breaks — so a
+All deterministic (power iteration from a fixed start vector, seeded resamples
+from the same ``mulberry32`` stream as the workbench, and ordered tie-breaks), so a
 result is reproducible. Exploratory on undeciphered material.
 """
 
@@ -413,7 +413,7 @@ def label_propagation(
     self-loops and edges to unknown nodes are ignored). Deterministic via the
     seeded visit-order shuffle and ``label < current`` tie-break. Returns
     ``{node: community_id}`` with communities renumbered by descending size.
-    Good for coloring a few hundred nodes — not a modularity method for large
+    Good for coloring a few hundred nodes; not a modularity method for large
     graphs.
 
     Rounds run until no node changes label, which is what makes the labelling the graph's

@@ -139,7 +139,7 @@ class CompletionDropdown(OptionList):
     It overlays ABOVE the log via the console body's layer system (a dedicated
     ``dropdown`` layer, docked to the bottom of the body just above the one-row prompt),
     so it never reflows the layout and can never land on the Footer's row (the 0.20.4
-    geometry hazard). It never takes focus — the prompt keeps focus so every printable
+    geometry hazard). It never takes focus; the prompt keeps focus so every printable
     key types (the 0.20.3 safety contract); the screen drives the highlight and accepts a
     completion on the user's behalf."""
 

@@ -27,8 +27,8 @@ dependencies:
 - **Linear B**: `signs.json`, `phonetic_map.json`, `lexicon.json`, `sample_inscriptions.json` (Unicode UCD)
 - **Cypriot**: `signs.json`, `phonetic_map.json`, `lexicon.json`, `sample_inscriptions.json`, `ig_inscriptions.json` (178-inscription IG XV 1 corpus, CC BY 4.0)
 - **Cypro-Minoan**: `signs.json`, `sample_inscriptions.json` (undeciphered; no phonetic map or lexicon)
-- **Greek**: `sample_texts.json`, `lemmata.json`, `idioms.json` (idiom/MWE gloss lexicon), `benchmark_gold.json`, `nt_sample.json` (John 1 + Philemon 1 sample), `dodson.json` (Koine lexicon), `works_catalogue.json` (offline `greek.catalog` metadata index), `calibration.json` (legacy Schema-1 scalar temperature), `calibration_registry_v2.json` (Schema-2 logit-affine calibration registry), `oov_lemma_reranker_v1.json` (opt-in OOV lemma reranker weights), `neural-runtime-variants.json` (runtime-variant registry)
-- **Geo**: `site_coordinates.json` (approximate find-site coordinates)
+- **Greek**: `sample_texts.json`, `lemmata.json`, `idioms.json` (idiom/MWE gloss lexicon), `benchmark_gold.json`, `nt_sample.json` (John 1 + Philemon 1 sample), `dodson.json` (Koine lexicon), `collections_index.json` (offline index of 3,844 categorized Greek library works), `works_catalogue.json` (offline `greek.catalog` metadata index), `calibration.json` (legacy Schema-1 scalar temperature), `calibration_registry_v2.json` (Schema-2 logit-affine calibration registry), `oov_lemma_reranker_v1.json` (opt-in OOV lemma reranker weights), `neural-runtime-variants.json` (runtime-variant registry)
+- **Geo**: `site_coordinates.json` (144 find-site coordinates, 128 Pleiades-linked)
 
 Large and license-restricted assets stay outside the wheel and download on demand
 to the user cache. CI enforces a code-and-JSON-only wheel and fast core import
@@ -49,16 +49,17 @@ under its `bundled` key (sizes in bytes):
 | File | Bytes | Source |
 |---|---|---|
 | `cypriot/ig_inscriptions.json` | 71,928 | *Inscriptiones Graecae* XV 1 (BBAW, CC BY 4.0) |
-| `cypriot/lexicon.json` | 1,307 | Unicode UCD + scholarly excerpts |
+| `cypriot/lexicon.json` | 13,768 | 52 source-cited Cypriot equations (Masson *ICS* / *IG* XV 1) |
 | `cypriot/phonetic_map.json` | 655 | Unicode UCD |
 | `cypriot/sample_inscriptions.json` | 461 | scholarly excerpts (Masson; Chadwick) |
 | `cypriot/signs.json` | 6,975 | Unicode UCD (Cypriot Syllabary) |
 | `cyprominoan/sample_inscriptions.json` | 385 | scholarly excerpts (Ferrara) |
 | `cyprominoan/signs.json` | 12,580 | Unicode UCD (Cypro-Minoan block) |
-| `geo/site_coordinates.json` | 10,748 | GORILA / Younger / public gazetteers |
+| `geo/site_coordinates.json` | 17,163 | 144 sites (128 Pleiades-linked): GORILA / Younger / Pleiades / epigraphy gazetteers |
 | `greek/benchmark_gold.json` | 6,451 | gold benchmark fixtures |
 | `greek/calibration.json` | 691 | legacy Schema-1 dev-fitted scalar temperature (`grc-joint-v4`) |
 | `greek/calibration_registry_v2.json` | 21,920 | locked-test-qualified Schema-2 calibration registry (`grc-joint-v4` + historical `grc-joint-v3`) |
+| `greek/collections_index.json` | 299,699 | offline metadata index for 8 categorized Greek library collections (3,844 works) |
 | `greek/dodson.json` | 712,301 | Dodson Greek Lexicon (CC0) |
 | `greek/idioms.json` | 6,445 | bundled idiom / MWE gloss lexicon |
 | `greek/lemmata.json` | 1,494 | bundled gold lemma seed |
@@ -127,7 +128,7 @@ Pass `fetch(name, force=True)` to re-download over an existing valid cache entry
 
 ## The fetchable datasets
 
-Registered remote datasets (`aegean data list`, 39 entries). All are fetched to
+Registered remote datasets (`aegean data list`, 47 entries). All are fetched to
 the user store on demand and never bundled in the Apache-2.0 wheel. Each pinned
 URL and SHA-256 lives in `aegean.data._REMOTE`; set `PYAEGEAN_<NAME>_URL` to
 point any dataset at a custom mirror or local licensed copy.
@@ -166,9 +167,9 @@ point any dataset at a custom mirror or local licensed copy.
 | `imperial-greek-corpus` | Imperial Greek Literature, Philosophy, Medicine & Rhetoric (1st–3rd c. CE): 1,078 works across 373 authors (14,662,168 tokens: Plutarch, Galen, Lucian, Josephus, Epictetus, Marcus Aurelius, Cassius Dio, Pausanias) | ~50.2 MB JSON.gz | Public Domain / CC BY 4.0 / CC BY-SA 4.0 (Open Greek Corpus, Perseus, First1KGreek, Galenus Verbatim) | Project-hosted collection; `aegean.load("imperial-greek")`; rebuild: `scripts/build_greek_collections.py` |
 | `late-antique-greek-corpus` | Late Antique Philosophy, Rhetoric, Poetry & Scholia (4th–6th c. CE): 290 works across 82 authors (11,333,916 tokens: Plotinus, Porphyry, Proclus, Libanius, Julian, Nonnus, Simplicius, Philoponus) | ~38.9 MB JSON.gz | Public Domain / CC BY 4.0 / CC BY-SA 4.0 (Open Greek Corpus, First1KGreek, Calfa, Perseus) | Project-hosted collection; `aegean.load("late-antique-greek")`; rebuild: `scripts/build_greek_collections.py` |
 | `byzantine-lit-corpus` | Byzantine Greek History, Literature & Lexicography (6th–15th c. CE, through 1453): 185 works across 94 authors (10,676,388 tokens: Procopius, Anna Comnena, Psellus, Eustathius, Suda, Photius, Choniates, Sphrantzes) | ~38.3 MB JSON.gz | Public Domain / CC BY 4.0 / CC BY-SA 4.0 (Open Greek Corpus, Calfa, First1KGreek, Wikisource) | Project-hosted collection; `aegean.load("byzantine-lit")`; rebuild: `scripts/build_greek_collections.py` |
-| `patrologia-graeca-corpus` | Calfa–GREgORI Patrologia Graeca: 33 digitized Migne PG volumes (6.79M Greek words, OCR of 19th-century prints), including 9 biblical commentary volumes (Cyril of Alexandria, Procopius of Gaza, Photius, Oecumenius, Theophylact of Bulgaria) | ~23.5 MB JSON.gz | CC BY 4.0 (CGPG — UCLouvain GREgORI & Calfa, Vidal-Gorène & Kindt, LREC 2026) | Project-hosted derivative; `aegean.load("patrologia")` or `aegean.greek.bible.load_commentary()`; rebuild: `scripts/build_patrologia_graeca_corpus.py` |
-| `apostolic-fathers-corpus` | Open Apostolic Fathers: 15 twice-hand-corrected Greek works (64,944 tokens: 1–2 Clement, Ignatius's 7 epistles, Polycarp, Didache, Barnabas, Hermas, Martyrdom of Polycarp, Diognetus) | ~1.0 MB JSON.gz | CC BY-SA 4.0 (Open Apostolic Fathers — James Tauber & Seumas Macdonald, Zenodo 10.5281/zenodo.2555673) | Project-hosted derivative; `aegean.load("apostolic-fathers")`; rebuild: `scripts/build_apostolic_fathers_corpus.py` |
-| `pseudepigrapha-corpus` | Online Critical Pseudepigrapha (Greek): 44 Second Temple & Old Testament Pseudepigrapha works (171,306 tokens: 1 Enoch, Psalms of Solomon, Testaments of the 12 Patriarchs, Testament of Job/Solomon/Abraham, Aristeas, Joseph & Aseneth, Sibylline Oracles, etc.) | ~2.7 MB JSON.gz | CC BY 4.0 (Online Critical Pseudepigrapha — Ken M. Penner et al., pseudepigrapha.org) | Project-hosted derivative; `aegean.load("pseudepigrapha")`; rebuild: `scripts/build_pseudepigrapha_corpus.py` |
+| `patrologia-graeca-corpus` | Calfa–GREgORI Patrologia Graeca: 33 digitized Migne PG volumes (6.79M Greek words, OCR of 19th-century prints), including 9 biblical commentary volumes (Cyril of Alexandria, Procopius of Gaza, Photius, Oecumenius, Theophylact of Bulgaria) | ~23.5 MB JSON.gz | CC BY 4.0 (CGPG: UCLouvain GREgORI & Calfa, Vidal-Gorène & Kindt, LREC 2026) | Project-hosted derivative; `aegean.load("patrologia")` or `aegean.greek.bible.load_commentary()`; rebuild: `scripts/build_patrologia_graeca_corpus.py` |
+| `apostolic-fathers-corpus` | Open Apostolic Fathers: 15 twice-hand-corrected Greek works (64,944 tokens: 1–2 Clement, Ignatius's 7 epistles, Polycarp, Didache, Barnabas, Hermas, Martyrdom of Polycarp, Diognetus) | ~1.0 MB JSON.gz | CC BY-SA 4.0 (Open Apostolic Fathers: James Tauber & Seumas Macdonald, Zenodo 10.5281/zenodo.2555673) | Project-hosted derivative; `aegean.load("apostolic-fathers")`; rebuild: `scripts/build_apostolic_fathers_corpus.py` |
+| `pseudepigrapha-corpus` | Online Critical Pseudepigrapha (Greek): 44 Second Temple & Old Testament Pseudepigrapha works (171,306 tokens: 1 Enoch, Psalms of Solomon, Testaments of the 12 Patriarchs, Testament of Job/Solomon/Abraham, Aristeas, Joseph & Aseneth, Sibylline Oracles, etc.) | ~2.7 MB JSON.gz | CC BY 4.0 (Online Critical Pseudepigrapha: Ken M. Penner et al., pseudepigrapha.org) | Project-hosted derivative; `aegean.load("pseudepigrapha")`; rebuild: `scripts/build_pseudepigrapha_corpus.py` |
 | `isicily-corpus` | I.Sicily Greek inscriptions: 2,855 primary-Greek texts from ancient Sicily with find-place, date, coordinates | ~7 MB JSON | CC BY 4.0 (I.Sicily: J. Prag et al., Oxford) | From `ISicily/ISicily` EpiDoc corpus; redistributable (CC BY) with attribution |
 | `iip-corpus` | IIP Greek inscriptions: 2,113 primary-Greek texts from Israel/Palestine with find-place, coordinates | ~4 MB JSON | CC BY-NC 4.0 (IIP: M. L. Satlow, Brown) | From `Brown-University-Library/iip-texts`; attribution + NonCommercial |
 | `iospe-corpus` | IOSPE Greek inscriptions: 1,194 Greek texts of the Northern Black Sea (Tyras, Olbia, Chersonesos, Byzantine) with find-place, date | ~4 MB JSON | CC BY (IOSPE, King's College London; repo code MIT) | From `kingsdigitallab/iospe`; attribution required |

@@ -1,7 +1,7 @@
 """Unified full-text search CLI command: ``aegean find QUERY [TARGET]``.
 
 Searches any bundled or hosted corpus, the Greek New Testament (all 9 editions),
-the 55-book Swete Septuagint (``lxx``), the 33-volume *Patrologia Graeca*
+the 56-book Swete Septuagint (``lxx``), the 33-volume *Patrologia Graeca*
 (``patrologia`` or ``PG073``), Perseus/First1KGreek works (``tlg0012.tlg001``),
 or local ``.json``/``.json.gz``/``.db`` corpora using diacritic-insensitive
 SQLite FTS5 sidecar indexes.

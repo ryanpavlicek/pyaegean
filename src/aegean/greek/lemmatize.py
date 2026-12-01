@@ -31,8 +31,8 @@ Two zero-dependency tiers, tried in order:
    fabricating ``*πόλω``. The contracted second-declension nouns in ``-οῦς`` (``Ἰησοῦς``, ``νοῦς``,
    ``χοῦς``) are the mirror case on the noun side: their genitive ``-οῦ`` carries the same
    circumflex as a genuine oxytone ``-ός`` genitive (``Χριστοῦ → Χριστός``, which strips correctly),
-   so the ending alone cannot flag them; their curated stems block the ``-ου → -ος`` strip (an
-   honest miss rather than a fabricated ``*Ἰησός``) and the frequent forms are seeded to the
+   so the ending alone cannot flag them; their curated stems block the ``-ου → -ος`` strip
+   (leaving them unresolved rather than fabricating ``*Ἰησός``) and the frequent forms are seeded to the
    ``-οῦς`` nominative.
 
 This is the seed/rule tier of the cascade: the treebank, neural, and edit-tree backends
@@ -57,27 +57,27 @@ from ..data import load_bundled_json
 
 
 class LemmaSource(str, Enum):
-    """Where a lemma came from — the evidence class for one token's lemma.
+    """Where a lemma came from: the evidence class for one token's lemma.
 
     A ``str`` Enum (not ``StrEnum``: the floor is Python 3.10), so members are plain
     strings under ``json.dumps`` and comparisons; emit ``.value`` where a bare string
     is wanted. Resolution and verification are separate, so this is not a confidence order:
 
-    - ``ATTESTED``   — a treebank-lexicon hit (an attested, correctly accented lemma).
-    - ``NEURAL_LOOKUP`` — the joint model selected a training-form lookup lemma.
-    - ``NEURAL_EDIT`` — the joint model produced a non-identity edit-script lemma.
-    - ``NEURAL``     — a neural backend produced a lemma but does not expose its internal
+    - ``ATTESTED``: a treebank-lexicon hit (an attested, correctly accented lemma).
+    - ``NEURAL_LOOKUP``: the joint model selected a training-form lookup lemma.
+    - ``NEURAL_EDIT``: the joint model produced a non-identity edit-script lemma.
+    - ``NEURAL``: a neural backend produced a lemma but does not expose its internal
       decision path (the older seq2seq and edit-tree backends).
-    - ``RULE``       — the ending-stripping rule layer recovered a regular citation form.
-    - ``SEED``       — the bundled seed table / a closed-class function word.
-    - ``PARADIGM``   — a hit in the opt-in UniMorph paradigm table (`use_paradigms`): a
+    - ``RULE``: the ending-stripping rule layer recovered a regular citation form.
+    - ``SEED``: the bundled seed table / a closed-class function word.
+    - ``PARADIGM``: a hit in the opt-in UniMorph paradigm table (`use_paradigms`), a
       curated inflection lookup that recovers an irregular / third-declension form the
       ending rules cannot (γυναικός → γυνή), correctly accented and grounded.
-    - ``IDENTITY``   — a backend/model was consulted but returned the surface form unchanged
+    - ``IDENTITY``: a backend/model was consulted but returned the surface form unchanged
       (no real analysis), so the "lemma" is just the input.
-    - ``UNRESOLVED`` — the baseline cascade was exhausted; the normalized form is returned.
-    - ``PUNCT``      — a non-word token (punctuation / numeral): trivially its own lemma.
-    - ``USER``       — a human correction imported through the review workflow.
+    - ``UNRESOLVED``: the baseline cascade was exhausted; the normalized form is returned.
+    - ``PUNCT``: a non-word token (punctuation / numeral), trivially its own lemma.
+    - ``USER``: a human correction imported through the review workflow.
 
     ``IDENTITY`` and ``UNRESOLVED`` are flagged by `needs_review`. Other sources
     record a resolved decision, not a guarantee of contextual correctness. Only
@@ -314,7 +314,7 @@ def seed_lemma_verbose(word: str) -> tuple[str, bool]:
     """The **seed-tier only** lookup: ``(lemma, known)`` from the bundled table plus the
     closed-class function words, or the NFC-normalized form unchanged with
     ``known=False``. The lookup key folds a grave to the acute (δὲ finds δέ). Never
-    consults the trained backends — the rule-based morphology engine depends on that
+    consults the trained backends; the rule-based morphology engine depends on that
     (its features must not change with backend state, and the backends themselves call
     back into it)."""
     key = _fold_key(word)
@@ -645,7 +645,7 @@ def rule_lemma_verbose(word: str) -> tuple[str, bool]:
     otherwise the NFC form is returned unchanged with ``recovered=False``.
 
     Consults only the deterministic ending rules and the curated guard lists (the
-    indeclinables, the common neuters, the closed-class function words) — never the
+    indeclinables, the common neuters, the closed-class function words), never the
     corpus-seeded table or any trained backend, so it composes cleanly as the
     generalizing step between them."""
     out = _rule_lemma(word)
@@ -678,7 +678,7 @@ def lemmatize_sourced(word: str) -> tuple[str, LemmaSource]:
     → γυνή``). A paradigm hit is further gated: the closed-class and indeclinable guard, a
     capitalized surface (a proper name; the table is lowercase common vocabulary), and any
     form the table itself maps to more than one distinct lemma (``φωτός`` = genitive of both
-    ``φώς`` and ``φῶς``) are all left as an honest miss rather than an arbitrary pick.
+    ``φώς`` and ``φῶς``) are all left unresolved rather than making an arbitrary pick.
 
     The joint pipeline's ``IDENTITY`` is decided by *which branch composed the lemma*
     (`joint._compose_lemma`), not by a surface-string compare, so a nominative singular

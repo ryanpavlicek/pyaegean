@@ -2,17 +2,17 @@
 
 Supports nine Greek New Testament editions:
 
-- ``nestle1904`` — Nestle 1904 with gold lemma, Robinson morph, Strong's, and
+- ``nestle1904``: Nestle 1904 with gold lemma, Robinson morph, Strong's, and
   UD UPOS (bundled offline sample: John 1 & Philemon 1; full 27 books in
   ``nt-corpus``, CC0).
-- ``sblgnt`` — SBL Greek New Testament (Holmes 2010; CC BY 4.0 / MorphGNT CC BY-SA 3.0).
-- ``srgnt`` — Statistical Restoration GNT (CNTR; CC BY 4.0).
-- ``bhp`` — Bunning Heuristic Prototype GNT (CNTR; CC BY 4.0).
-- ``tisch`` — Tischendorf 8th *Editio Octava Critica Maior* (1869–1872; Public Domain).
-- ``wh`` — Westcott–Hort (1881; Public Domain, unaccented Unicode).
-- ``byz`` — Robinson–Pierpont Byzantine Majority Textform (Public Domain).
-- ``antoniades`` — Antoniades 1904 Patriarchal Edition (Public Domain, unaccented Unicode).
-- ``tr`` — Textus Receptus (KJTR; CC BY 4.0).
+- ``sblgnt``: SBL Greek New Testament (Holmes 2010; CC BY 4.0 / MorphGNT CC BY-SA 3.0).
+- ``srgnt``: Statistical Restoration GNT (CNTR; CC BY 4.0).
+- ``bhp``: Bunning Heuristic Prototype GNT (CNTR; CC BY 4.0).
+- ``tisch``: Tischendorf 8th *Editio Octava Critica Maior* (1869–1872; Public Domain).
+- ``wh``: Westcott–Hort (1881; Public Domain, unaccented Unicode).
+- ``byz``: Robinson–Pierpont Byzantine Majority Textform (Public Domain).
+- ``antoniades``: Antoniades 1904 Patriarchal Edition (Public Domain, unaccented Unicode).
+- ``tr``: Textus Receptus (KJTR; CC BY 4.0).
 """
 
 from __future__ import annotations

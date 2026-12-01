@@ -1,10 +1,11 @@
-"""``aegean library …`` — unified corpus, text, lexicon, and model manager.
+"""``aegean library …``: unified corpus, text, lexicon, and model manager.
 
 One command group for every resource pyaegean supports: bundled corpora,
 downloadable corpora, Biblical & Koine Greek bundles, all ~1,778 Perseus /
-First1KGreek literary works, 48 Greek patristic commentaries, lexica, models,
-and named packs (``biblical``, ``aegean``, ``epigraphy``, ``lexica``,
-``neural``).
+First1KGreek literary works, 112 Greek patristic commentaries, lexica, models,
+and named packs (``biblical``, ``church-fathers``, ``patristic``,
+``ancient-greek``, ``byzantine-pack``, ``aegean``, ``epigraphy``, ``literary``,
+``lexica``, ``neural``).
 """
 
 from __future__ import annotations

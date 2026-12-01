@@ -1,19 +1,19 @@
 """Corpus statistics: dispersion, keyness, and bootstrap confidence intervals.
 
-The quantitative layer for comparing *whole corpora and subsets* — pure stdlib
+The quantitative layer for comparing *whole corpora and subsets*, using pure stdlib
 (``math``, ``random``, ``collections``), working over any loadable corpus
 (``lineara``, ``damos``, a ``filter()`` subset, the results of a ``query()``, or a
 plain document list).
 
 Three families, each the corpus-linguistics standard:
 
-- **Dispersion** — how *evenly* an item spreads across the documents of a
+- **Dispersion**: how *evenly* an item spreads across the documents of a
   corpus, not just how often it occurs. Gries' *deviation of proportions* (DP;
   Gries 2008), with the normalization of Lijffijt & Gries (2012).
-- **Keyness** — which items are characteristic of one (sub)corpus against a
+- **Keyness**: which items are characteristic of one (sub)corpus against a
   reference: Dunning's (1993) log-likelihood G² for significance (the form of
   Rayson & Garside 2000) and Hardie's (2014) log-ratio for effect size.
-- **Bootstrap** — percentile confidence intervals for *any* corpus statistic by
+- **Bootstrap**: percentile confidence intervals for *any* corpus statistic by
   resampling documents with replacement (Efron & Tibshirani 1993).
 
 ``kind="words"`` counts lexical WORD tokens, as ``Corpus.word_frequencies()``
@@ -230,7 +230,7 @@ def dispersions(
 
     Reading the ranking: a frequent item with *low* ``dp_norm`` is corpus-wide
     vocabulary; a frequent item with *high* ``dp_norm`` lives in few documents
-    (a formulaic or genre/site-bound term) — on Aegean material often the more
+    (a formulaic or genre/site-bound term), which on Aegean material is often the more
     interesting case."""
     shares, per_doc, _ = _dispersion_tables(_documents(corpus), kind)
     # One pass over the postings (item, doc, count) instead of one full corpus scan per
@@ -275,8 +275,8 @@ class KeynessRow:
 
     ``log_likelihood`` is Dunning's G² (significance: is the imbalance more
     than chance?); ``p_value`` its χ²₁ tail. ``log_ratio`` is Hardie's log₂
-    ratio of relative frequencies (effect size: *how big* is the difference?)
-    — positive = overused in the target, negative = underused; each whole
+    ratio of relative frequencies (effect size: *how big* is the difference?):
+    positive = overused in the target, negative = underused; each whole
     point is a doubling. Zero counts are smoothed (default +0.5) for the
     ratio only, never for G²."""
 
@@ -305,7 +305,7 @@ def keyness(
     reference, rest of reference); G² follows Rayson & Garside (2000) and the
     log-ratio Hardie (2014). Items need ``target_count ≥ min_target`` *or* to
     be similarly frequent in the reference (so marked *under*-use surfaces
-    too). Sorted by G² descending — filter ``log_ratio > 0`` for the target's
+    too). Sorted by G² descending; filter ``log_ratio > 0`` for the target's
     own vocabulary, ``< 0`` for what it conspicuously lacks.
 
     The two corpora must be distinct texts (a subset vs its complement is the
@@ -396,9 +396,9 @@ def bootstrap_ci_seq(
     """Percentile bootstrap CI for ``statistic(items)``, resampling items with replacement.
 
     The unit-agnostic core behind :func:`bootstrap_ci` (which resamples documents). Reach
-    for it directly when the resampling unit is something else — e.g. the sentences of a
+    for it directly when the resampling unit is something else, such as the sentences of a
     held-out evaluation fold, where a per-fold metric is bootstrapped over its sentences.
-    ``seed`` makes the interval **reproducible by default** — vary it to see Monte-Carlo
+    ``seed`` makes the interval **reproducible by default**; vary it to see Monte-Carlo
     wobble. The band quantifies sampling variability *given these items* only.
     """
     n = len(items)
@@ -423,8 +423,8 @@ def bootstrap_dict_seq(
 
     ``statistic(items)`` returns a ``{name: value}`` mapping; every name is bootstrapped
     over the **same** resamples, with one ``statistic`` call per resample. Use it when a
-    single expensive call yields all the metrics at once — e.g. scoring an evaluation fold,
-    where re-running the scorer once per metric would be wasteful. The intervals are jointly
+    single expensive call yields all the metrics at once (e.g. scoring an evaluation fold,
+    where re-running the scorer once per metric would be wasteful). The intervals are jointly
     consistent (drawn from the same resamples) and reproducible by ``seed``.
     """
     n = len(items)
@@ -455,7 +455,7 @@ def bootstrap_ci(
     Documents are the resampling unit (drawn with replacement, original size),
     the right grain for corpus questions where tokens within a document are
     not independent (Efron & Tibshirani 1993). The ``seed`` makes the interval
-    **reproducible by default** — vary it to see Monte-Carlo wobble. The band
+    **reproducible by default**; vary it to see Monte-Carlo wobble. The band
     quantifies sampling variability *given these documents*; it cannot speak
     to what was never excavated.
 
@@ -525,8 +525,8 @@ def miller_madow_entropy(counts: Sequence[float]) -> float:
     The plug-in estimator systematically *under*estimates entropy in small
     samples (unseen categories contribute nothing); the first-order correction
     adds ``(K − 1) / (2·N·ln 2)`` bits, ``K`` = observed categories,
-    ``N`` = sample size. Still an underestimate when many categories are unseen
-    — the honest situation for sign bigrams in a few-thousand-token corpus."""
+    ``N`` = sample size. Still an underestimate when many categories are unseen,
+    which is the honest situation for sign bigrams in a few-thousand-token corpus."""
     n = 0.0
     k = 0
     for c in counts:
@@ -549,8 +549,8 @@ def bootstrap_counts_ci(
     """Percentile bootstrap CI for any ``stat`` of a count vector.
 
     Resamples ``N`` tokens from the empirical distribution (multinomial with
-    ``p̂ᵢ = cᵢ/N``) and hands the resampled count vector — same length, same
-    category order — to ``stat``; returns the ``[α/2, 1−α/2]`` percentile
+    ``p̂ᵢ = cᵢ/N``) and hands the resampled count vector (same length, same
+    category order) to ``stat``; returns the ``[α/2, 1−α/2]`` percentile
     interval. Deterministic via ``seed`` (the same mulberry32 stream as the
     workbench). The resample treats tokens as independent draws, which corpus
     tokens are not (words repeat whole), so the interval is a **lower bound** on
@@ -588,7 +588,7 @@ def bootstrap_counts_ci(
 class Chao1Result:
     """Chao1 richness estimate: ``estimate`` total types, ``unseen`` =
     ``estimate − S_obs``, and a log-normal 95% CI ``[ci_low, ci_high]``. It is a
-    **lower bound** — it only sees the rare-type tail."""
+    **lower bound**, since it only sees the rare-type tail."""
 
     estimate: float
     ci_low: float
@@ -624,7 +624,7 @@ def chao1(s_obs: float, f1: float, f2: float) -> Chao1Result:
 
 
 def mattr(tokens: Sequence[str], window: int = 100) -> float | None:
-    """MATTR — moving-average type-token ratio (Covington & McFall 2010).
+    """MATTR: moving-average type-token ratio (Covington & McFall 2010).
 
     The mean TTR over every sliding window of ``window`` tokens. Unlike raw TTR
     it does not shrink mechanically as the stream grows, so differently sized
@@ -705,7 +705,7 @@ def fit_heaps(points: Sequence[tuple[float, float]]) -> HeapsFit | None:
 class ZipfMandelbrotFit:
     """Truncated Zipf–Mandelbrot MLE fit ``p(r) ∝ (r+β)^(−s)`` over the observed
     ranks. ``ks`` is the one-sample Kolmogorov–Smirnov statistic over token-share
-    CDFs (smaller = closer; **no p-value** — the parameters are estimated from
+    CDFs (smaller = closer; **no p-value**, since the parameters are estimated from
     the same data). ``r2_log`` is log-space R²; ``log_z`` the log normalizer."""
 
     s: float
@@ -822,8 +822,8 @@ def fit_zipf_mandelbrot_mle(freqs: Sequence[float]) -> ZipfMandelbrotFit | None:
 def spearman_rho(xs: Sequence[float], ys: Sequence[float]) -> float:
     """Spearman rank correlation, with average ranks for ties.
 
-    One number for "do two paired series rank their items the same way?" — e.g.
-    do two scripts use a shared signary in the same proportions? Returns 0 for
+    One number for "do two paired series rank their items the same way?" (e.g.
+    do two scripts use a shared signary in the same proportions?). Returns 0 for
     fewer than 3 points, mismatched lengths, or a constant series."""
     n = len(xs)
     if n < 3 or len(ys) != n:

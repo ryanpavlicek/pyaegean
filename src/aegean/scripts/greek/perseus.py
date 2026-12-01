@@ -2,7 +2,7 @@
 
 `load_work("tlg0012.tlg001")` downloads one work's Greek TEI edition (pinned to a
 commit for reproducibility), parses it with the stdlib XML parser, and returns a
-standard `Corpus` — one `Document` per top-level textpart (an Iliad book, a prose
+standard `Corpus`: one `Document` per top-level textpart (an Iliad book, a prose
 chapter run), with `<l>` verse lines or `<p>` blocks as the physical lines. The
 bundled 5-passage sample (``aegean.load("greek")``) stays the offline default;
 this is the on-demand path to the actual corpora.
@@ -160,8 +160,8 @@ def _github_listing(
 ) -> list[str]:
     """File names under ``path`` at ``ref`` (the GitHub contents API).
 
-    The listing is cached on disk per (repo, ref, path) — a ref names an
-    immutable commit, so the cache never goes stale — which keeps repeat
+    The listing is cached on disk per (repo, ref, path) (a ref names an
+    immutable commit, so the cache never goes stale), which keeps repeat
     `load_work` calls off the API entirely (the unauthenticated limit is
     60 requests/hour). Set ``PYAEGEAN_GITHUB_TOKEN`` or ``GITHUB_TOKEN`` to
     authenticate first-time discovery at scale."""
@@ -394,7 +394,7 @@ def _line_num(el: Any) -> int | None:
 def _block_elements(part: Any, line_lo: int | None = None, line_hi: int | None = None) -> list[Any]:
     """The physical lines of a textpart: verse ``<l>`` lines, else ``<p>`` blocks,
     else the part's own flattened text. ``line_lo``/``line_hi`` (inclusive) filter
-    verse ``<l>`` by their numeric ``n`` — the line-range selector."""
+    verse ``<l>`` by their numeric ``n`` (the line-range selector)."""
     lines_el = list(part.iter(f"{_TEI}l"))
     if line_lo is not None or line_hi is not None:
         def in_range(el: Any) -> bool:
@@ -577,7 +577,7 @@ def _tokens_for_events(
 
 
 def _collect_notes(part: Any) -> tuple[str, ...]:
-    """Editorial ``<note>`` / ``<bibl>`` text under a textpart — carried into
+    """Editorial ``<note>`` / ``<bibl>`` text under a textpart, carried into
     ``DocumentMeta.notes`` instead of being silently dropped."""
     out: list[str] = []
     for tag in (f"{_TEI}note", f"{_TEI}bibl"):
@@ -652,7 +652,7 @@ def _citation_scheme(root: Any) -> list[str]:
     ``["section"]``, Xenophon's Anabasis → ``["book", "chapter", "section"]``,
     Aristotle's Poetics → ``["chapter", "subchapter"]``. Returns ``[]`` when the
     work declares no CTS ``refsDecl`` (nothing to name; the caller falls back to
-    generic wording). Descriptive only — this is what to try, not a promise every
+    generic wording). Descriptive only: this is what to try, not a promise every
     value resolves."""
     decls = list(root.iter(f"{_TEI}refsDecl"))
     patterns: list[Any] = []
@@ -730,7 +730,7 @@ def _milestone_events(el: Any, contexts: dict[Any, dict[str, str]]) -> list[tupl
 
     A ``<milestone>`` is an empty marker: its content is the text that follows it (its
     tail, then following siblings) up to the next marker. Flattening to one stream makes
-    that span recoverable across element nesting and even across ``<div>`` boundaries — a
+    that span recoverable across element nesting and even across ``<div>`` boundaries; a
     Bekker page runs through several subchapter divs, so a per-``<p>`` sibling walk would
     truncate it."""
     events: list[tuple[str, Any]] = []
@@ -755,13 +755,13 @@ def _select_milestone(
     part: Any, work: str, title: str, ref: str, marker: str,
     contexts: dict[Any, dict[str, str]],
 ) -> Document | None:
-    """Resolve a ref that names a ``<milestone>`` marker rather than a ``<div>`` — a
+    """Resolve a ref that names a ``<milestone>`` marker rather than a ``<div>``, such as a
     Stephanus sub-page (Plato ``"17a"``) or a Bekker line (Aristotle ``"1447a10"``) the
     edition prints in the margin, outside the CTS ``<div>`` citation scheme.
 
     The span is the text between the matching marker and the next marker of the same
-    ``unit`` — exactly what the markup delimits. Two shapes are read, both generic (no
-    author or unit-name hardcoding — only the declared ``unit``/``n`` attributes):
+    ``unit``, matching what the markup delimits. Two shapes are read, both generic (no
+    author or unit-name hardcoding; only the declared ``unit``/``n`` attributes):
 
     * a marker whose ``n`` equals ``marker`` (a Stephanus ``n="17a"``, a Bekker page
       ``n="1447a"``): the span runs to the next same-``unit`` marker;
@@ -838,8 +838,8 @@ def _select_ref(
     *,
     part_contexts_cache: dict[int, dict[Any, dict[str, str]]] | None = None,
 ) -> Document:
-    """Resolve ONE citation ref — a textpart (``"1"``), a nested div (``"1.2"``), or a
-    verse line-range within one book (``"1.1-1.50"``); no comma — to a `Document`.
+    """Resolve one citation ref (a textpart ``"1"``, a nested div ``"1.2"``, or a
+    verse line-range within one book ``"1.1-1.50"``, with no comma) to a `Document`.
 
     ``scheme`` is the work's declared citation levels (from `_citation_scheme`); when
     present it makes the error messages name how the work is addressed (``"cited by
@@ -958,8 +958,8 @@ def _select_refs(
     edition_div: Any, work: str, title: str, ref: str, scheme: list[str],
     contexts: dict[Any, dict[str, str]] | None = None,
 ) -> list[Document]:
-    """Resolve ``ref`` — one citation ref, or several comma-separated (``"1.1,1.5"``,
-    ``"1,3"``) — to one `Document` per selection (source order preserved, exact
+    """Resolve ``ref`` (one citation ref, or several comma-separated such as ``"1.1,1.5"``
+    or ``"1,3"``) to one `Document` per selection (source order preserved, exact
     duplicates dropped). Each comma entry is resolved independently, so a multi-ref may
     span textparts (``"1.1,2.1"``) even though a single hyphen-range may not. ``scheme``
     is the work's declared citation levels, threaded to each entry for its errors."""
@@ -1036,14 +1036,14 @@ def parse_tei_work(
     """Parse one TEI work file into ``(title, author, documents)``.
 
     Without ``ref``: one `Document` per top-level textpart of the edition div (an
-    Iliad book, a prose chapter run). With ``ref``: the addressed section(s) —
+    Iliad book, a prose chapter run). With ``ref``, the addressed section(s):
 
     * a textpart or nested div by its ``n`` (``"1"`` = book 1, ``"1.2"`` = book 1
       chapter 2);
     * a verse line-range within one book (``"1.1-1.50"`` = book 1, lines 1–50; the
       hi may drop the repeated prefix, ``"1.1-50"``);
     * a ``<milestone>`` marker the edition prints in the margin, outside the CTS ``<div>``
-      scheme — a Stephanus sub-page (Plato ``"17a"``) or a Bekker line (Aristotle
+      scheme, such as a Stephanus sub-page (Plato ``"17a"``) or a Bekker line (Aristotle
       ``"1447a10"``, column ``a`` of page ``1447``, line ``10``): the addressed text is the
       span between the marker and the next marker of its kind, so only the marked line
       numbers resolve (Perseus marks every fifth Bekker line). A whole Bekker page-column
@@ -1054,7 +1054,7 @@ def parse_tei_work(
 
     A hyphen **range** must stay within one textpart: ``"1.1-2.50"`` (or the
     whole-part ``"1-2"``) raises `ValueError` naming both parts. A **comma list** has
-    no such limit — each entry is resolved independently — so ``"1,2"`` returns both
+    no such limit (each entry is resolved independently), so ``"1,2"`` returns both
     parts as separate documents. ``<note>``/``<bibl>`` are kept in
     ``DocumentMeta.notes`` (excluded from the running text, not dropped).
 
@@ -1084,12 +1084,12 @@ def load_work(
     ``edition`` picks a specific edition file when a work has several. The TEI
     file is fetched once into the cache (network on first use only).
 
-    ``ref`` selects a sub-section instead of the whole work — a citation address
+    ``ref`` selects a sub-section instead of the whole work using a citation address
     matching the work's structure: a textpart number (``"1"`` = Iliad book 1),
     a nested div path (``"1.2"`` = book 1, chapter 2 of a prose work), a verse
     line-range (``"1.1-1.50"`` = book 1, lines 1–50), a marginal ``<milestone>``
     marker outside the CTS ``<div>`` scheme (a Stephanus sub-page ``"17a"``, a Bekker
-    line ``"1447a10"`` — the span to the next marked line — or a whole Bekker page-column
+    line ``"1447a10"`` spanning to the next marked line, or a whole Bekker page-column
     ``"1447a"``, the physical page being the comma list ``"1447a,1447b"``), or a comma list
     of any of these (``"1.1,1.5"``, ``"1,3"``, ``"17a,17b"``) giving one `Document` per entry. A
     hyphen range must stay within a single textpart: ``"1.1-2.50"`` (crossing from book 1
@@ -1100,7 +1100,7 @@ def load_work(
     `canonical_citation`), so ``corpus.cite()`` echoes the selection.
     ``<note>``/``<bibl>`` ride along in ``Document.meta.notes``. Raises
     `aegean.data.DataNotAvailableError` when the work can't be found/fetched, or
-    `ValueError` when ``ref`` matches nothing — that message names the work's declared
+    `ValueError` when ``ref`` matches nothing; that message names the work's declared
     citation scheme (``cited by book.line``); `citation_scheme` returns it directly."""
     from ...core.corpus import Corpus
 
@@ -1146,13 +1146,13 @@ def canonical_citation(
 ) -> str:
     """The canonical scholarly citation for a loaded work or the exact section selected.
 
-    ``"Homer, Iliad 1.1-1.50"`` — author and title, then the canonical reference. A
+    ``"Homer, Iliad 1.1-1.50"``: author and title, then the canonical reference. A
     comma list of refs is joined with ``"; "`` (``"Homer, Iliad 1.1; 1.5"``), with the
     same order-preserving deduplication `load_work` applies, so the citation lists exactly
     the distinct sections loaded (``"1.1,1.1"`` cites ``"1.1"`` once). A whole-work load
     (``ref=None``) is just ``"Homer, Iliad"``. ``work`` (the CTS id) is the fallback lead
     when author/title are unknown. This is the string ``corpus.cite()`` reports for a
-    loaded work, and what a ``--cite`` echo prints — the exact citation for what was
+    loaded work, and what a ``--cite`` echo prints: the exact citation for what was
     selected, ready to paste into an apparatus or bibliography."""
     lead = ", ".join(p for p in (author.strip(), title.strip()) if p) or work
     if not ref or not ref.strip():
@@ -1185,7 +1185,7 @@ def citation_scheme(
     this is metadata about the edition, not its text. It reports the CTS ``<div>``
     levels the edition declares. Finer references some editions print in the margin (a
     Stephanus sub-page ``17a``, a Bekker line ``1447a10``) live in ``<milestone>``
-    markers *outside* the CTS scheme, so they are not part of the returned levels — but
+    markers *outside* the CTS scheme, so they are not part of the returned levels, but
     `load_work`'s ``ref`` does resolve them directly (it extracts the span between the
     marker and the next)."""
     import xml.etree.ElementTree as ET
@@ -1239,14 +1239,14 @@ def popular_works() -> list[dict[str, str]]:
 
     Each entry is ``{'id', 'author', 'title'}`` where ``id`` is the CTS id passed to
     ``load_work`` (e.g. ``'tlg0012.tlg001'`` → the Iliad). This is a deliberately small
-    starting point — for the full reachable canon use :func:`catalog`, or browse the
-    Scaife Viewer (https://scaife.perseus.org). Pure metadata — no download."""
+    starting point; for the full reachable canon use :func:`catalog`, or browse the
+    Scaife Viewer (https://scaife.perseus.org). Pure metadata; no download."""
     return [dict(w) for w in POPULAR_WORKS]
 
 
 @lru_cache(maxsize=1)
 def _catalogue() -> tuple[dict[str, str], ...]:
-    """The bundled discovery index, loaded once (metadata only — never the texts)."""
+    """The bundled discovery index, loaded once (metadata only; never the texts)."""
     from ...data import load_bundled_json
 
     data = load_bundled_json("greek", "works_catalogue.json")
@@ -1263,16 +1263,16 @@ def catalog(
     """Search the **full** bundled index of Greek works loadable with :func:`load_work`.
 
     Unlike :func:`popular_works` (25 curated highlights), this covers every work with a
-    Greek (``-grc``) edition in Perseus canonical-greekLit + First1KGreek — ~1,800 works.
+    Greek (``-grc``) edition in Perseus canonical-greekLit + First1KGreek (~1,800 works).
     Each entry is ``{'id', 'author', 'title', 'greek_title', 'source'}``; pass any ``id``
-    straight to ``load_work``. Pure bundled metadata — no network, no download.
+    straight to ``load_work``. Pure bundled metadata; no network, no download.
 
     All filters are case-insensitive substring matches and combine with AND:
 
-    * ``query`` — matches across id, author, English title, and Greek title (the catch-all)
-    * ``author`` — e.g. ``"plato"``
-    * ``title`` — matches the English **or** Greek title
-    * ``source`` — ``"perseus"`` or ``"first1k"``
+    * ``query``: matches across id, author, English title, and Greek title (the catch-all)
+    * ``author``: e.g. ``"plato"``
+    * ``title``: matches the English **or** Greek title
+    * ``source``: ``"perseus"`` or ``"first1k"``
 
     Returns a list of dicts; pure bundled metadata, so it works offline and is instant.
     """
@@ -1295,7 +1295,7 @@ def catalog(
 
 
 def list_fetched_works(*, root: Path | None = None) -> list[dict[str, Any]]:
-    """Which Greek works are already downloaded to the cache — a pure local scan, no network.
+    """Which Greek works are already downloaded to the cache (a pure local scan, no network).
 
     Walks ``cache_dir()/greek-works/<source>/<commit>/*.xml``, recovers each CTS id from the
     edition filename (``tlg0012.tlg001.perseus-grc2.xml`` -> ``tlg0012.tlg001``), and joins the

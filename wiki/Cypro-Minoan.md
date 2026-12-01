@@ -236,20 +236,12 @@ aegean cite cyprominoan
 
 ---
 
-## Browser workbench
+## Export and optional viewer
 
-`aegean workbench` opens Cypro-Minoan corpora directly in the multi-script
-browser workbench (`v2.1.0`) with self-hosted Noto Sans Aegean fonts (rendering
-`U+12F90–U+12FF2` without system font installation) and the 99-sign inventory:
-
-```bash
-aegean workbench --corpus cyprominoan
-aegean workbench --corpus my-cm-corpus.json --state cm-notes.json
-```
-
-From Python, `aegean.io.to_workbench_bundle(corpus, "cm-workbench.json")` writes
-the schema-v1 multi-script envelope (`_meta.script = "cyprominoan"` and `signs`).
-See [Interoperability](Interoperability) for workspace backup round-tripping.
+`aegean.io.to_workbench_bundle(corpus, "cm-workbench.json")` writes a JSON
+bundle (`aegean workbench --corpus cyprominoan` launches the optional local
+viewer). See [CLI: Corpora](CLI-Corpora) and
+[Interoperability](Interoperability) for details.
 
 ---
 

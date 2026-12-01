@@ -2,12 +2,12 @@
 
 A companion to `aegean.greek.ud` (literary UD-Perseus/PROIEL), `aegean.greek.nt_eval`
 (Koine NT), and `aegean.greek.papygreek` (documentary Koine): this scores the active
-pipeline on **poetic** Ancient Greek — a register the other folds do not cover — with the
+pipeline on **poetic** Ancient Greek (a register the other folds do not cover) with the
 *same* official CoNLL 2018 evaluator, over gold tokens, reporting the full UD metric set
 (UPOS, XPOS, UFeats, lemma, UAS, LAS, CLAS).
 
 The fold is **tragedy-only**: **Euripides, Bacchae 1-169** (spoken trimeter + the lyric
-parodos), carried under the ``verse:tragedy:...`` ``sent_id`` prefix — a leakage-clean
+parodos), carried under the ``verse:tragedy:...`` ``sent_id`` prefix, a leakage-clean
 tragedy dependency evaluation for the shipped model (no prior one is known to us). A former
 ``verse:hexameter:...`` sliver (Maximus, Peri katarchon 1.4) was removed: on inspection it
 was the Maximus PROSE paraphrase (the sentences do not scan), so it was dropped rather than
@@ -19,8 +19,8 @@ Data: a UD CoNLL-U fold converted from the **unesp-trees** treebanks
 (github.com/perseids-publications/unesp-trees, **CC BY-SA 4.0**; the Perseids/Arethusa
 manual gold annotation of Prof. Anise D'Orange Ferreira's UNESP project) by
 ``scripts/build_verse_fold.py``, which selects the fully-annotated, artificial-node-free,
-cleanly-readable sentences and runs pyaegean's own AGDT->UD converter — the code that built
-the training labels — so the fold is scored by exactly the machinery every other UD fold
+cleanly-readable sentences and runs pyaegean's own AGDT->UD converter (the same code that
+built the training labels), so the fold is scored by the exact machinery every other UD fold
 uses. Fetched to the cache for **evaluation only**, never bundled, never trained on.
 
 **Leakage.** Every fold sentence whose NFC form tuple appears in the shipped model's
@@ -32,7 +32,7 @@ Euripides is Medea). So the fold is leakage-clean for the shipped ``grc-joint`` 
 **Read this before quoting any number.** This is a **SMALL-SAMPLE genre-conditioned
 datapoint** (tens of sentences) whose accuracy carries **wide bootstrap confidence
 intervals**; the tragedy fold is a leakage-clean tragedy evaluation (no prior one is
-known to us). It is **never a headline number** — report it with the sample size and CI,
+known to us). It is **never a headline number**: report it with the sample size and CI,
 alongside the leakage-clean literary/documentary folds, not on its own.
 """
 
@@ -72,7 +72,7 @@ _MAX_FOLD_BYTES = 256 * 1024 * 1024
 def _fetch_conllu(dest: Path, *, download: bool) -> Path:
     """Fetch the gzipped verse fold and materialize it at ``dest``, via the shared
     `aegean.data.fetch_text` (capped decompress, atomic write, the ``.sha256`` stamp sidecar
-    that makes a re-pinned asset re-extract instead of serving a stale copy). CC BY-SA 4.0 —
+    that makes a re-pinned asset re-extract instead of serving a stale copy). CC BY-SA 4.0;
     cached for evaluation only, never bundled."""
     from ..data import fetch_text
 
@@ -84,11 +84,10 @@ def _fetch_conllu(dest: Path, *, download: bool) -> Path:
 def verse_path(*, download: bool = True) -> Path:
     """The cached CoNLL-U path of the verse fold, fetched + decompressed on first use.
 
-    The release asset is a gzipped CoNLL-U file (``verse-fold``) holding both tracks
-    (``verse:tragedy:...`` + ``verse:hexameter:...``). See `_fetch_conllu` for the fetch/
-    decompress/stamp mechanics. This fold is a **small-sample genre-conditioned datapoint
-    with wide bootstrap CIs, never a headline number** — CC BY-SA 4.0, cached for evaluation
-    only, never bundled."""
+    The release asset is a gzipped CoNLL-U file (``verse-fold``) holding the tragedy track
+    (``verse:tragedy:...``). See `_fetch_conllu` for the fetch/decompress/stamp mechanics.
+    This fold is a **small-sample genre-conditioned datapoint with wide bootstrap CIs, never
+    a headline number** (CC BY-SA 4.0; cached for evaluation only, never bundled)."""
     return _fetch_conllu(cache_dir() / _CACHE_SUBDIR / _FOLD_NAME, download=download)
 
 
@@ -126,9 +125,9 @@ def evaluate_on_verse(
 ) -> dict[str, Any]:
     """Score the active pipeline on the Ancient Greek verse fold (official evaluator).
 
-    Reuses `aegean.greek.ud`'s machinery wholesale — `ud.load_conllu`, `ud.pipeline_conllu`
-    (gold tokenization, the neural encoder pass, optional batching), the fetched official
-    ``conll18_ud_eval`` (`ud._eval_module`), and its scorer (`ud._score_conllu_text`) — so
+    Reuses `aegean.greek.ud`'s machinery wholesale (`ud.load_conllu`, `ud.pipeline_conllu`
+    for gold tokenization, the neural encoder pass, and optional batching, the fetched official
+    ``conll18_ud_eval`` via `ud._eval_module`, and its scorer `ud._score_conllu_text`), so
     this fold is measured byte-for-byte the same way as UD-Perseus/PROIEL and PapyGreek;
     only the gold data and the labels differ. Activate the backends you want measured first
     (`use_neural_pipeline` for the shipped model).
@@ -139,15 +138,15 @@ def evaluate_on_verse(
     whether a parser/joint model is active; with ``parse=False`` UAS/LAS/CLAS are ``None``.
     ``progress`` is called as ``progress(done, total)`` per analyzed sentence; ``batch_size``
     batches the neural
-    encoder's passes (a throughput convenience — the recorded protocol is the sequential
+    encoder's passes (a throughput convenience; the recorded protocol is the sequential
     default). ``source`` overrides the fold path (tests pass a local CoNLL-U).
 
     Returns ``{"treebank", "track", "split", "parsed", "upos", "xpos", "ufeats", "lemma",
-    "uas", "las", "clas", "n_words", "n_sentences"}`` — accuracies in [0, 1].
+    "uas", "las", "clas", "n_words", "n_sentences"}``, with accuracies in [0, 1].
 
     This is a **SMALL-SAMPLE genre-conditioned datapoint with wide bootstrap confidence
     intervals** (tens of sentences); the tragedy fold is a leakage-clean tragedy evaluation
-    (no prior one is known to us). **It is never a headline number** — report it with the
+    (no prior one is known to us). **It is never a headline number**: report it with the
     sample size and CI, not on its own."""
     if track == "hexameter":
         raise ValueError(

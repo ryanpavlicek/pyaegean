@@ -1,4 +1,4 @@
-"""Geographic analysis of a corpus's find-sites — the ``[geo]`` extra (geopandas + shapely).
+"""Geographic analysis of a corpus's find-sites via the ``[geo]`` extra (geopandas + shapely).
 
 Maps each inscription's find-site to coordinates from a bundled gazetteer and exposes the corpus as
 a GeoDataFrame for spatial analysis and plotting. A whole corpus, the `aegean.analysis.QueryResults`
@@ -10,7 +10,7 @@ EDH). The coordinates are **approximate** (site-level, ~1 km; monument/sanctuary
 region-level placeholders carry explicit ``SiteCoord.precision``); for the epigraphy find-places
 they are the site's Pleiades representative point, verified against the corpus's own coordinate
 where it carries one. Where a site aligns to a Pleiades place, its stable id travels with it
-(``SiteCoord.pleiades`` / ``pleiades_uri``) for linked-open-data work — the major sites are aligned,
+(``SiteCoord.pleiades`` / ``pleiades_uri``) for linked-open-data work: the major sites are aligned,
 minor findspots/peak sanctuaries mostly are not. Find-site labels are matched with their internal
 whitespace collapsed, so a corpus label split across lines (``"Beth\\n  Shearim"``) still resolves.
 Sites not in the gazetteer are omitted from GeoDataFrames; call `unmapped_sites` to audit omitted
@@ -130,7 +130,7 @@ def _documents_of(corpus: Any) -> list[Any]:
     """Coerce a corpus, a query's results, or a document iterable to a list of documents.
 
     `Corpus.query` returns `aegean.analysis.QueryResults`, whose matched documents are its
-    ``inscriptions`` — subsetting a corpus that way and then mapping the result is the
+    ``inscriptions``; subsetting a corpus that way and then mapping the result is the
     documented path, so a result set is accepted wherever a `Corpus` is. Anything else that
     yields documents (a `Corpus`, a plain list) is taken as it comes; anything that does not
     raises a ``TypeError`` naming what arrived."""
@@ -254,8 +254,8 @@ def _fold_word(word: str) -> str:
 
 
 def word_distribution(corpus: Corpus, word: str):  # type: ignore[no-untyped-def]
-    """A ``GeoDataFrame`` of the find-sites where ``word`` is attested, with per-site counts — i.e.
-    *where* a given word shows up across the corpus, ready to map. Matching is case-insensitive
+    """A ``GeoDataFrame`` of the find-sites where ``word`` is attested, with per-site counts (i.e.
+    *where* a given word shows up across the corpus, ready to map). Matching is case-insensitive
     (``ku-ro`` finds ``KU-RO``). Counts are keyed on the canonical gazetteer label, so a find-place
     written two ways (line-split or extra spaces) contributes to one row, not several. A word
     attested at no mapped site yields an empty GeoDataFrame with the same columns and crs. ``corpus``

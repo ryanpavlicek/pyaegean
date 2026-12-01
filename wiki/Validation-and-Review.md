@@ -41,11 +41,15 @@ assertions caught them.
 
 ### Benchmark protocol and leakage controls
 
-UD-Perseus and UD-PROIEL test folds are scored with the official CoNLL 2018
-evaluator (SHA-256-pinned) over gold tokenization, accompanied by 95% bootstrap
-confidence intervals. The Nestle 1904 Greek New Testament provides an additional
-out-of-domain check scored as plain accuracy for lemmas and reconciled UPOS
-(the NT gold lacks dependency trees). Out-of-domain figures are always reported
+UD-Perseus, UD-PROIEL (with default `agdt_perseus` and explicit `koine_proiel`
+schema conditioning), PapyGreek (regularized and diplomatic `orig`), and the
+small-sample Euripides *Bacchae* verse fold are scored with the official CoNLL
+2018 evaluator (SHA-256-pinned) over gold tokenization, accompanied by 95%
+bootstrap confidence intervals. The Nestle 1904 Greek New Testament and the DBBE
+Byzantine book-epigram fold provide additional out-of-domain checks for lemmas
+and tagging (their golds lack dependency trees), and
+`training/results/hard-input-coverage-ledger-v1.json` records deterministic
+offline hard-input diagnostics. Out-of-domain figures are always reported
 alongside in-family scores.
 
 Two controls prevent test leakage: `greek.agdt_ud_overlap()` maps every

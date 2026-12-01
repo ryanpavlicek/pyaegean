@@ -11,9 +11,17 @@ follow the steps below in order from a clean machine to your first result.
 >
 > - **In your browser.** The core pipeline runs client-side in
 >   [the web demo](https://pyaegean.xyz/demo/) (Pyodide) with nothing installed.
-> - **In a notebook.** [The getting-started notebook](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb)
->   is a runnable guided tour you can step through locally or in the cloud
+> - **In a notebook.** Start with the 5-minute 100% offline quickstart in
+>   [`notebooks/quickstart-offline.ipynb`](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb)
+>   ([open in Colab](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb)),
+>   or step through the full guided tour in
+>   [`notebooks/getting-started.ipynb`](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb)
 >   ([open in Colab](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb)).
+> - **In the local Greek visual browser.** After Steps 1–4, **`aegean browse`**
+>   (or `aegean.browser.serve("John 1:1-18")` on the zero-dependency core
+>   install, no extra packages required) opens a local loopback Greek reader with
+>   interlinear glosses, parallel editions, grammar/lexicon/Strong's inspection,
+>   scansion, and a visual Library Manager ([Greek Visual Browser](Greek-Browser)).
 > - **In the terminal.** After Steps 1–4, `pip install "pyaegean[cli]"` adds
 >   **`aegean quickstart`**, an eight-step offline walkthrough that runs seven
 >   live commands on the bundled data (see
@@ -155,11 +163,14 @@ jupyter lab
 Create a **Python 3** notebook in the browser, paste code into a cell, and press
 **Shift+Enter** to run it.
 
-You can also open the ready-made
+You can also open the 5-minute offline
+[quickstart notebook](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb)
+([open in Colab](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb))
+or the full
 [getting-started notebook](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb)
-locally or in the cloud
-([open in Colab](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb)).
-It is an independent tour and does not mirror this page step for step.
+([open in Colab](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb))
+locally or in the cloud. Both are independent tours and do not mirror this page
+step for step.
 
 ## Step 6 — Your first real result
 
@@ -261,6 +272,9 @@ lists the free Noto Sans fonts. You do not need a Greek keyboard: type ASCII
 
 - **[Tutorial](Tutorial)**: three guided walkthroughs covering Linear A
   accounting, Homeric Greek analysis, and loading Perseus texts.
+- **[Greek Visual Browser](Greek-Browser)**: zero-dependency local web reader
+  (`aegean browse`) for Greek corpora, Biblical editions, lexica, scansion, and
+  commentaries.
 - **[Greek NLP](Greek-NLP)**: full reference for Greek functions and backends.
 - **[Linear A](Linear-A)** and **[Analysis](Analysis)**: Aegean scripts and
   quantitative tools.

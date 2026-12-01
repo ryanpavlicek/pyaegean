@@ -159,8 +159,7 @@ offline discovery helpers. See [Greek Works & Books](Greek-Works-and-Books) for
 complete details.
 
 **Classical and literary works** load from Perseus (*canonical-greekLit*) and
-*First1KGreek* via `greek.load_work(...)`. Browse the 25-work curated starter
-list:
+*First1KGreek* via `greek.load_work(...)`. Browse the 25-work starter list:
 
 ```python
 from aegean import greek
@@ -190,12 +189,12 @@ not appear in `greek.catalog()`.
 From the CLI (`[cli]` extra):
 
 ```bash
-aegean greek works                   # 25 curated works
+aegean greek works                   # 25 starter works
 aegean greek catalog --author plato  # search all 1,778 works
 aegean greek catalog sappho          # reports no matches
 ```
 
-Sample of the 25 curated works (`load_work` accepts any Perseus
+Sample of the 25 starter works (`load_work` accepts any Perseus
 canonical-greekLit or First1KGreek CTS ID; browse the full set at
 [scaife.perseus.org](https://scaife.perseus.org)):
 
@@ -365,7 +364,11 @@ import raw `.txt` or `.csv` files first.
 The pure-Python core (Greek text utilities, scansion, baseline NLP, and the
 bundled Linear A corpus) runs client-side in your browser via
 [Pyodide](https://pyodide.org/) (WebAssembly) at
-[the web demo](https://pyaegean.xyz/demo/).
+[the web demo](https://pyaegean.xyz/demo/). You can also run the 5-minute
+offline quickstart notebook
+([`notebooks/quickstart-offline.ipynb`](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb),
+[open in Colab](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb))
+directly in Google Colab.
 
 ### Why does the web demo pause on first load?
 
@@ -379,9 +382,13 @@ blocker or unstable connection, reload or install locally with
 ### What can't the web demo do?
 
 The browser demo runs only the offline core. The `[neural]` pipeline, AI
-providers, and large hosted datasets require a local install. For local
-multi-script visual exploration of Aegean corpora (Linear A, Linear B, Cypriot,
-and Cypro-Minoan), run `aegean workbench --corpus <id-or-path>`, which serves
+providers, and large hosted datasets require a local install. For local visual
+reading and grammatical inspection of Greek texts, Biblical editions, Greek
+library collections, lexica, and commentaries with zero extra dependencies, run
+`aegean browse` (or `aegean.browser.serve(...)`; see
+[Greek Visual Browser](Greek-Browser)). For local multi-script visual
+exploration of Aegean corpora (Linear A, Linear B, Cypriot, and Cypro-Minoan),
+run `aegean workbench --corpus <id-or-path>`, which serves
 `workbench-app-v2.1.0` locally (`aegean.io.to_workbench_bundle` exports any
 Aegean corpus to the multi-script bundle format).
 
@@ -436,10 +443,14 @@ greek.syllabify("ἄνθρωπος")                   # ['ἄν', 'θρω', 'π
 greek.accentuation("λόγος").classification     # 'paroxytone'
 greek.scan_hexameter("ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ").pattern
 # '—⏑⏑|—⏑⏑|—⏑⏑|—⏑⏑|—⏑⏑|—×'
+greek.score_scansion("μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος", meter="hexameter").dactyl_ratio
+# 0.75
 ```
 
 Supported metres: dactylic hexameter, elegiac pentameter, iambic trimeter, and
-the seven fixed-template Aeolic lines in `greek.AEOLIC_LINES`. See
+the seven fixed-template Aeolic lines in `greek.AEOLIC_LINES`. Use
+`greek.score_scansion(line, meter)` for non-raising diagnostic scoring (fit,
+caesura, dactyl ratio, resolution, and lexical overrides). See
 [Metrical scansion](Greek-NLP#metrical-scansion).
 
 ---
@@ -601,8 +612,8 @@ archival sharing, use `aegean bundle create` (`aegean.bundle`). See
 - **Bugs and feature requests:** [GitHub Issues](https://github.com/ryanpavlicek/pyaegean/issues):
   include your pyaegean version (`python -c "import aegean; print(aegean.__version__)"`).
 - **Module references:** [Linear A](Linear-A), [Analysis](Analysis),
-  [Greek NLP](Greek-NLP), [Biblical & Koine Greek](New-Testament),
-  [AI Layer](AI-Layer), [Greek Works & Books](Greek-Works-and-Books),
-  [CLI](CLI), [TUI](TUI).
+  [Greek NLP](Greek-NLP), [Greek Visual Browser](Greek-Browser),
+  [Biblical & Koine Greek](New-Testament), [AI Layer](AI-Layer),
+  [Greek Works & Books](Greek-Works-and-Books), [CLI](CLI), [TUI](TUI).
 - **Scope and limits:** [Limitations](Limitations).
 - **Contributing:** [Development](Development).

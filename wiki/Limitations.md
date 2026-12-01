@@ -113,7 +113,7 @@ schemes.
   contain prose only. A subsequent source audit identified a 20-token passage
   from Euripides' *Suppliants* and two full plays undergoing editorial review
   (Sophocles' *Philoctetes* and Euripides' *Iphigenia in Tauris*), while 14
-  other native treebanks overlap works seen in v3 training. A broader verse
+  other native treebanks overlap works seen in training. A broader verse
   benchmark requires adjudicated held-out plays or a training split that
   withholds whole dramas. Held-out epic gold remains open. See
   [Benchmarks](Benchmarks) and
@@ -189,6 +189,9 @@ Fetched assets and why they stay outside the wheel:
 | `homer-scholia` | Homer Multitext Venetus A *Iliad* and *Scholia* (54 docs) | CC BY-NC 4.0 | NonCommercial |
 | `ddbdp` | Documentary papyri (57,331 docs, SQLite + FTS) | CC BY 3.0 | Size (~219 MB download) |
 | `nt` | Greek NT (Nestle 1904, 137,779 tokens) | CC0 / Public Domain | Size (John 1 and Philemon bundled offline) |
+| `lxx` | Septuagint (56 books, 592,436 tokens) | CC BY-SA 4.0 | Size (Genesis 1 and LXX Psalm 22 sample bundled offline) |
+| `patrologia` | *Patrologia Graeca* (33 CGPG volumes, 6.79M words, OCR) | CC BY 4.0 | Size (~23.5 MB download) |
+| 8 Greek library collections (`chrysostom`, `classical-greek`, …) | 3,844 open Greek works across 1,414 authors (64.35M tokens) | PD / CC BY 4.0 / CC BY-SA 4.0 | Size (bundled offline index only) |
 | UD / PROIEL folds | Evaluation treebanks | CC BY-NC-SA | NonCommercial; evaluation only |
 | Neural model (`grc-joint-v4`) | Joint multi-schema tagger, parser, lemmatizer | CC BY-SA 4.0 | Size (~179 MB); `[neural]` extra |
 | Facsimile mirror | Linear A photos and drawings | © rightsholders | Redistribution restricted |
@@ -214,20 +217,24 @@ Open work is tracked on the [roadmap](Home#roadmap).
 | 128 of 144 gazetteer find-sites carry Pleiades IDs; the remaining 16 are mostly minor findspots, peak sanctuaries, or modern place-names absent from Pleiades. | Coordinates checked weekly by `scripts/check_gazetteer.py`; unaligned sites listed in `docs/pleiades-candidates.md`. |
 | Syllabification exceptions list dictionary headwords; inflected compounds fall back to phonotactic rules. | One-line, test-enforced additions via [CONTRIBUTING](https://github.com/ryanpavlicek/pyaegean/blob/main/CONTRIBUTING.md). |
 
-Offline catalog helpers list curated literary works and NT books without network
-access:
+Offline catalog helpers list curated literary works, categorized collections,
+and biblical books without network access:
 
 ```python
 from aegean import greek
 from aegean.greek import bible
 
 print(len(greek.popular_works()))   # 25  (Homer, tragedians, Plato, …)
+print(len(greek.collections()))     # 8   (3,844 categorized Greek works)
 print(len(bible.nt_books()))        # 27
+print(len(bible.lxx_books()))       # 56
 ```
 
 ```bash
 aegean greek works        # curated literary catalog with CTS IDs
+aegean greek collections  # 8 categorized Greek library collections (3,844 works)
 aegean bible books nt     # the 27 NT books bible.load_nt accepts
+aegean bible books lxx    # the 56 Septuagint books bible.load_lxx accepts
 ```
 
 ---
@@ -238,7 +245,7 @@ aegean bible books nt     # the 27 NT books bible.load_nt accepts
 
 Pure-Python defaults run offline with zero third-party packages and provide
 baseline floors. Enable `greek.use_neural_pipeline()` (`[neural]` extra) for
-production accuracy.
+higher accuracy.
 
 | Zero-dependency baseline | Approximate performance | Typical use |
 | --- | --- | --- |
@@ -335,11 +342,9 @@ These choices are intentional architectural boundaries:
   Pyodide at [the web demo](https://pyaegean.xyz/demo/). Locally,
   [`aegean browse`](Greek-Browser) (`aegean.browser`) serves a zero-dependency
   visual corpus browser for Greek texts (interlinear, translations, morphology,
-  lexica, commentaries, and Library Manager),
-  [linearaworkbench](https://github.com/ryanpavlicek/linearaworkbench)
-  (`aegean workbench`) provides the visual workbench for the Aegean syllabic
-  scripts, and the [CLI](CLI) and [TUI](TUI) cover terminal workflows without
-  writing Python.
+  lexica, commentaries, and Library Manager), and the [CLI](CLI) and [TUI](TUI)
+  cover terminal workflows without writing Python. (An optional companion viewer
+  for the Aegean syllabic scripts is also available via `aegean workbench`.)
 
 ---
 

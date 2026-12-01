@@ -5,8 +5,8 @@ LSJ marks a word's **dialect** (Doric, Attic, Ionic, Aeolic, Epic, …) and **re
 reads them off the active LSJ entry against a curated abbreviation map.
 
 Heuristic: it matches the abbreviation tokens in the (flattened) entry text, so it surfaces
-the tags LSJ records without resolving every nuance (an abbreviation that doubles as a
-citation marker can occasionally slip through). Requires ``greek.use_lsj()``.
+the tags LSJ records without resolving every contextual distinction (an abbreviation that
+doubles as a citation marker can occasionally slip through). Requires ``greek.use_lsj()``.
 """
 
 from __future__ import annotations

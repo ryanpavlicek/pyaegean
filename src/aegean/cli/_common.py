@@ -181,7 +181,7 @@ def write_corpus(corpus: Any, path: Path) -> None:
 
 def write_result(data: Any, output: Path) -> None:
     """Save a command result by extension: ``.json`` (same shape as ``--json``), ``.csv``
-    (tabular rows, via the stdlib ``csv`` — no pandas), or ``.txt`` (a tab-separated/plain
+    (tabular rows, via the stdlib ``csv``, without pandas), or ``.txt`` (a tab-separated/plain
     rendering). Lets non-Python users keep results without shell redirection.
 
     Parent directories are created; write failures become one clean line; on success the

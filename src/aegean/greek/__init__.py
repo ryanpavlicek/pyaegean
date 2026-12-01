@@ -1,4 +1,4 @@
-"""Greek NLP pipeline — composable, individually-callable stages.
+"""Greek NLP pipeline: composable, individually-callable stages.
 
 The dependency-free core covers ``normalize`` (NFC/NFD + Beta Code ↔ Unicode, with
 a lenient OCR-repair mode), ``tokenize`` (word/sentence) and ``segment_text``

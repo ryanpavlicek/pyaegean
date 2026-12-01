@@ -217,8 +217,8 @@ mapping recorded on `UDSentence.projection`.
 
 `greek.load_conllu_document()` and `greek.write_conllu()` perform lossless
 document round-trips. Pass `strict=True` for strict validation; lenient mode
-preserves valid structure and opaque malformed rows for inspection. The `v3`
-neural pipeline consumes only the syntactic word projection.
+preserves valid structure and opaque malformed rows for inspection. The neural
+pipeline (`grc-joint-v4`) consumes only the syntactic word projection.
 
 ---
 

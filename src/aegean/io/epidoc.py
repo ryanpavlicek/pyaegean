@@ -1,6 +1,6 @@
 """Read and write the corpus model as EpiDoc TEI XML, both on the stdlib XML parser.
 
-**Writing** (`to_epidoc` / `write_epidoc`): a `Document` becomes a TEI document — the header
+**Writing** (`to_epidoc` / `write_epidoc`): a `Document` becomes a TEI document: the header
 carries the id and find-place, the body carries the transliteration as
 ``<w>``/``<num>``/``<g>``/``<pc>``/``<seg>`` tokens with ``<lb/>`` line breaks and
 ``<unclear>``/``<supplied>`` apparatus for non-certain readings.
@@ -17,9 +17,9 @@ attribute, not a computed or validated numeric interpretation of the token's gly
 
 `aegean.TokenKind` travels with the carrier: ``<w>``→word, ``<num>``→numeral, ``<g>``→logogram,
 ``<pc>``→punct. ``<seg>`` is the generic carrier (it holds a kind whose own element cannot carry
-apparatus markup, and the kinds TEI has no element for), so it names the kind in ``@type`` —
+apparatus markup, and the kinds TEI has no element for), so it names the kind in ``@type``:
 ``<seg type="separator">``, ``<seg type="unknown">``, ``<seg type="logogram">``. A ``<seg>`` with
-no ``@type`` — a foreign edition, or EpiDoc pyaegean itself wrote before the attribute existed —
+no ``@type`` (a foreign edition, or EpiDoc pyaegean itself wrote before the attribute existed)
 still reads as a numeral when its text is all digits and a word otherwise.
 
 Both directions use **only the stdlib XML parser**, so neither needs an extra dependency. (The
@@ -331,7 +331,7 @@ def write_epidoc(obj: Corpus | Document, path: str | Path) -> None:
 
     A single `Document` is written to the file ``path``; a
     `Corpus` is written as one ``{id}.xml`` file per document into the
-    directory ``path`` (created if needed) — the layout
+    directory ``path`` (created if needed), matching the layout
     `aegean.scripts.linearb.parse_epidoc` reads back. Ids are sanitized for
     the filesystem (anything outside ``[A-Za-z0-9-_.]`` becomes ``_``), which
     can conflate distinct ids: when two ids sanitize to the same filename, the
@@ -869,7 +869,7 @@ def read_epidoc(source: str | Path, *, script_id: str = "greek") -> list[Documen
 
     Raises `FileNotFoundError` if ``source`` does not exist (or a directory holds no
     ``*.xml`` files), and `ValueError` if nothing in it is EpiDoc (no ``<div type="edition">``
-    or ``<body>`` in the TEI namespace) — rather than silently returning an empty list. A
+    or ``<body>`` in the TEI namespace), rather than silently returning an empty list. A
     malformed file inside a directory raises an `xml.etree.ElementTree.ParseError` whose
     message names the offending file, so a single bad inscription in a large corpus folder
     is identifiable (a directory has no line/column of its own)."""

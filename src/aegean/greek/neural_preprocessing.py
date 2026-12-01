@@ -652,10 +652,10 @@ def compose_lemma_detail(
     edit tree and identity fall-through both run on the apparatus-free form. This is
     not a change to the model's input contract (``NORMALIZATION`` is still NFC and the
     encoder still sees the surface form): the lemma tables and edit trees were built
-    from apparatus-free training data - zero of the 138,832 form keys in the shipped
-    v3 lookup carry an underdot - so without this an underdotted form can never match
-    a lookup and always falls through to an edit tree applied to a character sequence
-    the tree was never learned on, which fabricates non-word lemmas.
+    from apparatus-free training data (zero of the 138,832 form keys in the historical
+    ``grc-joint-v3`` lookup carry an underdot), so without this an underdotted form can
+    never match a lookup and always falls through to an edit tree applied to a character
+    sequence the tree was never learned on, which fabricates non-word lemmas.
     """
     form = unicodedata.normalize("NFC", form)
     if mode not in {"canonical", "lookup-first", "neural-only", "neural-first", "unseen-neural"}:

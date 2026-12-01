@@ -1,16 +1,16 @@
-"""UniMorph paradigm lexicon — offline irregular/third-declension coverage (opt-in).
+"""UniMorph paradigm lexicon: offline irregular/third-declension coverage (opt-in).
 
 **Opt-in.** Call `use_paradigms` to fetch the prebuilt UniMorph Ancient Greek paradigm
 index into the user cache and have `aegean.greek.lemmatize` / `analyze` resolve the
 irregular, third-declension, and heteroclite nominal forms the seed table and the
-generalizing ending rules cannot — ``γυναικός → γυνή``, ``πατράσι → πατήρ``,
-``ὕδατος → ὕδωρ``, ``κόλακος → κόλαξ`` — together with their case/number/gender. On a miss
+generalizing ending rules cannot (``γυναικός → γυνή``, ``πατράσι → πατήρ``,
+``ὕδατος → ὕδωρ``, ``κόλακος → κόλαξ``), together with their case/number/gender. On a miss
 the cascade falls back to the ending rules unchanged. Default behaviour (without
 `use_paradigms`) is unchanged and fully offline.
 
 The index is a ``{form: [analysis, ...]}`` table whose analysis records have the SAME shape
-as the AGDT treebank lexicon (`aegean.greek.treebank`) — ``{lemma, pos, case, number,
-gender?}`` — so both backends serve identical `Analysis` records and the consumer layer is
+as the AGDT treebank lexicon (`aegean.greek.treebank`), ``{lemma, pos, case, number,
+gender?}``, so both backends serve identical `Analysis` records and the consumer layer is
 uniform. It is a curated inflection table (Wiktionary paradigms), so a hit is a **grounded,
 correctly-accented** lemma reported under its own ``PARADIGM`` evidence class (see
 `aegean.greek.LemmaSource`): it does not need human review.
@@ -61,7 +61,7 @@ def _norm(form: str) -> str:
     """The lookup key: NFC, lower-cased, with a grave folded to the acute (the grave is only
     the running-text notation of a final acute, Smyth §155, so καλὸν must find the citation
     καλόν). Deliberately **accent-sensitive** otherwise: unlike the treebank lexicon, the
-    paradigm table carries no accent-stripped fallback — Greek is dense with accent/breathing
+    paradigm table carries no accent-stripped fallback: Greek is dense with accent/breathing
     minimal pairs (ὁδός/ὀδούς, ὄρος/ὅρος, βασιλεία/βασίλεια), and an accent-blind fallback
     resolves the wrong lemma far more often than it helps (measured on the NT: it added ~1,000
     regressions for ~40 corrections)."""
@@ -193,8 +193,8 @@ class ParadigmLexicon:
         return self._data.get(_norm(form))
 
     def analyze(self, form: str) -> tuple[Analysis, ...]:
-        """Paradigm analyses for a form, or ``()`` if unknown — same record shape as
-        `TreebankLexicon.analyze`, so the two backends are interchangeable."""
+        """Paradigm analyses for a form, or ``()`` if unknown (same record shape as
+        `TreebankLexicon.analyze`, so the two backends are interchangeable)."""
         entries = self._entries(form)
         if not entries:
             return ()
@@ -240,7 +240,7 @@ def load_paradigms(
     ``path`` loads a specific index file (a local build or a test fixture) with no network.
     Otherwise the ``grc-paradigms`` prebuilt index is fetched into the cache (``build=True``;
     ``force=True`` re-fetches). Raises `DataNotAvailableError` when the index is neither
-    cached nor fetchable (no pinned URL yet — set ``PYAEGEAN_GRC_PARADIGMS_URL`` to a mirror,
+    cached nor fetchable (set ``PYAEGEAN_GRC_PARADIGMS_URL`` to a mirror,
     or run ``scripts/build_paradigm_table.py`` and point ``path`` at the output)."""
     if path is not None:
         return ParadigmLexicon.load(path)

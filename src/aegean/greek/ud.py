@@ -1,14 +1,14 @@
-"""UD (CoNLL-U) evaluation harness — pyaegean on the field's standard benchmark.
+"""UD (CoNLL-U) evaluation harness: pyaegean on the field's standard benchmark.
 
 `aegean.greek.heldout` measures generalization *within* the AGDT under pyaegean's own
 protocol, and `aegean.greek.proiel` measures it on out-of-AGDT text. This module measures
 the pipeline on the **Universal Dependencies** Ancient Greek test folds with the **official
-CoNLL 2018 shared-task evaluator** — the protocol behind the published cross-tool numbers
-(see ``docs/benchmarks.md``) — and builds the **leakage-exclusion manifest** that every
+CoNLL 2018 shared-task evaluator** (the protocol behind the published cross-tool numbers;
+see ``docs/benchmarks.md``), and builds the **leakage-exclusion manifest** that every
 future trained model must honour.
 
 Data: ``UD_Ancient_Greek-Perseus`` / ``UD_Ancient_Greek-PROIEL``, pinned to commits,
-licensed **CC BY-NC-SA** (Perseus 2.5, PROIEL 3.0) — fetched to the cache for **evaluation
+licensed **CC BY-NC-SA** (Perseus 2.5, PROIEL 3.0); fetched to the cache for **evaluation
 only**, never bundled and never trained on (the PROIEL handling). The evaluator (``conll18_ud_eval.py``, Mozilla
 Public License 2.0) is fetched to the cache pinned by sha256 and imported from there.
 
@@ -17,7 +17,7 @@ Protocol (spelled out in ``docs/benchmarks.md``):
 - **Gold tokenization.** The pipeline runs over each fold's gold FORM column, so scores
   measure tagging/lemma/parsing quality, not tokenizer agreement.
 - **No tagset collapsing.** UPOS and lemmas are scored exactly as emitted (unlike
-  `evaluate_on_proiel`, which reconciles tagsets) — convention gaps count against us.
+  `evaluate_on_proiel`, which reconciles tagsets); convention gaps count against us.
 - **DEPREL.** The shipped neural pipeline emits UD relations, so **LAS** is scored directly
   against UD gold. (The legacy pure-Python parser emits AGDT/Prague labels, for which only
   **UAS** is comparable; it is reported as a baseline, not as the accuracy claim.)
@@ -514,7 +514,7 @@ def ud_path(treebank: str = "perseus", split: str = "test", *, download: bool = 
     """The cached path of a UD Ancient Greek fold, fetching it on first use.
 
     ``treebank`` is ``"perseus"`` or ``"proiel"``; ``split`` is ``"train"``/``"dev"``/
-    ``"test"``. The data is CC BY-NC-SA (Perseus 2.5, PROIEL 3.0) — cached for evaluation
+    ``"test"``. The data is CC BY-NC-SA (Perseus 2.5, PROIEL 3.0); cached for evaluation
     only, never bundled."""
     repo, commit = _UD_REPO[treebank]
     if split not in _SPLITS:
@@ -1266,15 +1266,16 @@ def pipeline_conllu(
 ) -> str:
     """Run the active pyaegean pipeline over gold-tokenized sentences, emitting CoNLL-U.
 
-    FORM is the gold token (gold tokenization — see the module docstring); LEMMA and UPOS
+    FORM is the gold token (gold tokenization; see the module docstring); LEMMA and UPOS
     come from the active cascade (whatever backends are switched on); HEAD/DEPREL come
-    from `aegean.greek.parse` when ``parse=True`` (requires `use_parser`), else a flat
-    placeholder that makes UAS/LAS meaningless (the caller omits them). XPOS/FEATS are
-    not emitted by the current stack (``_``). ``progress`` (optional) is called as
-    ``progress(done, total)`` after each analyzed sentence — the hook the long fold
+    from `aegean.greek.parse` when ``parse=True`` (requires `use_parser` or the neural
+    pipeline), else a flat placeholder that makes UAS/LAS meaningless (the caller omits
+    them). XPOS and FEATS are emitted when the joint neural pipeline is active and left
+    as ``_`` under the non-neural stack. ``progress`` (optional) is called as
+    ``progress(done, total)`` after each analyzed sentence, the hook that long fold
     evaluations report through; the output is unaffected. ``batch_size`` (optional) runs
     the **neural** pipeline's encoder over that many sentences at a time (one ONNX call
-    per chunk) — a throughput convenience; the recorded benchmark protocol is the
+    per chunk), a throughput convenience; the recorded benchmark protocol is the
     sequential default (``None``), and without an active joint model the value has no
     effect. ``long_input`` controls the neural model's handling of sentences beyond its
     subword budget: the default ``"strict"`` refuses them, ``"windowed"`` preserves
@@ -1430,11 +1431,11 @@ def evaluate_on_ud(
     is active; with ``parse=False`` UAS/LAS are returned as ``None``. ``progress``
     (optional) is called as ``progress(done, total)`` per analyzed sentence.
     ``batch_size`` (optional) batches the neural pipeline's encoder passes (see
-    `pipeline_conllu`) — a throughput convenience; the recorded protocol behind every
+    `pipeline_conllu`), a throughput convenience; the recorded protocol behind every
     published number is the sequential default.
 
     Returns ``{"upos", "lemma", "uas", "las", "n_words", "n_sentences", "treebank",
-    "split", "parsed"}`` — accuracies in [0, 1]. **Read the module docstring's leakage
+    "split", "parsed"}``, with accuracies in [0, 1]. **Read the module docstring's leakage
     caveat before quoting the Perseus fold for an AGDT-trained model.**"""
     gold_path = Path(source) if source is not None else ud_path(treebank, split)
     sentences = load_conllu(gold_path)
@@ -1620,9 +1621,9 @@ def bootstrap_ud(
 
     The active pipeline runs **once** over the fold; each of ``n_resamples`` draws re-scores a
     sentence resample (with replacement) with the official evaluator. Sentences are the
-    resampling unit — tokens within a sentence are not independent. Activate the same backends
-    you would for :func:`evaluate_on_ud`; with no parser active, ``uas``/``las`` are dropped.
-    The band is sampling variability *given this fold* — read the module docstring's leakage
+    resampling unit because tokens within a sentence are not independent. Activate the same
+    backends you would for :func:`evaluate_on_ud`; with no parser active, ``uas``/``las`` are
+    dropped. The band is sampling variability *given this fold*; read the module docstring's leakage
     caveat before quoting the Perseus fold for an AGDT-trained model.
     """
     gold_path = Path(source) if source is not None else ud_path(treebank, split)
@@ -1814,12 +1815,12 @@ def agdt_ud_overlap(
 ) -> dict[str, Any]:
     """Build the AGDT ↔ UD-Perseus leakage-exclusion manifest.
 
-    UD Perseus sentence ids are ``<agdt-file>@<sentence-id>`` — direct references into the
+    UD Perseus sentence ids are ``<agdt-file>@<sentence-id>``, direct references into the
     AGDT source pyaegean trains on. This collects every AGDT sentence appearing in the
     given UD ``splits`` (default: dev + test, the folds that must stay unseen), verifies
     the reference by comparing NFC form sequences against the actual AGDT files, caches
-    the manifest as JSON, and returns it. **Every Stage A+ training split must exclude
-    these sentences** — see ``docs/benchmarks.md``.
+    the manifest as JSON, and returns it. **Every trained model split must exclude
+    these sentences** (see ``docs/benchmarks.md``).
 
     ``source`` overrides the UD fold path(s) and ``agdt_source`` the AGDT directory (used
     by offline tests); with defaults, both fetch to the cache on first use."""

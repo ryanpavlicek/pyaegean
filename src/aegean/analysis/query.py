@@ -1,8 +1,8 @@
 """Compound-query predicate engine over the corpus.
 
-A faithful port of the workbench ``src/lib/queryEngine.ts`` — the field
+A faithful port of the workbench ``src/lib/queryEngine.ts`` (the field
 registry, per-document/per-word predicates, AND/OR/NOT combination, and the
-query evaluator — adapted to the script-agnostic `Document` / `Corpus`
+query evaluator), adapted to the script-agnostic `Document` / `Corpus`
 model. The presentational Query Builder UI is intentionally not ported.
 
 The predicates are deterministic corpus filters (not exploratory): they select
@@ -138,7 +138,7 @@ class QueryResults:
 
         Carries ``source``'s sign inventory and script id, and stamps a ``subset:`` provenance
         note so `cite` on the saved corpus names the query. A words-only result has no
-        inscriptions, so it yields an empty corpus — query with ``output="inscriptions"``."""
+        inscriptions, so it yields an empty corpus; query with ``output="inscriptions"``."""
         from ..core.corpus import Corpus
 
         prov = source.provenance

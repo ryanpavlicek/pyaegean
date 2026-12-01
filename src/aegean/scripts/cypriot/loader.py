@@ -2,8 +2,8 @@
 ``Corpus.load("cypriot")`` works.
 
 The corpus bundles the **Cypriot syllabic inscriptions of Inscriptiones Graecae XV 1** (the
-BBAW digital edition, ``telota.bbaw.de/ig``, CC BY 4.0) as a hosted snapshot — so the package
-carries the readable text itself and never depends on the source staying online — plus a couple
+BBAW digital edition, ``telota.bbaw.de/ig``, CC BY 4.0) as a hosted snapshot (so the package
+carries the readable text itself and never depends on the source staying online), plus a couple
 of illustrative samples. Each inscription keeps its own source URL for the CC-BY link-back.
 
 The loader also *interprets the Leiden apparatus the edition carries*: a combining underdot

@@ -104,8 +104,8 @@ _MAX_CLAUSE_MARKERS = 4
 
 
 def _rich_lemmatizer_active(greek_pipeline: GreekPipeline | None = None) -> bool:
-    """Whether a lemmatizer better than the bundled seed table is loaded — the
-    treebank, neural pipeline, GreTa, or edit-tree backend. Lexical grounding on rare
+    """Whether a lemmatizer better than the bundled seed table is loaded (the
+    treebank, neural pipeline, GreTa, or edit-tree backend). Lexical grounding on rare
     or inflected forms depends on one of these being active."""
     if greek_pipeline is not None:
         # An explicit instance is isolated from every legacy module-level backend.
@@ -528,7 +528,7 @@ def _rare_word_line(text: str, *, analysis: list[TokenRecord] | None = None) -> 
     Rarity is measured against a previously fetched full Greek NT reference corpus.
     The bundled two-book sample is not representative and is never used for frequency
     claims. Best-effort: if the full corpus or computation is unavailable, returns
-    ``""`` rather than raising — the rest of the morphology grounding still stands."""
+    ``""`` rather than raising, so the rest of the morphology grounding still stands."""
     try:
         from ..greek.rarity import _corpus_lemma_freqs, _label, _norm, _rarity_from_freqs
         from ..scripts.greek import nt as _nt

@@ -1,4 +1,4 @@
-"""``aegean db`` — the SQLite persistence layer (aegean.db) from the shell.
+"""``aegean db``: the SQLite persistence layer (aegean.db) from the shell.
 
 Build a queryable SQLite database from any corpus, append to it, and search it.
 The database is a faithful round-trip (documents + tokens + provenance) with an FTS5 text

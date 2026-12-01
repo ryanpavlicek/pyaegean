@@ -79,7 +79,7 @@ also take `-o/--output` (`.json`, `.csv`, or `.txt` by extension), printing
 |---|---|---|---|
 | `quickstart` | Offline 8-step tour on bundled data | `--no-run` | `aegean quickstart` |
 | `repl` | Interactive shell (also launched by bare `aegean` on a TTY): live inline ghost-text + dropdown prediction, persistent history, session corpus cache. Directives: `use CORPUS` (`use off`), `:examples`, `:help`, `:exit` | — | `aegean` (or `aegean repl`) |
-| `tui` | Full-screen Textual UI (`[tui]` extra): 9 screens — Home (`h`), Corpus browser (`c`), Greek workbench (`g`), Biblical Greek (`b`), Library manager (`l`), Annotation review (`r`), Works (`w`), Data store (`d`), Command console (`:`), plus `v` to launch the visual Greek browser. See [TUI](TUI) | `-r/--review` `-c/--corpus` | `aegean tui --review a.csv --review b.csv --corpus nt` |
+| `tui` | Full-screen Textual UI (`[tui]` extra) with 9 screens: Home (`h`), Corpus browser (`c`), Greek workbench (`g`), Biblical Greek (`b`), Library manager (`l`), Annotation review (`r`), Works (`w`), Data store (`d`), Command console (`:`), plus `v` to launch the visual Greek browser. See [TUI](TUI) | `-r/--review` `-c/--corpus` | `aegean tui --review a.csv --review b.csv --corpus nt` |
 | `browse` | Local zero-dependency Greek visual corpus browser (interlinear, parallel translations, grammar/lexicon/Strong's/commentaries inspector, Library Manager). See [Greek Visual Browser](Greek-Browser) | `-p/--port --auto-port --no-browser --neural --offline -e/--edition -d/--doc --host` | `aegean browse "John 1:1-18"` |
 | `library` | Manage 47 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 10 packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`) | `status` `packs` `list` `search` `info` `install` `remove` `--installed` `--available` `--all` `--json` | `aegean library install church-fathers` |
 | `doctor` | Offline environment check (versions, extras, data store, model bundles, analysis cache); exits `1` on issues | `--json -o/--output` | `aegean doctor` |
@@ -427,9 +427,9 @@ command accepts `--json`. Full prose: [Greek NLP](Greek-NLP).
 | `interop export` / `import` / `report` | CoNLL-U ↔ portable JSON bundle (projection + SHA-256 sidecar + loss report) | `--target {conllu\|spacy\|stanza\|cltk}` `-o/--output` (`export`/`import`); `--json` | `aegean greek interop export treebank.conllu --target spacy -o treebank.spacy.json` |
 | `conllu inspect` / `export` | Inspect complete CoNLL-U structure or copy bytes atomically | `--strict --json -o/--output` | `aegean greek conllu inspect treebank.conllu --json` |
 | `work` | Fetch a Greek work (Perseus / First1KGreek); `all AUTHOR` bulk-fetches | `--ref --source --edition --limit --dry-run --yes -o --json` | `aegean greek work tlg0012.tlg001 --ref 1.1-1.50` · `aegean greek work all homer` |
-| `works` | List 25 curated works; `--downloaded` lists cache; `--remove*` deletes cached works | `--downloaded --remove --remove-author --remove-all --json` | `aegean greek works --remove tlg0012.tlg001` |
+| `works` | List 25 starter works; `--downloaded` lists cache; `--remove*` deletes cached works | `--downloaded --remove --remove-author --remove-all --json` | `aegean greek works --remove tlg0012.tlg001` |
 | `catalog` | Search the 1,778-work offline discovery index | `--author/-a --title/-t --source --limit/-n -o/--output --json` | `aegean greek catalog --author plato` |
-| `eval` | Reproduce official benchmarks (`ud` `proiel` `nt` `papygreek` `verse` `dbbe` `tagger` `lemmatizer` `parser`) | `--fold --split --track --layer --bootstrap --drift --by-genre --batch-size --neural --tagger --lemmatizer --neural-lemmatizer -o/--output --json` | `aegean greek eval papygreek` |
+| `eval` | Reproduce official benchmarks (`ud` `proiel` `nt` `papygreek` `verse` `dbbe` `tagger` `lemmatizer` `parser`) | `--fold --split --schema --track --layer --bootstrap --drift --by-genre --batch-size --neural --tagger --lemmatizer --neural-lemmatizer -o/--output --json` | `aegean greek eval papygreek` |
 
 `greek profile TEXT` reports observable text features. `annotation-profiles`
 inspects immutable output conventions and descriptive domain scopes without
@@ -552,7 +552,7 @@ aegean greek tag "…" --treebank --tagger
 ### Loading Greek literary works
 
 `work` fetches a commit-pinned CC BY-SA TEI text from Perseus or First1KGreek.
-`--ref` follows the work's declared citation scheme (`1`, `1.2`, `1.1-1.50` —
+`--ref` follows the work's declared citation scheme (`1`, `1.2`, `1.1-1.50`:
 verse is `book.line`, Stephanus Plato is `section`, Aristotle is
 `chapter.subchapter`, prose is `book.chapter.section`), and invalid refs report
 the expected scheme. Use comma lists (`--ref 1.1,1.5`) for siblings or
@@ -565,7 +565,7 @@ comma lists (`17a,17b`, not hyphen ranges). `--source` selects
 [Greek Works and Books](Greek-Works-and-Books).
 
 ```bash
-aegean greek works                                # 25 curated highlights (table below)
+aegean greek works                                # 25 starter highlights (table below)
 aegean greek catalog --author plato               # search the 1,778-work offline index
 aegean greek work tlg0012.tlg001                  # Iliad, one doc per book
 aegean greek work tlg0012.tlg001 --ref 1.1-1.50   # book 1, lines 1–50
@@ -573,7 +573,7 @@ aegean greek work tlg0012.tlg001 -o iliad.json    # save as corpus JSON
 aegean bible read John 1:1-18                     # Greek NT (John 1 bundled offline)
 ```
 
-Curated 25 highlights (`aegean greek works`):
+Starter 25 highlights (`aegean greek works`):
 
 | id | author | title |
 |---|---|---|

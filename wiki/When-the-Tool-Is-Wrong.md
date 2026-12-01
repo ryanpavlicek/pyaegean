@@ -6,15 +6,17 @@ Greek texts, and how to correct annotations locally or report defects upstream.
 
 ## Inspecting error patterns with `--drift`
 
-An aggregate score such as 94% lemma accuracy hides whether the remaining 6% is
+An aggregate score such as 95% lemma accuracy hides whether the remaining 5% is
 scattered noise or concentrated on one part of speech or annotation convention.
 `aegean greek eval … --drift` runs the active model on a gold fold and outputs
 an error breakdown:
 
 ```bash
-aegean greek eval ud --drift        # UD-Perseus (in-domain Classical)
-aegean greek eval nt --drift        # Nestle 1904 New Testament (out-of-domain Koine)
-aegean greek eval proiel --drift    # PROIEL treebank (out-of-domain)
+aegean greek eval ud --drift                                     # UD-Perseus (in-domain Classical)
+aegean greek eval ud --fold proiel --schema koine_proiel --drift # UD-PROIEL (Koine schema)
+aegean greek eval nt --drift                                     # Nestle 1904 New Testament (out-of-domain Koine)
+aegean greek eval papygreek --drift                              # PapyGreek convention decomposition
+aegean greek eval proiel --drift                                 # Native PROIEL treebank (out-of-domain)
 ```
 
 Each run prints (and `--json` emits):

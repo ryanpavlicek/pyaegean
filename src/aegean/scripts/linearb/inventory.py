@@ -2,7 +2,7 @@
 
 The table is generated from the Unicode Character Database (``scripts/build_linearb_data.py``).
 Linear B is deciphered, so the glyph↔value mapping is canonical (Unicode-assigned) and every
-syllabogram carries a settled phonetic value — there is no empirical-confidence caveat as in
+syllabogram carries a settled phonetic value; there is no empirical-confidence caveat as in
 Linear A. Each sign keeps its Bennett number and Unicode name.
 """
 

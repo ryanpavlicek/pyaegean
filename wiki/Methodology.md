@@ -222,7 +222,9 @@ greek.evaluate_on_nt()                                         # Koine / NT, out
 ```
 
 ```bash
-aegean greek eval nt
+aegean greek eval ud --fold perseus --split test --neural
+aegean greek eval ud --fold proiel --split test --schema koine_proiel --neural
+aegean greek eval nt --neural
 ```
 
 Every published score is stored in `training/results/published-claims.json`.

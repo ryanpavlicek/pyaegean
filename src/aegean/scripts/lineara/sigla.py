@@ -1,10 +1,10 @@
-"""SigLA — the Linear A paleographical database, decoded (opt-in, fetched).
+"""SigLA: the Linear A paleographical database, decoded (opt-in, fetched).
 
 SigLA (https://sigla.phis.me, Salgarella & Castellan) publishes its dataset and
 drawings under **CC BY-NC-SA 4.0**, and its paper invites reuse "outside the
 interface". The database ships inside the web app (``database.js``) as quoted
 OCaml string literals holding **OCaml Marshal** payloads; this module fetches
-that file to the cache (never bundled — NonCommercial data stays out of the
+that file to the cache (never bundled; NonCommercial data stays out of the
 Apache-2.0 wheel), peels the two escape layers, decodes the Marshal streams
 with a pure-Python reader, and exposes the result through the standard corpus
 model. The NonCommercial + ShareAlike obligations pass through to you; cite
@@ -13,7 +13,7 @@ SigLA in academic work (see ``NOTICE``).
 The Marshal reader implements the documented subset of OCaml's serialization
 format (see ``intern.c`` in the OCaml runtime): small/boxed ints, strings,
 blocks, shared back-references, doubles, and fixed-size customs. The header's
-declared object count is verified after decoding — a structural self-check
+declared object count is verified after decoding as a structural self-check
 that the stream was read exactly as written.
 """
 
@@ -421,15 +421,15 @@ def load_sigla() -> Any:
     """Load the SigLA-derived Linear A dataset as a `Corpus` (opt-in, fetched).
 
     Fetches the ``sigla-corpus`` release asset (~1 MB JSON; sha256-pinned;
-    **CC BY-NC-SA 4.0** — the NonCommercial obligation passes to you) on first
+    **CC BY-NC-SA 4.0**; the NonCommercial obligation passes to you) on first
     use, then loads offline from the cache. One `Document` per SigLA document,
     with typology/site/period metadata and the physical dimensions in the
     document name. Since the **v2** asset, signs are grouped into **words** using
     SigLA's own word division: a multi-sign word like ``KA-U-DE-TA`` is one
     `WORD` token (signs in ``Token.signs``), commodity ideograms are `LOGOGRAM`
     tokens, and Linear-A-only signs read ``*NNN``. SigLA is a *palaeographic*
-    database — it records sign occurrences and word division, **not** the
-    cardinal-number quantities of the accounts — so fraction/unvalued signs carry
+    database (it records sign occurrences and word division, **not** the
+    cardinal-number quantities of the accounts), so fraction/unvalued signs carry
     no number and are skipped, and word division differs editorially from GORILA.
     Cite SigLA in academic work (see ``NOTICE``)."""
     import json as _json

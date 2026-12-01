@@ -1,5 +1,5 @@
 """Provenance metadata that travels with every Corpus and is stamped into
-exports — the structural backbone of the "single source of truth" guarantee.
+exports, forming the structural backbone of the "single source of truth" guarantee.
 """
 
 from __future__ import annotations

@@ -267,7 +267,7 @@ class ResponseCache:
         process killed during the write leaves either the old complete file or the
         untouched target, never a truncated one, so a concurrent or later ``_load`` always
         reads a whole JSON document. The temp name is unique per write (not shared by the
-        process's threads — a shared name let concurrent writers collide on Windows and
+        process's threads, as a shared name let concurrent writers collide on Windows and
         interleave on POSIX), and in-process writers are serialized behind a lock. A
         cross-process lock reloads and merges only this instance's dirty keys over the
         latest complete file before replacement, so independent clients cannot erase one

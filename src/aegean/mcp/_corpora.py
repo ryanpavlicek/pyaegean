@@ -333,11 +333,12 @@ def geo_sites(corpus: str, word: str | None = None) -> dict[str, Any]:
     contested-provenance flag; with ``word``, the per-site attestation counts of that
     word (case-insensitive) instead.
 
-    Bundled gazetteer, offline. Only the Aegean inscription corpora yield sites
-    (lineara, linearb, cypriot, cyprominoan, sigla, damos); alphabetic Greek corpora
-    (greek, nt) carry no find-spot, and the Greek epigraphy corpora record find-places
-    outside the Aegean gazetteer, so they yield no rows. A non-empty ``contested`` value
-    is the reason a find-spot is disputed; treat such sites as unverified provenance."""
+    Bundled gazetteer (144 sites), offline. Covers the Aegean inscription corpora
+    (lineara, linearb, cypriot, cyprominoan, sigla, damos) and the seven openly-licensed
+    Greek epigraphy corpora (isicily, iip, iospe, igcyr, aphrodisias, crete, edh);
+    literary Greek corpora (greek, nt) carry no find-spot and yield no rows. A non-empty
+    ``contested`` value is the reason a find-spot is disputed; treat such sites as
+    unverified provenance."""
     from ..geo import _fold_word, _normalize_site, site_coordinates
 
     c, err = _load_corpus(corpus)
@@ -378,9 +379,9 @@ def geo_sites(corpus: str, word: str | None = None) -> dict[str, Any]:
     payload = {"corpus": corpus, "sites": rows, "total_sites": len(sites), "located": len(rows)}
     if not rows:
         payload["note"] = (
-            "geo maps the Aegean inscription corpora (lineara, linearb, cypriot, "
-            "cyprominoan, sigla, damos); Greek corpora either carry no find-spot or "
-            "record find-places outside the bundled Aegean gazetteer"
+            "no find-spots in this corpus matched the bundled 144-site Aegean and "
+            "Mediterranean gazetteer (literary corpora carry no find-spot metadata; "
+            "use aegean.geo.unmapped_sites() to inspect omitted inscription find-places)"
         )
     return payload
 
@@ -426,7 +427,7 @@ def corpus_diagnose(corpus: str, deep: bool = False) -> dict[str, Any]:
     ``corpus`` is a name from ``list_corpora``. Reports, as OBSERVABLE facts: the
     reading-status profile (certain / unclear / restored / lost, and how many documents
     carry apparatus), provenance and citation, the accounting reconciliation for the
-    Aegean accounting scripts (a discrepancy is a *lead, not a verdict on the scribe* —
+    Aegean accounting scripts (a discrepancy is a *lead, not a verdict on the scribe*, as
     Aegean metrology is imperfectly understood), numeral-parse anomalies, and the
     annotation-review state. ``deep`` adds a sign-frequency scan (hapax signs and labels
     absent from the inventory) for the Aegean syllabic scripts. Every section that does

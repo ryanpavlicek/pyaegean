@@ -13,7 +13,7 @@ zero-dependency offline cascade by default, or the joint neural pipeline when
 ``use_neural_pipeline()`` has been called (the notes say so, and morphology is
 filled from its FEATS output).
 
-The source classes are the honesty surface: ``attested`` / ``neural_lookup`` /
+The source classes expose provenance directly: ``attested`` / ``neural_lookup`` /
 ``neural_edit`` / ``neural`` / ``rule`` / ``seed`` / ``paradigm`` / ``user`` are
 resolved analyses (``user`` records a human lemma correction), while ``identity`` /
 ``unresolved`` are fall-throughs selected by ``needs_review``. This narrow lemma flag
@@ -153,7 +153,7 @@ def explain_pipeline(
     for that call (activate them first with the ``use_*`` functions). Empty
     or whitespace-only input yields an empty list.
 
-    The evidence class is the honesty surface. ``with_confidence=True`` (opt-in)
+    The evidence class records provenance. ``with_confidence=True`` (opt-in)
     additionally appends each token's **calibrated** confidence to its note, and a
     raw softmax is never shown, so the flag adds a number only where a calibrated
     one exists. Pass ``confidence_domain`` (requires ``with_confidence=True``) to

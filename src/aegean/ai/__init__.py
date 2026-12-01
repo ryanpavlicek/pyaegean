@@ -1,4 +1,4 @@
-"""Multi-provider AI layer — grounded, exploratory-labeled.
+"""Multi-provider AI layer: grounded, exploratory-labeled.
 
 Providers: Anthropic (default), OpenAI, xAI Grok, Google Gemini, OpenRouter, and `local`
 (a locally hosted OpenAI-compatible endpoint: Ollama, LM Studio, llama.cpp, vLLM). Each is an

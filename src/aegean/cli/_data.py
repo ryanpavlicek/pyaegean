@@ -378,7 +378,7 @@ def versions(json_out: bool = JSON_OPT) -> None:
     """The reproducibility manifest: every dataset's version + sha256.
 
     Kept prior release pins (the project still hosts the superseded epigraphy
-    corpora) are listed as ``fetched/<name>@<version>`` rows — fetch one with
+    corpora) are listed as ``fetched/<name>@<version>`` rows; fetch one with
     `aegean data fetch <name> --version <v>`. Pin the whole manifest for a paper:
     `aegean data versions --json > data-versions.json`."""
     from aegean.data import versions as _versions

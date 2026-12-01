@@ -1,4 +1,4 @@
-"""``aegean doctor`` — the one-command, offline environment check.
+"""``aegean doctor``: the one-command, offline environment check.
 
 Answers "why doesn't X work" in one run: Python and pyaegean versions, which
 optional extras are importable, the state of the local data store (location,
@@ -9,7 +9,7 @@ every reported value is measured live from the machine it runs on.
 
 A missing optional extra is informational (reported with its install line),
 never an issue: the zero-dependency core is a supported configuration. Issues
-are things that break an advertised behavior — a Python below the 3.10 floor,
+are things that break an advertised behavior: a Python below the 3.10 floor,
 an unusable or unwritable data store, a leftover partial download.
 
 The report itself is built by ``aegean._doctor.build_report`` (typer-free, so
@@ -82,7 +82,7 @@ def doctor_corpus(
 ) -> None:
     """A descriptive health report for one corpus: reading-status profile, provenance /
     citation completeness, Aegean accounting reconciliation (a discrepancy is a lead, not
-    a verdict), numeral anomalies, annotation review state, and — with --deep — sign
+    a verdict), numeral anomalies, annotation review state, and (with --deep) sign
     outliers. Offline. --json emits the structured report; -o writes .md / .json / .txt.
     """
     c = load_corpus(corpus)

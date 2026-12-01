@@ -1,6 +1,6 @@
 # CLI: Greek NLP & Review
 
-Reference for the Ancient Greek NLP pipeline (`aegean greek …` — normalization,
+Reference for the Ancient Greek NLP pipeline (`aegean greek …`: normalization,
 tokenization, syllabification, accentuation, sandhi, scansion, IPA,
 POS/lemma/morphology/parsing, dictionaries, Perseus & First1KGreek literary
 works, CoNLL-U, interoperability bundles, and benchmark reproductions) and
@@ -126,7 +126,7 @@ Both commands accept multiple words and `--json`.
 
 `scan` checks a line against a fixed metrical template and prints the glyph
 pattern, feet, and caesura, or exits `1` with the failure reason. Synizesis is
-strictly lexical: a line requiring synizesis on a word absent from the curated
+strictly lexical: a line requiring synizesis on a word absent from the built-in
 lexicon fails to scan.
 
 ```bash
@@ -337,7 +337,7 @@ aegean greek tag "…" --treebank --tagger                  # AGDT lookup + perc
 
 `work` downloads a CC BY-SA TEI text from Perseus `canonical-greekLit` or
 `First1KGreek` (commit-pinned, cached once) and parses it into a corpus. `works`
-lists 25 curated work ids; `catalog` searches the 1,778-work Perseus /
+lists 25 starter work ids; `catalog` searches the 1,778-work Perseus /
 First1KGreek offline metadata index; `collections` browses all 8 categorized
 Ancient, Classical, Patristic, and Byzantine Greek collections (3,844 works
 across 1,414 authors, 64.35M tokens). For NT and LXX book lists, use

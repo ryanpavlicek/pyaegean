@@ -1,11 +1,11 @@
-"""Greek phonology — reconstructed IPA transcription.
+"""Greek phonology: reconstructed IPA transcription.
 
 Transcribes Greek to IPA for two periods:
 
-- ``"attic"`` — Classical Attic (5th–4th c. BCE): aspirated φ θ χ = /pʰ tʰ kʰ/,
+- ``"attic"``: Classical Attic (5th–4th c. BCE), with aspirated φ θ χ = /pʰ tʰ kʰ/,
   voiced stops β γ δ = /b ɡ d/, ζ = /zd/, distinctive vowel length, υ = /y/,
-  rough breathing = /h/.
-- ``"koine"`` — Hellenistic/Imperial Koine: fricativized φ θ χ = /f θ x/,
+  and rough breathing = /h/.
+- ``"koine"``: Hellenistic/Imperial Koine, with fricativized φ θ χ = /f θ x/,
   β γ δ = /v ɣ ð/, ζ = /z/, iotacism in progress (η, ει → /i/; αι → /e/; οι → /y/),
   length neutralized, breathing lost.
 

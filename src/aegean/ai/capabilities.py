@@ -3,7 +3,7 @@
 translate · gloss · decipher_hypotheses · nlp_assist · ask · summarize · extract
 (structured JSON). Each builds a task-specific system prompt, wraps untrusted
 source text, feeds optional grounding evidence, calls the active `LLMClient`, and
-returns an `ExploratoryResult` — generative output is always labeled unverified
+returns an `ExploratoryResult`, since generative output is always labeled unverified
 with its provenance.
 """
 
@@ -737,11 +737,11 @@ def extract(
     """Ask for **structured (JSON) output** and parse it into ``result.data`` so
     the AI layer can feed a pipeline or database.
 
-    ``schema`` describes the wanted shape — a mapping of ``field → description``
-    (rendered as a field list) or a free-form shape string — and is appended to
+    ``schema`` describes the wanted shape (a mapping of ``field → description``
+    rendered as a field list, or a free-form shape string) and is appended to
     ``instruction``. The model is told to return JSON only; the response is
     parsed leniently (`parse_json`). ``result.data`` is the parsed value (or
-    ``None`` if the model didn't return parseable JSON — ``result.text`` always
+    ``None`` if the model didn't return parseable JSON; ``result.text`` always
     has the raw response). Still exploratory and grounded like every capability.
 
     >>> r = extract("KN Fp 1: OLE S 1", schema={"commodity": "ideogram",

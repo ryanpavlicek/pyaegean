@@ -2,7 +2,7 @@
 
 Ported faithfully from the Linear A Research Workbench (``src/lib/*.ts``) and
 checked against shared golden fixtures so the Python port can't silently
-diverge. Methods over the undeciphered Linear A material are **exploratory** —
+diverge. Methods over the undeciphered Linear A material are **exploratory**;
 see each function's docstring.
 """
 

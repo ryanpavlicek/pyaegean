@@ -1,10 +1,10 @@
 """An **opt-in, off-by-default** persistent cache for expensive analyses.
 
-Some analyses are pure but slow — morphological clustering over the whole
+Some analyses are pure but slow: morphological clustering over the whole
 vocabulary, dispersion/keyness across a large corpus, big queries. When you opt
 in, their results are memoised to a local sqlite file keyed on a content
 fingerprint of the inputs, so re-running the same analysis on the same corpus is
-instant across runs. Disabled, `@memoize` is a transparent passthrough — zero
+instant across runs. Disabled, `@memoize` is a transparent passthrough with zero
 overhead and identical behaviour, so the cache never changes a result, only how
 fast it arrives.
 
@@ -19,7 +19,7 @@ same user cache dir as the fetched data (``PYAEGEAN_CACHE`` to relocate).
 
 **Security note.** Values are encoded with a versioned, typed JSON codec limited
 to plain containers and an explicit static allowlist of frozen analysis-result
-dataclasses — never ``pickle``. Legacy pre-v2 pickle entries and corrupt rows
+dataclasses, never ``pickle``. Legacy pre-v2 pickle entries and corrupt rows
 are treated as cold cache misses without deserialization. As defense in depth,
 the cache file is created ``0600`` (owner-only), and enabling a cache whose
 directory is writable by other users emits a warning.
@@ -259,7 +259,7 @@ class DiskCache:
     Thread-safe: memoized analyses are routinely called from worker threads (a
     ThreadPoolExecutor mapping over corpora, the TUI's workers), so the single
     connection is opened with ``check_same_thread=False`` and every use of it is
-    serialized behind a lock — otherwise enabling the cache would turn working
+    serialized behind a lock; otherwise enabling the cache would turn working
     multithreaded code into a crash, which the never-changes-a-result contract
     forbids."""
 
@@ -422,8 +422,8 @@ def stats() -> dict[str, Any]:
 # ── keying ───────────────────────────────────────────────────────────────────
 def _keyify(obj: Any) -> Any:
     """A JSON-stable representation of an argument, or ``_MISS`` if it can't be
-    keyed (then the call isn't cached). Objects with a ``cache_key()`` method —
-    e.g. `Corpus` — key by that content fingerprint."""
+    keyed (then the call isn't cached). Objects with a ``cache_key()`` method
+    (e.g. `Corpus`) key by that content fingerprint."""
     if obj is None or isinstance(obj, (bool, int, float, str)):
         return obj
     ck = getattr(obj, "cache_key", None)

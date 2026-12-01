@@ -96,7 +96,7 @@ def _load_screens() -> dict[str, "type[Screen[Any]]"]:
 
 class CorpusCommands(Provider):
     """Command-palette commands: open any corpus, jump to a screen, or fetch a
-    dataset — the discoverability layer over the same adapter the key bindings
+    dataset, providing the discoverability layer over the same adapter the key bindings
     drive.
 
     Unit-tested by awaiting :meth:`search` directly (the race-free path); the

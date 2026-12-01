@@ -56,9 +56,10 @@ below cover the gold-benchmark, out-of-domain, leakage, and receipt APIs.
 
 `evaluate_on_ud(treebank="perseus", split="test", ...)` scores the active
 pipeline on a Universal Dependencies Ancient Greek fold with the official CoNLL
-2018 evaluator. `treebank` accepts `"perseus"` or `"proiel"`; `split` accepts
-`"train"`, `"dev"`, or `"test"`. Each fold is fetched to the local cache from a
-pinned upstream commit on first use.
+2018 evaluator. `treebank` accepts `"perseus"` or `"proiel"`, `split` accepts
+`"train"`, `"dev"`, or `"test"`, and `schema` selects a `grc-joint-v4`
+conditioning schema (such as `"koine_proiel"` on PROIEL). Each fold is fetched
+to the local cache from a pinned upstream commit on first use.
 
 ```python
 from aegean import greek
@@ -68,6 +69,7 @@ scores = greek.evaluate_on_ud("perseus", "test")
 # {'treebank': 'perseus', 'split': 'test', 'parsed': True,
 #  'upos': …, 'xpos': …, 'ufeats': …, 'lemma': …,
 #  'uas': …, 'las': …, 'clas': …, 'n_words': …, 'n_sentences': …}
+proiel = greek.evaluate_on_ud("proiel", "test", schema="koine_proiel")
 ```
 
 The returned dict maps each metric name to an accuracy in `[0, 1]`, along with
@@ -76,15 +78,17 @@ the neural pipeline or `use_parser()`); with `parse=False`, `uas`, `las`, and
 `clas` are `None`. `xpos` and `ufeats` are populated only under the neural
 pipeline; the pure-Python cascade leaves those columns empty.
 
-**Measured headline** (UD Ancient Greek Perseus test, neural pipeline, gold
-tokenization):
+**Measured headline** (UD Ancient Greek Perseus test, `grc-joint-v4` neural
+pipeline, gold tokenization):
 
 | UD Perseus test | UPOS | UFeats | Lemma | UAS | LAS |
 | --- | --- | --- | --- | --- | --- |
-| neural pipeline | 97.0 | 96.0 | 94.3 | 90.2 | 85.7 |
+| neural pipeline (`grc-joint-v4`) | 97.4 | 96.5 | 95.0 | 90.9 | 86.5 |
 
-The full protocol, cross-tool comparison tables, and out-of-domain PROIEL-test
-figures (lemma 90.51, UAS 82.47, UPOS 86.68) are in [Benchmarks](Benchmarks).
+The full protocol, cross-tool comparison tables, opt-in OOV reranker gains, and
+out-of-domain PROIEL-test figures (`schema="koine_proiel"`: lemma 91.15, UAS
+82.66, LAS 74.37, UPOS 87.94, UFeats 88.10; default `agdt_perseus`: lemma
+91.21, UAS 82.66, LAS 63.64, UPOS 87.36) are in [Benchmarks](Benchmarks).
 
 ### Protocol summary
 
@@ -110,10 +114,11 @@ identical input. `greek.ud.ud_path(treebank, split)` returns the cached path
 (fetching on first use), and `greek.ud.load_conllu(path)` parses each sentence
 into two linked views: `UDSentence.rows` preserves all ten columns, multiword
 ranges, empty nodes, enhanced `DEPS`, and `MISC`; `UDSentence.tokens` exposes the
-syntactic-word projection consumed by the evaluator and the v3 model.
-`UDSentence.projection` tracks original word IDs and any omitted structural rows.
-The scoring path predicts only syntactic words, so preserved gold multiword rows,
-empty nodes, and enhanced arcs never enter system predictions.
+syntactic-word projection consumed by the evaluator and the neural model
+(`grc-joint-v4`). `UDSentence.projection` tracks original word IDs and any
+omitted structural rows. The scoring path predicts only syntactic words, so
+preserved gold multiword rows, empty nodes, and enhanced arcs never enter system
+predictions.
 
 ## Confidence intervals: `bootstrap_ud`
 
@@ -283,8 +288,8 @@ separately:
 
 | Evaluation set | Licence | Use |
 | --- | --- | --- |
-| UD Ancient Greek — Perseus | CC BY-NC-SA 2.5 | `evaluate_on_ud`; evaluation only, never bundled or trained on |
-| UD Ancient Greek — PROIEL | CC BY-NC-SA 3.0 | `evaluate_on_ud`; evaluation only, never bundled or trained on |
+| UD Ancient Greek (Perseus) | CC BY-NC-SA 2.5 | `evaluate_on_ud`; evaluation only, never bundled or trained on |
+| UD Ancient Greek (PROIEL) | CC BY-NC-SA 3.0 | `evaluate_on_ud`; evaluation only, never bundled or trained on |
 | PROIEL treebank (NT + Herodotus) | CC BY-NC-SA 3.0 | `evaluate_on_proiel`; evaluation only, never bundled or trained on |
 | PapyGreek folds (`reg` / `orig`) | CC BY-SA 4.0 | `evaluate_on_papygreek`; evaluation only, never bundled or trained on |
 | DBBE book-epigram fold | CC BY 4.0 | `evaluate_on_dbbe`; evaluation only, never bundled or trained on |

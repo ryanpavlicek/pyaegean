@@ -15,14 +15,14 @@ repeat count, a clustering score.
 
 Two nulls, and *exactly* what each preserves:
 
-- ``within_word`` — **within-word sign permutation.** Pools every sign of the
+- ``within_word``: **within-word sign permutation.** Pools every sign of the
   corpus and redeals it into words of the original lengths. Preserves: the
   per-word length (so the length distribution is identical) and the corpus-wide
   unigram-sign multiset (so each sign's total count is identical, hence the
   unigram distribution). Destroys: sign *order* and any within-word sign
   co-occurrence. Use it to ask "is the observed sign *ordering* / adjacency
   structure more than the unigram frequencies and word lengths force?"
-- ``reshuffle`` — **length-stratified whole-word reshuffle.** Permutes the word
+- ``reshuffle``: **length-stratified whole-word reshuffle.** Permutes the word
   list within length strata (words of equal sign-length are shuffled among
   themselves). Preserves: every word *intact* (its exact internal sign
   sequence) and the per-length word counts. Destroys: word *position* in the
@@ -63,7 +63,7 @@ class MonteCarloResult:
 
     ``observed`` is the statistic on the real word list. ``p_value`` is the
     one-sided (upper-tail) permutation p-value ``(1 + #{null ≥ observed}) / (1 +
-    n)`` — the add-one form (Davison & Hinkley 1997, North et al. 2002), so it is
+    n)``, using the add-one form (Davison & Hinkley 1997, North et al. 2002) so it is
     never exactly 0 and is valid for finite ``n``. ``null_mean`` and the
     ``[null_low, null_high]`` percentile band summarize the null distribution at
     ``level`` confidence; ``n`` is the number of null replicates and ``null``

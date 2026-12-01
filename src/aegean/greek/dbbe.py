@@ -8,11 +8,11 @@ tagging (UPOS, XPOS, UFeats, lemma) on the DBBE linguistic-annotation gold stand
 *same* official CoNLL 2018 evaluator, over gold tokens.
 
 Data: a UD CoNLL-U fold converted from the **DBBE gold standard**
-(github.com/coswaele/ByzantineGreekDatasets, ``lingAnn_GS_medievalGreek.tsv`` — Swaelens, De
+(github.com/coswaele/ByzantineGreekDatasets, ``lingAnn_GS_medievalGreek.tsv``; Swaelens, De
 Vos & Lefever / DBBE, Ghent University; **CC BY 4.0**). ``scripts/build_dbbe_fold.py`` selects
-the clean, fully-tagged tokens and runs pyaegean's OWN AGDT->UD converter — the code that built
-the training labels — so the fold is scored by exactly the machinery every other UD fold uses.
-The fold is fetched to the cache for **evaluation only**, never bundled.
+the clean, fully-tagged tokens and runs pyaegean's own AGDT->UD converter (the same code that
+built the training labels), so the fold is scored by the exact machinery every other UD fold
+uses. The fold is fetched to the cache for **evaluation only**, never bundled.
 
 **Tagging only.** The DBBE gold standard annotates POS + morphology + lemma but **no dependency
 trees**, so this fold reports only the tagging metrics (UPOS/XPOS/UFeats/lemma); ``parse`` is
@@ -28,8 +28,8 @@ fold, so the row reads low by construction, not by model quality:
 * *Mapped tagset + copular ``εἰμί``.* The AGDT 9-position postag is mapped to UD UPOS by
   pyaegean's converter; the ``c`` pos-code splits to CCONJ/SCONJ and ``l`` to DET, and because
   the tagging-only source carries no tree context the copular ``εἰμί`` scores VERB (no PNOM
-  dependent to mark it AUX) — the same systematic convention cap the PapyGreek decomposition
-  quantifies.
+  dependent to mark it AUX), matching the systematic convention cap quantified in the PapyGreek
+  decomposition.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ def dbbe_path(*, download: bool = True) -> Path:
     `aegean.data.fetch_text` (capped decompress, atomic write, and the ``.sha256`` stamp sidecar
     that makes a re-pinned asset re-extract instead of serving a stale copy). ``expect_gzip=True``
     so a non-gzip body (a corrupt or swapped download) refuses rather than materializing as the
-    fold. CC BY 4.0 — cached for evaluation only, never bundled."""
+    fold. CC BY 4.0; cached for evaluation only, never bundled."""
     from ..data import fetch_text
 
     return fetch_text(
@@ -85,25 +85,25 @@ def evaluate_on_dbbe(
     """Score the active pipeline's tagging on the DBBE Byzantine book-epigram fold (official
     evaluator).
 
-    Reuses `aegean.greek.papygreek._score_fold` wholesale — which in turn reuses
-    `aegean.greek.ud`'s machinery (`ud.load_conllu`, `ud.pipeline_conllu`, the fetched official
-    ``conll18_ud_eval`` and its scorer) — so this fold is measured byte-for-byte the same way as
+    Reuses `aegean.greek.papygreek._score_fold` wholesale (which in turn reuses
+    `aegean.greek.ud`'s machinery: `ud.load_conllu`, `ud.pipeline_conllu`, the fetched official
+    ``conll18_ud_eval``, and its scorer), so this fold is measured byte-for-byte the same way as
     UD-Perseus/PROIEL and PapyGreek; only the gold data and the ``"treebank"`` label differ.
     Activate the backends you want measured first (`use_neural_pipeline` for the shipped model).
 
     **Tagging only.** The DBBE gold standard carries no dependency trees, so ``parse`` is forced
     ``False``: the result reports UPOS/XPOS/UFeats/lemma and UAS/LAS/CLAS are ``None``. ``progress``
     is called as ``progress(done, total)`` per analyzed sentence; ``batch_size`` batches the neural
-    encoder's passes (a throughput convenience — the recorded protocol is the sequential default).
+    encoder's passes (a throughput convenience; the recorded protocol is the sequential default).
     ``source`` overrides the fold path (tests pass a local CoNLL-U).
 
     The score reads low by construction (see the module docstring: Attic-lemma normalization,
     the mapped tagset, copular ``εἰμί`` without tree context), and it is a small, single-register
-    datapoint — a Byzantine-verse row, never a headline number.
+    datapoint (a Byzantine-verse row, never a headline number).
 
     Returns ``{"treebank", "split", "parsed", "upos", "xpos", "ufeats", "lemma", "uas", "las",
-    "clas", "n_words", "n_sentences"}`` — the tagging accuracies in [0, 1], the parse metrics
-    ``None``."""
+    "clas", "n_words", "n_sentences"}``, with tagging accuracies in [0, 1] and the parse metrics
+    set to ``None``."""
     from .papygreek import _score_fold
 
     gold_path = Path(source) if source is not None else dbbe_path()

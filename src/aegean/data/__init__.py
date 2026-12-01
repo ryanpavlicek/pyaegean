@@ -1,7 +1,7 @@
 """Bundled-data access + a download-to-cache layer.
 
 Compact text data ships in the wheel (read via importlib.resources). Large or
-license-restricted assets — notably the Linear A facsimile mirror (~116 MB) — are
+license-restricted assets (notably the Linear A facsimile mirror, ~116 MB) are
 NOT bundled; they are fetched on demand from upstream into a user cache. This
 is how the package stays small regardless of how large the source corpora are.
 The "cache" is a permanent local store, not an evicting one: a fetched dataset
@@ -215,7 +215,7 @@ def _version_env_url_var(name: str, version: str) -> str:
 def historical_versions(name: str) -> list[HistoricalPin]:
     """The kept superseded release pins for dataset ``name`` (newest-recorded first),
     or ``[]`` when the dataset has none. Each pin is a `HistoricalPin` carrying the
-    version tag, its published url + sha256, and the version that superseded it —
+    version tag, its published url + sha256, and the version that superseded it:
     the reproducibility record `fetch(name, version=...)` resolves against."""
     return list(_REMOTE_HISTORY.get(name, ()))
 
@@ -622,8 +622,8 @@ def _stream_body(
 
     ``on_progress`` (when given) is called after each chunk with the absolute file
     position ``start + written`` (``start`` is the resumed ``.part`` offset, 0 for a
-    fresh download) and ``total`` — the full file size, or ``-1`` when the remote did
-    not declare one."""
+    fresh download) and ``total`` (the full file size, or ``-1`` when the remote did
+    not declare one)."""
     import http.client
 
     expected = _expected_length(getattr(resp, "headers", None))
@@ -1085,25 +1085,25 @@ def fetch(
     TUI cancels a download worker).
 
     ``version`` (optional) fetches a specific kept release of the dataset instead
-    of the current pin — the current version tag (``"v2"``) or a superseded one the
+    of the current pin: either the current version tag (``"v2"``) or a superseded one the
     project still hosts (``"v1"``; see `historical_versions`). A versioned fetch
     lands in a **separate** version-suffixed cache entry (``<name>@<version>``), so
-    the default (``version=None``) path is completely unaffected — byte-for-byte the
+    the default (``version=None``) path is completely unaffected, giving byte-for-byte the
     same download to the same location as before. Use it to reproduce an analysis
     pinned to an earlier release; `available_versions` lists what exists.
 
     ``progress`` (optional) reports the run's movement as ``progress(done, total)``:
-    during the download it is **bytes** — the absolute byte position and the full
-    file size, or ``total == -1`` when the remote declares no Content-Length (the
+    during the download it is **bytes** (the absolute byte position and the full
+    file size, or ``total == -1`` when the remote declares no Content-Length; the
     ``[int, int]`` signature is preserved by using ``-1`` rather than ``None``, and
     ``-1`` is unambiguous where an empty file's ``0`` would not be); resume continues
     from the kept ``.part`` offset. For an ``extract`` dataset it is then called with
-    **tar members** — ``progress(members_done, total_members)`` — while unpacking. A
+    **tar members** (``progress(members_done, total_members)``) while unpacking. A
     fresh, already-cached fetch makes no download calls (nothing to report). If
     ``progress`` raises, the transfer's resumable ``.part`` is kept and the error is
     surfaced unwrapped. Raises `DataNotAvailableError` for unknown datasets, un-pinned
     URLs, an unknown version, checksum mismatches, unsafe archives, or network
-    failures — never silently, and never blocking ``import``.
+    failures, never silently and never blocking ``import``.
     """
     spec = _REMOTE.get(name)
     if spec is None:
@@ -1188,8 +1188,8 @@ def fetch_prebuilt(name: str, dest: pathlib.Path, *, member: str | None = None) 
 
     Lets an opt-in backend prefer a small hosted index/model over a slow local
     build (a ~270 MB download, or minutes of training), while keeping
-    build-from-source as the fallback: any failure — no pinned URL, network
-    error, checksum mismatch — returns ``False`` instead of raising, so the
+    build-from-source as the fallback: any failure (no pinned URL, network
+    error, checksum mismatch) returns ``False`` instead of raising, so the
     caller proceeds to build. ``member`` names a file inside an ``extract``
     dataset's unpacked directory.
     """

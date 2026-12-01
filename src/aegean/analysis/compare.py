@@ -5,8 +5,8 @@ The deciphered Aegean scripts already romanize to a common Latin phoneme string
 (``scripts.<script>.phonetic.word_to_phonetic``); this module adds a romanizer
 for **alphabetic Greek** and wires all of them into the existing weighted
 phonetic distance / alignment (``analysis.distance`` / ``analysis.align``). So a
-Linear B word and its alphabetic-Greek descendant — or a Cypriot and a Greek
-form — can be scored and aligned segment by segment.
+Linear B word and its alphabetic-Greek descendant (or a Cypriot and a Greek
+form) can be scored and aligned segment by segment.
 
     >>> round(phonetic_compare("po-me", "linearb", "ποιμήν", "greek").similarity, 2)
     0.62
@@ -17,9 +17,9 @@ form — can be scored and aligned segment by segment.
 
 **Exploratory, and doubly so here.** Two cautions stack: the distance metric's
 phoneme classes are a linguistic judgement (see ``distance``), *and* the
-syllabic scripts spell defectively — Linear B and Cypriot drop word-final
+syllabic scripts spell defectively (Linear B and Cypriot drop word-final
 consonants, omit the second element of clusters, and do not write
-aspiration/voicing — so a Greek form looks *longer* than its syllabic spelling
+aspiration/voicing), so a Greek form looks *longer* than its syllabic spelling
 and the absolute distance is inflated. The useful signal is the **ranking**
 (which candidate is nearest), not the raw number, and an alignment shows a
 *hypothesised* correspondence, never an established sound law. ``fold_aspiration``
@@ -71,7 +71,7 @@ def romanize_greek(text: str, *, fold_aspiration: bool = False) -> str:
     Strips accents, breathings, iota subscript, and diaeresis (NFD, then drop
     combining marks), lowercases, and maps each letter: θ→th, φ→ph, χ→kh,
     ξ→ks, ψ→ps, η→ē, ω→ō, and γ→n before a velar (γγ/γκ/γχ/γξ). Rough breathing
-    (the /h/) is dropped with the other diacritics — the syllabaries don't write
+    (the /h/) is dropped with the other diacritics, since the syllabaries don't write
     it either. ``fold_aspiration`` further maps θ/φ/χ → t/p/k for a fairer match
     against aspiration-blind syllabic spelling. Non-Greek letters pass through."""
     base = "".join(
@@ -166,7 +166,7 @@ def phonetic_compare(
     weighted phonetic distance and the per-segment alignment.
 
     The classic bridge is ``phonetic_compare("po-me", "linearb", "ποιμήν",
-    "greek")`` — Linear B *po-me* against Greek *poimēn* 'shepherd'. Tune the
+    "greek")`` (Linear B *po-me* against Greek *poimēn* 'shepherd'). Tune the
     metric with ``weights``/``classes`` (see ``distance``) and meet defective
     syllabic spelling with ``fold_aspiration``."""
     pa = to_phonemes(word_a, script_a, fold_aspiration=fold_aspiration, overrides=overrides_a)
@@ -200,8 +200,8 @@ def nearest(
     ``word`` (in ``script``), nearest first; returns ``(candidate, distance)``
     for the ``top`` closest (``top=0`` = all).
 
-    The intended use is decipherment-adjacent triage — e.g. which alphabetic
-    Greek words sound closest to a Linear B form — where the **ordering** is the
+    The intended use is decipherment-adjacent triage (e.g. which alphabetic
+    Greek words sound closest to a Linear B form), where the **ordering** is the
     result and the absolute distances are secondary (see the module caution).
     Candidates that cannot be romanized are skipped."""
     target = to_phonemes(word, script, fold_aspiration=fold_aspiration)

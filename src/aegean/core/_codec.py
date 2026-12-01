@@ -105,8 +105,8 @@ def _read_json_text(path: Path, *, max_bytes: int = _MAX_GZIP_DECOMPRESS_BYTES) 
     A leading UTF-8 BOM is stripped so BOM-less UTF-8 reads identically. Gzip-compressed
     corpus files (magic bytes ``\\x1f\\x8b``) are decompressed transparently under a hard
     uncompressed byte cap, so ``Corpus.from_json`` accepts both ``.json`` and ``.json.gz``
-    assets safely. A path the OS cannot even name — a JSON string that reached this branch,
-    or one longer than the filesystem allows — is reported as such."""
+    assets safely. A path the OS cannot even name (a JSON string that reached this branch,
+    or one longer than the filesystem allows) is reported as such."""
     try:
         with open(path, "rb") as fh:
             magic = fh.read(2)

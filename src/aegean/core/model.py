@@ -1,6 +1,6 @@
 """Script-agnostic core data model.
 
-These value objects describe *any* writing system the package supports — a
+These value objects describe *any* writing system the package supports: a
 Linear A syllabogram and a Greek letter are both `Sign`, a ``KU-RO``
 word and a Greek word are both `Token`. Nothing here depends on a
 particular script; per-script behaviour lives in ``aegean.scripts``.
@@ -31,7 +31,7 @@ class ReadingStatus(str, Enum):
     """Editorial certainty of a token's reading (Leiden / EpiDoc conventions).
 
     ``CERTAIN`` is the default. The others mark the apparatus an epigraphic edition must
-    preserve — damaged, restored, or lost text. The bundled loaders decode each edition's
+    preserve: damaged, restored, or lost text. The bundled loaders decode each edition's
     apparatus into these statuses (the Leiden underdots, brackets, and erasure marks of
     the Cypriot and Linear A corpora); a bring-your-own EpiDoc corpus populates them from
     ``<unclear>`` / ``<supplied>`` / ``<gap>`` markup, and the EpiDoc writer emits them

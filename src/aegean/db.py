@@ -1,4 +1,4 @@
-"""SQLite persistence for a `Corpus` — stdlib ``sqlite3`` only, so the core stays
+"""SQLite persistence for a `Corpus` using stdlib ``sqlite3`` only, so the core stays
 dependency-free (the same precedent as ``aegean.cache``).
 
 ``to_sqlite`` / ``from_sqlite`` are a faithful, queryable round-trip: documents and tokens
@@ -16,7 +16,7 @@ For large SQLite-backed corpora, ``annotate_sqlite_job`` runs durable, resumable
 document-by-document annotation with lease protection and progress inspection via
 ``job_status``.
 
-A corpus out of the database cites exactly like a corpus out of JSON — the provenance round-
+A corpus out of the database cites exactly like a corpus out of JSON: the provenance round-
 trips, and a database grown with ``append=True`` records every appended corpus's provenance,
 so the reloaded corpus cites them all. ``Corpus.to_sql`` / ``Corpus.from_sql`` are thin
 wrappers over these functions.
@@ -301,7 +301,7 @@ def to_sqlite(
     seconds to finish before replacement raises ``sqlite3.OperationalError`` and keeps
     the existing database intact. Non-SQLite files are refused without overwriting them.
     With ``append=True`` it instead
-    upserts ``corpus``'s documents into an existing database (by document id — a document
+    upserts ``corpus``'s documents into an existing database (by document id: a document
     with a matching id is replaced, others are added), keeping the rest intact; the FTS5
     index is updated transactionally, and the appended corpus's provenance is recorded
     alongside the original's, so the reloaded corpus cites every source that went in
@@ -310,7 +310,7 @@ def to_sqlite(
     a ``meta`` table. Round-trips losslessly via `from_sqlite`.
 
     ``progress`` (optional) is called as ``progress(done, total)`` after each document is
-    written, counting documents — the hook a minutes-long write (a DDbDP-sized corpus is
+    written, counting documents, which is the hook a minutes-long write (a DDbDP-sized corpus is
     ~57k documents) reports through; the CLI paints a live line from it. The written
     database is identical with or without it; the final call is ``(total, total)``,
     made before the FTS index build (one bulk statement, not per-document)."""
@@ -561,7 +561,7 @@ def _corpus_db_error(path: str | Path, exc: sqlite3.Error) -> ValueError:
     shared primitive so every load path inherits it).
 
     A locked database is a distinct, transient condition (a read is blocked only while a
-    writer holds the lock), not a malformed file — it names that and says to retry, rather
+    writer holds the lock), not a malformed file: it names that and says to retry, rather
     than mislabelling the file as not a corpus. Everything else (no pyaegean schema table,
     an unreadable or non-SQLite file) means this is simply not a pyaegean corpus database."""
     if "locked" in str(exc).lower():
@@ -576,7 +576,7 @@ def _corpus_db_error(path: str | Path, exc: sqlite3.Error) -> ValueError:
 
 def _has_token_order(conn: sqlite3.Connection) -> bool:
     """Whether the tokens table carries the explicit ``token_order`` column (databases
-    written before it existed order by ``position`` — the best available for old files)."""
+    written before it existed order by ``position``, the best available for old files)."""
     return any(
         r[1] == "token_order" for r in conn.execute("PRAGMA table_info(tokens)")
     )
@@ -692,8 +692,8 @@ def _open_existing_db(path: str | Path) -> sqlite3.Connection:
 
     Opens read-only (``?mode=ro``) first so normal reads work on read-only files and
     filesystems. If SQLite reports a hot rollback journal left by a crashed DELETE-mode
-    writer (``attempt to write a readonly database``), retries with ``?mode=rw`` — which
-    still refuses missing paths — so SQLite can complete journal recovery.
+    writer (``attempt to write a readonly database``), retries with ``?mode=rw`` (which
+    still refuses missing paths) so SQLite can complete journal recovery.
     """
     uri_base = Path(path).resolve().as_uri()
     conn = sqlite3.connect(uri_base + "?mode=ro", uri=True)
@@ -711,13 +711,13 @@ def _open_existing_db(path: str | Path) -> sqlite3.Connection:
 def from_sqlite(
     path: str | Path, *, progress: Callable[[int, int], None] | None = None
 ) -> Corpus:
-    """Reconstruct the `Corpus` written by `to_sqlite` — documents, sign inventory, and
+    """Reconstruct the `Corpus` written by `to_sqlite`: documents, sign inventory, and
     provenance, byte-for-byte equivalent to the original. A database grown with
     ``to_sqlite(append=True)`` stores one provenance per appended source; those come back
     as a single combined provenance naming every source, so `Corpus.cite` stays truthful.
 
     ``progress`` (optional) is called as ``progress(done, total)`` after each document is
-    materialized, counting documents — the hook the ~100 s DDbDP whole-corpus load
+    materialized, counting documents, the hook the ~100 s DDbDP whole-corpus load
     (``aegean.load("ddbdp")``) reports through. The returned corpus is identical with or
     without it; an empty database makes no calls, and the final call is ``(total, total)``."""
     conn: sqlite3.Connection | None = None
@@ -807,8 +807,8 @@ def stream(path: str | Path) -> Iterator[Document]:
     """Yield the documents of a SQLite corpus one at a time, without materializing the corpus.
 
     A separate read cursor fetches each document's tokens on demand, so memory stays flat for
-    arbitrarily large databases — the DB-backed counterpart to a streamed load (item: large
-    corpora). Pairs with `from_sqlite` when random access is wanted instead."""
+    arbitrarily large databases, serving as the DB-backed counterpart to a streamed load.
+    Pairs with `from_sqlite` when random access is wanted instead."""
     conn: sqlite3.Connection | None = None
     try:
         conn = _open_existing_db(path)

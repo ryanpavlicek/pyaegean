@@ -3,7 +3,7 @@
 ``greek.load_nt(book, ref=...)`` is the Koine counterpart to ``greek.load_work``: it
 returns a `Corpus` of the Greek NT with, per token, a gold **lemma**, a Robinson-style
 **morph** parse, a **Strong's** number, a reconciled UD **upos**, and the **normalized**
-form — all carried in ``Token.annotations`` (so ``to_dataframe`` surfaces them as columns).
+form, all carried in ``Token.annotations`` (so ``to_dataframe`` surfaces them as columns).
 
 Source: the Nestle 1904 edition with morphology/lemmas/Strong's dedicated to the public
 domain under CC0 (biblicalhumanities/Nestle1904), built into a release asset by
@@ -76,8 +76,8 @@ def nt_books() -> list[dict[str, Any]]:
 
     Each entry is ``{'name': 'John', 'aliases': ['john', 'jn', 'jhn']}``. Any of the
     name or its aliases is accepted as the ``book`` argument to :func:`load_nt`; the
-    ``name`` is what appears in document ids (e.g. ``'John 1'``). Pure metadata — no
-    download — so it works offline and is the answer to "which books can I load?"."""
+    ``name`` is what appears in document ids (e.g. ``'John 1'``). Pure metadata (no
+    download), so it works offline and answers "which books can I load?"."""
     return [{"name": osis, "aliases": list(aliases)} for osis, aliases in _OSIS]
 
 

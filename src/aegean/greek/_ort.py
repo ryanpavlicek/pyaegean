@@ -2,8 +2,8 @@
 
 Both neural sessions (the joint pipeline in `aegean.greek.joint` and the GreTa
 lemmatizer in `aegean.greek.neural_lemmatizer`) build their ``InferenceSession``
-through `resolve_providers`, so provider policy — the ``PYAEGEAN_ORT_PROVIDERS``
-override, GPU auto-detection, the CPU fallback — cannot drift between them.
+through `resolve_providers`, so provider policy (the ``PYAEGEAN_ORT_PROVIDERS``
+override, GPU auto-detection, and the CPU fallback) cannot drift between them.
 
 The published benchmark numbers (``docs/benchmarks.md``) are measured on CPU
 (``CPUExecutionProvider``); GPU execution is a throughput convenience only. The
@@ -70,7 +70,7 @@ def resolve_providers() -> list[str]:
     ``PYAEGEAN_ORT_PROVIDERS`` (comma-separated provider names, e.g.
     ``CUDAExecutionProvider,CPUExecutionProvider``) is exact user intent: each name
     is validated against the installed onnxruntime's available providers and the
-    list is passed through as given — nothing is appended, so naming a GPU provider
+    list is passed through as given; nothing is appended, so naming a GPU provider
     without ``CPUExecutionProvider`` runs GPU-only. An unknown or unavailable name,
     or a value that names no providers at all, raises ``ValueError`` listing what
     this install offers (instead of a cryptic onnxruntime failure later).
@@ -79,7 +79,7 @@ def resolve_providers() -> list[str]:
     ``DmlExecutionProvider`` (DirectML) when available, always ending with
     ``CPUExecutionProvider`` as the fallback. ``TensorrtExecutionProvider`` is never
     auto-selected. On a plain CPU wheel this resolves to exactly
-    ``["CPUExecutionProvider"]`` — the configuration every published benchmark
+    ``["CPUExecutionProvider"]``, the configuration every published benchmark
     number is measured on; GPU execution is a throughput convenience, and the
     int8-quantized models may partition only partially onto a GPU provider."""
     import onnxruntime as ort  # the [neural] extra; lazy so `import aegean` stays clean

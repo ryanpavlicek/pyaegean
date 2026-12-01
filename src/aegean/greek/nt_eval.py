@@ -6,12 +6,12 @@ the **Nestle1904 corpus's own gold** lemmas and morphology (``greek.load_nt``). 
 source is in pyaegean's training data (the models train on AGDT + Gorman + Pedalion), so
 both are genuine out-of-domain Koine checks.
 
-The default predictor is the **neural joint pipeline** (``greek.use_neural_pipeline``) —
-this fold is meant to report the number a user gets from the shipped model. Following the
-same honesty rule as ``proiel`` and ``heldout``: lemma is the clean metric; UPOS is
+The default predictor is the **neural joint pipeline** (``greek.use_neural_pipeline``);
+this fold reports the accuracy a user gets from the shipped model. Following the same
+evaluation rule as ``proiel`` and ``heldout``: lemma is the clean metric, and UPOS is
 compared under a reconciled tagset (PROPN→NOUN, SCONJ→CCONJ, AUX→VERB) so the score
 measures real disagreement, not Robinson-vs-UD convention gaps. Finer morphological
-features are deliberately *not* scored — the Robinson tagset and pyaegean's UD FEATS do
+features are deliberately *not* scored: the Robinson tagset and pyaegean's UD FEATS do
 not align feature-for-feature, so a UFeats number here would be a convention artefact, not
 an accuracy (see the PROIEL UFeats note in docs/benchmarks.md).
 """
@@ -83,7 +83,7 @@ def _neural_tagger() -> TagSentence:
 def _neural_batch_tagger() -> TagBatch:
     """The batched counterpart of `_neural_tagger`: one padded encoder pass per chunk.
 
-    Must produce exactly the per-sentence tagger's predictions — batching is a
+    Must produce exactly the per-sentence tagger's predictions; batching is a
     throughput convenience; the published NT numbers use the sequential default."""
     from .joint import analyze_sentences
 
@@ -102,16 +102,16 @@ def evaluate_on_nt(
     progress: Callable[[int, int], None] | None = None,
     batch_size: int | None = None,
 ) -> dict[str, float]:
-    """Score a tagger on the Nestle1904 Greek NT gold — lemma + reconciled UPOS accuracy.
+    """Score a tagger on the Nestle1904 Greek NT gold (lemma + reconciled UPOS accuracy).
 
     ``tag_sentence`` maps a sentence's forms to ``(lemma, upos)`` per token; it defaults to
     the **neural joint pipeline** (enable ``greek.use_neural_pipeline()`` first), so the
     number reflects the shipped model. ``corpus`` supplies the gold (defaults to
-    ``greek.load_nt(book)`` — the whole NT, or one ``book``). ``progress`` (optional) is
-    called as ``progress(done, total)`` per scored verse — the whole-NT run is ~1 h on
-    plain CPU, so this is how the CLI shows it moving. ``batch_size`` (optional) runs the
+    ``greek.load_nt(book)``, the whole NT or one ``book``). ``progress`` (optional) is
+    called as ``progress(done, total)`` per scored verse; the whole-NT run is ~1 h on
+    plain CPU, so this is how the CLI shows progress. ``batch_size`` (optional) runs the
     default neural tagger's encoder over that many verses at a time (one ONNX call per
-    chunk) — a throughput convenience; the recorded protocol (the published numbers) is
+    chunk), a throughput convenience; the recorded protocol (the published numbers) is
     the sequential default, and with a caller-supplied ``tag_sentence`` the value has no
     effect. Returns ``{"lemma", "upos", "n"}``: accuracy over the scored tokens. Lemma is
     the clean metric; UPOS is compared under a reconciled tagset, mirroring

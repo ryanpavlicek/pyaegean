@@ -2,8 +2,8 @@
 
 The corpus browser (``c``) reads corpora and fetched works; this screen is where a
 work *enters* the cache. It searches the bundled catalogue (case-insensitive, by
-author or title), shows which works are already downloaded, and fetches one work —
-or every work by an author — on a Textual worker (the same download pattern as the
+author or title), shows which works are already downloaded, and fetches one work
+(or every work by an author) on a Textual worker (the same download pattern as the
 data store), then opens a fetched work in the corpus browser. Pure view over the
 adapter; imports nothing from the library directly.
 """
@@ -141,7 +141,7 @@ class WorksScreen(Screen[None]):
             self.action_open_work()
 
     def on_data_table_row_selected(self, event: DataTable.RowSelected) -> None:
-        """Enter on a highlighted work opens it — the same as the 'o' key (Enter is not
+        """Enter on a highlighted work opens it, the same as the 'o' key (Enter is not
         advertised as a separate binding, it just does the natural thing)."""
         self.action_open_work()
 

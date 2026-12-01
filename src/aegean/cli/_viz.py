@@ -1,4 +1,4 @@
-"""The `aegean plot` command — the aegean.viz one-liners as image files."""
+"""The `aegean plot` command: the aegean.viz one-liners as image files."""
 
 from __future__ import annotations
 

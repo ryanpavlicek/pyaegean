@@ -1,17 +1,17 @@
-"""Neural Greek lemmatizer — the opt-in ``[neural]`` backend.
+"""Neural Greek lemmatizer: the opt-in ``[neural]`` backend.
 
 A fine-tuned **GreTa** (Ancient-Greek T5) seq2seq that *generates* the lemma of an unseen
-form — the high-accuracy counterpart to the pure-Python edit-tree lemmatizer
+form, the higher-accuracy counterpart to the pure-Python edit-tree lemmatizer
 (`aegean.greek.lemmatizer`). On the leakage-free held-out AGDT split it reaches **76.3%
 on unseen forms**.
 
 It is the unseen-form tier of a **hybrid**: a bundled gold ``form → lemma`` lookup answers
-*seen* forms exactly (in AGDT's orthographic convention), and the seq2seq handles the rest —
+*seen* forms exactly (in AGDT's orthographic convention), and the seq2seq handles the rest,
 so the model is consulted only where generation actually wins.
 
 Inference needs ``onnxruntime`` + ``tokenizers`` (the
 ``[neural]`` extra); these are imported only when the backend is activated, so ``import
-aegean`` stays instant and dependency-free. **torch is not required** — decoding is a numpy
+aegean`` stays instant and dependency-free. **torch is not required**: decoding is a numpy
 greedy loop over the ONNX encoder/decoder sessions. The model (ONNX + tokenizer + lookup) is
 fetched-to-cache on first use, never bundled. It is derived from CC BY-SA corpora (AGDT,
 Pedalion, Gorman) so the *model* ships under CC BY-SA; the wheel stays Apache-2.0 because the
@@ -161,7 +161,7 @@ def _require_neural_extra() -> None:
     told to ``pip install 'pyaegean[neural]'`` rather than to retry a download.
 
     The same import guard lives in `_NeuralModel.__init__`, but that runs only after
-    `fetch` succeeds — on a fresh machine with no cached model the missing-extra message
+    `fetch` succeeds; on a fresh machine with no cached model the missing-extra message
     would otherwise be unreachable (a missing model would surface as a network/fetch error
     first). Extra presence is a cheap, purely-local fact, so this check is free."""
     try:
@@ -179,7 +179,7 @@ def use_neural_lemmatizer(*, force: bool = False) -> None:
     """Activate the neural (GreTa seq2seq) lemmatizer.
 
     Fetches the model bundle (ONNX encoder/decoder + tokenizer + gold lookup) to the cache on
-    first use — never bundled in the wheel — then loads it via onnxruntime. Requires the
+    first use (never bundled in the wheel), then loads it via onnxruntime. Requires the
     ``[neural]`` extra (``pip install 'pyaegean[neural]'``). Best paired with
     `aegean.greek.use_treebank`, whose attested lemmas take precedence for seen forms.
 

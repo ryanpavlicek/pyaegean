@@ -56,8 +56,8 @@ these recipes into eight role-based walkthroughs:
 Reporting commands accept `--json` for piping into
 [`jq`](https://jqlang.github.io/jq/) or Python/pandas. Commands whose primary job
 is file output take `-o` (`export`, `db build`, `db add`, `review export`/`review
-apply`, `plot`), and interactive entry points (`repl`, `tui`, `workbench`,
-`quickstart`) have no JSON mode.
+apply`, `plot`), and interactive entry points (`repl`, `tui`, `browse`,
+`workbench`, `quickstart`) have no JSON mode.
 
 Every CLI corpus argument resolves through `aegean.read_corpus(spec)`: a
 registered id (`lineara`), a Greek work id (`tlg0012.tlg001`), a saved `.json` or
@@ -545,7 +545,7 @@ Sicily and Cyrenaica). To expose the toolkit to AI agents over MCP, install
 ```python
 from aegean.mcp_server import TOOLS
 print(len(TOOLS), "tools:", ", ".join(t.__name__ for t in TOOLS[:6]), "…")
-# 29 tools: list_corpora, corpus_info, show_document, search_signs, search_text, balance_accounts, query_corpus …
+# 29 tools: list_corpora, corpus_info, show_document, search_signs, search_text, balance_accounts …
 ```
 
 MCP tools accept registry and catalogue ids only (never arbitrary filesystem
@@ -1073,7 +1073,7 @@ foreign names, abbreviations, or transcription errors for manual inspection. See
 
 ```bash
 aegean analyze structure lineara --json | jq 'to_entries | sort_by(-.value)'
-# accounting 134 · libation 18 · list 6 · text 1 · other (the rest)
+# accounting 137 · libation 25 · list 5 · text 1 · other 1553
 ```
 
 ```python
@@ -1252,10 +1252,13 @@ Bundled corpus sizes included inside the wheel:
 | `cyprominoan` | 2 documents | bundled Cypro-Minoan sample |
 | `greek` | 5 documents | bundled Greek sample passages (use `greek.load_work` / `bible.load_nt` for full works) |
 
-Fetched corpora (`damos`, `nt`, `sigla`, `isicily`, `iip`, `iospe`, `igcyr`,
-`aphrodisias`, `crete`, `edh`, `ddbdp`, `patrologia`, `apostolic-fathers`,
-`pseudepigrapha`, `byzantine`, `homer-scholia`) download on first use. See
-[Data & Provenance](Data-and-Provenance).
+Fetched corpora (`damos`, `nt`, `lxx`, `sigla`, `isicily`, `iip`, `iospe`,
+`igcyr`, `aphrodisias`, `crete`, `edh`, `ddbdp`, `patrologia`,
+`apostolic-fathers`, `pseudepigrapha`, `byzantine`, `homer-scholia`, plus the 8
+categorized Greek library collections: `chrysostom`, `church-fathers-early`,
+`church-fathers-late`, `classical-greek`, `hellenistic-greek`,
+`imperial-greek`, `late-antique-greek`, `byzantine-lit`) download on first use.
+See [Data & Provenance](Data-and-Provenance).
 
 ## 21 · Lock down reproducibility (versions + sha256)
 
@@ -1432,7 +1435,9 @@ directory, or `.csv` texts into a standard `Corpus`.*
 
 **Search the catalogue.** `greek.catalog()` indexes all `-grc` works across
 Perseus and First1KGreek at the pinned commits (beyond the 25 curated works in
-recipe 3):
+recipe 3), and `greek.collections()` (`aegean greek collections`) indexes 3,844
+additional works across 8 categorized open Greek collections (`chrysostom`,
+`classical-greek`, `imperial-greek`, etc.):
 
 ```python
 from aegean import greek

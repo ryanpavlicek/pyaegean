@@ -5,7 +5,7 @@ It provides nine keyboard-driven screens: a corpus overview, a three-pane corpus
 browser (with word cursor, live token inspector, and inline interlinear gloss
 toggle), a live Greek workbench (with Beta Code input, all 10 meters, and
 lexicon glosses), a **Biblical Greek study screen** (`b`: 9 NT editions, 13
-early manuscripts, Strong's word studies, and LXX & Patristics), a **Library
+early manuscripts, Strong's word studies, Septuagint (LXX), and Patristics), a **Library
 Manager** (`l`), an **Annotation Review screen** (`r`: single CSVs,
 multi-reviewer conflict adjudication, and live corpus risk queues), a searchable
 catalogue of ~1,778 Greek works (`w`), the local data store (`d`), and a command
@@ -289,17 +289,21 @@ All nine screens call the shared library adapter, matching CLI behavior.
 
 ### Home (`h`)
 
-1. **19-corpus overview.** Lists every browsable corpus with a one-line summary
+1. **20-corpus overview.** Lists every browsable corpus with a one-line summary
    and cached status (read without loading corpus data): `lineara`, `linearb`,
-   `cypriot`, `cyprominoan`, `greek`, `nt`, `apostolic-fathers`,
+   `cypriot`, `cyprominoan`, `greek`, `nt`, `lxx`, `apostolic-fathers`,
    `pseudepigrapha`, `damos`, `sigla`, `isicily`, `iip`, `iospe`, `igcyr`,
    `aphrodisias`, `crete`, `edh`, `byzantine`, and `homer-scholia`. Selecting a
    row opens it in the corpus browser (showing an inline download bar if
-   uncached). `ddbdp` (57,331 papyri) and `patrologia` (33 *Patrologia Graeca*
-   volumes, 6.79M words) are excluded from full in-memory browsing because of
-   size: search `ddbdp` with `aegean db search ddbdp` and browse `patrologia`
-   via the **Biblical Greek (`b`)** `LXX & Patristics` tab, `aegean find`, or
-   `aegean bible commentary`.
+   uncached). Ten multi-million-token archives (`ddbdp`, `patrologia`, and the
+   8 categorized Greek library collections: `chrysostom`,
+   `church-fathers-early`, `church-fathers-late`, `classical-greek`,
+   `hellenistic-greek`, `imperial-greek`, `late-antique-greek`,
+   `byzantine-lit`) are excluded from full in-memory browsing because of size:
+   search `ddbdp` with `aegean db search ddbdp`, browse `patrologia` via the
+   **Biblical Greek (`b`)** `Patristics` tab, `aegean find`, or
+   `aegean bible commentary`, and open individual works from the 8 collections
+   via **Library Manager (`l`)** or **Greek Visual Browser (`v`)**.
 2. **Global key legend**, showing the single-key shortcuts.
 
 ### Corpus browser (`c`)
@@ -326,44 +330,44 @@ Greek works by CTS ID (`tlg0012.tlg001`) and saved `.json` / `.db` files
 A single text input at the top (with a live **Beta Code** toggle `b`; `/`
 focuses the input) updates five offline tabs as you type:
 
-- **pipeline** — per-token `sentence:index  text  UPOS  lemma`.
-- **lexicon** — offline lexicon glosses (Dodson Koine plus any cached registry
+- **pipeline**: per-token `sentence:index  text  UPOS  lemma`.
+- **lexicon**: offline lexicon glosses (Dodson Koine plus any cached registry
   dictionaries).
-- **scansion** — metrical scan with a selector covering all **10 classical
+- **scansion**: metrical scan with a selector covering all **10 classical
   meters** (hexameter, pentameter, trimeter, and Aeolic templates), printing
   foot glyphs and caesura or the non-scanning reason.
-- **syllables** — hyphenated syllabification of the first word.
-- **IPA** — reconstructed transcription word by word with an **Attic / Koine**
+- **syllables**: hyphenated syllabification of the first word.
+- **IPA**: reconstructed transcription word by word with an **Attic / Koine**
   period selector.
 
 See [Greek NLP](Greek-NLP) and [Meters](Meters) for backend details.
 
 ### Biblical Greek (`b`)
 
-Five-tab workspace over [`aegean.greek.bible`](New-Testament), driven by a
+Six-tab workspace over [`aegean.greek.bible`](New-Testament), driven by a
 shared passage bar (`/` focuses, `r` reloads) and an edition selector covering
 all **9 Greek NT editions** (`Nestle 1904`, `SBLGNT`, `SRGNT`, `BHP`,
 `Tischendorf 8th`, `Westcott–Hort`, `Byzantine Majority`, `Antoniades 1904`,
 `Textus Receptus`):
 
-- **Interlinear** — reads any NT or Septuagint passage (`John 1.1-5`,
+- **Interlinear**: reads any NT or Septuagint passage (`John 1.1-5`,
   `Gen 1.1-5`, `Ps 22.1-6`) with surface, lemma, Robinson morphology, Strong's
   number, and Koine gloss. Bundled offline samples cover John 1, Philemon 1,
   Gen 1:1–5, and LXX Ps 22:1–6; full books activate once cached.
-- **Editions** — side-by-side collation across the 9 NT editions with word-level
+- **Editions**: side-by-side collation across the 9 NT editions with word-level
   variant diffs (`nt-editions` asset).
-- **Manuscripts** — extant 2nd–5th c. CE uncials and papyri (Sinaiticus `01`,
+- **Manuscripts**: extant 2nd–5th c. CE uncials and papyri (Sinaiticus `01`,
   Vaticanus `03`, Alexandrinus `02`, Ephraemi `04`, Bezae `05`, `032`,
   `P45`–`P75`) with original/corrected hand selector, diplomatic text, and
   *nomina sacra* expansion (`nt-witnesses` asset).
-- **Word Study** — Strong's / Extended Strong's entry, etymological root tree,
+- **Word Study**: Strong's / Extended Strong's entry, etymological root tree,
   NT + LXX book counts, Robinson morphology distribution, and sample concordance
   for any Strong's ID (`G3056`) or Greek lemma (`ἀγάπη`, `λόγος`).
-- **Septuagint (LXX)** — filterable catalogue of all 56 Septuagint books (Swete
+- **Septuagint (LXX)**: filterable catalogue of all 56 Septuagint books (Swete
   + Ecclesiastes), inline MT ↔ LXX Psalm conversion (`23` or `MT Ps 23`),
   inline passage reading (`Gen 1.1-5`, `Ps 22.1-6`, `Eccl 1:1-4`) with automatic
   offline interlinear glossing, and Greek concordance search.
-- **Patristics** — filterable catalogue of 112 Greek patristic commentaries across
+- **Patristics**: filterable catalogue of 112 Greek patristic commentaries across
   11 Church Fathers and traditions (including 26 John Chrysostom `ogc*` series
   and 9 *Patrologia Graeca* volumes). Entering `ogc002060` or `PG073` reads
   excerpts inline; entering `ogc002060 ἀγάπη` or `PG073 λόγος` runs live search.
@@ -374,17 +378,17 @@ Five-tab manager covering bundled corpora, 47 hosted datasets, Biblical and
 Patristic bundles, 3,844 categorized Greek collection works, ~1,778 Perseus and
 First1KGreek works, 112 commentaries, lexica, and neural models:
 
-1. **Packs** — install (`f`) or remove (`x`) all 10 named packs (`biblical`,
+1. **Packs**: install (`f`) or remove (`x`) all 10 named packs (`biblical`,
    `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`,
    `epigraphy`, `literary`, `lexica`, `neural`) with live installed/missing
    counts and sizes.
-2. **Installed** — every local offline resource with disk footprint, `o` to
+2. **Installed**: every local offline resource with disk footprint, `o` to
    open, and `x` to delete (bundled corpora cannot be removed).
-3. **Corpora & Biblical** — filterable list of corpora, Biblical, Patristic,
+3. **Corpora & Biblical**: filterable list of corpora, Biblical, Patristic,
    Classical, and Byzantine collections.
-4. **Works & Commentaries** — filterable list of categorized Greek collection
+4. **Works & Commentaries**: filterable list of categorized Greek collection
    works, Perseus/First1KGreek works, and patristic commentaries.
-5. **Lexica & Models** — hosted Greek dictionaries and neural model bundles.
+5. **Lexica & Models**: hosted Greek dictionaries and neural model bundles.
 
 Keys inside Library Manager: `/` focus filter, `f` download, `o` open, `x`
 remove, `r` reload.
@@ -440,11 +444,11 @@ Searches the bundled catalogue of 1,778 Greek works (case-insensitive over
 author and title, e.g. `plato`, `homer`, `Ἰλιάς`) and displays cache status. An
 empty query lists downloaded works.
 
-- `f` — fetch the highlighted work into the cache;
-- `a` — fetch all works by the highlighted work's author;
-- `o` (or `Enter`) — open a downloaded work in the corpus browser;
-- `x` — remove the highlighted work from the cache;
-- `r` — refresh.
+- `f`: fetch the highlighted work into the cache;
+- `a`: fetch all works by the highlighted work's author;
+- `o` (or `Enter`): open a downloaded work in the corpus browser;
+- `x`: remove the highlighted work from the cache;
+- `r`: refresh.
 
 Downloads run on a background worker with progress status; duplicate fetches for
 an in-flight work are ignored. See [Greek Works and Books](Greek-Works-and-Books)
@@ -524,9 +528,9 @@ reset to the default theme.
 
 ## See also
 
-- [Greek Visual Browser](Greek-Browser) — local web reader launched with `v` or `aegean browse`.
-- [The CLI](CLI) — command-line interface and scripting flags.
-- [CLI: Greek NLP & Review](CLI-Greek#review--aegean-review-) — exporting, merging, and applying review CSVs.
-- [Greek Works and Books](Greek-Works-and-Books) — the ~1,778-work catalogue and citation schemes.
-- [Greek NLP](Greek-NLP) and [Meters](Meters) — backends behind the Greek workbench.
-- [Installation](Installation#set-up-your-terminal) — Aegean fonts and `PYTHONUTF8=1`.
+- [Greek Visual Browser](Greek-Browser): local web reader launched with `v` or `aegean browse`.
+- [The CLI](CLI): command-line interface and scripting flags.
+- [CLI: Greek NLP & Review](CLI-Greek#review--aegean-review-): exporting, merging, and applying review CSVs.
+- [Greek Works and Books](Greek-Works-and-Books): the 1,778-work Perseus/First1KGreek catalogue, 3,844 categorized collection works, and citation schemes.
+- [Greek NLP](Greek-NLP) and [Meters](Meters): backends behind the Greek workbench.
+- [Installation](Installation#set-up-your-terminal): Aegean fonts and `PYTHONUTF8=1`.

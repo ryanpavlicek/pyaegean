@@ -1,16 +1,16 @@
 """Rule-based Ancient Greek morphological analysis.
 
 Given an inflected form, `analyze` returns the **candidate** morphological
-analyses implied by its ending — part of speech plus the relevant features
-(case, number, gender for nominals; tense, voice, mood, person, number for
-verbs) — together with a reconstructed lemma. Greek inflection is heavily
+analyses implied by its ending (part of speech plus the relevant features:
+case, number, gender for nominals; tense, voice, mood, person, number for
+verbs), together with a reconstructed lemma. Greek inflection is heavily
 ambiguous (``-ων`` is the genitive plural of *every* declension and gender;
 ``-α`` is a first-declension or neuter-plural or third-declension ending), so a
 form legitimately yields several analyses; the caller disambiguates with
 context.
 
 This is a **baseline** engine, high-precision on the *regular* paradigms it
-encodes — the article and pronouns (closed classes), the first/second
+encodes: the article and pronouns (closed classes), the first/second
 declensions and common third-declension endings, and **thematic** verbs in the
 present, imperfect, future and (sigmatic) aorist indicative, plus the common
 infinitives and the mediopassive participle. Its limits are well-defined:
@@ -20,7 +20,7 @@ infinitives and the mediopassive participle. Its limits are well-defined:
   form, its correctly-accented lemma is used instead, otherwise the lemma is the
   unaccented reconstructed stem and `Analysis.lemma_certain` is ``False``.
 - Athematic, contract, irregular and suppletive forms (``εἶπον`` → ``λέγω``) are
-  outside a purely rule-based reach — those need the treebank-derived lexicon
+  outside a purely rule-based reach; those need the treebank-derived lexicon
   (see `aegean.greek.use_treebank`).
 
 Feature analyses are **exploratory** for ambiguous forms: trust the closed
@@ -461,7 +461,7 @@ _CLOSED_PARADIGM: dict[str, tuple[Analysis, ...]] = _merge(
 
 @lru_cache(maxsize=4096)
 def _rule_analyze(word: str) -> tuple[Analysis, ...]:
-    """Rule-based candidate analyses — the baseline engine behind `analyze`."""
+    """Rule-based candidate analyses: the baseline engine behind `analyze`."""
     paradigm = _CLOSED_PARADIGM.get(_closed_key(word))
     if paradigm is not None:
         return paradigm
@@ -486,8 +486,8 @@ def analyze(word: str) -> tuple[Analysis, ...]:
     Closed-class words (article, prepositions, conjunctions, particles, pronouns,
     the copula) resolve to a single high-confidence analysis; open-class words
     yield the readings their ending permits. When the AGDT treebank backend is
-    active (see `aegean.greek.use_treebank`), an attested form's analyses —
-    correctly accented and covering irregular forms the rule engine can't — are
+    active (see `aegean.greek.use_treebank`), an attested form's analyses
+    (correctly accented and covering irregular forms the rule engine cannot) are
     returned instead; failing that, the opt-in UniMorph paradigm table
     (`aegean.greek.use_paradigms`) supplies irregular/third-declension paradigm
     cells, with the rule engine as the fallback for forms neither backend knows."""

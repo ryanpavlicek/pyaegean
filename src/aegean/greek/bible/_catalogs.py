@@ -151,7 +151,7 @@ def lxx_books(*, section: str | None = None) -> list[dict[str, Any]]:
 
     Optionally filter by ``section`` (``'Pentateuch'``, ``'History'``,
     ``'Wisdom'``, ``'Minor Prophets'``, ``'Major Prophets'``, or
-    ``'Deuterocanonical'``). Offline metadata — requires no download."""
+    ``'Deuterocanonical'``). Offline metadata; requires no download."""
     rows = _LXX_BOOKS
     if section is not None:
         want = section.strip().lower()
@@ -500,7 +500,7 @@ def patristic_commentaries(
     Photius, Oecumenius, and Theophylact of Bulgaria), and 26 John Chrysostom homily and
     commentary series (``ogc*``, Genesis through Hebrews). Filter by ``book`` (e.g.
     ``'John'``, ``'Matt'``, ``'Rom'``, ``'Gen'``, ``'Hos'``) and/or ``kind`` (``'catena'``,
-    ``'origen'``, ``'patristic'``, ``'patrologia'``, or ``'chrysostom'``). Pure metadata —
+    ``'origen'``, ``'patristic'``, ``'patrologia'``, or ``'chrysostom'``). Pure metadata;
     works offline."""
     rows = _COMMENTARIES
     if book is not None:

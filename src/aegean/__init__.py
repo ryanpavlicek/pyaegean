@@ -1,4 +1,4 @@
-"""pyaegean — a specialist Python toolkit for Ancient Greek and the Aegean
+"""pyaegean: a specialist Python toolkit for Ancient Greek and the Aegean
 syllabic scripts (Linear A, Linear B, Cypriot, and Cypro-Minoan).
 
 Provides a script-agnostic corpus data layer with lossless JSON/SQLite persistence and

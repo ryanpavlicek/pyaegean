@@ -1,10 +1,10 @@
-"""Greek prosody — syllable quantity (metrical weight).
+"""Greek prosody: syllable quantity (metrical weight).
 
 Classifies each syllable of a word as **heavy**, **light**, or **common**
 (undetermined) using the standard rules, building on
 `aegean.greek.syllabify.syllabify`:
 
-- a syllable is **heavy** if it is *closed* (ends in a consonant — "long by
+- a syllable is **heavy** if it is *closed* (ends in a consonant, "long by
   position") or its nucleus is long (η, ω, a circumflex, an iota-subscript
   vowel, or a diphthong);
 - **light** if it is open with a short nucleus (ε, ο);

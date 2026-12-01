@@ -1,4 +1,4 @@
-"""Greek metrical scansion — fit a verse line to a quantitative template.
+"""Greek metrical scansion: fit a verse line to a quantitative template.
 
 This is the step beyond per-syllable `aegean.greek.prosody`: it resolves
 syllable quantities **across word boundaries** and fits the whole line to a
@@ -14,8 +14,8 @@ Method
 2. For each vowel nucleus, derive the **set of quantities it may carry**, not a
    single value:
 
-   - **closed by position** (two or more consonants — or a double consonant
-     ζ/ξ/ψ — before the next nucleus): heavy. A short vowel before a *muta cum
+   - **closed by position** (two or more consonants, or a double consonant
+     ζ/ξ/ψ, before the next nucleus): heavy. A short vowel before a *muta cum
      liquida* (stop + liquid/nasal) cluster is *common* (heavy **or** light).
    - **open**: heavy if the nucleus is long (η, ω, circumflex, iota-subscript,
      or a diphthong); light if short (ε, ο); common for a *dichronon* (α, ι, υ),
@@ -304,7 +304,7 @@ def _items(line: str, *, synizesis: dict[int, str] | None = None) -> list[_Item]
 
 
 def _word_texts(line: str) -> list[str]:
-    """The line's Greek words in order (NFC, apostrophes dropped) — the same word
+    """The line's Greek words in order (NFC, apostrophes dropped), the same word
     stream `_items` indexes by ``word_idx``."""
     nfc = unicodedata.normalize("NFC", line)
     for ap in _APOSTROPHES:
@@ -471,7 +471,7 @@ def _scan_dactylic(
 
 
 def _count_dactylic(syllables: list[_Syllable], n_feet: int) -> int:
-    """How many distinct dactylic scansions fit (capped at 2 — we only need to
+    """How many distinct dactylic scansions fit (capped at 2; we only need to
     know whether it is ambiguous)."""
     opts = [s.options for s in syllables]
     n = len(opts)
@@ -536,7 +536,7 @@ def _foot_starts(plan: list[tuple[str, list[str]]]) -> list[int]:
 def _caesura(
     syllables: list[_Syllable], plan: list[tuple[str, list[str]]]
 ) -> tuple[str | None, int | None]:
-    """Locate the main caesura: a word break in the third foot — penthemimeral
+    """Locate the main caesura: a word break in the third foot, either penthemimeral
     (after its long) or trochaic (after the first short of its biceps); failing
     that, a hephthemimeral break (after the long of the fourth foot)."""
     starts = _foot_starts(plan)
@@ -735,9 +735,9 @@ def _scan_trimeter(
 ) -> tuple[list[tuple[str, list[str]]], list[int]] | None:
     """Fit the line to iambic trimeter, allowing resolution of long elements.
 
-    Returns ``(plan, element_starts)`` — the three metra as feet, plus the
-    syllable index at which each of the twelve elements begins (for the
-    caesura) — or ``None`` if it does not fit."""
+    Returns ``(plan, element_starts)`` (the three metra as feet, plus the
+    syllable index at which each of the twelve elements begins for the
+    caesura), or ``None`` if it does not fit."""
     opts = [s.options for s in syllables]
     n = len(opts)
     quants: list[str] = []          # realised quantity per syllable, in order
@@ -772,7 +772,7 @@ def _scan_trimeter(
 
 
 def _count_trimeter(syllables: list[_Syllable]) -> int:
-    """Distinct trimeter fits (capped at 2 — only ambiguity matters)."""
+    """Distinct trimeter fits (capped at 2; only ambiguity matters)."""
     opts = [s.options for s in syllables]
     n = len(opts)
     found = 0
@@ -810,7 +810,7 @@ def _caesura_trimeter(
 
 
 def scan_trimeter(line: str) -> LineScansion:
-    """Scan a line of **iambic trimeter** — three metra of ``x – ⏑ –`` (the final
+    """Scan a line of **iambic trimeter**: three metra of ``x – ⏑ –`` (the final
     element anceps), with resolution of long elements into two shorts.
 
     Raises `ScansionError` if the line does not fit (e.g. it needs synizesis on
@@ -881,10 +881,10 @@ def _scan_aeolic(syllables: list[_Syllable], template: tuple[str, ...]) -> list[
 def scan_aeolic(line: str, line_type: str = "glyconic") -> LineScansion:
     """Scan an **aeolic lyric line** against a fixed quantity template.
 
-    ``line_type`` is one of `AEOLIC_LINES` — ``"glyconic"``, ``"pherecratean"``,
+    ``line_type`` is one of `AEOLIC_LINES`: ``"glyconic"``, ``"pherecratean"``,
     ``"sapphic_hendecasyllable"``, ``"adonean"``, ``"alcaic_hendecasyllable"``,
-    ``"alcaic_enneasyllable"``, ``"alcaic_decasyllable"``. These are fixed patterns (the
-    choriamb does not resolve), so the line either matches or it doesn't — `ScansionError`
+    ``"alcaic_enneasyllable"``, or ``"alcaic_decasyllable"``. These are fixed patterns (the
+    choriamb does not resolve), so the line either matches or it does not; `ScansionError`
     is raised on a mismatch (e.g. the wrong syllable count, or a line needing synizesis on a
     word not in the lexicon)."""
     if line_type not in _AEOLIC:
@@ -934,7 +934,7 @@ def scan_line(line: str, meter: str = "hexameter") -> LineScansion:
 
 
 def syllable_options(line: str) -> list[tuple[str, list[str]]]:
-    """``(syllable, [possible quantities])`` across the whole line — the raw,
+    """``(syllable, [possible quantities])`` across the whole line: the raw,
     pre-metrical analysis, with cross-word position and correptio applied. This
     retains the natural reading of optional hexameter synizesis words."""
     return [

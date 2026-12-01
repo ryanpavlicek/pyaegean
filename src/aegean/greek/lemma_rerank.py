@@ -4,11 +4,11 @@ Builds train-only orthographic, documentary-phonetic, and preverb indices strict
 from a joint model's own training lookup tables (zero external lexicon leakage) and
 exposes two reversible, OOV-gated decoders:
 
-1. ``rerank_oov_unique`` — zero-parameter deterministic rescue for out-of-vocabulary
+1. ``rerank_oov_unique``: zero-parameter deterministic rescue for out-of-vocabulary
    forms when strict orthographic folding or Koine documentary phonetic folding
    (itacism, vowel length, lunate sigma, gemination, optional final ``-ν``) yields
    a unique train-only lemma.
-2. ``rerank_candidates`` / ``fit_oov_reranker`` — conditional log-linear reranker
+2. ``rerank_candidates`` / ``fit_oov_reranker``: conditional log-linear reranker
    over top-K neural edit scripts (with equivalent-edit probability marginalization),
    train-only strict/phonetic folds, preverb-stripped simplex candidates, and
    identity fallback, serializable as a SHA-256-verified ``LemmaRerankerConfig``.
@@ -1156,13 +1156,13 @@ def use_oov_lemma_reranker(
 
     ``config`` accepts:
 
-    - ``None`` or ``"unique"`` (default) — zero-parameter deterministic strict→phonetic
+    - ``None`` or ``"unique"`` (default): zero-parameter deterministic strict→phonetic
       unique-fold lookup derived strictly from the active model's own training tables.
-    - ``"weighted"`` — the bundled, locked-test-qualified weighted OOV reranker
+    - ``"weighted"``: the bundled, locked-test-qualified weighted OOV reranker
       (``LemmaRerankerConfig.bundled()``), automatically combining top-10 neural
       edit-script candidates with train-only orthographic, Koine phonetic, and preverb
       indices.
-    - a SHA-256-verified ``LemmaRerankerConfig`` — custom weighted reranker config.
+    - a SHA-256-verified ``LemmaRerankerConfig``: custom weighted reranker config.
 
     Off by default and reversible via ``disable_oov_lemma_reranker()``.
     """

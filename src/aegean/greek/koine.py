@@ -4,10 +4,10 @@ The Dodson lexicon (John Jeffrey Dodson; public domain / CC0) is a Strong's-keye
 Greek-English glossary of the New Testament. It is small enough to bundle in the wheel,
 so this backend needs no download: ``use_dodson()`` loads it, then ``gloss_nt`` /
 ``lookup_nt`` resolve a word (lemmatizing on a miss) and ``gloss_strongs`` resolves a
-Strong's number — the form the NT corpus tokens carry.
+Strong's number, the form the NT corpus tokens carry.
 
 This is the Koine counterpart to ``use_lsj`` (classical LSJ glossing): same one-backend /
-one-global / one-error idiom, a different, NT-focused lexicon. They compose — an NT word's
+one-global / one-error idiom, with an NT-focused lexicon. They compose: an NT word's
 Strong's number gives a Dodson gloss, and its lemma feeds the LSJ index for the fuller
 classical entry.
 """
@@ -110,7 +110,7 @@ class DodsonLexicon:
         return hit if compatible_accents(word, hit.lemma) else None
 
     def lookup(self, word: str) -> DodsonEntry | None:
-        """The Dodson entry for a word — by lemma, accent-folded, then lemmatized on a miss."""
+        """The Dodson entry for a word: by lemma, accent-folded, then lemmatized on a miss."""
         hit = self._probe(word)
         if hit is not None:
             return hit
@@ -132,7 +132,7 @@ _ACTIVE: DodsonLexicon | None = None
 def use_dodson(*, force: bool = False) -> DodsonLexicon:
     """Activate Dodson Koine glossing for this session (loads the bundled lexicon).
 
-    No download — the lexicon is bundled (CC0). ``gloss_nt`` / ``lookup_nt`` /
+    No download required; the lexicon is bundled (CC0). ``gloss_nt`` / ``lookup_nt`` /
     ``gloss_strongs`` resolve against it afterwards."""
     global _ACTIVE
     if force or _ACTIVE is None:

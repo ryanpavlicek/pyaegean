@@ -1,10 +1,10 @@
-"""DAMOS — the Database of Mycenaean at Oslo, as a loadable Linear B corpus (opt-in, fetched).
+"""DAMOS: the Database of Mycenaean at Oslo, as a loadable Linear B corpus (opt-in, fetched).
 
 DAMOS (https://damos.hf.uio.no, Aurora 2015) is the most complete edition of the
 Mycenaean (Linear B) corpus, published under **CC BY-NC-SA 4.0**. pyaegean's
 ``damos-corpus`` release asset is the transliterations + core metadata decoded from
 the DAMOS public web API into compact JSON (``scripts/build_damos_corpus.py``); this
-module fetches that asset to the cache (never bundled — NonCommercial data stays out
+module fetches that asset to the cache (never bundled; NonCommercial data stays out
 of the Apache-2.0 wheel) and exposes it through the standard corpus model. The
 NonCommercial + ShareAlike obligations pass through to you; cite DAMOS in academic
 work (see ``NOTICE``).
@@ -94,13 +94,13 @@ def load_damos() -> Any:
     """Load the DAMOS Linear B corpus as a `Corpus` (opt-in, fetched).
 
     Fetches the ``damos-corpus`` release asset (a few MB JSON; sha256-pinned;
-    **CC BY-NC-SA 4.0** — the NonCommercial obligation passes to you) on first
+    **CC BY-NC-SA 4.0**; the NonCommercial obligation passes to you) on first
     use, then loads offline from the cache. One `Document` per tablet, carrying
     the DAMOS transliteration (verbatim in ``transcription``) tokenised into
     words / numerals / logograms, with the site, chronology, **scribal hand**
     (``meta.scribe``, e.g. ``"117"``), find context (``meta.findspot``), and
     object class (``meta.support``: tablet / stirrup jar / nodule / label) in
-    the metadata — so ``corpus.filter(scribe="117")`` and scribal-hand keyness
+    the metadata, so ``corpus.filter(scribe="117")`` and scribal-hand keyness
     work directly. Cite DAMOS in academic work (see ``NOTICE``)."""
     import json as _json
 

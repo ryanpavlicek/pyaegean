@@ -333,23 +333,12 @@ work (`corpus.provenance.cite()`), and record the pinned asset hash via
 `aegean data versions`. `scripts/build_damos_corpus.py` documents the build from
 the DAMOS public API.
 
-## Browser workbench
+## Export and optional viewer
 
-`aegean workbench` opens Linear B corpora directly in the multi-script browser
-workbench (`v2.1.0`) with self-hosted Noto Sans Aegean fonts, the 211-sign
-inventory, phonetic values, and Linear B `to-so`/`o-pe-ro` accounting
-reconciliation:
-
-```bash
-aegean workbench --corpus damos                         # full DAMOS corpus
-aegean workbench --corpus damos --site Pylos --scribe 1 # scoped view
-aegean workbench --corpus linearb --state lb-notes.json # bundled sample + local workspace backup
-```
-
-From Python, `aegean.io.to_workbench_bundle(corpus, "damos-workbench.json")`
-writes the schema-v1 multi-script envelope (inscriptions, `signs`,
-`phoneticMap`, and `_meta.script = "linearb"`). See
-[Interoperability](Interoperability) for workspace backup round-tripping.
+`aegean.io.to_workbench_bundle(corpus, "damos-workbench.json")` exports a Linear B
+corpus as a JSON bundle (`aegean workbench --corpus damos` serves the optional
+local viewer). See [CLI: Corpora](CLI-Corpora) and
+[Interoperability](Interoperability) for details.
 
 ## Accounting
 

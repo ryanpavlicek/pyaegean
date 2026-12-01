@@ -45,7 +45,7 @@ its adapter is called.
 The structural source of truth is pyaegean's complete CoNLL-U document model
 (`greek.UDDocument`): comments, all ten columns, multiword-token ranges, empty
 nodes, enhanced dependencies, ordered MISC entries, opaque lenient rows, and
-original line endings. `InteropDocument` additionally carries:
+original line endings. `InteropDocument` also carries:
 
 - exact source text and `SourceAlignment`;
 - typed editorial forms (`TokenFormState`), calibrated confidence, and analysis
@@ -162,7 +162,7 @@ restore the complete sidecar-backed CoNLL-U document.
 ### Scope boundaries for NLP adapters
 
 - Sidecar-preserved MWTs or empty nodes are transferred annotations, not
-  predictions from pyaegean's `v3` neural model.
+  predictions from pyaegean's neural model (`grc-joint-v4`).
 - Adapters transfer inference and output profile identities without converting
   annotation conventions (e.g. Perseus vs PROIEL tagsets).
 - A stripped native projection (`allow_lossy=True`) always reports

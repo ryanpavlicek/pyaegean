@@ -73,7 +73,7 @@ def combine(
     """Merge several corpora into one and save it; each source is resolved like any corpus
     argument (id, .json/.db file, Greek work id, or '-').
 
-    Example — all of Homer in one database:
+    Example (all of Homer in one database):
     aegean combine tlg0012.tlg001 tlg0012.tlg002 -o homer.db"""
     import aegean
 
@@ -778,7 +778,7 @@ def cite(
     support: str | None = SUPPORT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
-    """Cite the corpus — or, with filters, the exact subset — in one line."""
+    """Cite the corpus (or, with filters, the exact subset) in one line."""
     c = apply_meta_filters(load_corpus(corpus), site, period, scribe, support)
     try:
         citation = c.cite(style)
@@ -815,7 +815,7 @@ def export(
     Linked Open Data (RDF Turtle / JSON-LD).
 
     ``--level token`` (csv/parquet) emits one row per token, spreading any per-token
-    annotations — the Greek NT's lemma/morph/Strong's/gloss — into columns. ``-f ttl`` / ``-f
+    annotations (such as the Greek NT's lemma/morph/Strong's/gloss) into columns. ``-f ttl`` / ``-f
     jsonld`` mint a stable per-document URI (from a Trismegistos or I.Sicily id where the corpus
     carries one, else a ``--base-uri`` fragment) and carry the corpus license through."""
     if fmt not in EXPORT_FORMATS:
@@ -877,10 +877,10 @@ def geo(
     """Geographic view: find-site coordinates, or with --word the per-site attestations of one
     word (GeoJSON needs the \\[geo] extra; the table does not).
 
-    Only provenanced inscription corpora yield rows (lineara, linearb, cypriot, cyprominoan,
-    sigla, damos); literary corpora (greek, nt, work ids) carry no find-spot, and the Greek
-    epigraphy and papyrus corpora record find-places the Aegean gazetteer does not map. --word
-    matching is case-insensitive."""
+    Covers provenanced Aegean inscription corpora (lineara, linearb, cypriot, cyprominoan,
+    sigla, damos) and the seven openly-licensed Greek epigraphy corpora (isicily, iip, iospe,
+    igcyr, aphrodisias, crete, edh); literary corpora (greek, nt, work ids) carry no
+    find-spot. --word matching is case-insensitive."""
     if level not in ("site", "inscription"):
         raise fail(f"--level must be 'site' or 'inscription'; got {level!r}")
     if output is not None and output.suffix.lower() not in (".json", ".geojson"):

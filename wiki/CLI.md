@@ -491,4 +491,5 @@ Each command group has a dedicated reference page:
 | [CLI: Corpora, Library, Analysis & Data](CLI-Corpora) | `aegean library`, top-level corpus commands (`info`, `load`, `show`, `find`, `search`, `query`, `stats`, `balance`, `export`, `import`, `geo`, `plot`, `workbench`), `aegean bundle`, `aegean analyze`, `aegean data`, and `aegean db` |
 | [CLI: Greek NLP & Review](CLI-Greek) | `aegean greek` (normalization, scansion, tagging, lemmatization, parsing, dictionaries, Perseus/First1KGreek works, CoNLL-U, interop, eval) and `aegean review` |
 | [CLI: Biblical & Koine Greek](CLI-Bible) | `aegean bible` (`read`, `compare`, `witnesses`, `strongs`, `word-study`, `search`, `commentary`, `books`, `psalm`, `status`, `install`) |
+| [Greek Visual Browser](Greek-Browser) | `aegean browse` zero-dependency loopback Greek visual corpus reader (also launched from `aegean tui` with `v`) |
 | [CLI: AI & MCP](CLI-AI) | `aegean ai`, `aegean-mcp`, troubleshooting, and recipes |

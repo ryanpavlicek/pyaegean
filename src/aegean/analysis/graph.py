@@ -121,7 +121,7 @@ def _documents(corpus: Any) -> list[Document]:
 
 
 def _items(tokens: Iterable[Any], level: str) -> list[str]:
-    """The countable items of a token stream — the same conventions as
+    """The countable items of a token stream, using the same conventions as
     ``aegean.analysis.stats._items_of`` (and ``aegean stats`` / ``plot_sign_frequencies``):
     ``"word"`` counts WORD tokens; ``"sign"`` counts the signs of every sign-bearing
     token. The sign rule lives in ``stats._bears_signs`` and is shared, so a graph's
@@ -165,8 +165,8 @@ def cooccurrence_graph(
 
     ``level="sign"`` (default) makes each distinct sign a node; ``level="word"`` uses
     whole word tokens. ``scope="document"`` (default) counts two items as co-occurring
-    once per document they both appear in — the same per-document counting as
-    ``analysis.query.build_cooccurrence_map`` and ``viz.plot_collocation_network``;
+    once per document they both appear in (the same per-document counting as
+    ``analysis.query.build_cooccurrence_map`` and ``viz.plot_collocation_network``);
     ``scope="line"`` counts per physical line instead (tighter adjacency, often the more
     telling scope for sign patterns). An edge's ``weight`` is that shared-unit count.
 
@@ -174,7 +174,7 @@ def cooccurrence_graph(
     edges' endpoints (frequency = the item's total occurrences in the corpus). A corpus
     with no qualifying co-occurrence yields a valid empty graph.
 
-    **Exploratory** on undeciphered material — see the module docstring."""
+    **Exploratory** on undeciphered material; see the module docstring."""
     if min_count < 1:
         raise ValueError(f"min_count must be >= 1, got {min_count}")
     if level not in ("sign", "word"):

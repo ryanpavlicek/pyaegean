@@ -69,7 +69,7 @@ def _resolve_manifest() -> dict[str, Any]:
     machine (``cached``, and the local ``history`` of previously fetched revisions).
     Neither can affect a result, but both were hashed into the receipt id, so the same
     evaluation produced a different id on a different machine and ``verify`` said two
-    honest receipts described different work. What identifies the data is the pinned
+    valid receipts described different work. What identifies the data is the pinned
     URL, its sha256, and whether that pin is enforced."""
     from .. import data
 

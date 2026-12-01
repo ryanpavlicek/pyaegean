@@ -6,7 +6,7 @@ sliced by the person who wrote each tablet. ``scribal_hands`` builds a profile p
 (how many tablets, where, when, the words they wrote most); ``hand_keyness`` measures what
 is *characteristic* of one hand by comparing that hand's tablets against all the others
 with the same log-likelihood keyness used elsewhere. Per-hand dispersion is just
-``dispersion(corpus.filter(scribe=hand), item)`` — the standard helper over the hand's slice.
+``dispersion(corpus.filter(scribe=hand), item)``: the standard helper over the hand's slice.
 
 Script-agnostic: any corpus whose documents set ``meta.scribe`` works (DAMOS and the
 bundled Linear A corpus both ship with hands today).
@@ -63,9 +63,9 @@ def scribal_hands(
 ) -> list[HandProfile]:
     """Profile every scribal hand in ``corpus`` (documents grouped by ``meta.scribe``).
 
-    Returns one `HandProfile` per hand with at least ``min_docs`` tablets — tablet count,
+    Returns one `HandProfile` per hand with at least ``min_docs`` tablets (tablet count,
     token and lexical-word totals, the sites and chronologies the hand is attested at, and
-    the hand's ``top_n`` most frequent words — sorted by tablet count (then hand id).
+    the hand's ``top_n`` most frequent words), sorted by tablet count (then hand id).
     Documents with no recorded hand are skipped."""
     from ..core.model import TokenKind
 

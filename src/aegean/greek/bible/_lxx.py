@@ -1,12 +1,12 @@
 """Septuagint (LXX) corpus reader, concordance search, and patristic commentary excerpts.
 
-Provides fast, verse-indexed access to all 55 Greek Septuagint books in Henry
-Barclay Swete's *The Old Testament in Greek according to the Septuagint*
-(1887–1894, Public Domain Greek base text; First1KGreek TEI digitization CC
-BY-SA 4.0) via the SHA-256-pinned ``lxx-corpus`` release asset, plus an
-always-offline sample (Genesis 1:1–5 and LXX Psalm 22:1–6 [MT Psalm 23]) so
-offline calls, tests, MCP tools, and the browser demo work immediately with
-zero network access.
+Provides fast, verse-indexed access to all 56 Greek Septuagint books (the 55
+books in Henry Barclay Swete's *The Old Testament in Greek according to the
+Septuagint*, 1887–1894, plus Ecclesiastes; Public Domain Greek base text;
+First1KGreek TEI digitization CC BY-SA 4.0) via the SHA-256-pinned
+``lxx-corpus`` release asset, plus an always-offline sample (Genesis 1:1–5 and
+LXX Psalm 22:1–6 [MT Psalm 23]) so offline calls, tests, MCP tools, and the
+browser demo work immediately with zero network access.
 """
 
 from __future__ import annotations

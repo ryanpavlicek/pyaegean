@@ -1,8 +1,8 @@
 """Build the Cypro-Minoan SignInventory from the bundled sign table.
 
 Generated from the Unicode Character Database (``scripts/build_cyprominoan_data.py``). Cypro-Minoan
-is **undeciphered**, so each sign carries only its conventional number (``CM001`` …) and glyph — no
-phonetic value. Treat the inventory as a catalogue of distinct signs, not a syllabary with sounds.
+is **undeciphered**, so each sign carries only its conventional number (``CM001`` …) and glyph, with
+no phonetic value. Treat the inventory as a catalogue of distinct signs, not a syllabary with sounds.
 """
 
 from __future__ import annotations

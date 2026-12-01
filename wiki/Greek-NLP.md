@@ -50,7 +50,7 @@ upgrade accuracy behind the same function calls.
 | Accent placement | `place_accent` / `recessive_accent` / `persistent_accent` | `aegean greek accentuate` | no |
 | Resolve sandhi | `resolve_sandhi` / `resolve_sentence` | `aegean greek sandhi` | no |
 | Prosody (quantities) | `syllable_quantities` / `scan` | `aegean greek quantities` | no |
-| Metrical scansion | `scan_hexameter` / `scan_line` / … | `aegean greek scan` | no |
+| Metrical scansion | `scan_hexameter` / `scan_line` / `score_scansion` / … | `aegean greek scan` | no |
 | Reconstructed IPA | `to_ipa` | `aegean greek ipa` | no |
 | POS tag | `pos_tag` / `pos_tags` | `aegean greek tag` | opt-in backends |
 | Lemmatize | `lemmatize` | `aegean greek lemmatize` | opt-in backends |
@@ -847,7 +847,7 @@ Elision apostrophes stay attached to their token (`ποικιλόθρον’`).
 
 Rule-based syllabification handles diphthong nuclei, *muta cum liquida* onsets,
 geminate consonant splits, and legal Greek consonant clusters, supplemented by
-a curated exception lexicon for lexicalized compounds that divide at the
+an explicit exception lexicon for lexicalized compounds that divide at the
 morpheme boundary (Smyth §140):
 
 ```python
@@ -979,7 +979,7 @@ aegean greek sandhi κἀγώ
 # καί ἐγώ	crasis
 ```
 
-Crasis expands only from a curated lexicon (unlisted forms with a coronis come
+Crasis expands only from a built-in lexicon (unlisted forms with a coronis come
 back unchanged with `uncertain=True`). Elision restores only unambiguous vowels
 (listed proclitics/particles or clear endings); movable-ν and `οὐ`/`οὐκ`/`οὐχ`
 rules operate contextually without a lexicon.
@@ -1086,6 +1086,23 @@ greek.scan_aeolic("ἀσυννέτημμι τὼν ἀνέμων στάσιν", 
 | `.caesura_index` | syllable index preceded by the caesura |
 | `.ambiguous` | `True` when multiple valid scansions fit |
 
+For corpus-scale screening without raising on non-fitting lines, call
+`score_scansion(line, meter="hexameter")`. It returns a `ScansionScore`
+recording fit (`scans`, `scansion`, `syllable_count`, `ambiguous`,
+`canonical_caesura`), realization metrics (`dactyl_ratio`, `spondaic_fifth`,
+`resolved_count`), lexical-override provenance (`synizesis_used`,
+`long_by_nature_used`), and `error` when a line does not scan:
+
+```python
+s = greek.score_scansion("μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος", meter="hexameter")
+(s.scans, s.canonical_caesura, s.dactyl_ratio, s.synizesis_used)
+# (True, True, 0.75, ('Πηληϊάδεω',))
+
+bad = greek.score_scansion("λόγος", meter="hexameter")
+(bad.scans, bad.syllable_count, bad.error)
+# (False, 2, "line does not scan as dactylic hexameter (2 syllables in natural reading): 'λόγος'")
+```
+
 Inspect pre-metrical quantity options with `syllable_options()`:
 
 ```python
@@ -1094,7 +1111,7 @@ greek.syllable_options("πατρός")
 ```
 
 **Lexical synizesis.** Two- or three-vowel coalescence (such as `-εω` in
-`Πηληϊάδεω`, *Iliad* 1.1) is applied strictly from a curated, test-enforced
+`Πηληϊάδεω`, *Iliad* 1.1) is applied strictly from an explicit, test-enforced
 lexicon and never inferred on unlisted words:
 
 ```python
@@ -1102,8 +1119,9 @@ greek.scan_hexameter("μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχι
 # '—⏑⏑|—⏑⏑|——|—⏑⏑|—⏑⏑|—×'
 ```
 
-Non-matching lines raise `ScansionError` (CLI exit code 1). Dactylo-epitrite
-and free astrophic lyric are out of scope; see [Limitations](Limitations).
+Non-matching lines raise `ScansionError` in `scan_line()` (CLI exit code 1; use
+`score_scansion()` for non-raising diagnostics). Dactylo-epitrite and free
+astrophic lyric are out of scope; see [Limitations](Limitations).
 
 ## Phonology (reconstructed IPA)
 
@@ -1134,7 +1152,7 @@ judgment calls; see [Limitations](Limitations).
 
 Baseline tagging assigns coarse UD part-of-speech tags offline. Closed classes
 (articles, prepositions, conjunctions, particles, pronouns, and `εἰμί`) come
-from a curated lexicon; open classes fall back to a light suffix heuristic
+from a built-in lexicon; open classes fall back to a light suffix heuristic
 (selected verb endings, otherwise `NOUN`).
 
 ```python
@@ -1597,7 +1615,7 @@ aegean greek lexicon-link μήνιδος            # Logeion link for the lemma
 
 ### Dialect and register tags
 
-`greek.usage(word)` scans an active LSJ entry against a curated map of LSJ
+`greek.usage(word)` scans an active LSJ entry against an explicit map of LSJ
 dialect (`Doric`, `Attic`, `Ionic`, `Aeolic`, `Epic`, …) and register
 (`poetic`, `medical`, `comic`, `tragic`, …) abbreviations and returns a
 `UsageInfo(dialects, registers)` (requires `greek.use_lsj()`):
@@ -1760,7 +1778,7 @@ Four bundled offline helpers list loadable literary, patristic, and biblical cat
 from aegean import greek
 from aegean.greek import bible
 
-greek.popular_works()                  # 25 curated works: {'id', 'author', 'title'}
+greek.popular_works()                  # 25 starter works: {'id', 'author', 'title'}
 # [{'id': 'tlg0012.tlg001', 'author': 'Homer', 'title': 'Iliad'}, …]
 
 greek.catalog()                        # full 1,778-work Perseus/First1KGreek index
@@ -1774,7 +1792,7 @@ bible.lxx_books()                      # all 56 Septuagint books (Swete + Eccles
 ```
 
 ```bash
-aegean greek works                    # 25 curated works (--json for machine-readable output)
+aegean greek works                    # 25 starter works (--json for machine-readable output)
 aegean greek catalog --author plato   # search all 1,778 Perseus/First1KGreek works
 aegean greek collections chrysostom   # list 155 John Chrysostom works offline
 aegean bible books nt                 # 27 NT books and accepted aliases
@@ -2027,7 +2045,7 @@ datasets:
 
 | `eval` target | What it measures |
 | --- | --- |
-| `ud` | Active pipeline on a UD fold (CoNLL 2018 scorer); `--fold perseus\|proiel`, `--split dev\|test` |
+| `ud` | Active pipeline on a UD fold (CoNLL 2018 scorer); `--fold perseus\|proiel`, `--split dev\|test`, `--schema agdt_perseus\|gorman\|pedalion\|documentary\|koine_proiel` |
 | `proiel` | Out-of-AGDT lemma and reconciled POS check; `--drift` for error breakdown |
 | `nt` | Neural pipeline against full 27-book Nestle 1904 gold |
 | `papygreek` | Documentary PapyGreek fold; `--layer reg\|orig`, `--drift` for convention decomposition |

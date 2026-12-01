@@ -3,10 +3,10 @@
 The Cypriot syllabary is deciphered, so two descriptive profiles the Linear A/B
 analysis surface already offers have Cypriot counterparts here:
 
-- :func:`syllabary_profile` — sign frequency across the corpus measured against
+- :func:`syllabary_profile`: sign frequency across the corpus measured against
   the full ICS/Unicode syllabary grid, and which grid cells are **gaps** (never
   attested in the bundled corpus).
-- :func:`bridge_coverage` — how much of the corpus reads as Greek through the
+- :func:`bridge_coverage`: how much of the corpus reads as Greek through the
   existing Greek-reading bridge (:func:`aegean.scripts.cypriot.greek_reading`),
   broken down by the editorial reading status of each word.
 
@@ -83,7 +83,7 @@ class SignUsage:
 
     ``count`` is occurrences across all lexical words (case-folded to the grid
     label); ``attested`` is ``count > 0``. A sign with ``attested`` False is a
-    grid gap — a cell of the syllabary the bundled corpus does not exercise."""
+    grid gap (a cell of the syllabary the bundled corpus does not exercise)."""
 
     label: str
     glyph: str | None

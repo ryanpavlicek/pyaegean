@@ -1,7 +1,7 @@
 """Linear A commodity logograms and the lexical-word filter.
 
 A curated catalog of the commodity signs (ideograms) the accounting tablets
-count — keyed by the logogram *head*, the part before any ligature ``+`` — plus
+count (keyed by the logogram *head*, the part before any ligature ``+``), plus
 the helpers that classify a token as a commodity head, an undeciphered ``*NNN``
 logogram, or a candidate *lexical* (syllabic) word.
 
@@ -93,13 +93,13 @@ def is_undeciphered_logogram(token: str) -> bool:
 
 
 def is_lexical_word(word: str) -> bool:
-    """Whether a hyphenated token is a candidate *lexical* word — a syllabic
-    sign sequence — rather than a chain of logograms that merely tokenized with
+    """Whether a hyphenated token is a candidate *lexical* word (a syllabic
+    sign sequence) rather than a chain of logograms that merely tokenized with
     hyphens.
 
     Word-level analyses (graphotactic surprisal, anomaly lists) want real
     words, so ligatures (``+``), bracketed damage, commodity heads, and the
-    GORILA ``*400+`` series (vessels, fractions, compound logograms — never
+    GORILA ``*400+`` series (vessels, fractions, and compound logograms, never
     word-internal syllabograms; the undeciphered syllabary candidates such as
     ``*301``/``*306`` sit below 400) all disqualify a token. A token whose every
     part is a ``*NNN`` logogram is a logogram chain too."""

@@ -714,7 +714,7 @@ def rarity(
     treebank: bool = TREEBANK_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
-    """Terminology rarity of a text vs a reference corpus — a translation-difficulty signal.
+    """Terminology rarity of a text vs a reference corpus, as a translation-difficulty signal.
 
     Rarity is relative to the chosen corpus's vocabulary; rare/technical terms score high."""
     from aegean import greek

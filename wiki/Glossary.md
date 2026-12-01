@@ -323,7 +323,7 @@ Metres accepted by `--meter` on `aegean greek scan`:
 | `alcaic_decasyllable` | Fixed-template Aeolic lyric line |
 
 > Scansion applies synizesis (two vowels scanned as one syllable) only for
-> entries in its curated lexicon; lines requiring unlisted synizesis are
+> entries in its built-in lexicon; lines requiring unlisted synizesis are
 > reported as unscanned. See [Greek NLP](Greek-NLP) and
 > [Limitations](Limitations).
 
@@ -355,7 +355,7 @@ doc.words[0].text                       # 'QE-RA₂-U'
 Bundled offline metadata index of all 1,778 Greek editions available from
 Perseus *canonical-greekLit* and *First1KGreek*, searchable by `id`, author,
 English or Greek title, and source. Every returned ID loads with
-`greek.load_work`. Distinct from `popular_works()`, which lists 25 curated
+`greek.load_work`. Distinct from `popular_works()`, which lists 25 starter
 titles.
 
 ```python
@@ -386,8 +386,9 @@ See [Greek Works & Books](Greek-Works-and-Books#3-finding-any-other-work).
 | **AGDT** | *Ancient Greek Dependency Treebank* (Perseus): gold grammatical annotations behind the Greek treebank and trained backends. | [Greek NLP](Greek-NLP) |
 | **EpiDoc** | TEI XML schema for ancient inscriptions; pyaegean imports and exports EpiDoc TEI while preserving supported editorial reading statuses and typed forms. | [CLI](CLI), [Data & Provenance](Data-and-Provenance) |
 | **Research bundle (`aegean.bundle`)** | Deterministic, SHA-256-verified `.zip` archive (`aegean bundle create\|inspect\|verify\|extract\|hydrate`) packaging redistributable corpora (or retrieval pointers for NC-licensed datasets), citations, workbench state, editable review tables, and analysis receipts. | [Data & Provenance](Data-and-Provenance), [CLI](CLI) |
+| **Greek Visual Browser (`aegean browse`)** | Local, zero-dependency loopback web reader for alphabetic Greek corpora, Biblical editions, Greek library collections, lexica, commentaries, scansion, and NLP inspection. | [Greek Visual Browser](Greek-Browser), [CLI](CLI) |
 | **Workbench (`workbench-app-v2.1.0`)** | Local multi-script browser UI for Linear A, Linear B, Cypriot, and Cypro-Minoan served via `aegean workbench --corpus` and interoperable with `aegean.io.to_workbench_bundle`. | [CLI](CLI), [Linear A](Linear-A) |
-| **Pleiades** | Open gazetteer of ancient places; pyaegean attaches Pleiades IDs to aligned Aegean sites where available. | [Geography](Geography) |
+| **Pleiades** | Open gazetteer of ancient places; pyaegean attaches verified Pleiades IDs to 128 of 144 bundled Aegean and Greek epigraphy find-sites. | [Geography](Geography) |
 
 ```bash
 aegean geo lineara

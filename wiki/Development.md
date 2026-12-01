@@ -287,12 +287,12 @@ Supported facade modules are listed in the
 that the facade resolves without importing optional dependencies. Newly added
 internal modules do not automatically become supported public API.
 
-Until the `v4` Greek NLP work completes, pre-1.0 APIs may change directly when
-needed, with user-visible changes recorded in `CHANGELOG.md` and synced across
-the manifest, docs, and tests. Compatibility remains mandatory for currently
-hosted assets, models, and published evidence. Fetched artifacts version forward
-under new content-addressed names; a successor candidate must never overwrite or
-mutate an already-published asset (`grc-joint-v3`, `grc-joint-v4`).
+While pyaegean remains pre-1.0, APIs may change directly when needed, with
+user-visible changes recorded in `CHANGELOG.md` and synced across the manifest,
+docs, and tests. Compatibility remains mandatory for currently hosted assets,
+models, and published evidence. Fetched artifacts version forward under new
+content-addressed names; a successor candidate must never overwrite or mutate an
+already-published asset (`grc-joint-v3`, `grc-joint-v4`).
 
 ---
 
@@ -558,6 +558,7 @@ src/aegean/
   translate/   hybrid morphology/lexicon + LLM translator
   data/        bundled/{lineara,linearb,cypriot,cyprominoan,greek,geo}/*.json + _registry.py / fetch()
 tests/         fixtures/golden/ (+ parity, property, CLI, TUI, and corpus tests)
+packaging/     conda-forge/recipe.yaml (staged rattler-build v1 recipe)
 wiki/          documentation pages (synced to the GitHub wiki by CI)
 docs/          benchmarks.md, methodology.md, large-corpora.md + mkdocs API reference site
 ```

@@ -1,7 +1,7 @@
 """Accounting reconciliation over a Document (the KU-RO / PO-TO-KU-RO check).
 
-Exploratory: section boundaries are heuristic and the metrology is contested —
-a "balance" is evidence to weigh, not ground truth.
+Exploratory: section boundaries are heuristic and the metrology is contested,
+so a "balance" is evidence to weigh, not ground truth.
 """
 
 from __future__ import annotations
@@ -56,14 +56,14 @@ def balance_check(document: Document, *, exact: bool = False) -> list[BalanceChe
 def is_checkable_account(
     document: Document, *, tolerance: float = 0.10, exact: bool = False,
 ) -> bool:
-    """Whether a document is an *intact, balancing* account — a clean drill /
+    """Whether a document is an *intact, balancing* account: a clean drill /
     teaching candidate, and a useful "trust the arithmetic" corpus filter.
 
     Intact = every token is securely read (``ReadingStatus.CERTAIN``, no bracketed
     restoration in the text), so no lacuna or damage muddies the sum. Balancing =
     at least one stated total (e.g. KU-RO) sits within ``max(1, tolerance ×
-    stated)`` of its summed items — the workbench's Scribe-School cutoff, lenient
-    by default (10%) because Aegean metrology is imperfectly understood.
+    stated)`` of its summed items (the workbench's Scribe-School cutoff, lenient
+    by default at 10% because Aegean metrology is imperfectly understood).
 
     ``tolerance=0`` retains the legacy absolute-one allowance; use ``exact=True``
     for genuinely equal rational sums with no allowance. Eligibility requires at

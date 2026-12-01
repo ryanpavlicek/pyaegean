@@ -1,6 +1,6 @@
 """Bridge from Linear B to the Greek track: Mycenaean words → their Classical Greek readings.
 
-Linear B writes Mycenaean Greek, so a transliterated word resolves to a Greek lemma — ``PO-ME``
+Linear B writes Mycenaean Greek, so a transliterated word resolves to a Greek lemma: ``PO-ME``
 is ποιμήν ("shepherd"), ``WA-NA-KA`` is ϝάναξ/ἄναξ ("king"). The bundled lexicon holds the
 well-established equations; pass a returned lemma to `aegean.greek.gloss` /
 `aegean.greek.lookup` (with the LSJ backend active) for the full dictionary entry.

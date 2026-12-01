@@ -1,22 +1,22 @@
 """Leakage-free held-out evaluation of Greek lemma/POS against the AGDT.
 
-The treebank backend is a **lookup** — it memorizes attested forms, so any test set
+The treebank backend is a **lookup**: it memorizes attested forms, so any test set
 drawn from its own training text is trivially aced and tells you nothing about
 *generalization*. To measure real generalization, this module splits the AGDT into
 train/dev **by sentence**, flags the dev forms that are **unseen** in train, and scores
-any tagger on the disjoint unseen subset. Any callable — a pyaegean mode or a CLTK
-pipeline — drops into the identical split.
+any tagger on the disjoint unseen subset. Any callable (a pyaegean mode or a CLTK
+pipeline) drops into the identical split.
 
 **Load-bearing caveats:**
-- The treebank lookup must NOT be active when scoring "pyaegean" here — it is built from
+- The treebank lookup must NOT be active when scoring "pyaegean" here: it is built from
   the *whole* AGDT (dev included), so it would leak. Score the generalizer/baseline with
   `disable_treebank()`, or use the train-only lookup this module builds.
 - stanza's grc models were trained on Perseus/PROIEL, which overlaps the AGDT, so an AGDT
-  held-out split is genuinely held-out for pyaegean but likely **in-training for stanza** —
+  held-out split is genuinely held-out for pyaegean but likely **in-training for stanza**,
   raising stanza's score on *seen* forms. Separately, UD-vs-AGDT tagset differences (stanza
   emits PROPN/AUX/SCONJ, absent from the AGDT scheme) cut the other way on those same seen
   closed-class words. Both effects concentrate on seen forms and largely cancel there, so the
-  **unseen-form column is the clean comparison** — it isolates generalization and is
+  **unseen-form column is the clean comparison**: it isolates generalization and is
   uncontaminated by the tagset convention. A fully neutral test still needs a hand-checked
   out-of-AGDT gold set.
 - Gold lemmas from the treebank carry Perseus homonym digits (``μένω1``); they are cleaned
@@ -125,12 +125,12 @@ def score(
     count. Lemmas are compared after ``_clean_lemma`` on both sides.
 
     ``progress`` (optional) is called as ``progress(done, total)`` after each scored
-    sentence — the hook the long evaluations (the ~1 h whole-NT run) report through.
+    sentence, the hook that long evaluations (such as the ~1 h whole-NT run) report through.
     It never changes the result; an exception it raises aborts the run.
 
     ``batch_size`` + ``tag_batch`` (optional, together): predictions come from
     ``tag_batch`` over chunks of ``batch_size`` sentences instead of per-sentence
-    ``tag_sentence`` calls — the hook batched neural inference plugs into. The scoring
+    ``tag_sentence`` calls, the hook that batched neural inference plugs into. The scoring
     loop and the ``progress`` sequence are unchanged, and the recorded protocol stays
     the sequential default; a ``tag_batch`` that returns the wrong number of
     predictions aborts loudly. ``batch_size`` without ``tag_batch`` has no effect."""
@@ -191,7 +191,7 @@ def score(
 def isolated(
     predict_lemma: Callable[[str], str], predict_pos: Callable[[str], str]
 ) -> TagSentence:
-    """Adapt per-form predictors into a (context-free) ``tag_sentence`` — for tagging that
+    """Adapt per-form predictors into a (context-free) ``tag_sentence`` for tagging that
     doesn't use sentence context (e.g. pyaegean's lookup/heuristic, or per-word CLTK)."""
     def tag(forms: list[str]) -> list[tuple[str, str]]:
         return [(predict_lemma(f), predict_pos(f)) for f in forms]

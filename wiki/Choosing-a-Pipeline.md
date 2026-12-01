@@ -209,9 +209,6 @@ Linear B and Cypriot are deciphered and provide a Greek-reading bridge
 [Cypriot](Cypriot). Linear A and Cypro-Minoan are undeciphered and have no
 reading pipeline, only exploratory structural analysis; see
 [Linear A](Linear-A), [Cypro-Minoan](Cypro-Minoan), and [Analysis](Analysis).
-All four Aegean scripts can be explored visually in the local browser workbench
-(`workbench-app-v2.1.0`) via `aegean workbench --corpus <id-or-path>` or
-exported with `aegean.io.to_workbench_bundle`.
 
 ## See also
 

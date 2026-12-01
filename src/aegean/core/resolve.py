@@ -1,4 +1,4 @@
-"""Resolve a corpus from many kinds of input — the single entry point the CLI and Python
+"""Resolve a corpus from many kinds of input: the single entry point the CLI and Python
 share so every corpus operation accepts the same flexible source.
 
 `read_corpus(spec)` accepts a registered corpus id, a Greek work id, a saved ``.json`` or
@@ -111,7 +111,7 @@ def resolve_documents(corpus: "Corpus", doc_id: str) -> "list[Document]":
     A plain id (or forgiving variant) returns the single matching document. A range like
     ``"Matt 1-3"`` expands to the documents ``"Matt 1"``, ``"Matt 2"``, ``"Matt 3"`` (each
     resolved forgivingly), in order, keeping only those that exist. Returns ``[]`` when nothing
-    matches — the caller then reports the friendly did-you-mean via :func:`resolve_document`."""
+    matches; the caller then reports the friendly did-you-mean via :func:`resolve_document`."""
     import re
 
     doc, _near = resolve_document(corpus, doc_id)

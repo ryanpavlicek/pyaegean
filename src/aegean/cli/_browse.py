@@ -1,9 +1,9 @@
-"""``aegean browse`` — launch the local Greek visual corpus browser.
+"""``aegean browse``: launch the local Greek visual corpus browser.
 
 Serves a self-contained, zero-dependency local web interface backed directly by
 PyAegean's Greek NLP, Biblical, lexicon, commentary, scansion, search, and library
-engines. Works offline out of the box and upgrades seamlessly when optional hosted
-corpora, lexica, or the neural pipeline are installed.
+engines. Works offline immediately and enables additional hosted corpora, lexica,
+or the neural pipeline once installed.
 """
 
 from __future__ import annotations

@@ -78,10 +78,9 @@ calibration and OOV lemma reranking), the zero-dependency local **Greek visual c
 translations, grammar/Strong's/LSJ/commentary inspectors, and a visual Library Manager),
 **8 categorized open-licensed Ancient, Classical, Patristic, and Byzantine
 Greek collections** (3,844 works across 1,414 authors, 64.35M tokens, 8th c. BCE–1453 CE,
-including the complete open Greek corpus of John Chrysostom), **first-class 56-book Septuagint
+including the complete open Greek corpus of John Chrysostom), **56-book Septuagint
 (LXX) parity** (adding Ecclesiastes, inline references, Masoretic Psalm numbering, and automatic
-offline interlinear), multi-script Aegean support in `aegean workbench` (`workbench-app-v2.1.0`),
-interactive annotation and conflict review in `aegean tui` (`r` key / `aegean tui --review`),
+offline interlinear), interactive annotation and conflict review in `aegean tui` (`r` key / `aegean tui --review`),
 portable SHA-256-verified research bundles (`aegean.bundle` / `aegean bundle`), named sentence
 policies (`prose`, `verse`, `inscription`, `papyrus`), compact editable review spreadsheets
 (`layout="editable"`) with calibrated-risk prioritization, resumable SQLite corpus annotation jobs

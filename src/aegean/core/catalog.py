@@ -1,4 +1,4 @@
-"""Declarative corpus catalog — single source of truth for registered corpora.
+"""Declarative corpus catalog: single source of truth for registered corpora.
 
 Every built-in and fetch-on-demand corpus registered with ``aegean.load()`` is
 described once here. The TUI corpus browser (``aegean.tui.data``), the unified

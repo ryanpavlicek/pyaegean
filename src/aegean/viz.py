@@ -1,6 +1,6 @@
 """One-line visualization helpers (the ``[viz]`` extra: matplotlib, imported lazily).
 
-Convenience plots over the corpus model and the analysis layer — each function
+Convenience plots over the corpus model and the analysis layer: each function
 draws one publication-ready-enough figure and returns the matplotlib ``Axes``
 (pass ``ax=`` to compose subplots; call ``.figure.savefig(...)`` to write a
 file). These are conveniences, not a plotting framework: for anything bespoke,
@@ -16,7 +16,7 @@ of a matplotlib ``Axes`` (call ``.write_html(...)`` to save an interactive
 page); Plotly is imported lazily and, if absent, raises a clear pointer to
 ``pip install 'pyaegean[viz-interactive]'``.
 
-``import aegean`` stays dependency-free — matplotlib (and Plotly) are imported
+``import aegean`` stays dependency-free: matplotlib (and Plotly) are imported
 only inside the plotting calls, and a missing matplotlib raises a clear pointer
 to ``pip install 'pyaegean[viz]'``. From the shell: ``aegean plot …``.
 """
@@ -57,7 +57,7 @@ def _corpus_arg(corpus: Any) -> Any:
     """A query's results as their matched documents; every other corpus form unchanged.
 
     `Corpus.query` returns `aegean.analysis.QueryResults`, whose matched documents are its
-    ``inscriptions`` — so a result set plots exactly like the corpus it came from. A `Corpus`
+    ``inscriptions``, so a result set plots exactly like the corpus it came from. A `Corpus`
     (or a plain document list) passes through untouched, keeping the identity the memoized
     statistics are keyed on."""
     docs = getattr(corpus, "inscriptions", None)
@@ -89,7 +89,7 @@ def correspondence_layout(
     thin band. This scales **each axis independently** to its ``percentile``-th
     absolute coordinate (×``pad_factor``) and pins points beyond that at the box
     edge (±1). The picture then shows relative position along each axis, not
-    literal CA distances — state that in any caption."""
+    literal CA distances; state that in any caption."""
     if not points:
         return []
     max_x = max(floor, _percentile_abs([x for x, _ in points], percentile) * pad_factor)
@@ -137,7 +137,7 @@ def _check_backend(backend: str) -> None:
 def plot_sign_frequencies(
     corpus: Any, *, top: int = 20, kind: str = "signs", ax: Any = None
 ) -> Any:
-    """Horizontal frequency bars — the ``aegean stats`` table as a figure.
+    """Horizontal frequency bars: the ``aegean stats`` table as a figure.
 
     ``kind="signs"`` (default) counts individual signs; ``kind="words"`` whole
     words. Most frequent at the top."""
@@ -166,8 +166,8 @@ def plot_dispersion(
     """Frequency (log x) against Gries' normalized DP (y).
 
     The diagnostic read: bottom-right = frequent corpus-wide vocabulary;
-    top-right = frequent but *concentrated* items (formulaic or site/genre-bound
-    — on Aegean material usually the interesting quadrant). The ``annotate``
+    top-right = frequent but *concentrated* items (formulaic or site/genre-bound;
+    on Aegean material usually the interesting quadrant). The ``annotate``
     most frequent items are labeled."""
     rows = dispersions(_corpus_arg(corpus), kind=kind, min_frequency=min_frequency)
     ax = _axes(ax, figsize=(7, 5))
@@ -325,9 +325,9 @@ def plot_scansion(line: Any, *, meter: str = "hexameter", ax: Any = None) -> Any
 
 
 def plot_balance(corpus: Any, *, ax: Any = None) -> Any:
-    """Accounting reconciliation at a glance: each checked total (KU-RO /
+    """Accounting reconciliation summary: each checked total (KU-RO /
     TO-SO) as computed sum (x) vs stated total (y). Points on the diagonal
-    balance; red points do not — the discrepancies worth a closer look. The
+    balance; red points do not, marking discrepancies worth a closer look. The
     reconciliation inherits the heuristics of ``balance_check`` (section
     boundaries are inferred), so treat outliers as leads, not verdicts."""
     from .analysis import balance_check
@@ -417,7 +417,7 @@ def plot_findspots(corpus: Any, *, backend: str = "matplotlib", ax: Any = None) 
     labelled with its site name and count.
 
     Coordinates come from the bundled site gazetteer (:func:`aegean.geo.site_coordinates`,
-    stdlib — no ``[geo]`` extra needed to plot). Find-site labels are resolved through the
+    stdlib, so no ``[geo]`` extra is needed to plot). Find-site labels are resolved through the
     same whitespace-normalized index :mod:`aegean.geo` uses, so the plot's site and
     inscription counts agree with :func:`aegean.geo.to_geodataframe` (a label split across
     lines still maps, and raw-label variants of one gazetteer site aggregate into one
@@ -656,7 +656,7 @@ class Timeline:
     """The result of bucketing a corpus's documents over parsed dates.
 
     ``bins`` are the non-empty buckets in chronological order; ``unparsed`` counts the
-    documents whose ``meta.period`` :func:`parse_period` could not read (never dropped —
+    documents whose ``meta.period`` :func:`parse_period` could not read (never dropped,
     always reported). ``unparsed_fraction`` is that count over ``total``."""
 
     bins: tuple[TimelineBin, ...]
@@ -700,7 +700,7 @@ def plot_timeline(corpus: Any, *, bin_width: int = 100, backend: str = "matplotl
     best-effort dates in ``meta.period`` (see :func:`parse_period`).
 
     The fraction of documents whose date could not be read is stated on the figure and
-    available on :func:`timeline_bins` — dates are never silently dropped. Raises
+    available on :func:`timeline_bins`; dates are never silently dropped. Raises
     ``ValueError`` only for a corpus with no documents at all."""
     _check_backend(backend)
     tl = timeline_bins(corpus, bin_width=bin_width)

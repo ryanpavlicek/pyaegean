@@ -1,6 +1,6 @@
-"""The neural Greek pipeline — one model for tags, morphology, trees, and lemmas.
+"""The neural Greek pipeline: one model for tags, morphology, trees, and lemmas.
 
-The opt-in ``[neural]`` backend's flagship: a jointly-trained GreBerta-512 encoder with
+Opt-in ``[neural]`` joint model: a jointly-trained GreBerta-512 encoder with
 multi-schema conditioning (``agdt_perseus``, ``gorman``, ``pedalion``, ``documentary``,
 ``koine_proiel``), token-classification heads (UPOS + the 9 AGDT postag positions +
 PROIEL extra feature heads), biaffine arc/relation scorers decoded by a single-root MST
@@ -11,7 +11,7 @@ UFeats 96.5, lemma 95.0 (95.4 with the bundled OOV reranker), XPOS 94.4, UAS 90.
 LAS 86.5. See ``docs/benchmarks.md`` for the protocol, comparisons, and bootstrap CIs;
 shipped-artifact numbers are measured through this module and recorded there.
 
-Inference is **torch-free** (onnxruntime + tokenizers + numpy — the ``[neural]`` extra),
+Inference is **torch-free** (onnxruntime + tokenizers + numpy from the ``[neural]`` extra),
 imported only on activation, so ``import aegean`` stays instant. The model bundle (ONNX +
 tokenizer + label maps + lemma scripts/lookup) is fetched-to-cache on first use, never
 bundled; it derives from CC BY-SA treebanks, so the *model* ships under CC BY-SA while
@@ -138,10 +138,10 @@ def _compose_lemma_detail(
     *,
     lemma_logits_row: Any = None,
 ) -> tuple[str, bool, LemmaSource, str]:
-    """The dev-preferred ``lookup-first`` composition, with an honesty flag: returns
+    """The dev-preferred ``lookup-first`` composition, with a resolution flag: returns
     ``(lemma, resolved, source, path)``. ``resolved`` is True when a real analysis was
     found: a (form|UPOS) or form lookup, a predicted non-identity edit script, or a
-    lowercase/train-only folded lookup — and False for the identity fall-through (the form
+    lowercase/train-only folded lookup, and False for the identity fall-through (the form
     itself). A lemma that equals the surface form is still ``resolved=True`` when it came
     from a lookup (a nominative singular is a genuine analysis), so callers must not infer
     the source from a string compare."""
@@ -537,7 +537,7 @@ class _JointModel:
         pad rows never influence a real token, and `_decode` reads only the real
         ``:nw`` slice of every array. Padding changes float reduction order in the
         batched matmuls, so batched logits can differ from the single pass at machine
-        precision — batching is a throughput convenience, never the recorded protocol."""
+        precision; batching is a throughput convenience, never the recorded protocol."""
         with self._inference_guard():
             encoded = [self._encode(words) for words in batch]
             if schema is not None:
@@ -1330,7 +1330,7 @@ def _require_neural_extra() -> None:
     told to ``pip install 'pyaegean[neural]'`` rather than to retry a ~179 MB download.
 
     The same import guard lives in `_JointModel.__init__`, but that runs only after
-    `fetch` succeeds — on a fresh machine with no cached model the missing-extra message
+    `fetch` succeeds; on a fresh machine with no cached model the missing-extra message
     would otherwise be unreachable (a missing model would surface as a network/fetch error
     first). Extra presence is a cheap, purely-local fact, so this check is free."""
     try:
@@ -1390,7 +1390,7 @@ def use_neural_pipeline(
 ) -> None:
     """Activate the default neural pipeline facade (tags, morphology, trees, lemmas).
 
-    Fetches the model bundle to the cache on first use — never bundled in the wheel —
+    Fetches the model bundle to the cache on first use (never bundled in the wheel),
     then loads it via onnxruntime. Requires the ``[neural]`` extra
     (``pip install 'pyaegean[neural]'``). Once active, `aegean.greek.pos_tags` /
     `pos_tag`, `aegean.greek.parse` (UD relations), and `aegean.greek.lemmatize`
@@ -1535,7 +1535,7 @@ def iter_analyze_sentences(
     nothing, is not retried, and propagates the original backend/source exception. Every
     yielded ``SentenceAnalysis`` keeps its own unmodified receipt.
 
-    ``batch_size=None`` (the default) analyzes each sentence with its own encoder pass —
+    ``batch_size=None`` (the default) analyzes each sentence with its own encoder pass,
     identical to calling `analyze_sentence` in a loop, and the code path the published
     benchmark numbers are measured on (plain CPU, ``CPUExecutionProvider``). A positive
     int runs padded chunks of that many sentences through the encoder (one ONNX call per

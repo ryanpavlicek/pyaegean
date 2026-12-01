@@ -1,7 +1,7 @@
 """Strong's and Extended Strong's Greek lexicon lookup, search, and root trees.
 
 Works immediately offline using the bundled Dodson Greek-English NT lexicon
-(CC0) and upgrades seamlessly to the full 11,142-entry Extended Strong's Greek
+(CC0) and upgrades automatically to the full 11,142-entry Extended Strong's Greek
 lexicon (``strongs-greek`` release asset: STEPBible TBESG + OpenScriptures
 Strong's, covering NT + LXX + Apocrypha + Apostolic Fathers, with etymological
 root chains and Hebrew Strong's equivalents) once fetched or activated via

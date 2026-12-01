@@ -1,6 +1,6 @@
 """Export a corpus as Linked Open Data: RDF Turtle (``.ttl``) and JSON-LD (``.jsonld``).
 
-Both writers are **stdlib only** — Turtle and JSON-LD are text formats, and the zero-dependency
+Both writers are **stdlib only**: Turtle and JSON-LD are text formats, and the zero-dependency
 core rule is absolute, so neither writer pulls in ``rdflib`` or any RDF toolkit. JSON-LD is
 serialized with ``json``; Turtle is written directly with correct literal and IRI escaping.
 
@@ -38,11 +38,11 @@ Vocabularies
 ------------
 A small, standard, individually-verifiable set:
 
-* ``dcterms`` (``http://purl.org/dc/terms/``) — ``identifier``, ``title``, ``license``, ``source``,
+* ``dcterms`` (``http://purl.org/dc/terms/``): ``identifier``, ``title``, ``license``, ``source``,
   ``spatial``, ``temporal``, ``language``;
-* DCMI Type (``dctype``, ``http://purl.org/dc/dcmitype/``) — every document is a ``dctype:Text``;
-* ``rdf`` / ``rdfs`` — ``rdf:type``, ``rdf:value`` (the reading text), ``rdfs`` reserved for labels;
-* WGS84 Geo (``geo``, ``http://www.w3.org/2003/01/geo/wgs84_pos#``) — ``geo:lat`` / ``geo:long`` on a
+* DCMI Type (``dctype``, ``http://purl.org/dc/dcmitype/``): every document is a ``dctype:Text``;
+* ``rdf`` / ``rdfs``: ``rdf:type``, ``rdf:value`` (the reading text), ``rdfs`` reserved for labels;
+* WGS84 Geo (``geo``, ``http://www.w3.org/2003/01/geo/wgs84_pos#``): ``geo:lat`` / ``geo:long`` on a
   ``geo:SpatialThing`` blank node when a document records find-spot coordinates.
 
 The ``lawd`` ontology (``lawd:Inscription`` and friends) is intentionally **not** used: its terms
@@ -63,7 +63,7 @@ corpus therefore exports with its NC license attached; the writer never drops or
 Scope for v1
 ------------
 * The editorial apparatus (per-token `aegean.core.model.ReadingStatus`: certain / unclear /
-  restored / lost) is **not** forced into RDF here — a faithful apparatus ontology is a project of
+  restored / lost) is **not** forced into RDF here; a faithful apparatus ontology is a project of
   its own, and a lossy encoding would misrepresent the edition. The reading text is exported as the
   edition presents it; the apparatus stays available through the JSON / SQLite round trip.
 * **RDF is an export, not a persistence format**: ``to_rdf`` has no inverse and round-tripping is

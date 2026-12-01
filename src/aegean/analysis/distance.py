@@ -8,7 +8,7 @@ A faithful port of the distance / scheme / sequence parts of the workbench
 as cheap (vowel↔vowel or same articulatory class) or expensive ("far"); *which*
 phonemes count as same-class is a linguistic judgement, exposed to the
 researcher via `PhoneticScheme`. A small distance between a Linear A word
-and a reconstructed form is a lead to weigh, never proof — the script is
+and a reconstructed form is a lead to weigh, never proof; the script is
 undeciphered.
 """
 
@@ -206,7 +206,7 @@ def is_numeral_token(w: str) -> bool:
 
 
 def sequence_distance(a: Sequence[object], b: Sequence[object]) -> int:
-    """Standard Levenshtein over arbitrary token sequences — compares whole
+    """Standard Levenshtein over arbitrary token sequences: compares whole
     inscriptions as ordered bags of words."""
     n, m = len(a), len(b)
     if n == 0:

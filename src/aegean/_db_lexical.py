@@ -299,7 +299,7 @@ def search(path: str | Path, query: str, *, limit: int = 50, mode: str = "token"
     one (SQLite's ``NOCASE`` folds ASCII case only).
 
     ``mode="substring"`` matches the query as a **substring** of a token, so ``KU-RO`` also
-    finds ``PO-TO-KU-RO`` — useful for tracing every token a sign-group occurs in. It folds
+    finds ``PO-TO-KU-RO``, which is useful for tracing every token a sign-group occurs in. It folds
     case in Python (SQLite's ``LIKE`` also folds ASCII only) and therefore has to scan the
     token table: on the bundled 1,721-document Linear A corpus (6,406 tokens) that is
     around 9 ms warm, against around 2 ms for the same query in ``token`` mode. Both

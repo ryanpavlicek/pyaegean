@@ -1,7 +1,7 @@
 """Build the bundled Linear B sample corpus into the script-agnostic model and register it so
 ``Corpus.load("linearb")`` works.
 
-The bundled corpus is a small illustrative sample of canonical tablets — the zero-network
+The bundled corpus is a small illustrative sample of canonical tablets, the zero-network
 default (the Apache-2.0 wheel carries no NC-licensed data). For the **full corpus**,
 ``aegean.load("damos")`` fetches the ~5,900-tablet DAMOS edition (CC BY-NC-SA 4.0) to the
 cache; or point ``PYAEGEAN_LINEARB_CORPUS`` at your own licensed EpiDoc export, which
@@ -143,8 +143,8 @@ def classify(text: str, line_no: int | None, position: int) -> Token:
     only. Which of the two ways that happens says what the marker means. A marker for
     text that is destroyed or unread (`_APPARATUS_LOST`, a lacuna bracket, an
     editorial ``?``) reads ``UNKNOWN`` / ``LOST``: nothing is preserved there. A
-    marker that records something else about the object — a stretch left blank, a
-    side, an erasure or half-bracket delimiting text the edition does give — reads
+    marker that records something else about the object (a stretch left blank, a
+    side, an erasure, or a half-bracket delimiting text the edition does give) reads
     ``SEPARATOR`` and keeps its editorial status: it stands between stretches of text
     rather than inside a reading, and calling it lost would claim damage the edition
     does not report.

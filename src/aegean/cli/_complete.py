@@ -388,7 +388,7 @@ def _bible_install_choices() -> list[tuple[str, str]]:
         ("editions", "8 Greek NT editions: SBLGNT, SRGNT, BHP, Tisch, WH, BYZ, Antoniades, TR (~3.3 MB)"),
         ("witnesses", "13 early 2nd–5th c. CE manuscripts (~2.0 MB)"),
         ("strongs", "11,142 Extended Strong's entries (~1.5 MB)"),
-        ("lxx", "55-book Swete Septuagint (~1.7 MB)"),
+        ("lxx", "56-book Swete Septuagint (~1.7 MB)"),
     ]
 
 

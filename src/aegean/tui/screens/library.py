@@ -8,10 +8,10 @@ every resource pyaegean supports:
 - **Installed**: everything currently available offline on disk across all
   categories (bundled corpora, downloaded datasets, downloaded Greek literary
   works, patristic commentaries, lexica, and models);
-- **Corpora & Biblical**: all 14 Aegean/Greek corpora and 5 Biblical & Koine
-  Greek bundles;
+- **Corpora & Biblical**: all registered Aegean, epigraphic, classical,
+  patristic, Byzantine, and Biblical/Koine Greek corpora and bundles;
 - **Works & Commentaries**: searchable catalogue of ~1,778 Perseus /
-  First1KGreek literary works and 48 patristic commentaries;
+  First1KGreek literary works and 112 patristic commentaries;
 - **Lexica & Models**: all 5 hosted dictionaries, NLP/neural models, and media
   assets.
 """

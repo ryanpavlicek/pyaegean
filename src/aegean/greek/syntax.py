@@ -1,4 +1,4 @@
-"""Greek dependency parsing — a transition-based **arc-eager** parser with an
+"""Greek dependency parsing: a transition-based **arc-eager** parser with an
 **averaged-perceptron** classifier (pure Python; no heavy ML deps), trained on the
 Perseus AGDT.
 
@@ -493,7 +493,7 @@ _ACTIVE: dict[str, Any] | None = None
 
 
 def use_parser(*, train: bool = True, force: bool = False) -> None:
-    """Activate the dependency parser for this session — training the model on first
+    """Activate the dependency parser for this session, training the model on first
     use (``train=True``; from the cached AGDT, a few minutes) or loading the cache."""
     global _ACTIVE
     if train and (force or not (cache_dir() / _MODEL_NAME).exists()):
@@ -518,8 +518,8 @@ def active() -> dict[str, Any] | None:
 def parse(sentence: str | list[str]) -> DepTree:
     """Parse a Greek sentence (a string or a list of tokens) into a `DepTree`.
 
-    Uses the neural pipeline when it is active (`aegean.greek.use_neural_pipeline`) —
-    relations are then **UD** (nsubj, obj, advcl, …) and ``postag`` carries the predicted
+    Uses the neural pipeline when it is active (`aegean.greek.use_neural_pipeline`),
+    where relations are **UD** (nsubj, obj, advcl, …) and ``postag`` carries the predicted
     9-char tag. Otherwise requires `use_parser` (the arc-eager baseline, AGDT/Prague
     relations), with POS/lemma from the (treebank-aware) pipeline."""
     from . import joint

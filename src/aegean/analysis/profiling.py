@@ -3,12 +3,12 @@
 Three descriptive profiles ported from the Linear A Research Workbench's
 Document Types, Account Dossiers, and Metrology Lab modules:
 
-- :func:`document_type_profile` — the corpus grouped by physical support, with
+- :func:`document_type_profile`: the corpus grouped by physical support, with
   per-type counts, mean writing per document, and how many documents carry a
   numeral (a proxy for accounting function).
-- :func:`account_dossiers` — follow a candidate account-holder: every counted
+- :func:`account_dossiers`: follow a candidate account-holder across every counted
   ledger line it heads, with quantities, commodities, and co-listed heads.
-- :func:`metrology_profile` — the fraction census and a counted-vs-measured
+- :func:`metrology_profile`: the fraction census and a counted-vs-measured
   picture per commodity.
 
 All exploratory on an undeciphered script. "Account holder", "document type",
@@ -97,7 +97,7 @@ def _fold_support(support: str) -> str:
 class DocumentTypeProfile:
     """One physical-support type: document ``count``, corpus ``share_pct``, mean
     multi-sign words per document (``words_per_doc``), the share of documents
-    carrying at least one numeral (``numerals_pct`` — a proxy for accounting
+    carrying at least one numeral (``numerals_pct``, a proxy for accounting
     function, NOT a token fraction), and the ``top_sites`` (up to 2)."""
 
     type: str
@@ -168,7 +168,7 @@ class DossierEntry:
 class Dossier:
     """An account-head candidate and its evidence: the heading ``word``, its
     ``entries`` (counted lines), distinct ``tablet_count``, summed
-    ``total_value`` (mixed units — a coarse proxy), and the ``commodities`` /
+    ``total_value`` (mixed units, a coarse proxy), and the ``commodities`` /
     ``sites`` / ``co_listed`` heads it travels with (insertion-ordered counts)."""
 
     word: str
@@ -208,11 +208,11 @@ def account_dossiers(corpus: Any) -> list[Dossier]:
     A line's head is its first lexical (syllabic) word; the script's total /
     grand-total / deficit markers (KU-RO, PO-TO-KU-RO, KI-RO; Linear B's
     to-so / to-sa / to-so-de, o-pe-ro; matched case-insensitively) are
-    excluded — they are accounting operators, not holders. A line counts only if a numeral follows
+    excluded because they are accounting operators, not holders. A line counts only if a numeral follows
     the head; its ``value`` sums the tokens after the head and its commodity is
     the first commodity logogram after it. Sorted by entry count desc, head asc.
 
-    "Account holder" is a working hypothesis — a head may be a person, place,
+    "Account holder" is a working hypothesis: a head may be a person, place,
     institution, or transaction term; this just assembles the evidence."""
     docs = _documents(corpus)
     dossiers: dict[str, _DossierAcc] = {}

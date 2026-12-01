@@ -1,16 +1,17 @@
 """Biblical & Koine Greek specialist toolkit (`aegean.greek.bible`).
 
-Provides an integrated, scholarly workflow for Koine and Biblical Greek across
-five pillars — zero extra dependencies, lazy-loaded so ``import aegean`` pays
-no startup cost, and usable offline with seamless upgrades to SHA-256-pinned
+Provides a scholarly workflow for Koine and Biblical Greek across five modules,
+with zero extra dependencies, lazy loading so ``import aegean`` pays no startup
+cost, and offline defaults that upgrade automatically to SHA-256-pinned
 fetch-on-demand release assets:
 
 1. **Multi-edition Greek New Testament** (:func:`load_nt`, :func:`compare_editions`,
-   :func:`nt_editions`, :func:`nt_books`): all 9 editions — Nestle 1904 (gold lemma,
-   Robinson morphology, Strong's, UD UPOS; John 1 & Philemon 1 bundled offline),
-   SBLGNT, Statistical Restoration GNT, Bunning Heuristic Prototype, Tischendorf
-   8th, Westcott–Hort, Robinson–Pierpont Byzantine Majority Text, Antoniades
-   Patriarchal Text, and Textus Receptus, with word-level textual variant diffing.
+   :func:`nt_editions`, :func:`nt_books`): all 9 editions, including Nestle 1904
+   (gold lemma, Robinson morphology, Strong's, UD UPOS; John 1 & Philemon 1 bundled
+   offline), SBLGNT, Statistical Restoration GNT, Bunning Heuristic Prototype,
+   Tischendorf 8th, Westcott–Hort, Robinson–Pierpont Byzantine Majority Text,
+   Antoniades Patriarchal Text, and Textus Receptus, with word-level textual
+   variant diffing.
 2. **Early Greek NT Manuscript Witnesses** (:func:`witnesses`, :func:`load_witness`,
    :func:`compare_witnesses`, :func:`parse_mes`, :func:`expand_nomen_sacrum`):
    13 landmark 2nd–5th c. CE uncials and papyri (Sinaiticus ``01``/ℵ,
@@ -29,8 +30,9 @@ fetch-on-demand release assets:
    Psalm numbering conversion.
 5. **Greek Patristic Commentaries & Word Studies** (:func:`patristic_commentaries`,
    :func:`load_commentary`, :func:`word_study`, :func:`search_bible`): friendly
-   book-name access to all 30 Greek NT *Catenae* volumes and 18 Origen biblical
-   commentaries, plus unified word-study reports and concordance search.
+   book-name access to 112 patristic commentary volumes across 11 Church Fathers
+   and traditions (including Greek NT *Catenae*, Origen, *Patrologia Graeca*, and
+   John Chrysostom), plus unified word-study reports and concordance search.
 """
 
 from __future__ import annotations

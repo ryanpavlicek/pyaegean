@@ -1,4 +1,4 @@
-"""Scaife-Viewer JSONL dictionaries — Middle Liddell and Cunliffe (opt-in).
+"""Scaife-Viewer JSONL dictionaries: Middle Liddell and Cunliffe (opt-in).
 
 Both are served one-entry-per-line as JSONL by ``scaife-viewer/atlas-data-prep``
 (MIT), each line ``{"headword", "key" (Beta Code), "definition", ...}`` (Cunliffe) or

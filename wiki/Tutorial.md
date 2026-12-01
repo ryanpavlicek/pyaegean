@@ -11,10 +11,12 @@ or at the interactive `python` prompt. Where a step has both a Python call and
 a shell command, both appear below. Shell commands require the CLI extra
 (`pip install "pyaegean[cli]"`); see [CLI](CLI) for the full command reference.
 
-> **Runnable notebook.** [The getting-started notebook](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb)
-> can be run locally or in the cloud
+> **Runnable notebooks.** Start offline with the 5-minute
+> [offline quickstart notebook](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb),
+> or run [the getting-started notebook](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb)
+> locally or in the cloud
 > ([open in Colab](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb)).
-> It covers its own examples independently of these walkthroughs.
+> They cover their own examples independently of these walkthroughs.
 
 **The three walkthroughs:**
 
@@ -217,11 +219,6 @@ buckets = classify_corpus(corpus)
 # {'accounting': 137, 'libation': 25, 'list': 5, 'text': 1, 'other': 1553}
 ```
 
-To inspect `HT13` or any Aegean corpus (Linear A, Linear B, Cypriot, or
-Cypro-Minoan) in the local browser workbench (`workbench-app-v2.1.0`), run
-`aegean workbench --corpus lineara --doc HT13` (or export a multi-script bundle
-with `aegean.io.to_workbench_bundle`).
-
 **Where next:** [Analysis](Analysis) covers phonetic distance, alignment,
 morphological clustering, collocation statistics, and multivariate methods;
 [Linear A](Linear-A) documents the script module in full.
@@ -312,6 +309,7 @@ Supported metre functions and `--meter` values for `aegean greek scan`:
 | `scan_trimeter` | `trimeter` | iambic trimeter (drama) |
 | `scan_aeolic` | Aeolic line name | fixed-template lyric lines |
 | `scan_line` | — | dispatches by metre name |
+| `score_scansion` | — | non-raising diagnostic `ScansionScore` (fit, caesura, dactyl ratio, overrides) |
 
 `greek.AEOLIC_LINES` lists the seven fixed-template lyric lines: `glyconic`,
 `pherecratean`, `sapphic_hendecasyllable`, `adonean`, `alcaic_hendecasyllable`,
@@ -625,12 +623,15 @@ flag does not guarantee that a POS tag or contextual lemma is right.
 
 ### Summary
 
-`popular_works()` / `greek.catalog()` find work IDs; `load_work()` /
+`popular_works()` / `greek.catalog()` find work IDs across the 1,778-work
+Perseus/First1KGreek catalogue (and `greek.collections()` indexes 3,844 works
+across 8 categorized open Greek collections); `load_work()` /
 `aegean greek work` fetch pinned, citable corpora to the local cache; and the
-Greek pipeline runs on the loaded documents. To review machine annotations
-interactively, launch `aegean tui --review` (`r` in `aegean tui`); to archive a
-reproducible snapshot with citations and SHA-256 checksums, use
-`aegean bundle create` (`aegean.bundle`).
+Greek pipeline runs on the loaded documents. To read works visually in a local
+browser, run `aegean browse` ([Greek Visual Browser](Greek-Browser)); to review
+machine annotations interactively, launch `aegean tui --review` (`r` in
+`aegean tui`); to archive a reproducible snapshot with citations and SHA-256
+checksums, use `aegean bundle create` (`aegean.bundle`).
 
 **Where next:** [Greek NLP](Greek-NLP) for every pipeline stage,
 [Recipes](Recipes) for end-to-end research tasks, and

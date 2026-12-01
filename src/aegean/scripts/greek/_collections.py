@@ -5,16 +5,16 @@ and fetch-on-demand loading for all 8 categorized open-licensed Greek literary,
 patristic, and Byzantine release collections (~3,844 works, ~64.3M tokens from
 Homer through the 15th c. / Fall of Constantinople, sourced from commit-pinned
 ``open-greek/open-greek-corpus`` under verified Public Domain / CC BY 4.0 /
-CC BY-SA 4.0 licenses — zero NonCommercial or proprietary texts):
+CC BY-SA 4.0 licenses; zero NonCommercial or proprietary texts):
 
-- ``chrysostom``           — John Chrysostom (& Ps.-Chrysostom) complete open corpus
-- ``church-fathers-early`` — Pre-Nicene & 4th c. Nicene Church Fathers
-- ``church-fathers-late``  — Post-Nicene, Eastern Fathers, Saints & Councils (5th–15th c.)
-- ``classical-greek``      — Archaic & Classical Greek literature (8th–4th c. BCE)
-- ``hellenistic-greek``    — Hellenistic, Jewish-Greek & DFHG fragmentary historians
-- ``imperial-greek``       — Imperial Greek literature, philosophy & medicine (1st–3rd c. CE)
-- ``late-antique-greek``   — Late Antique philosophy, rhetoric & classical scholia (4th–6th c. CE)
-- ``byzantine-lit``        — Byzantine history, literature & lexicography (6th–15th c. CE)
+- ``chrysostom``: John Chrysostom (& Ps.-Chrysostom) complete open corpus
+- ``church-fathers-early``: Pre-Nicene & 4th c. Nicene Church Fathers
+- ``church-fathers-late``: Post-Nicene, Eastern Fathers, Saints & Councils (5th–15th c.)
+- ``classical-greek``: Archaic & Classical Greek literature (8th–4th c. BCE)
+- ``hellenistic-greek``: Hellenistic, Jewish-Greek & DFHG fragmentary historians
+- ``imperial-greek``: Imperial Greek literature, philosophy & medicine (1st–3rd c. CE)
+- ``late-antique-greek``: Late Antique philosophy, rhetoric & classical scholia (4th–6th c. CE)
+- ``byzantine-lit``: Byzantine history, literature & lexicography (6th–15th c. CE)
 
 Every work carries its exact per-work license, edition, source, and OCR correction
 status (``not-ocr``, ``manual``, ``auto-corrected``, or ``raw-ocr``).

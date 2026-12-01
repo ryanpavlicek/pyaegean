@@ -244,7 +244,7 @@ word_matches_sign_pattern("KU-RO",    "**-RO")             # True
 word_matches_sign_pattern("A-TA-I-*301-WA-JA", "A-**-JA")  # True
 ```
 
-### `*-RO` — two-sign words ending in `-RO`
+### `*-RO`: two-sign words ending in `-RO`
 
 ```bash
 aegean search lineara "*-RO"
@@ -257,7 +257,7 @@ aegean search lineara "*-RO"
 #  RE-RO     1
 ```
 
-### `KU-*` — two-sign words starting with `KU-`
+### `KU-*`: two-sign words starting with `KU-`
 
 ```bash
 aegean search lineara "KU-*"
@@ -271,7 +271,7 @@ aegean search lineara "KU-*"
 #  KU-DA     1   (plus KU-KA, KU-NI, KU-PA₃, KU-PI, KU-TA, each 1)
 ```
 
-### `KU-*-RO` — three-sign words from `KU` to `RO`
+### `KU-*-RO`: three-sign words from `KU` to `RO`
 
 ```bash
 aegean search lineara "KU-*-RO"
@@ -515,23 +515,13 @@ GORILA corpus for accounting reconciliation. All corpus commands work on
 
 ---
 
-## Browser workbench
+## Optional viewer and bundle export
 
-`aegean workbench` fetches and serves the multi-script browser workbench
-(`v2.1.0`) locally with self-hosted Noto Sans Aegean fonts:
-
-```bash
-aegean workbench --corpus lineara
-aegean workbench --corpus lineara --damos --state workspace.json   # with Linear B divergence + local state sync
-aegean workbench --corpus sigla                                    # open SigLA in the browser UI
-```
-
-Add `--fetch-images` once to cache the ~116 MB Linear A facsimile imagery for
-local viewing. From Python, `aegean.io.to_workbench_bundle(corpus, "lineara.json")`
-writes the multi-script schema-v1 bundle (inscriptions, sign inventory, and
-phonetic map) for direct import into the workbench; see
-[Interoperability](Interoperability) for workspace backup round-tripping with
-`load_workbench_backup` and `save_workbench_backup`.
+An optional local browser viewer can be launched with `aegean workbench --corpus lineara`
+(pass `--fetch-images` once to cache facsimile imagery, or `--state workspace.json` for
+local notes). From Python, `aegean.io.to_workbench_bundle(corpus, "lineara.json")` writes
+the JSON bundle; see [CLI: Corpora](CLI-Corpora) and
+[Interoperability](Interoperability) for options.
 
 ---
 

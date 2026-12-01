@@ -4,14 +4,14 @@ A single text :class:`~textual.widgets.Input` at the top drives four tabs that
 update as the user types (a short ~0.12 s debounce coalesces fast typing; every
 backend is zero-dep, offline, and instant):
 
-- **pipeline** — per-token analysis (sentence:index, text, UPOS, lemma) from
+- **pipeline**: per-token analysis (sentence:index, text, UPOS, lemma) from
   :func:`aegean.tui.data.greek_pipeline`, the sentence number kept so a
   multi-sentence line stays unambiguous;
-- **scansion** — the metrical scan against a meter chosen in a small selector
+- **scansion**: the metrical scan against a meter chosen in a small selector
   (hexameter / pentameter / trimeter), the foot glyphs and caesura, or the
   friendly "does not scan" message when the line does not fit the meter;
-- **syllables** — the syllabification of the first word, hyphenated;
-- **IPA** — the reconstructed transcription, word by word, in the period chosen
+- **syllables**: the syllabification of the first word, hyphenated;
+- **IPA**: the reconstructed transcription, word by word, in the period chosen
   in a selector (Attic or Koine).
 
 Everything here goes through :mod:`aegean.tui.data`, which never raises to the

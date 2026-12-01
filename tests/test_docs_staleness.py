@@ -137,3 +137,80 @@ def test_pages_methodology_is_substantive_and_self_contained() -> None:
     ):
         assert heading in methodology
     assert "documented in the workbench `docs/METHODOLOGY.md`" not in methodology
+
+
+def test_public_docs_and_docstrings_avoid_prose_em_dashes_and_filler() -> None:
+    """Keep public markdown prose and API docstrings free of em-dash habits and filler."""
+    import ast
+
+    em_dash = re.compile(r" — |—(?=[A-Za-z])")
+    filler = re.compile(
+        r"\b(?:comprehensive|seamless\w*|leverage\w*|delve\w*|tapestry|holistic|"
+        r"cutting[- ]edge|streamline\w*|empower\w*|unlock\w*|foster\w*|pivotal|"
+        r"crucial\w*|meticulous\w*|first[- ]class|production[- ]grade|battle[- ]tested|"
+        r"effortless\w*|turnkey|flagship|zero[- ]friction|purpose[- ]built)\b",
+        re.I,
+    )
+
+    def _is_private_doc(path: Path) -> bool:
+        rel = path.relative_to(ROOT).as_posix()
+        name = path.name
+        return "inquiries/" in rel or "ROADMAP" in name or "PLAN" in name
+
+    def _strip_fences_and_inline_code(text: str) -> str:
+        # Blank fenced code blocks while preserving line numbers.
+        out: list[str] = []
+        in_code = False
+        for line in text.splitlines():
+            if line.strip().startswith("```"):
+                in_code = not in_code
+                out.append("")
+                continue
+            out.append("" if in_code else line)
+        joined = "\n".join(out)
+        # Blank double- and single-backtick code spans (including spans wrapped across lines), preserving newlines.
+        return re.sub(
+            r"``[^`]+``|`[^`]+`",
+            lambda m: "\n" * m.group(0).count("\n"),
+            joined,
+        )
+
+    md_files = (
+        [ROOT / "README.md", ROOT / "CONTRIBUTING.md"]
+        + sorted((ROOT / "wiki").rglob("*.md"))
+        + sorted(p for p in (ROOT / "docs").rglob("*.md") if not _is_private_doc(p))
+        + sorted((ROOT / "review").rglob("*.md"))
+    )
+    md_violations: list[str] = []
+    for path in md_files:
+        cleaned = _strip_fences_and_inline_code(path.read_text(encoding="utf-8"))
+        for lineno, line in enumerate(cleaned.splitlines(), 1):
+            if not line.lstrip().startswith(("|", "#")) and "⏑" not in line:
+                if em_dash.search(line):
+                    md_violations.append(f"{path.relative_to(ROOT)}:{lineno} em-dash")
+            match = filler.search(line)
+            if match:
+                md_violations.append(f"{path.relative_to(ROOT)}:{lineno} {match.group(0)!r}")
+    assert not md_violations, f"prose style violations in markdown: {md_violations[:10]}"
+
+    ds_violations: list[str] = []
+    for path in sorted((ROOT / "src" / "aegean").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            ds = ast.get_docstring(node, clean=True)
+            if not ds:
+                continue
+            owner = getattr(node, "name", "<module>")
+            for line in ds.splitlines():
+                if "⏑" in line:
+                    continue
+                outside_code = re.sub(r"``[^`]+``|`[^`]+`", "", line)
+                if "—" in outside_code and not re.search(r'"[^"]*—[^"]*"', outside_code):
+                    ds_violations.append(f"{path.relative_to(ROOT)}:{owner} em-dash")
+                match = filler.search(outside_code)
+                if match:
+                    ds_violations.append(f"{path.relative_to(ROOT)}:{owner} {match.group(0)!r}")
+    assert not ds_violations, f"prose style violations in docstrings: {ds_violations[:10]}"
+

@@ -1,12 +1,12 @@
-"""Calibrated confidence for the joint neural pipeline — the ONLY calibrated
-confidence surface, and the one place a probability may be attached to a prediction.
+"""Calibrated confidence for the joint neural pipeline: the only calibrated
+confidence surface, and the single place a probability may be attached to a prediction.
 
 pyaegean deliberately refuses to expose a raw softmax number: an *un*calibrated
 probability reads as a precise claim it has not earned, so it violates the
 measured-claims-only rule. This module supplies two rule-compliant, ECE-measured
 calibration layers:
 
-- **Schema-2 `CalibrationRegistry` (recommended, `use_calibration_registry()`)** —
+- **Schema-2 `CalibrationRegistry` (recommended, `use_calibration_registry()`)**:
   a bundled per-task, per-source, per-domain logit-affine calibrator
   (``calibration_registry_v2.json``) covering all six neural tasks (**UPOS**, **XPOS**,
   **FEATS**, **lemma** by decision route, **head**, and **relation**) across both
@@ -14,13 +14,13 @@ calibration layers:
   carries its scope, calibration hash, sample count, and measured ECE / Brier score,
   or an explicit unavailable reason when a domain/task is uncalibrated. Pairs with
   caller-owned `AbstentionPolicy` thresholds and calibrated-risk review queues.
-- **Legacy Schema-1 scalar temperature scaling (`use_calibration()`)** —
+- **Legacy Schema-1 scalar temperature scaling (`use_calibration()`)**:
   single-temperature rescaling (Guo et al., 2017; ``softmax(z / T)``) for the **UPOS**
   and **lemma** (composed-lemma proxy) heads fitted on literary prose, retained for
   compatibility with published Schema-1 receipts and flat confidence fields.
 
 Calibration only rescales confidence: monotone logit transforms never change which
-label is the argmax, so a loaded calibration cannot alter a single prediction — only
+label is the argmax, so a loaded calibration cannot alter a single prediction, only
 the probability attached to it.
 
 The math (``temperature_softmax`` / ``top1_confidence`` / ``ece`` / ``brier_score`` /
@@ -240,14 +240,14 @@ def fit_temperature(
     ``logits`` is a 2-D ``[n_items, n_classes]`` array of a head's raw logits; ``correct``
     is a length-``n_items`` 0/1 array of whether the surfaced (argmax) prediction was
     right. ``T`` is chosen to minimize the **binary negative log-likelihood** of the
-    top-1 confidence ``softmax(z / T).max()`` against ``correct`` — i.e. it directly
-    calibrates the one number pyaegean surfaces. Overconfident heads (the usual case) fit
+    top-1 confidence ``softmax(z / T).max()`` against ``correct``, directly calibrating
+    the one number pyaegean surfaces. Overconfident heads (the usual case) fit
     ``T > 1`` (flattening the distribution lowers confidence toward the observed
     accuracy); a well-calibrated head fits ``T ≈ 1``.
 
-    The optimization is a coarse geometric grid over ``bracket`` (robust to a
-    non-unimodal objective) followed by a golden-section refine around the grid minimum —
-    no scipy. Returns a strictly-positive float.
+    The optimization is a coarse geometric grid over ``bracket`` (handling a
+    non-unimodal objective) followed by a golden-section refine around the grid minimum,
+    with no scipy dependency. Returns a strictly-positive float.
 
     Raises ``ValueError`` on an empty fold, a shape mismatch, non-finite logits, or an
     invalid ``bracket``."""
@@ -397,8 +397,8 @@ class Calibration:
     ``temperature`` maps each head name (``"upos"``, ``"lemma"``) to its fitted scalar
     ``T`` (strictly positive). ``fitted_on`` describes the fold and model it was measured
     on, ``date`` when, and ``ece_before`` / ``ece_after`` / ``n`` record the measured
-    Expected Calibration Error (before and after scaling) and the token count per head —
-    the honesty evidence that travels with the number. Round-trips to JSON via
+    Expected Calibration Error (before and after scaling) and the token count per head
+    (the calibration evidence that travels with the number). Round-trips to JSON via
     `to_dict` / `from_dict` (and `save` / `load`)."""
 
     temperature: dict[str, float]
@@ -611,7 +611,7 @@ def disable_calibration() -> None:
 
 
 def active() -> Calibration | None:
-    """The active `Calibration`, or ``None`` (the default — no confidence is exposed)."""
+    """The active `Calibration`, or ``None`` (the default: no confidence is exposed)."""
     override = _CALIBRATION_OVERRIDE.get()
     if override is not None:
         return override[0]

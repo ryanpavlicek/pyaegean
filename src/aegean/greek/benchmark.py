@@ -1,8 +1,8 @@
 """Benchmark harness for the Greek pipeline.
 
 Scores each stage (tokenize, syllabify, accent classification, lemmatization)
-against a small hand-authored gold set, and scores any candidate lemmatizer —
-notably a **CLTK** pipeline — on the same gold. CLTK stays a *comparison target,
+against a small hand-authored gold set, and scores any candidate lemmatizer
+(notably a **CLTK** pipeline) on the same gold. CLTK stays a *comparison target,
 never a dependency*: the comparison takes an injected lemmatize callable, so
 nothing here imports CLTK.
 
@@ -194,7 +194,7 @@ def compare_modes(
 
     Returns ``{"baseline": {"lemma": Score, "pos": Score},
     "treebank": {"lemma": Score, "pos": Score}}``. Activating the treebank needs the
-    AGDT lexicon — with ``build=True`` it is downloaded/built on first use (network);
+    AGDT lexicon: with ``build=True`` it is downloaded/built on first use (network);
     with ``build=False`` it must already be built (see
     `aegean.greek.use_treebank`). The treebank backend is left disabled on exit.
     """

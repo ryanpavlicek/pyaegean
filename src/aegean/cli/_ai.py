@@ -1,6 +1,6 @@
 """The `aegean ai` group: the generative layer from the shell.
 
-Every result here is **exploratory** — a labeled model hypothesis with its
+Every result here is **exploratory**: a labeled model hypothesis with its
 grounding evidence, never a citable fact. Requires a provider SDK (an extra
 such as ``pyaegean[anthropic]``) and, for a hosted provider, its API key in
 the environment (the ``local`` provider needs a running local server, no key).
@@ -123,7 +123,7 @@ def _write_ai_result(result: object, output: Path, *, trace: bool = False) -> No
 
 
 def _warn(message: str) -> None:
-    """One dim line to stderr — the CLI's warning surface (stdout stays clean for --json)."""
+    """One dim line to stderr: the CLI's warning surface (stdout stays clean for --json)."""
     from rich.console import Console
 
     Console(stderr=True).print(f"aegean: {message}", style="dim", markup=False, highlight=False)
@@ -471,7 +471,7 @@ def extract(
     output: Path | None = AI_OUTPUT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
-    """Structured (JSON) extraction — prints the parsed data, for piping into tools.
+    """Structured (JSON) extraction: prints the parsed data for piping into tools.
 
     `aegean ai extract "OLE S 1" --fields commodity,amount` → {"commodity": "OLE", …}.
     Exploratory: the extraction is a model hypothesis, not a verified parse."""
@@ -511,7 +511,7 @@ def eval(
 ) -> None:
     """Grounded-generation eval: score the built-in cases for grounding fidelity.
 
-    Measures how faithfully a provider uses its grounding — groundedness (does it
+    Measures how faithfully a provider uses its grounding: groundedness (does it
     reference the supplied evidence?) and fabrication rate (does it assert beyond
     it?). The AI layer's analogue of the lemmatizer's held-out accuracy."""
     from aegean import ai

@@ -1,15 +1,15 @@
-"""LSJ glossing — the full Perseus Liddell-Scott-Jones lexicon (opt-in).
+"""LSJ glossing: the full Perseus Liddell-Scott-Jones lexicon (opt-in).
 
 **Opt-in.** Call `use_lsj` to download the Perseus LSJ (TEI) into the user
 cache, build a *lemma → entry* index (also cached), and then `gloss` /
 `lookup` turn a Greek word into its dictionary entry. Looking up an inflected
-form works: it tries the form, then (on a miss) lemmatizes — using the treebank
-backend if active — and retries. Default behaviour without `use_lsj` touches
+form works: it tries the form, then (on a miss) lemmatizes (using the treebank
+backend if active) and retries. Default behaviour without `use_lsj` touches
 no network.
 
 Data: ``github.com/PerseusDL/lexica`` ``…/grc/lsj/grc.lsj.perseus-eng{1..27}.xml``,
 pinned to a commit, **CC BY-SA 4.0** (Perseus Digital Library; see NOTICE for the
-required attribution). It is fetched to the cache and the index is built there —
+required attribution). It is fetched to the cache and the index is built there,
 **never bundled** (respects ShareAlike and keeps the wheel small). Entry markup is
 ``<entryFree key="lo/gos">`` with ``<orth>`` headwords and nested ``<sense>``
 elements; the ``key``/``<orth>``/``<foreign>`` Greek is **Beta Code**, converted
@@ -91,7 +91,7 @@ def _ws(text: str) -> str:
 
 
 def _greek_initial(text: str) -> bool:
-    """Whether the first letter is Greek — LSJ 'forms' senses (dialectal variants,
+    """Whether the first letter is Greek; LSJ 'forms' senses (dialectal variants,
     inflections) lead with Greek, whereas a real definition leads with English."""
     for ch in text:
         if ch.isalpha():
@@ -114,7 +114,7 @@ def _compact_bibl(elem: ET.Element) -> str:
 
 
 def _flatten(elem: ET.Element) -> str:
-    """Flatten an element's mixed content to text — converting Beta Code in
+    """Flatten an element's mixed content to text, converting Beta Code in
     ``<foreign>``/``<ref>``/``<quote>``/``<orth>``, compacting ``<bibl>`` citations,
     and skipping nested ``<sense>`` (those are captured separately)."""
     parts: list[str] = [elem.text or ""]
@@ -329,7 +329,7 @@ class LSJLexicon:
         return _dict_to_entry(d) if d is not None else None
 
     def gloss(self, word: str) -> str | None:
-        """A concise gloss — ``headword: <first sense>`` — or ``None`` if unknown."""
+        """A concise gloss (``headword: <first sense>``), or ``None`` if unknown."""
         entry = self.lookup(word)
         return f"{entry.headword}: {entry.short}" if entry is not None else None
 

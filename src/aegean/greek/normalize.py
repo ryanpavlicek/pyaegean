@@ -2,13 +2,13 @@
 
 Beta Code is the ASCII transliteration of polytonic Greek used by the TLG and
 Perseus. This implements the common subset: the 24 letters (with ``*`` marking
-capitals and ``s1/s2/s3`` sigma variants) and the diacritics — smooth ``)`` and
+capitals and ``s1/s2/s3`` sigma variants) and the diacritics: smooth ``)`` and
 rough ``(`` breathings, acute ``/``, grave ``\\``, circumflex ``=``, diaeresis
 ``+``, and iota subscript ``|``. Output is NFC (precomposed) by default.
 
 `normalize` also has a **lenient mode** (``lenient=True``) for OCR'd or messy
 epigraphic text: it repairs Latin letters embedded in Greek words, Beta-Code
-diacritic remnants attached to Greek letters, and stray combining marks — each
+diacritic remnants attached to Greek letters, and stray combining marks, with each
 repair reported through a `NormalizationWarning` instead of failing or silently
 mangling downstream.
 """

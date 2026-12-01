@@ -31,11 +31,11 @@ __all__ = ["MissingForm", "missing_forms"]
 class MissingForm:
     """One unresolved Greek word form and where to find it.
 
-    - ``form`` — the surface word exactly as it appears in the corpus.
-    - ``count`` — how many `WORD` tokens with this exact surface the lemmatizer left
+    - ``form``: the surface word exactly as it appears in the corpus.
+    - ``count``: how many `WORD` tokens with this exact surface the lemmatizer left
       unresolved (needs review).
-    - ``example_doc_id`` — the document id of the first occurrence, in corpus order.
-    - ``example_position`` — that token's position: its `Token.position`, or its index
+    - ``example_doc_id``: the document id of the first occurrence, in corpus order.
+    - ``example_position``: that token's position, using `Token.position` or its index
       within the document's token stream when ``position`` is unset.
     """
 

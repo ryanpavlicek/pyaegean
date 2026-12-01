@@ -1,4 +1,4 @@
-"""The ``aegean tui`` command — launch the Textual terminal UI.
+"""The ``aegean tui`` command: launch the Textual terminal UI.
 
 A thin launcher: it lazy-imports Textual behind the ``[tui]`` extra check (the
 same clean-error pattern ``aegean plot`` uses for matplotlib), then hands off to

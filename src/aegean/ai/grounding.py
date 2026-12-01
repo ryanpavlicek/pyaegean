@@ -3,9 +3,9 @@ prompt, and wrap untrusted source text so the model can't be steered by
 instructions embedded in the material it's analysing (prompt-injection
 awareness).
 
-Each piece of evidence is a `GroundingItem` carrying not just the text shown to
-the model but *where it came from* — a corpus and word, a lexicon entry, a
-local analysis step. Status and provenance reach both the provider prompt and
+Each piece of evidence is a `GroundingItem` carrying both the text shown to
+the model and *where it came from* (a corpus and word, a lexicon entry, or a
+local analysis step). Status and provenance reach both the provider prompt and
 `ExploratoryResult.trace()`, distinguishing provisional predictions, source
 annotations and field-level human decisions. Plain strings are still accepted
 everywhere (treated as ``source="custom"``).
@@ -485,7 +485,7 @@ def annotation_evidence(
 def corpus_context(corpus: object, *, limit: int = 20) -> list[GroundingItem]:
     """A small grounding context from a corpus: its most frequent words.
 
-    Kept deliberately small — this is seed grounding, not retrieval. Accepts any
+    Kept deliberately small: this is seed grounding, not retrieval. Accepts any
     object exposing ``word_frequencies()`` (e.g. `aegean.Corpus`); the source is
     tagged ``corpus:<script_id>`` so the trace names the corpus."""
     freqs = getattr(corpus, "word_frequencies", None)
@@ -500,8 +500,8 @@ def corpus_context(corpus: object, *, limit: int = 20) -> list[GroundingItem]:
 
 def lexicon_evidence(words: Iterable[str], *, limit: int = 20) -> list[GroundingItem]:
     """Grounding from the active LSJ lexicon: a short gloss per word that has an
-    entry. Returns nothing if the lexicon isn't loaded (``greek.use_lsj()``) —
-    grounding is best-effort, never a hard dependency. Source ``lexicon:LSJ``."""
+    entry. Returns nothing if the lexicon isn't loaded (``greek.use_lsj()``),
+    since grounding is best-effort and never a hard dependency. Source ``lexicon:LSJ``."""
     try:
         from ..greek import gloss as _gloss
     except Exception:  # pragma: no cover - greek always importable, defensive
@@ -571,7 +571,7 @@ def content_glosses(
     rarity_gate: bool = False,
     analysis: Sequence[TokenRecord] | None = None,
 ) -> list[GroundingItem]:
-    """Gated dictionary glosses for the **content words** of ``text`` — grounding that
+    """Gated dictionary glosses for the **content words** of ``text``, providing grounding that
     helps a model without misleading it.
 
     Two gloss sources:
@@ -605,7 +605,7 @@ def content_glosses(
     no module-level analysis backend is consulted. This lets an isolated pipeline remain
     isolated through translation grounding.
 
-    ``skip_lemmas`` is an optional set of lemmas to *not* gloss — pass a high-frequency
+    ``skip_lemmas`` is an optional set of lemmas to *not* gloss; pass a high-frequency
     lemma list to focus grounding on genuinely rare words. The package bundles no such list
     (frequency is corpus- and register-dependent); supply one, use ``rarity_gate=True``, or
     omit it.

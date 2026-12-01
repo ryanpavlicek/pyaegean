@@ -5,7 +5,7 @@ documentary terms are where a translator (human or model) is most likely to stum
 is a cheap, offline, deterministic *translation-difficulty* estimator and a guide for when
 lexical grounding is worth applying.
 
-Rarity is always **relative to the corpus you pass** — score against the Greek NT and a word's
+Rarity is always **relative to the corpus you pass**: score against the Greek NT and a word's
 rarity reflects how unusual it is in Koine; score against a tragedy and it reflects that
 register. Each content word is scored by its lemma's frequency in the reference corpus on a
 log scale (0 = as common as the corpus's most frequent lemma, 1 = absent from it); the overall

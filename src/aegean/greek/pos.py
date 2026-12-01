@@ -5,7 +5,7 @@ conjunctions, particles, pronouns, and the εἰμί copula paradigm), with a li
 suffix heuristic for open classes (a few unambiguous verb endings, else NOUN).
 
 Closed classes are reliable; open-class precision is limited by the suffix
-heuristic — but activating the **opt-in treebank backend**
+heuristic, but activating the **opt-in treebank backend**
 (`aegean.greek.use_treebank`) yields gold, attested tags for known forms,
 covering the open-class words this baseline would mislabel. Tags follow the
 Universal Dependencies inventory:

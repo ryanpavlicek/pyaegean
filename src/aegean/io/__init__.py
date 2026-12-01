@@ -1,4 +1,4 @@
-"""I/O adapters — move the corpus model to and from interchange formats.
+"""I/O adapters for moving the corpus model to and from interchange formats.
 
 Import your own material with ``from_text`` / ``from_text_file`` / ``from_text_dir`` /
 ``from_csv`` (plain text, a folder of texts, or a CSV → a `Corpus`), or ``from_epidoc``

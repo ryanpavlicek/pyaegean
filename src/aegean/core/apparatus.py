@@ -7,9 +7,9 @@ break marks) and into `Token.alt` (alternate readings, e.g. Linear B EpiDoc
 ``<app>/<rdg>`` variants). This module reads those two channels back out in one
 shape, so a caller does not have to know which loader produced a corpus:
 
-* `alt_readings(doc_or_corpus)` — every token that carries alternate readings, as
+* `alt_readings(doc_or_corpus)`: every token that carries alternate readings, as
   a flat list of `AltReading` records.
-* `apparatus_summary(corpus)` — the apparatus profile (status counts,
+* `apparatus_summary(corpus)`: the apparatus profile (status counts,
   documents carrying non-CERTAIN text, alternate-reading counts, and a legend of
   the apparatus that occurs) as an `ApparatusSummary`. It is deliberately a
   superset of `diagnose`'s ``StatusProfile`` so ``corpus.diagnose()`` can consume

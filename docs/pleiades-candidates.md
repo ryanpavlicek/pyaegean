@@ -33,7 +33,7 @@ reports any remaining omitted find-places with counts.
 At that stage the gazetteer contained 56 sites. All were checked against their
 Pleiades representative points:
 
-- **Realigned five coordinates** — Zominthos (~7.5 km), Kythera (~8.4 km),
+- **Realigned five coordinates:** Zominthos (~7.5 km), Kythera (~8.4 km),
   Pylos (~9.4 km), and the Cyprus and Margiana island centroids. The Pylos change
   was subsequently found to match the wrong archaeological site; see below.
 - **Aligned seven more sites** (33 → 40), each coordinate-verified:
@@ -43,10 +43,10 @@ Pleiades representative points:
 | Ugarit (Ras Shamra) | [668295](https://pleiades.stoa.org/places/668295) | the Ugarit tell; Pleiades carries the Greek harbour name "Leukos Limen" |
 | Sitia | [590045](https://pleiades.stoa.org/places/590045) | ancient Setaea / Eteia at modern Sitia |
 | Skoteino cave | [14671932](https://pleiades.stoa.org/places/14671932) | the Skotino sacred cave (coordinate corrected ~8 km) |
-| Fourni | [589657](https://pleiades.stoa.org/places/589657) | the Archanes (Acharna) cemetery — a parent-place link |
-| Troullos | [589657](https://pleiades.stoa.org/places/589657) | the easternmost sector of Archanes — same parent place |
+| Fourni | [589657](https://pleiades.stoa.org/places/589657) | the Archanes (Acharna) cemetery (a parent-place link) |
+| Troullos | [589657](https://pleiades.stoa.org/places/589657) | the easternmost sector of Archanes (same parent place) |
 | Pyrgos | [589949](https://pleiades.stoa.org/places/589949) | Myrtos-Pyrgos (the Linear A "PYR" find-spot; a 39 km mislocation corrected) |
-| Poros Herakleion | [589802](https://pleiades.stoa.org/places/589802) | Poros-Katsambas, the harbour of Knossos — a parent-place link |
+| Poros Herakleion | [589802](https://pleiades.stoa.org/places/589802) | Poros-Katsambas, the harbour of Knossos (a parent-place link) |
 
 An earlier pass (2026-06-11) aligned Iouktas, Arkhalokhori, Syme, Psychro,
 Apodoulou, Kardamoutsa, and Tel Haror.
@@ -73,7 +73,7 @@ fills our nulls and improves the shared gazetteer:
   nearby Gortyn), Nerokurou (also spelled Nerokourou), Platanos, Traostalos,
   Trypiti, Armenoi, Papourou (Papoura), Prassa, Selakanos (Selakano), Skhinia
   (Schinias), Kalo Chorafi.
-- **Mainland:** Haghios Stehanos (Hagios Stefanos, Laconia) — a dedicated
+- **Mainland:** Haghios Stehanos (Hagios Stefanos, Laconia): a dedicated
   Pleiades entry could not be
   confirmed (the only homonym is a Cypriot place ~930 km away), so it is left null
   pending a manual lookup rather than a guessed id.

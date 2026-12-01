@@ -1,10 +1,10 @@
-"""``aegean bible …`` — the Biblical & Koine Greek specialist CLI suite.
+"""``aegean bible …``: the Biblical & Koine Greek specialist CLI suite.
 
 Covers multi-edition Greek New Testament reading and variant comparison, early
 2nd–5th c. CE manuscript witnesses (*nomina sacra* and diplomatic MES),
 Strong's / Extended Strong's lexicon and root trees, word studies, concordance
 search, Septuagint (LXX) reading and Psalm-number conversion, and Greek
-patristic commentaries (NT *Catenae* and Origen).
+patristic commentaries (NT *Catenae*, Origen, John Chrysostom, and *Patrologia Graeca*).
 
 All commands work in the shell, in ``aegean repl``, and in the TUI ``:``
 console, and every command supports ``--json`` for machine-readable output.

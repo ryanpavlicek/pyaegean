@@ -326,6 +326,8 @@ aegean> bible commentary read Matt
 aegean> bible commentary search John λόγος
 ```
 
-For a full-screen workspace (interlinear reader, 9-edition collation, early
-manuscripts, Strong's word study, and the **LXX & Patristics** tab with inline
-LXX and *Patrologia Graeca* reading/search), run `aegean tui` and press **`b`**.
+For a full-screen terminal workspace (interlinear reader, 9-edition collation,
+early manuscripts, Strong's word study, and the **LXX & Patristics** tab with
+inline LXX and *Patrologia Graeca* reading/search), run `aegean tui` and press
+**`b`**. For a local browser reader with zero extra dependencies, run
+`aegean browse "John 1:1-18"` (see [Greek Visual Browser](Greek-Browser)).

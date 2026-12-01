@@ -184,7 +184,7 @@ UPOS, 9-position AGDT XPOS, UD FEATS, five PROIEL-schema auxiliary feature heads
 `PronType`, `Polarity`, `Reflex`, `Poss`), biaffine dependency trees (single-root
 Chu-Liu/Edmonds MST decoding, handling non-projectivity natively), and preverb-aware edit-script
 lemmas. It adds multi-schema conditioning (`agdt_perseus`, `gorman`, `pedalion`, `documentary`,
-`koine_proiel`), diplomatic orthographic robustness for unregularized papyrus and epigraphic
+`koine_proiel`), diplomatic spelling augmentation for unregularized papyrus and epigraphic
 spelling, and probability-space distillation from a 5-teacher ensemble over leakage-filtered open
 Greek silver text on top of the audited AGDT + Gorman + Pedalion training treebanks. Measured
 once through the package's own inference code (sha256-verified, onnxruntime CPU, sequential
@@ -576,7 +576,7 @@ on** (a fresh session, or `disable_*`, restores exactly the model's own output).
 post-process the active neural pipeline, so it must be active first
 (`greek.use_neural_pipeline()`).
 
-**Lever A — coordinator reconciliation** (`greek.use_documentary_reconciliation()`).
+**Lever A: coordinator reconciliation** (`greek.use_documentary_reconciliation()`).
 The conservative default relabels only the closed coordinator set (καί, δέ, τε, ἀλλά,
 ἤ, οὐδέ, οὔτε, μηδέ, μήτε) and only when the model emits the always-wrong `X` / `b`
 reading (never a legitimate tag for a coordinator), so it cannot mislabel a correct
@@ -585,7 +585,7 @@ XPOS cells (down from 775 UPOS and 783 XPOS on `grc-joint-v3`), improving UPOS b
 points (93.77 → 94.19) and XPOS by 0.40 points (83.11 → 83.51) while every other field is
 byte-identical. The aggressive `ADV` / `d` variant remains recommended against.
 
-**Lever B — lemma OOV rescue** (`greek.use_documentary_lemma_rescue()`). When a model
+**Lever B: lemma OOV rescue** (`greek.use_documentary_lemma_rescue()`). When a model
 leaves a lemma unresolved (the honest identity fall-through), this lever consults the guarded
 bundled seed table and (when `use_paradigms()` is active) UniMorph paradigm table, excluding
 generalizing ending-stripping rules. On the historical `grc-joint-v3` corrected fold it fired

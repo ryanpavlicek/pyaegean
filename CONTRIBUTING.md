@@ -164,7 +164,7 @@ their own sources and methods in their module docstrings.
 - **Label exploratory output.** The Linear A material is undeciphered; any
   decipherment, cross-linguistic, metrological, or AI-generated result must be
   marked exploratory/unverified with provenance, in docstrings and at use.
-- **Provenance & attribution** are first-class. Cite underlying editions; keep
+- **Provenance & attribution** are required throughout. Cite underlying editions; keep
   `NOTICE` accurate as data sources are added.
 - **Measured claims only.** Accuracy numbers in docs must come from a
   reproducible evaluation (see `docs/benchmarks.md` for the protocol);
@@ -180,16 +180,16 @@ supported automatically. `scripts/api-manifest.json` records the reviewed curren
 facade, and `python scripts/check_api.py` verifies that every selected module and
 symbol still resolves without importing the package.
 
-Until the v4 Greek NLP segment is complete, the API may change directly as the
-design improves. Record user-visible changes in the CHANGELOG and update the
-facade manifest, docs, and tests in the same checkpoint. Do not add deprecation
-shims or preserve old signatures solely for hypothetical callers. Compatibility
-remains required where the current package depends on an existing hosted asset,
-model, or published evidence record.
+During pre-1.0 development, the API may change directly as the design improves.
+Record user-visible changes in the CHANGELOG and update the facade manifest, docs,
+and tests in the same checkpoint. Do not add deprecation shims or preserve old
+signatures solely for hypothetical callers. Compatibility remains required where
+the current package depends on an existing hosted asset, model, or published
+evidence record.
 
-Fetched artifacts still version forward: a new model uses a new asset name (for
-example, a v4 candidate cannot reuse `grc-joint-v3`) rather than mutating an
-existing content-addressed release.
+Fetched artifacts always version forward: a new model uses a new asset name (for
+example, `grc-joint-v4` published under a new release tag rather than mutating
+`grc-joint-v3`).
 
 ## Tests
 
@@ -215,9 +215,9 @@ Two more dimensions ship WITH the correctness tests, in the same change:
   survived two releases.
 - **The full journey, when the feature is a step in one** (import → analyze → export,
   fetch → load → save): at least one test walks the whole path and re-reads the final
-  artifact, asserting the content — segments that each pass can still lose data at the
-  seams (an export that silently drops a column its consumers rely on). The
-  `tests/test_journey_*.py` files are the pattern.
+  artifact, asserting the content, since segments that each pass can still lose data at
+  the seams (for example, an export that silently drops a column its consumers rely on).
+  The `tests/test_journey_*.py` files are the pattern.
 
 ## Surface parity
 
@@ -230,8 +230,8 @@ entry per capability with, for all four secondary surfaces, either `covered` (na
 where) or `excluded` (naming a reason from the manifest's controlled vocabulary).
 
 A new capability updates the manifest in the same change: add its entry and choose a
-covered-or-excluded verdict per surface. Excluding a surface is a first-class choice,
-not an omission — record the reason (needs a fetch, needs the neural model, needs an
+covered-or-excluded verdict per surface. Excluding a surface is an explicit choice,
+not an omission: record the reason (needs a fetch, needs the neural model, needs an
 API key, a heavy dependency, a filesystem path the surface cannot offer, or simply
 not applicable there). `tests/test_surface_parity.py` diffs the demo's registered
 functions and `aegean.mcp_server.TOOLS` against the manifest in both directions, so a
@@ -255,8 +255,8 @@ survives the very drift it is meant to catch:
 
 ## The propagation step
 
-When a fix or a feature creates a recurring pattern — a guard, a normalization, an
-atomic write, a freshness stamp, a structured-error wrapper, a shared view layer — the
+When a fix or a feature creates a recurring pattern (a guard, a normalization, an
+atomic write, a freshness stamp, a structured-error wrapper, or a shared view layer), the
 same change extracts the shared helper and lands a parity test that enumerates every
 sibling call site and asserts the invariant across all of them.
 `tests/test_propagation_parity.py` is the home for these. A future sibling added

@@ -1,4 +1,4 @@
-"""Corpus health report — a descriptive diagnostic over one corpus.
+"""Corpus health report: a descriptive diagnostic over one corpus.
 
 `diagnose(corpus)` composes existing public machinery (reading statuses, the
 accounting reconciliation, the numeral parser, provenance/citation, the review
@@ -10,7 +10,7 @@ Framing rule (accounting): Aegean metrology and the section boundaries of an
 account are imperfectly understood, so a stated total that does not reconcile is
 a *lead, not a verdict on the scribe*. The report says exactly that wherever it
 reports a discrepancy. Every check degrades gracefully on a corpus it does not
-apply to (a Greek prose corpus has no accounting section — it is marked
+apply to (a Greek prose corpus has no accounting section, so it is marked
 not-applicable, never an error).
 
 Zero-dependency: the report builds from the stdlib and the core value objects;
@@ -109,7 +109,7 @@ class AccountingProfile:
 @dataclass(frozen=True)
 class NumeralProfile:
     """Tokens the loader classified as numerals that the numeral parser cannot
-    parse — an observable inconsistency worth a look, not an error."""
+    parse: an observable inconsistency worth a look, not an error."""
 
     applicable: bool
     note: str
@@ -327,7 +327,7 @@ class DiagnoseReport:
     def to_dataframe(self):  # type: ignore[no-untyped-def]
         """A pandas DataFrame with one row per (section, check).
 
-        pandas is an optional dependency — install with ``pip install 'pyaegean[data]'``."""
+        pandas is an optional dependency; install with ``pip install 'pyaegean[data]'``."""
         try:
             import pandas as pd  # lazy, optional [data] extra
         except ModuleNotFoundError as exc:

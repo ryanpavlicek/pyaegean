@@ -72,7 +72,7 @@ def _fetch_conllu(asset: str, dest: Path, *, download: bool) -> Path:
     """Fetch a gzipped CoNLL-U asset and materialize it at ``dest``, via the shared
     `aegean.data.fetch_text` (capped decompress, atomic write, and the ``.sha256`` stamp
     sidecar that makes a re-pinned asset re-extract instead of serving a stale copy).
-    Shared by the test fold and both dev tracks. CC BY-SA 4.0 — cached for evaluation
+    Shared by the test fold and both dev tracks. CC BY-SA 4.0; cached for evaluation
     only, never bundled."""
     from ..data import fetch_text
 
@@ -85,7 +85,7 @@ def papygreek_path(*, download: bool = True) -> Path:
     """The cached CoNLL-U path of the PapyGreek test fold, fetched + decompressed on first use.
 
     The release asset is a gzipped CoNLL-U file (``papygreek-fold``). See `_fetch_conllu` for
-    the fetch/decompress/stamp mechanics. CC BY-SA 4.0 — cached for evaluation only, never
+    the fetch/decompress/stamp mechanics. CC BY-SA 4.0; cached for evaluation only, never
     bundled."""
     return _fetch_conllu(_ASSET, cache_dir() / _CACHE_SUBDIR / _FOLD_NAME, download=download)
 
@@ -101,7 +101,7 @@ def papygreek_orig_path(*, download: bool = True) -> Path:
     in the surface form (1,453 token forms differ), so the orig row isolates the effect of the
     harder orthography. Built by
     ``scripts/build_papygreek_fold.py --layer orig``. See `_fetch_conllu` for the
-    fetch/decompress/stamp mechanics. CC BY-SA 4.0 — cached for evaluation only, never
+    fetch/decompress/stamp mechanics. CC BY-SA 4.0; cached for evaluation only, never
     bundled."""
     return _fetch_conllu(_ORIG_ASSET, cache_dir() / _CACHE_SUBDIR / _ORIG_FOLD_NAME, download=download)
 
@@ -194,15 +194,15 @@ def evaluate_on_papygreek(
 ) -> dict[str, Any]:
     """Score the active pipeline on the PapyGreek documentary-Koine fold (official evaluator).
 
-    Reuses `aegean.greek.ud`'s machinery wholesale — `ud.load_conllu`, `ud.pipeline_conllu`
-    (gold tokenization, the neural encoder pass, optional batching), the fetched official
-    ``conll18_ud_eval`` (`ud._eval_module`), and its scorer (`ud._score_conllu_text`) — so
+    Reuses `aegean.greek.ud`'s machinery wholesale (`ud.load_conllu`, `ud.pipeline_conllu`
+    for gold tokenization, the neural encoder pass, and optional batching, the fetched official
+    ``conll18_ud_eval`` via `ud._eval_module`, and its scorer `ud._score_conllu_text`), so
     this fold is measured byte-for-byte the same way as UD-Perseus/PROIEL; only the gold data
     and the ``"treebank"`` label differ. Activate the backends you want measured first
     (`use_neural_pipeline` for the shipped model). ``parse`` defaults to whether a parser/joint
     model is active; with ``parse=False`` UAS/LAS/CLAS are ``None``. ``progress`` is called as
     ``progress(done, total)`` per analyzed sentence; ``batch_size`` batches the neural
-    encoder's passes (a throughput convenience — the recorded protocol is the sequential
+    encoder's passes (a throughput convenience; the recorded protocol is the sequential
     default). Complete-word overlapping windows cover any sentence beyond the model's
     single-pass subword budget; partial placeholder tails are never scored. ``source``
     overrides the fold path (tests pass a local CoNLL-U).
@@ -214,7 +214,7 @@ def evaluate_on_papygreek(
     same model against a harder input and is directly comparable to the reg row.
 
     Returns ``{"treebank", "split", "layer", "parsed", "upos", "xpos", "ufeats", "lemma",
-    "uas", "las", "clas", "n_words", "n_sentences"}`` — accuracies in [0, 1]. The fold is
+    "uas", "las", "clas", "n_words", "n_sentences"}``, with accuracies in [0, 1]. The fold is
     work- and sentence-form-disjoint from its training data (see the module docstring)."""
     if layer not in ("reg", "orig"):
         raise ValueError(f"layer must be 'reg' or 'orig'; got {layer!r}")
@@ -309,13 +309,13 @@ def _classify_xpos_error(gx: str, px: str) -> str:
     """The convention/encoding bucket for one XPOS-error token (gold ``gx`` != pred ``px``).
 
     Priority-ordered so the buckets are mutually exclusive and partition every XPOS error:
-      1. ``coordinator_poscode`` — gold pos-code 'c' predicted as 'b'/'d' (the coordinator
+      1. ``coordinator_poscode``: gold pos-code 'c' predicted as 'b'/'d' (the coordinator
          convention: the whole tag is wrong because the closed-class label is unstable);
-      2. ``common_gender`` — the model predicts gender 'c' (common) where gold is a specific
+      2. ``common_gender``: the model predicts gender 'c' (common) where gold is a specific
          gender or none (the model's over-applied common-gender habit);
-      3. ``underscore_encoding`` — every differing position is a gold ``_`` vs predicted ``-``
+      3. ``underscore_encoding``: every differing position is a gold ``_`` vs predicted ``-``
          (the fold's un-normalized ``_`` slots; the model never emits ``_``);
-      4. ``residual_real`` — everything else (real morphology error: specific gender, case…)."""
+      4. ``residual_real``: everything else (real morphology error: specific gender, case…)."""
     g, p = _pad9(gx), _pad9(px)
     if g[0] == "c" and p[0] in _COORD_POSCODE_DRIFT:
         return "coordinator_poscode"
@@ -334,7 +334,7 @@ class NeuralPipelineRequiredError(RuntimeError):
 
 @dataclass(frozen=True, slots=True)
 class PapyGreekConventionReport:
-    """Where the PapyGreek UPOS and XPOS gaps come from — annotation/encoding convention (the
+    """Where the PapyGreek UPOS and XPOS gaps come from: annotation/encoding convention (the
     AGDT-trained model structurally cannot close it on this fold) told apart from real error.
 
     Measurement only: it reproduces the official UPOS/XPOS from the model's own outputs and
@@ -373,7 +373,7 @@ class PapyGreekConventionReport:
 
     @property
     def coordinator_share(self) -> float:
-        """Fraction of ALL UPOS errors that fall on the coordinator class (gold CCONJ) — the
+        """Fraction of all UPOS errors that fall on the coordinator class (gold CCONJ), the
         single-phenomenon concentration signal."""
         return self.upos_coordinator_errors / self.upos_errors if self.upos_errors else 0.0
 
@@ -431,7 +431,7 @@ class PapyGreekConventionReport:
 
     @property
     def xpos_forgiving_convention(self) -> float:
-        """XPOS accuracy if the three convention/encoding buckets are forgiven — the model's
+        """XPOS accuracy if the three convention/encoding buckets are forgiven: the model's
         morphology quality with the convention cap removed."""
         forgiven = (
             self.xpos_correct + self.xpos_coordinator_poscode
@@ -565,7 +565,7 @@ def papygreek_convention_report(
     """Decompose the PapyGreek UPOS and XPOS gaps into annotation/encoding convention versus
     real error, on the neural pipeline's own outputs.
 
-    Runs the active neural pipeline (`aegean.greek.use_neural_pipeline` — the model behind the
+    Runs the active neural pipeline (`aegean.greek.use_neural_pipeline`, the model behind the
     published PapyGreek numbers) over the fold's gold tokens and compares its UPOS/XPOS to gold.
     Returns a `PapyGreekConventionReport` whose ``upos``/``xpos`` reproduce the official metrics
     from the model's outputs, split into the coordinator / common-gender / ``_``-encoding
@@ -613,7 +613,7 @@ def _model_upos_xpos(
 ) -> list[list[_PapyToken]]:
     """Run the joint model over each sentence's gold forms → ``(upos, xpos)`` per token.
     Sequential by default (the published numbers' protocol); batched when ``batch_size`` is set
-    (a throughput convenience — not prediction-identical on this fold, see the caller).
+    (a throughput convenience; not prediction-identical on this fold, see the caller).
 
     Uses the same ``long_input="windowed"`` policy as `evaluate_on_papygreek`, because the
     pinned fold contains a 181-token sentence that exceeds the model's subword budget. The

@@ -28,9 +28,9 @@ All metrics are percentages against human-annotated gold (higher is better):
   person). Scored exact-match across all features on a token, making it the
   strictest word-level tag.
 - **Lemma**: Dictionary citation form (`λέγει` → `λέγω`, `ἀνθρώπους` → `ἄνθρωπος`).
-- **UAS**: Unlabeled Attachment Score — fraction of tokens attached to the
+- **UAS**: Unlabeled Attachment Score, the fraction of tokens attached to the
   correct syntactic head.
-- **LAS**: Labeled Attachment Score — fraction of tokens with both the correct
+- **LAS**: Labeled Attachment Score, the fraction of tokens with both the correct
   head and the correct dependency relation.
 
 ## The neural pipeline (shipped)
@@ -41,8 +41,8 @@ PROIEL-schema auxiliary feature heads (`Definite`, `PronType`, `Polarity`,
 `Reflex`, `Poss`), dependency trees (decoded by single-root Chu-Liu/Edmonds MST,
 supporting non-projective trees natively), and preverb-aware edit-script lemmas
 in one forward pass. It supports explicit multi-schema conditioning
-(`agdt_perseus`, `gorman`, `pedalion`, `documentary`, `koine_proiel`), diplomatic
-orthographic robustness, and 5-teacher probability-space distillation on top of
+(`agdt_perseus`, `gorman`, `pedalion`, `documentary`, `koine_proiel`), handling
+of diplomatic orthography, and 5-teacher probability-space distillation on top of
 the leakage-audited AGDT + Gorman + Pedalion training corpus. Measured once
 through pyaegean's own inference code with gold tokenization, CPU sequential
 windowing, and the official CoNLL 2018 evaluator (evidence:

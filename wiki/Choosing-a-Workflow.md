@@ -164,10 +164,7 @@ claiming deciphered readings.*
   bridge. Start from established data (sign inventories, accounting structure),
   apply exploratory quantitative tools (morphological clustering, dispersion,
   sign surprisal, structure classification), and test patterns against null
-  models; a null result is still informative. To inspect any of the four Aegean
-  scripts visually in the browser (`workbench-app-v2.1.0`), run
-  `aegean workbench --corpus <id-or-path>` or export a multi-script bundle with
-  `aegean.io.to_workbench_bundle`.
+  models; a null result is still informative.
 - **Labeling.** Exploratory and AI-assisted outputs carry `[EXPLORATORY …]`
   labels and an inspectable `trace()`. Keep the label attached to derived
   results; AI hypotheses remain exploratory and unverified until a specialist

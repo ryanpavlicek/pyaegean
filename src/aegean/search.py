@@ -12,7 +12,7 @@ in pyaegean:
 - **Local files**: ``.json``, ``.json.gz``, or ``.db``/``.sqlite`` corpora.
 
 For large on-disk JSON/JSON.gz corpora (such as the 6.79M-word *Patrologia
-Graeca* archive, 55-book Swete LXX, 9-edition NT bundle, or epigraphic corpora),
+Graeca* archive, 56-book Swete LXX, 9-edition NT bundle, or epigraphic corpora),
 a local SQLite FTS5 sidecar database is built once under
 ``PYAEGEAN_CACHE/fts/`` and invalidated automatically if the source file's
 mtime or size changes. Warm queries typically complete in under 50 ms without

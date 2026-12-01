@@ -5,13 +5,13 @@ Google Gemini, OpenRouter, and `local` for a locally hosted OpenAI-compatible en
 **optional**: provider SDKs are extras, imported lazily inside
 each adapter, so ``import aegean`` never requires them. Every generative output
 is wrapped in an `ExploratoryResult` carrying provenance (provider, model,
-prompt version) and an ``exploratory`` flag — generative readings of this
+prompt version) and an ``exploratory`` flag, since generative readings of this
 material are hypotheses, never ground truth.
 
 Model selection is **configurable and current** by design (model ids drift):
 each provider resolves its model from an explicit ``model=`` argument, then a
-``<PROVIDER>_MODEL`` environment variable, then a default constant. Point
-``ANTHROPIC_MODEL`` at the latest flagship Claude for maximum capability.
+``<PROVIDER>_MODEL`` environment variable, then a default constant. Set
+``ANTHROPIC_MODEL`` to choose a newer or larger Claude model.
 """
 
 from __future__ import annotations
@@ -307,7 +307,7 @@ class ExploratoryResult:
         """A human-readable provenance trace: the generative step and the local,
         non-generative evidence that grounded it, grouped by source.
 
-        Makes the exploratory result auditable — every grounding line names the
+        Makes the exploratory result auditable: every grounding line names the
         source (corpus, lexicon, analysis step) and the ref it came from, so a
         reader can check the output against the evidence it was given rather than
         taking it on trust."""
@@ -422,7 +422,7 @@ class ExploratoryResult:
 
     def to_dict(self) -> dict[str, Any]:
         """A stable, JSON-ready serialization. Keeps the ``exploratory`` flag, the text, the
-        grounding, and any structured ``data`` — so a saved AI result can never be mistaken
+        grounding, and any structured ``data``, so a saved AI result can never be mistaken
         for ground truth when read back."""
         result = {
             "_meta": {"tool": "pyaegean", "type": "ExploratoryResult", "schemaVersion": 1},
@@ -484,7 +484,7 @@ class ExploratoryResult:
         )
 
     def _repr_html_(self) -> str:
-        """Rich rendering in Jupyter/Colab — the exploratory tag is unmissable."""
+        """Rich rendering in Jupyter/Colab, with an explicit exploratory tag."""
         from ..core._html import badge, card, esc
 
         tag = badge(f"EXPLORATORY · {self.kind}", color="#b00")

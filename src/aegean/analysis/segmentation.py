@@ -5,7 +5,7 @@ heuristic for finding morpheme boundaries with no dictionary and no labels. The
 idea: walk along a word one unit at a time and count, over the whole word list,
 how many *distinct* units can follow the prefix you have so far (the **successor
 variety**). At a real morpheme boundary the next unit is comparatively
-unconstrained — many words share the stem but branch into different affixes — so
+unconstrained (many words share the stem but branch into different affixes), so
 the variety *spikes*. Running the same count on the reversed words gives
 **predecessor variety**, which spikes at the same boundaries from the other side.
 A boundary is placed wherever either curve shows a local peak.
@@ -21,7 +21,7 @@ Two entry points:
 - :func:`segment` returns one :class:`Segmentation` per input word, with the
   inferred cuts and the resulting unit-group pieces.
 - :func:`candidate_morphs` ranks the recurring *final* pieces (the segment that
-  ends each word) by how many distinct words carry them — a quick read on which
+  ends each word) by how many distinct words carry them, giving a quick read on which
   word-final strings behave like a shared, productive suffix.
 
 **EXPLORATORY.** This is a distributional heuristic, not a morphological

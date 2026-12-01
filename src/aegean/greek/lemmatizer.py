@@ -1,17 +1,17 @@
-"""Generalizing Greek lemmatizer — **edit-trees** + an averaged-perceptron reranker,
+"""Generalizing Greek lemmatizer: **edit-trees** + an averaged-perceptron reranker,
 trained on the AGDT (pure Python, no heavy deps).
 
 **Opt-in, and the lemma counterpart to the POS tagger.** The treebank backend lemmatizes
 by *lookup* (attested forms only) and the seed table is tiny; neither lemmatizes an
 *unseen* form. This model learns, for each (form, lemma) pair, a Chrupała-style **edit
-tree** — a recursive transform (keep the shared stem, rewrite the differing prefix/suffix)
+tree**: a recursive transform (keep the shared stem, rewrite the differing prefix/suffix)
 that captures Greek inflection *and* accent shifts and generalizes to forms it has never
 seen (e.g. learning ``-ου → -ος`` applies it to an unseen ``νόμου → νόμος``).
 
 Decoding uses a reranker rather than a flat classifier over the thousands of distinct edit
 trees: the form's suffixes propose a handful of candidate trees and an **averaged perceptron**
-(`aegean.greek.syntax`) reranks just those — fast, learned, and still generalizing. The
-reranker conditions on **POS** (from the trained tagger when active) — the key signal for
+(`aegean.greek.syntax`) reranks just those (fast, learned, and still generalizing). The
+reranker conditions on **POS** (from the trained tagger when active), the key signal for
 which inflectional rule applies (a noun ``-ων`` vs a participle ``-ων`` lemmatize differently).
 
 Trained on the AGDT we already fetch (CC BY-SA 3.0), built in the cache on first use, never
@@ -59,7 +59,7 @@ class LemmatizerNotLoadedError(RuntimeError):
 
 @lru_cache(maxsize=200_000)
 def _norm(form: str) -> str:
-    """NFC-normalize, **preserving case** — so capitalized lemmas (proper nouns, ethnonyms)
+    """NFC-normalize, **preserving case**, so capitalized lemmas (proper nouns, ethnonyms)
     are modeled; the edit tree learns any case change (e.g. sentence-initial Ὁ → ὁ) itself."""
     return unicodedata.normalize("NFC", form)
 
@@ -166,7 +166,7 @@ def _candidates(
     form: str, suffix_trees: dict[str, list[str]], tree_map: dict[str, EditTree]
 ) -> list[str]:
     """Candidate edit-tree keys for a form: trees seen for its bare suffixes (longest first,
-    most-frequent first — buckets are pre-sorted at train time) that actually apply to it,
+    most-frequent first; buckets are pre-sorted at train time) that actually apply to it,
     plus identity as a backstop."""
     b = _bare(form)
     nf = _norm(form)
@@ -303,7 +303,7 @@ _ACTIVE: dict[str, Any] | None = None
 
 def use_lemmatizer(*, train: bool = True, force: bool = False) -> None:
     """Activate the generalizing lemmatizer. With ``train=True`` (default) it trains on
-    first use — from the cached AGDT, a few minutes — then caches the model; later calls
+    first use (from the cached AGDT, taking a few minutes), then caches the model; later calls
     load the cache. ``train=False`` loads an existing cached model (raises
     `LemmatizerNotLoadedError` if none exists). ``force=True`` retrains even if cached."""
     global _ACTIVE
@@ -328,9 +328,9 @@ def active() -> dict[str, Any] | None:
 
 
 def _pos_for(form: str) -> str:
-    """Best available POS for a form, via `aegean.greek.pos.pos_tag` — which itself
-    cascades closed-class lexicon → treebank lookup → trained tagger → suffix heuristic, and
-    crucially never calls back into the lemmatizer (avoiding recursion)."""
+    """Best available POS for a form, via `aegean.greek.pos.pos_tag`, which itself
+    cascades closed-class lexicon → treebank lookup → trained tagger → suffix heuristic,
+    and never calls back into the lemmatizer (avoiding recursion)."""
     from .pos import pos_tag
 
     return pos_tag(form)
@@ -338,7 +338,7 @@ def _pos_for(form: str) -> str:
 
 def predict(form: str) -> str:
     """Lemmatize a form with the active model (raises if none is active). Conditions on POS
-    from the trained tagger when active (see `aegean.greek.use_tagger`) — best
+    from the trained tagger when active (see `aegean.greek.use_tagger`); best
     results come from activating both; otherwise a rule-based POS guess is used."""
     model = active()
     if model is None:
@@ -350,7 +350,7 @@ def evaluate_lemmatizer(
     *, source_dir: str | None = None, holdout: float = 0.1, epochs: int = 8
 ) -> dict[str, float]:
     """Train on the train split and score lemma accuracy on the held-out split (overall +
-    unseen), via `aegean.greek.heldout` — the honest generalization number. A POS
+    unseen), via `aegean.greek.heldout` (the out-of-sample generalization score). A POS
     tagger is trained on the same split so the dev set is scored with *predicted* POS (the
     realistic pipeline), not gold. Returns ``lemma_all``/``lemma_unseen`` plus token counts
     (POS metrics are omitted)."""

@@ -50,7 +50,7 @@ From the command line:
 ```bash
 aegean bible read John 1
 aegean bible status         # check which Biblical bundles are cached locally
-aegean bible install        # download all 5 Biblical bundles (~25 MB) at once
+aegean bible install        # download all 5 Biblical bundles (~27 MB) at once
 ```
 
 In Python, `aegean.library.install("biblical")` installs the same five bundles
@@ -277,15 +277,15 @@ small:
 1. **Nine Greek New Testament editions and word-level variant diffs**
    (`bible.nt_editions()`, `bible.load_nt(..., edition=...)`,
    `bible.compare_editions()`; asset `nt-editions`, 3.29 MB gzip):
-   - `nestle1904` — Nestle 1904 (gold lemma, Robinson morphology, Strong's, UD UPOS; CC0)
-   - `sblgnt` — SBL Greek New Testament (Holmes 2010; CC BY 4.0 / MorphGNT CC BY-SA 3.0)
-   - `srgnt` — CNTR Statistical Restoration GNT (CC BY 4.0)
-   - `bhp` — CNTR Bunning Heuristic Prototype GNT (CC BY 4.0)
-   - `tisch` — Tischendorf 8th Critical Edition (1869–1872; Public Domain)
-   - `wh` — Westcott–Hort (1881, unaccented Unicode; Public Domain)
-   - `byz` — Robinson–Pierpont Byzantine Majority Textform (Public Domain)
-   - `antoniades` — Antoniades 1904 Patriarchal Edition (unaccented Unicode; Public Domain)
-   - `tr` — CNTR Textus Receptus / KJTR (CC BY 4.0)
+   - `nestle1904`: Nestle 1904 (gold lemma, Robinson morphology, Strong's, UD UPOS; CC0)
+   - `sblgnt`: SBL Greek New Testament (Holmes 2010; CC BY 4.0 / MorphGNT CC BY-SA 3.0)
+   - `srgnt`: CNTR Statistical Restoration GNT (CC BY 4.0)
+   - `bhp`: CNTR Bunning Heuristic Prototype GNT (CC BY 4.0)
+   - `tisch`: Tischendorf 8th Critical Edition (1869–1872; Public Domain)
+   - `wh`: Westcott–Hort (1881, unaccented Unicode; Public Domain)
+   - `byz`: Robinson–Pierpont Byzantine Majority Textform (Public Domain)
+   - `antoniades`: Antoniades 1904 Patriarchal Edition (unaccented Unicode; Public Domain)
+   - `tr`: CNTR Textus Receptus / KJTR (CC BY 4.0)
 
 2. **Thirteen 2nd–5th century CE Greek NT manuscript witnesses**
    (`bible.witnesses()`, `bible.load_witness()`, `bible.compare_witnesses()`,
@@ -479,6 +479,7 @@ if only the offline sample is present.
 ## See also
 
 - [CLI: Biblical & Koine Greek](CLI-Bible): command-by-command reference for `aegean bible`
+- [Greek Visual Browser](Greek-Browser): local web reader (`aegean browse`) across all 9 NT editions, 56 LXX books, and 112 patristic commentaries
 - [Greek Works and Books](Greek-Works-and-Books): classical literary works (`greek.load_work` and CTS IDs)
 - [Greek NLP](Greek-NLP): syllabification, scansion, tagging, lemmatization, and parsing
 - [Data and Provenance](Data-and-Provenance): caches, pinned commits, and licences

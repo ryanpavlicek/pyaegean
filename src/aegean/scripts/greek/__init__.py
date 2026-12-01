@@ -136,7 +136,7 @@ def __getattr__(name: str) -> object:
 
 
 class Greek(Script):
-    """Ancient Greek — the alphabetic script; the full NLP pipeline is on ``.nlp``."""
+    """Ancient Greek: the alphabetic script; the full NLP pipeline is on ``.nlp``."""
 
     id = "greek"
     name = "Ancient Greek"

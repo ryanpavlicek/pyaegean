@@ -1,7 +1,7 @@
 """The in-reader line-analysis modal.
 
 Opened from the corpus reader on the highlighted line (Enter / ``a``). It offers the
-analyses that fit the line's script — for Greek the offline parser/tagger, the neural
+analyses that fit the line's script: for Greek the offline parser/tagger, the neural
 pipeline, IPA, and (optional, BYOAI) translation; for Linear B / Cypriot the Greek
 reading + gloss and sign values; for the undeciphered scripts sign values and an
 exploratory transliteration, plainly caveated. All of that logic lives in the

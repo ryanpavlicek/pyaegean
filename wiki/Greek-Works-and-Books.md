@@ -815,6 +815,7 @@ For broader scope notes, see [Limitations](Limitations).
 ## See also
 
 - [Greek NLP](Greek-NLP): NLP stages applicable to any loaded work
+- [Greek Visual Browser](Greek-Browser): local zero-dependency Greek corpus reader (`aegean browse`)
 - [New Testament](New-Testament): full `aegean.greek.bible` guide (9 editions, witnesses, Strong's, LXX, commentaries)
 - [CLI: Greek NLP & Review](CLI-Greek) and [CLI: Biblical & Koine Greek](CLI-Bible)
 - [Tutorial](Tutorial): guided end-to-end walkthrough loading the *Iliad*

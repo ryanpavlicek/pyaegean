@@ -173,7 +173,7 @@ def select_sense(
 
     Best-effort and offline: returns ``[]`` if the LSJ lexicon is not loaded
     (`greek.use_lsj()`) or the word has no entry. A ranked sense is a *hypothesis*
-    from a lexical-overlap heuristic, not a word-sense disambiguation — label it
+    from a lexical-overlap heuristic, not a word-sense disambiguation; label it
     unverified at point of use.
     """
     try:
@@ -278,7 +278,7 @@ def grounding_regime(text: str, *, corpus: object | None = None) -> RegimeSignal
     of either is ``neutral``.
 
     A best-effort heuristic: it never raises on missing backends, returning the
-    signals it can compute. The label is exploratory — a guide for when to apply
+    signals it can compute. The label is exploratory: a guide for when to apply
     grounding, not a measured accuracy.
     """
     content_pairs = [

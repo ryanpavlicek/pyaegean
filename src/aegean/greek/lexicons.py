@@ -1,4 +1,4 @@
-"""Lexicon registry — pluggable Greek dictionaries behind one glossing API.
+"""Lexicon registry: pluggable Greek dictionaries behind one glossing API.
 
 Generalizes the ad-hoc ``use_lsj`` (classical LSJ) and ``use_dodson`` (Koine/NT)
 backends into a registry: ``lexica()`` lists what is available, ``use_lexicon(id)``

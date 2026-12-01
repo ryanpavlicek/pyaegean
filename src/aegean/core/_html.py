@@ -24,7 +24,7 @@ def esc(value: object) -> str:
 
 
 def badge(text: str, *, color: str = "#555") -> str:
-    """A small inline pill — e.g. an ``EXPLORATORY`` tag or a flag."""
+    """A small inline pill (e.g. an ``EXPLORATORY`` tag or a flag)."""
     return (
         f'<span style="background:{esc(color)};color:#fff;border-radius:4px;'
         f'padding:1px 6px;font-size:0.8em;font-weight:600">{esc(text)}</span>'

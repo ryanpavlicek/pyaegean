@@ -4,10 +4,11 @@ This module is deliberately free of neural runtime imports. It validates a fetch
 bundle before ONNX Runtime is asked to activate it, and it gives every joint analysis a
 stable, content-addressed description of the software and artifact that produced it.
 
-The released ``grc-joint-v3`` archive predates the versioned bundle schema. Its immutable
-legacy manifest is accepted only when every listed file matches the known v3 file table;
-the missing runtime fields are then derived from the bundle's tokenizer and label files.
-New bundles must carry schema version 1 directly.
+The shipped ``grc-joint-v4`` bundle carries a Schema-1 ``manifest.json`` directly.
+The historical ``grc-joint-v3`` archive predated the versioned bundle schema: its
+immutable legacy manifest is accepted only when every listed file matches the known v3
+file table, and the missing runtime fields are then derived from the bundle's tokenizer
+and label files. All new bundles must carry schema version 1 directly.
 """
 
 from __future__ import annotations
@@ -972,7 +973,7 @@ class AnalysisReceipt:
         """Read supported receipt schemas or the pre-receipt backend-info shape.
 
         The pre-receipt shape preserves only ``model`` and active providers. Unknown fields
-        are represented honestly as empty or ``None`` rather than guessed.
+        are left empty or ``None`` rather than guessed.
         """
         schema = value.get("schema_version")
         if schema is None and "model" in value:

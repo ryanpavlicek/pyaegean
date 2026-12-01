@@ -3,12 +3,12 @@
 The export side of `aegean.io` turns a `Corpus` into CSV/Parquet/EpiDoc; this is the
 *import* side for plain material. ``from_text`` / ``from_text_file`` / ``from_text_dir`` /
 ``from_csv`` build a real `Corpus` (with the full filter/query/analyse/export API) from a
-string, a ``.txt`` file, a folder of text files, or a CSV — so someone with their own
+string, a ``.txt`` file, a folder of text files, or a CSV, so someone with their own
 passage of Greek can analyse it without writing the `Corpus.from_records` boilerplate by
 hand. The default preserves decoded source text and aligned tokens, including punctuation,
 foreign text, and numerals. ``Document.words`` / ``Corpus.iter_words()`` give the linguistic
 word view. ``token_view="words"`` explicitly selects the former, lossy import behavior.
-Everything is stdlib — importing this module pulls no heavy dependency.
+Everything is stdlib; importing this module pulls no heavy dependency.
 """
 
 from __future__ import annotations

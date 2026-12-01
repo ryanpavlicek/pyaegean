@@ -3,9 +3,9 @@
 Two line-level statistics ported from the workbench's Commodity Catalog and
 Semantic Classifier modules:
 
-- **line co-occurrence PMI** — how much more often than chance a transaction
+- **line co-occurrence PMI**: how much more often than chance a transaction
   term shares a *line* with a given commodity logogram.
-- **ideogram-group exclusivity** — what fraction of a word's ideogram
+- **ideogram-group exclusivity**: what fraction of a word's ideogram
   co-occurrences fall in one commodity group (1.0 = the word is seen only with
   that one commodity).
 
@@ -114,7 +114,7 @@ def ideogram_group_exclusivity(lines: Iterable[Sequence[str]]) -> list[Exclusivi
     For every line, each ideogram occurrence is paired with each hyphenated word
     on the same line (multiplicity kept, not deduplicated). ``exclusivity`` of a
     word in a group is its in-group co-occurrence count divided by its total
-    ideogram co-occurrences across all groups — so values for a fixed word sum to
+    ideogram co-occurrences across all groups, so values for a fixed word sum to
     1 across groups. A high exclusivity with a count ≥ 2 is the workbench's
     "strong domain evidence" signal. This is a descriptive share, not an
     association test (no smoothing, no expected-value model)."""

@@ -14,8 +14,10 @@ command or function that uses them.
 
 > New to Python or the command line? Start with
 > **[Getting Started](Getting-Started)** for Python setup and virtual
-> environments. To try the core pipeline without installing anything, open
-> [the web demo](https://pyaegean.xyz/demo/).
+> environments, run the 5-minute offline
+> [quickstart notebook](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb),
+> or open [the web demo](https://pyaegean.xyz/demo/) to try the core pipeline
+> without installing anything.
 
 ## Requirements
 
@@ -34,7 +36,8 @@ pip install pyaegean            # core: Linear A + Greek, zero hard deps
 ```
 
 This installs the bundled Linear A corpus, the four Aegean script modules, the
-Greek phonology and metre engine, and the analysis tools for offline use.
+Greek phonology and metre engine, the analysis tools, and the zero-dependency
+local [Greek Visual Browser](Greek-Browser) (`aegean.browser`) for offline use.
 
 ### Platform notes
 
@@ -95,7 +98,7 @@ Complete extras matrix:
 | `pyaegean[viz]` | `matplotlib>=3.8` | static plots (`aegean.viz`, `aegean plot`) |
 | `pyaegean[viz-interactive]` | `plotly>=5` | interactive plots (`backend="plotly"`) |
 | `pyaegean[parquet]` | `pyarrow>=16.1` | Parquet export (`io.to_parquet`) |
-| `pyaegean[cli]` | `typer>=0.16`, `rich>=13`, `prompt_toolkit>=3.0` | [`aegean` command line](CLI), including interactive shell (`aegean` / `aegean repl`) |
+| `pyaegean[cli]` | `typer>=0.16`, `rich>=13`, `prompt_toolkit>=3.0` | [`aegean` command line](CLI), including interactive shell (`aegean` / `aegean repl`) and `aegean browse` |
 | `pyaegean[tui]` | `textual>=8.0` + `cli` deps | [`aegean tui`](TUI) 9-screen terminal UI (home, corpus browser, Greek workbench, Biblical Greek, library manager, interactive annotation & conflict review, data store, works, command console) |
 | `pyaegean[mcp]` | `mcp>=2` | `aegean-mcp` Model Context Protocol server for AI agents |
 | `pyaegean[all]` | `ai`, `epidoc`, `geo`, `data`, `cli`, `viz`, `mcp`, `tui`, `neural` | full runtime stack; excludes `parquet`, `viz-interactive`, and framework adapters |
@@ -288,7 +291,7 @@ normally.
 
 These fonts are especially helpful in [`aegean tui`](TUI), which displays
 columns of Linear A and Linear B glyphs together. Run `aegean tui` with
-`PYTHONUTF8=1` on Windows to keep Greek and Aegean glyphs displaying cleanly.
+`PYTHONUTF8=1` on Windows to keep Greek and Aegean glyphs displaying properly.
 
 **Polytonic and epigraphic Greek.** Ordinary polytonic Greek requires no extra
 font. For complete diacritic combinations and epigraphic/papyrological brackets
@@ -316,7 +319,7 @@ command, `--flag`, and domain value, with no shell setup required.
 
 ## Windows: seeing Greek correctly (UTF-8)
 
-Polytonic Greek renders cleanly in Jupyter, VS Code, and Windows Terminal. In
+Polytonic Greek renders properly in Jupyter, VS Code, and Windows Terminal. In
 the legacy Windows console, accents can render as boxes or `?`, and writing
 Greek to a file or piping output can raise a `UnicodeEncodeError` under a legacy
 code page.
@@ -368,8 +371,9 @@ pip install -e ".[dev]"
 
 A staged conda-forge / `rattler-build` v1 recipe lives in the repository at
 `packaging/conda-forge/recipe.yaml` (noarch Python, matching `pyproject.toml`'s
-zero-dependency core and console entry points). To build a local conda package
-from the recipe:
+zero-dependency core and console entry points; see
+`packaging/conda-forge/README.md` for matching conda-forge packages for optional
+extras). To build a local conda package from the recipe:
 
 ```bash
 rattler-build build -r packaging/conda-forge/recipe.yaml

@@ -64,7 +64,7 @@ registered corpora:
   dataset), `nt` (Greek New Testament), `lxx` (56-book Septuagint), **8
   categorized Greek library collections** (`chrysostom`, `church-fathers-early`,
   `church-fathers-late`, `classical-greek`, `hellenistic-greek`,
-  `imperial-greek`, `late-antique-greek`, `byzantine-lit` — 3,844 works,
+  `imperial-greek`, `late-antique-greek`, `byzantine-lit`: 3,844 works,
   64.35M tokens), `apostolic-fathers` (15 works), `pseudepigrapha` (44 works),
   seven Greek inscription corpora (`isicily`, `iip`, `iospe`, `igcyr`,
   `aphrodisias`, `crete`, `edh`), `byzantine` (12 vernacular Greek works),
@@ -880,14 +880,14 @@ bundled in the Apache-2.0 wheel.
 To install groups by research area, use `aegean library`:
 
 ```bash
-aegean library packs                  # biblical, patristic, aegean, epigraphy, literary, lexica, neural
+aegean library packs                  # 10 packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, aegean, epigraphy, literary, lexica, neural
 aegean library install epigraphy      # all 7 Greek inscription corpora
 aegean library install patristic      # Apostolic Fathers, OT Pseudepigrapha, Patrologia Graeca
 ```
 
 `aegean data versions --json` writes a SHA-256 reproducibility manifest covering
 bundled and fetched datasets. See [Data & Provenance](Data-and-Provenance) for
-the full 39-dataset table of sizes, build scripts, and licenses.
+the full 47-dataset table of sizes, build scripts, and licenses.
 
 ---
 

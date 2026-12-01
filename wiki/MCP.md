@@ -163,7 +163,7 @@ or query field) return a JSON object with an `error` key and a recovery hint
 instead of raising an uncaught exception:
 
 ```json
-{ "error": "unknown corpus 'linar' (did you mean 'linearb' or 'lineara'?); available: aphrodisias, apostolic-fathers, byzantine, crete, cypriot, cyprominoan, damos, ddbdp, edh, greek, homer-scholia, igcyr, iip, iospe, isicily, lineara, linearb, nt, patrologia, pseudepigrapha, sigla" }
+{ "error": "unknown corpus 'linar' (did you mean 'linearb' or 'lineara'?); available: aphrodisias, apostolic-fathers, byzantine, byzantine-lit, chrysostom, church-fathers-early, church-fathers-late, classical-greek, crete, cypriot, cyprominoan, damos, ddbdp, edh, greek, hellenistic-greek, homer-scholia, igcyr, iip, imperial-greek, iospe, isicily, late-antique-greek, lineara, linearb, lxx, nt, patrologia, pseudepigrapha, sigla" }
 ```
 
 Hints include did-you-mean suggestions or point to the discovery tool
@@ -187,12 +187,16 @@ Five corpora (`lineara`, `linearb`, `cypriot`, `cyprominoan`, `greek`) are
 bundled offline. Larger datasets download to the local data store on first use
 and stay offline afterward:
 
-- **Corpora:** `damos`, `nt`, `sigla`, `isicily`, `iip`, `iospe`, `igcyr`,
-  `edh`, `aphrodisias`, `crete`, `apostolic-fathers`, `pseudepigrapha`,
-  `byzantine`, `homer-scholia`, `patrologia`, and `ddbdp` download on first
-  load. `ddbdp` and `patrologia` are multi-million-word archives; prefer
-  `search_text`, `aegean db search ddbdp`, or volume-scoped
-  `load_patrologia("PG073")` over full in-memory loads.
+- **Corpora:** `damos`, `nt`, `lxx`, `sigla`, `isicily`, `iip`, `iospe`,
+  `igcyr`, `edh`, `aphrodisias`, `crete`, `apostolic-fathers`, `pseudepigrapha`,
+  `byzantine`, `homer-scholia`, `patrologia`, `ddbdp`, and the 8 categorized
+  Greek library collections (`chrysostom`, `church-fathers-early`,
+  `church-fathers-late`, `classical-greek`, `hellenistic-greek`,
+  `imperial-greek`, `late-antique-greek`, `byzantine-lit`) download on first
+  load. `ddbdp`, `patrologia`, and the 8 Greek library collections are
+  multi-million-token archives; prefer `search_text`, `aegean db search ddbdp`,
+  or volume-/work-scoped loads (`load_patrologia("PG073")`, `aegean.open("ogc002060")`)
+  over full in-memory loads.
 - **Biblical & Koine tools:** `biblical_strongs`, `biblical_word_study`,
   `biblical_psalm`, `biblical_nomina_sacra`, `biblical_catalog`, and
   `biblical_lxx` work offline on the bundled Dodson lexicon, John 1 / Philemon 1
@@ -215,10 +219,10 @@ with `aegean library install PACK` or `aegean data fetch NAME` (see
 
 ## See also
 
-- **[CLI](CLI)** — command-line interface, including write/export commands not exposed over MCP.
-- **[CLI Cheatsheet](CLI-Cheatsheet)** — one-page command reference.
-- **[Analysis](Analysis)** — compound query engine behind `query_corpus`.
-- **[Greek NLP](Greek-NLP)** — pipeline, scansion, and dictionaries behind the Greek tools.
-- **[Greek Works and Books](Greek-Works-and-Books)** — work ids and citation schemes for `greek_catalog` and `greek_work`.
-- **[Data & Provenance](Data-and-Provenance)** — local data store, licenses, and citations.
-- **[Installation](Installation)** — optional extras, including `[mcp]`.
+- **[CLI](CLI)**: command-line interface, including write/export commands not exposed over MCP.
+- **[CLI Cheatsheet](CLI-Cheatsheet)**: one-page command reference.
+- **[Analysis](Analysis)**: compound query engine behind `query_corpus`.
+- **[Greek NLP](Greek-NLP)**: pipeline, scansion, and dictionaries behind the Greek tools.
+- **[Greek Works and Books](Greek-Works-and-Books)**: work ids and citation schemes for `greek_catalog` and `greek_work`.
+- **[Data & Provenance](Data-and-Provenance)**: local data store, licenses, and citations.
+- **[Installation](Installation)**: optional extras, including `[mcp]`.

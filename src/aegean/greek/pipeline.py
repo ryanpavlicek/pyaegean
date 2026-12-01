@@ -77,7 +77,7 @@ class TokenRecord:
     (temperature-scaled on the UD Perseus dev fold; see
     `aegean.greek.calibrate`): the estimated probability the prediction is
     correct. They are ``None`` unless the neural pipeline is active, a calibration
-    is loaded, AND the call set ``with_confidence=True`` — the project never
+    is loaded, and the call sets ``with_confidence=True``; the project never
     surfaces a raw (uncalibrated) softmax. A calibrated number is model-only:
     lemmas resolved by an offline lexicon backend carry no model confidence (both
     fields stay ``None`` throughout the offline cascade, where the evidence class
@@ -314,11 +314,10 @@ def _analyze_bound(
 ) -> list[TokenRecord]:
     """Analyze text under the `GreekPipeline` bound in the current context.
 
-    Tokenizes (words **and** punctuation — nothing is dropped), applies the selected
+    Tokenizes (words **and** punctuation; nothing is dropped), applies the selected
     conservative sentence policy or validated external segmenter, POS-tags,
-    lemmatizes, and —
-    when ``parse=True`` or the neural pipeline is active — attaches dependency
-    heads/relations. Backends are chosen by what is active (see the module
+    lemmatizes, and (when ``parse=True`` or the neural pipeline is active)
+    attaches dependency heads/relations. Backends are chosen by what is active (see the module
     docstring); the zero-dependency baseline needs no setup::
 
         from aegean import greek
@@ -326,7 +325,7 @@ def _analyze_bound(
         [(r.text, r.upos, r.lemma) for r in records]
 
     ``parse=True`` without the neural pipeline requires `use_parser` (raises
-    `ParserNotLoadedError` otherwise) and parses **word** tokens only —
+    `ParserNotLoadedError` otherwise) and parses **word** tokens only;
     punctuation records keep ``head=None``.
 
     ``with_confidence=True`` fills ``upos_confidence`` / ``lemma_confidence`` with

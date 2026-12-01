@@ -2,7 +2,7 @@
 
 A first-order sign-bigram model over a multi-sign word vocabulary, scored
 *leave-one-out* so a word never earns credit for transitions only it attests.
-High mean surprisal = a sign sequence the rest of the corpus doesn't write —
+High mean surprisal indicates a sign sequence the rest of the corpus doesn't write:
 candidate loanwords, foreign names, scribal errors, or damaged readings. This is
 sequence-level only: it knows nothing about phonetic values or meaning, and on a
 small undeciphered corpus it is exploratory.
@@ -65,7 +65,7 @@ def train_sign_bigram_model(words: Iterable[tuple[str, int]]) -> SignBigramModel
     """Train the bigram model on a multi-sign vocabulary, token-weighted.
 
     ``words`` is an iterable of ``(word, count)`` pairs; single-sign words (no
-    ``-``) are skipped. A transition in a 20× word counts 20 times — the model
+    ``-``) are skipped. A transition in a 20× word counts 20 times, so the model
     describes what scribes actually wrote, not the type list."""
     bigram: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
     context_total: dict[str, int] = defaultdict(int)
@@ -101,7 +101,7 @@ class SurprisalStep:
 
 @dataclass(frozen=True)
 class WordSurprisal:
-    """A scored word: ``mean`` bits per transition (boundaries included — the
+    """A scored word: ``mean`` bits per transition (boundaries included, the
     headline number) and the per-transition ``steps``."""
 
     mean: float
@@ -113,7 +113,7 @@ def word_surprisal(model: SignBigramModel, word: str, self_count: int = 0) -> Wo
 
     ``self_count`` is the word's own corpus token count: its contribution is
     subtracted from every count before computing probabilities (leave-one-out),
-    *per occurrence* — a word like a-b-a-b carries a→b twice, so its two
+    *per occurrence*: a word like a-b-a-b carries a→b twice, so its two
     self-occurrences are both removed there. Pass 0 to score a hypothetical word
     not in the corpus. Probabilities use add-one-smoothed Witten-Bell backoff, so
     unseen symbols keep nonzero mass and bits stay finite and non-negative."""

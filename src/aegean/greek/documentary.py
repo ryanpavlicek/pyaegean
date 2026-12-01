@@ -28,12 +28,12 @@ the literary AGDT convention (adverbial/particle καί, δέ, τε), so folding
 dev fold to regress it heavily) and is recommended against.
 
 Lever B, **lemma OOV rescue** (`use_documentary_lemma_rescue`). When the joint model's lemma is
-the honest identity fall-through (``lemma_resolved`` is ``False`` — the model kept the surface
+an identity fall-through (``lemma_resolved`` is ``False``, meaning the model kept the surface
 form because it had no analysis), this layer consults the guarded **offline** lemmatization
 cascade (the bundled seed table → the opt-in UniMorph paradigm
 table, when `use_paradigms` is active) for a rescue. A rescue only *replaces* an unresolved
 lemma; it never overrides a lemma the model resolved, and it carries **its own** evidence class
-(`aegean.greek.LemmaSource` ``SEED`` / ``PARADIGM`` — the curated offline source that
+(`aegean.greek.LemmaSource` ``SEED`` / ``PARADIGM``, recording the curated offline source that
 produced it), never ``NEURAL``. A rescued token keeps ``lemma_resolved=False`` in the shared
 `SentenceAnalysis` so nothing downstream ever credits the neural model for an offline rescue;
 the true offline source is available from `rescue_lemma`.
@@ -112,8 +112,8 @@ def coordinator_norm(form: str) -> str:
     """Normalize a surface form for closed-set coordinator matching.
 
     Accent- and breathing-**sensitive** (so ἀλλά 'but' is never confused with ἄλλα 'other
-    things', nor ἤ 'or' with the article ἡ), but robust to the running-text and epigraphic
-    surface: it lowercases, folds a grave accent to the acute (Smyth §155 — the grave is only
+    things', nor ἤ 'or' with the article ἡ), while normalizing running-text and epigraphic
+    variants: it lowercases, folds a grave accent to the acute (Smyth §155: the grave is only
     the running-text notation of a final acute), drops the Leiden underdot (the "uncertain
     letter" mark that peppers documentary readings, e.g. κα̣ὶ), and canonicalizes the several
     elision marks (the modifier apostrophe, the koronis, and a coronis written as a
@@ -249,7 +249,7 @@ def _invalidate_sentence_confidence(
 
 
 def reconcile_analysis(ana: SentenceAnalysis, *, aggressive: bool = False) -> SentenceAnalysis:
-    """Return ``ana`` with Lever A (coordinator reconciliation) applied — a NEW
+    """Return ``ana`` with Lever A (coordinator reconciliation) applied: a NEW
     `SentenceAnalysis`, or ``ana`` unchanged when nothing fires.
 
     For each token whose surface form is in `COORDINATORS` and whose model reading is the
@@ -334,9 +334,9 @@ def rescue_lemma(form: str) -> tuple[str, LemmaSource] | None:
     Consults the two CURATED offline sources: the bundled seed table (``SEED``), then the
     opt-in UniMorph paradigm table when `use_paradigms` is active (``PARADIGM``, gated by the
     same closed-class / indeclinable / capitalized-surface / intra-table-ambiguity guards).
-    Returns ``None`` when neither recovers a citation form (the form stays an honest miss).
+    Returns ``None`` when neither recovers a citation form (the form stays unresolved).
     Never consults the neural model, so a rescue is always an offline, grounded analysis under
-    its own evidence class — never ``NEURAL``.
+    its own evidence class, never ``NEURAL``.
 
     The generalizing ending-stripping rules are deliberately NOT consulted here: on the OOV
     residue the neural model already left unresolved, the rules fabricate about as often as
@@ -353,8 +353,8 @@ def _rescue_analysis_with_paradigms(
 ) -> SentenceAnalysis:
     """Apply documentary rescue with one selected (possibly frozen) paradigm lexicon.
 
-    For each token the model left UNRESOLVED (``lemma_resolved`` is ``False`` — the honest
-    identity fall-through), `rescue_lemma` is consulted; a hit replaces the lemma string and
+    For each token the model left UNRESOLVED (``lemma_resolved`` is ``False``, the identity
+    fall-through), `rescue_lemma` is consulted; a hit replaces the lemma string and
     records its offline source (``SEED`` / ``PARADIGM``) in ``lemma_source_override`` at that
     index, so a consumer can surface the true grounded evidence class rather than the identity
     fall-through. A token the model resolved is never touched (the model's lemma wins), and a

@@ -11,7 +11,7 @@ closes the preceding one; doubled consonants split.
 Pure phonotactics missplits **compounds**, which divide at the point of union
 (Smyth §140): rule-only output gives ``εἰ-σφέ-ρω`` where the correct division is
 ``εἰσ-φέ-ρω``. A small curated lexicon of such lexicalised forms is consulted
-before the rule engine (`_EXCEPTIONS` below — contributions welcome, see
+before the rule engine (`_EXCEPTIONS` below; contributions welcome, see
 ``CONTRIBUTING.md``). Forms not in the lexicon, including inflected variants of
 listed compounds, fall back to the rules.
 """

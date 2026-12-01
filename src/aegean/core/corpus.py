@@ -1,4 +1,4 @@
-"""The `Corpus` — the package's center of gravity.
+"""The `Corpus`: the package's center of gravity.
 
 Clean, typed, pandas-friendly access to a collection of documents. A loader
 registry lets each script provide its bundled corpus without the core
@@ -509,7 +509,7 @@ class Corpus:
         dicts, keeping a per-token annotation edit (or a per-sign attr edit) from
         leaking into the original, a sibling copy, or a later `load` of the same
         cached corpus. The remaining fields (`DocumentMeta`, `Provenance`, the
-        immutable Token/Sign scalars) are shared. One pass over the tokens — a
+        immutable Token/Sign scalars) are shared. One pass over the tokens takes a
         fraction of a second even for the largest corpora (the annotation-rich NT
         is the slowest); the copy fingerprints identically to the original."""
         docs = [
@@ -596,7 +596,7 @@ class Corpus:
         """Merge this corpus with ``others`` into one (documents concatenated in order).
 
         ``dedupe`` controls duplicate document ids across the inputs: ``"error"`` (raise,
-        listing the collisions — the safe default), ``"first"`` / ``"last"`` (keep that
+        listing the collisions, the safe default), ``"first"`` / ``"last"`` (keep that
         occurrence), or ``"suffix"`` (rename later collisions ``id#2``, ``id#3``, …). The
         merged ``script_id`` is the common value, or ``"mixed"`` when the inputs differ; the
         sign inventory is the first input's when scripts agree, else ``None``. A fresh
@@ -658,7 +658,7 @@ class Corpus:
         return Corpus(out, inventory, _merged_provenance(corpora, len(out)), script_id)
 
     def cite(self, style: str = "plain") -> str:
-        """Cite this corpus — or the exact filtered subset — in one call.
+        """Cite this corpus (or the exact filtered subset) in one call.
 
         ``style``: ``"plain"`` (one line), ``"bibtex"`` (a ``@misc`` entry), or
         ``"apa"``. Filtered subsets (see `filter`) carry a ``subset:`` note that
@@ -681,7 +681,7 @@ class Corpus:
         return iter(self.documents)
 
     def iter_tokens(self) -> Iterator[Token]:
-        """Every `Token`, in document then in-document order — a memory-friendly
+        """Every `Token`, in document then in-document order, as a memory-friendly
         stream that never builds an all-tokens list (useful on a large corpus)."""
         for doc in self.documents:
             yield from doc.tokens
@@ -691,7 +691,7 @@ class Corpus:
         statuses: Iterable[ReadingStatus | str] | None = None,
     ) -> Iterator[str]:
         """Every lexical (`WORD`) token's text, in order, lazily. The unit
-        `word_frequencies` counts — stream it to feed your own ``Counter`` or a
+        `word_frequencies` counts; stream it to feed your own ``Counter`` or a
         running statistic without materialising a list."""
         view = validate_view(view)
         selected = reading_statuses(statuses)
@@ -751,7 +751,7 @@ class Corpus:
         a corpus that records neither does not carry 25 empty columns. A canonical column
         keeps its own value when an annotation shares its name.
 
-        pandas is an optional dependency — install with ``pip install 'pyaegean[data]'``."""
+        pandas is an optional dependency; install with ``pip install 'pyaegean[data]'``."""
         try:
             import pandas as pd  # lazy, optional [data] extra
         except ModuleNotFoundError as exc:
@@ -813,7 +813,7 @@ class Corpus:
 
     # ── lossless round-trip ──────────────────────────────────────────────
     def to_json(self, path: str | Path | None = None, *, indent: int | None = 2) -> str | None:
-        """Serialize the whole corpus to JSON **losslessly** — every token (with its kind,
+        """Serialize the whole corpus to JSON **losslessly**: every token (with its kind,
         signs, glyphs, line/position), the physical lines, full document metadata, the sign
         inventory, and provenance all survive. `from_json` reverses it exactly.
 
@@ -840,7 +840,7 @@ class Corpus:
         ``.json`` file, or a path-like string.
 
         A string that opens with ``{`` or ``[`` is read as JSON, and otherwise as a
-        filename. Those two forms overlap — ``"[draft].json"`` is a legal relative path —
+        filename. Those two forms overlap (``"[draft].json"`` is a legal relative path),
         so a string that opens like JSON but does not parse is read as a path when a file
         of that name exists; a payload that is merely malformed keeps reporting its own
         decode error, since no such file exists.
@@ -872,7 +872,7 @@ class Corpus:
         provenance: Provenance | None = None,
         sign_inventory: SignInventory | None = None,
     ) -> "Corpus":
-        """Build a corpus from plain dict records — your own inscriptions get the
+        """Build a corpus from plain dict records so your own inscriptions get the
         full API (filter, query, DataFrames, citation, export).
 
         Each record needs an ``"id"`` and its text as one of:
@@ -882,7 +882,7 @@ class Corpus:
         - ``"text"``: a whitespace-tokenized string (one line).
 
         A token is a string, or a dict ``{"text": …}`` with optional ``"kind"``
-        (a `TokenKind` value; inferred when omitted — numerals by parseability,
+        (a `TokenKind` value; inferred when omitted, numerals by parseability,
         the rest words), ``"status"`` (a `ReadingStatus` value), and ``"alt"``
         (alternate readings). Hyphenated tokens get their ``signs`` split.
         Optional record keys: ``"meta"`` (site/period/scribe/support/findspot/
@@ -998,7 +998,7 @@ class Corpus:
 
     @classmethod
     def from_sql(cls, path: str | Path) -> "Corpus":
-        """Reconstruct a Corpus from a SQLite database written by `to_sql` — the lossless
+        """Reconstruct a Corpus from a SQLite database written by `to_sql`, the lossless
         counterpart to `from_json`. For huge databases, `aegean.db.stream` yields documents
         one at a time instead of loading them all."""
         from ..db import from_sqlite

@@ -209,7 +209,7 @@ greek.scan_hexameter("ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτ�
 ```
 
 Pure phonotactics would divide `εἰσφέρω` as `εἰ-σφέ-ρω`; the etymological split
-`εἰσ-φέ-ρω` comes from the curated compound exception list (§6.3).
+`εἰσ-φέ-ρω` comes from the explicit compound exception list (§6.3).
 
 ---
 

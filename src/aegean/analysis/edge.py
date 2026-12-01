@@ -1,15 +1,15 @@
 """Positional / edge keyness and morphological productivity.
 
 Statistics over a corpus's multi-sign word vocabulary that flag candidate
-affixes and positional regularities — ported from the Linear A Research
+affixes and positional regularities, ported from the Linear A Research
 Workbench's Morphology and Positional-Grammar modules:
 
-- **edge-bias G²** — is a fixed-length affix over-represented in the word *edge*
+- **edge-bias G²**: is a fixed-length affix over-represented in the word *edge*
   slot (final for suffixes, initial for prefixes) versus interior windows?
-- **positional-bias G²** — is a word over-represented in its dominant slot
+- **positional-bias G²**: is a word over-represented in its dominant slot
   (initial / medial / final) versus the corpus-wide slot baseline?
-- **Baayen's productivity P** — hapax types bearing an affix / its token total.
-- **Harris successor variety** — how many distinct signs follow a prefix,
+- **Baayen's productivity P**: hapax types bearing an affix / its token total.
+- **Harris successor variety**: how many distinct signs follow a prefix,
   scored against the mean branching factor at that sign-depth.
 
 All are exploratory on a small, undeciphered corpus: a high score flags a
@@ -83,8 +83,8 @@ def affix_edge_bias(
     """Edge-bias G² for every length-``affix_len`` affix over a multi-sign word
     vocabulary, strongest (most edge-biased) first.
 
-    ``words`` is an iterable of ``(word, count)`` pairs — hyphen-joined signs and
-    a token frequency; everything is token-weighted. ``mode`` is ``"suffix"``
+    ``words`` is an iterable of ``(word, count)`` pairs (hyphen-joined signs and
+    a token frequency); everything is token-weighted. ``mode`` is ``"suffix"``
     (final slot) or ``"prefix"`` (initial slot). Words with no remaining stem
     (``parts <= affix_len`` signs) are skipped. Interior occurrences are window
     matches of the affix that don't fall in the edge slot."""
@@ -326,12 +326,12 @@ def successor_variety(
     as a ratio against the per-depth mean branching factor.
 
     ``words`` is an iterable of distinct word *types* (token frequency is
-    ignored — this is type-based). For each prefix of *k* signs, ``variety`` is
+    ignored; this is type-based). For each prefix of *k* signs, ``variety`` is
     the number of distinct signs that immediately follow it across the
     vocabulary; ``ratio`` divides that by the mean variety of all prefixes at
     depth *k*. Only prefixes of at least ``min_prefix_signs`` signs with variety
     at least ``min_variety`` are reported. A high ratio marks a candidate
-    morpheme boundary — a heuristic, not a significance test."""
+    morpheme boundary, as a heuristic rather than a significance test."""
     succ: dict[str, set[str]] = defaultdict(set)
     for word in words:
         parts = word.split("-")

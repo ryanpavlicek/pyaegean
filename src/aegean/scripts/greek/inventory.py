@@ -2,7 +2,7 @@
 
 The 24 letters (lowercase) plus final sigma, each with its Unicode glyph,
 codepoint, a transliteration, and an approximate (classical) phonetic value.
-Built in code — the alphabet is fixed and tiny, so it needs no bundled file.
+Built in code: the alphabet is fixed and tiny, so it needs no bundled file.
 """
 
 from __future__ import annotations

@@ -1,13 +1,13 @@
 """Neutral, out-of-AGDT evaluation against the PROIEL treebank (Ancient Greek).
 
-`aegean.greek.heldout` measures generalization *within* the AGDT — the treebank
+`aegean.greek.heldout` measures generalization *within* the AGDT, the treebank
 pyaegean's lemmatizer/tagger backends are built from. This module measures it against a
 *different*, independently annotated source: the PROIEL treebank's Greek New Testament
 and Herodotus, which none of pyaegean's models have ever seen. That is the genuinely
 neutral check the heldout module's docstring calls for.
 
 PROIEL is in-training for some other tools (e.g. stanza's ``grc_proiel`` model), so this
-is a clean test for *pyaegean specifically* — not a level field for cross-tool comparison.
+is a clean test for *pyaegean specifically*, not a level field for cross-tool comparison.
 
 Data: ``github.com/proiel/proiel-treebank`` ``greek-nt.xml`` + ``hdt.xml``, pinned to a
 commit, licensed **CC BY-NC-SA 3.0**. Fetched to the cache for evaluation only and
@@ -80,7 +80,7 @@ def _clean_gold_lemma(lemma: str) -> str:
 
 def proiel_dir(*, download: bool = True, files: tuple[str, ...] = _GREEK_FILES) -> Path:
     """The cache directory of PROIEL Greek XML files, fetching any missing on first use.
-    The data is CC BY-NC-SA 3.0 — kept in the cache for evaluation only, never bundled."""
+    The data is CC BY-NC-SA 3.0; kept in the cache for evaluation only, never bundled."""
     d = cache_dir() / _CACHE_SUBDIR
     if download:
         for name in files:
@@ -126,7 +126,7 @@ def load_proiel_gold(
     Fetches the pinned PROIEL files into the cache unless ``source_dir`` is given (tests
     pass a local fixture for an offline run). Empty tokens are dropped, lemmas cleaned
     (``#N`` homograph suffix removed), and POS mapped to pyaegean's tagset convention.
-    Every token is flagged ``seen=False`` — PROIEL is wholly outside pyaegean's training."""
+    Every token is flagged ``seen=False`` because PROIEL is wholly outside pyaegean's training."""
     if source_dir is not None:
         paths = sorted(Path(source_dir).glob("*.xml"))
     else:
@@ -142,7 +142,7 @@ def load_proiel_gold(
 def _gold_split(
     *, source_dir: Path | str | None = None, files: tuple[str, ...] = _GREEK_FILES
 ) -> HeldoutSplit:
-    """A HeldoutSplit of PROIEL gold with empty train lookups and all tokens unseen — so
+    """A HeldoutSplit of PROIEL gold with empty train lookups and all tokens unseen, so
     the heldout scorer's overall and unseen accuracies coincide by construction."""
     return HeldoutSplit(
         sentences=load_proiel_gold(source_dir=source_dir, files=files),
@@ -154,8 +154,8 @@ def _gold_split(
 
 @dataclass(frozen=True, slots=True)
 class DriftReport:
-    """Where the PROIEL gap comes from — so systematic annotation-convention divergence can be
-    told apart from scattered real error.
+    """Where the PROIEL gap comes from, separating systematic annotation-convention divergence
+    from scattered real error.
 
     The shipped model is trained on the AGDT convention; scoring it on the differently-annotated
     PROIEL conflates real mistakes with convention differences. ``pos_confusions`` lists the
@@ -183,7 +183,7 @@ class DriftReport:
 
     @property
     def top_share(self) -> float:
-        """Fraction of POS errors in the single most common confusion pair — a rough
+        """Fraction of POS errors in the single most common confusion pair, a rough
         systematic-vs-scattered signal (higher → more convention-like)."""
         if not self.pos_errors or not self.pos_confusions:
             return 0.0
@@ -207,7 +207,7 @@ class DriftReport:
 
 def _reconciled(tag_sentence: TagSentence | None) -> TagSentence:
     """The default pipeline tagger if none is given, wrapped to reconcile predicted POS to
-    pyaegean's tagset (PROPN→NOUN, SCONJ→CCONJ, AUX→VERB) — matching the gold side."""
+    pyaegean's tagset (PROPN→NOUN, SCONJ→CCONJ, AUX→VERB), matching the gold side."""
     if tag_sentence is None:
         from . import joint
         from .lemmatize import lemmatize
@@ -242,11 +242,11 @@ def evaluate_on_proiel(
     files: tuple[str, ...] = _GREEK_FILES,
     progress: Callable[[int, int], None] | None = None,
 ) -> dict[str, float]:
-    """Score a tagger on PROIEL gold — the neutral, out-of-AGDT generalization number.
+    """Score a tagger on PROIEL gold: the neutral, out-of-AGDT generalization score.
 
     ``tag_sentence`` maps a sentence's forms to ``(lemma, pos)`` per token; it defaults to
     pyaegean's current pipeline (``lemmatize`` + ``pos_tag``, honouring whichever backends
-    are active — enable ``use_treebank``/``use_neural_lemmatizer`` first to measure them).
+    are active; enable ``use_treebank``/``use_neural_lemmatizer`` first to measure them).
     ``progress`` (optional) is called as ``progress(done, total)`` per scored sentence.
     Returns ``{"lemma", "pos", "n"}``: lemma and POS accuracy over the scored tokens. Lemma
     is the clean metric; POS is compared under a reconciled tagset (PROPN→NOUN, SCONJ→CCONJ).
@@ -322,7 +322,7 @@ def _model_feature_types() -> frozenset[str]:
     """The UD feature types the AGDT→UD morphology renderer (`udfeats.feats_from_xpos`) can
     ever emit, probed exhaustively over each of the 9 postag positions so the set can never
     silently drift from the renderer. A gold universal feature type outside this set is one
-    the AGDT/UD-Perseus scheme never produces — the model structurally cannot match a word
+    the AGDT/UD-Perseus scheme never produces: the model structurally cannot match a word
     that carries it (its rendered feature bundle will always lack that key)."""
     keys: set[str] = set()
     for pos in range(9):
@@ -370,7 +370,7 @@ class FeatureConventionStat:
     """One UD feature type's contribution to the UFeats gap.
 
     ``gold_count`` is how many scored gold words carry this (universal) feature.
-    ``emitted_by_model_scheme`` is whether the AGDT→UD renderer can produce it at all — when
+    ``emitted_by_model_scheme`` is whether the AGDT→UD renderer can produce it at all; when
     False the feature is *scheme-absent* and every gold word carrying it is an unavoidable
     UFeats miss. ``shared_agree`` counts, among those gold words, how many the model labels
     with the SAME value (0 for a scheme-absent feature)."""
@@ -390,7 +390,7 @@ class FeatureConventionStat:
 @dataclass(frozen=True, slots=True)
 class DeprelConfusion:
     """A (gold relation → predicted relation) pair among the attachment-correct/label-wrong
-    tokens — the label-only errors that separate UAS from LAS. Subtypes are stripped (the
+    tokens: the label-only errors that separate UAS from LAS. Subtypes are stripped (the
     evaluator's LAS convention)."""
 
     gold: str
@@ -404,7 +404,7 @@ class ConventionReport:
     annotation-convention divergence (the AGDT-trained model structurally cannot close it)
     and real disagreement on the shared scheme.
 
-    Measurement only — it reproduces the official UFeats/UAS/LAS from the model's own outputs
+    Measurement only: it reproduces the official UFeats/UAS/LAS from the model's own outputs
     and partitions them; it does not replace any published number and nothing is fitted to the
     fold. Every count is over the fold's scored words (the evaluator scores every aligned
     syntactic word for these metrics; unlike the POS/lemma drift view it does not skip
@@ -437,7 +437,7 @@ class ConventionReport:
     @property
     def gap_scheme_absent(self) -> float:
         """The share of ALL words lost purely to scheme-absent features (words carrying a
-        universal feature the model can never emit — an unavoidable UFeats miss). One of the
+        universal feature the model can never emit, an unavoidable UFeats miss). One of the
         two additive parts of the UFeats gap."""
         return self.n_scheme_blocked_words / self.n_words if self.n_words else 0.0
 
@@ -450,7 +450,7 @@ class ConventionReport:
 
     @property
     def shared_subset_ufeats(self) -> float:
-        """UFeats accuracy on the subset of words whose gold features are all scheme-shared —
+        """UFeats accuracy on the subset of words whose gold features are all scheme-shared:
         the model's morphology quality with the convention gap removed."""
         return self.shared_only_correct / self.n_shared_only_words if self.n_shared_only_words else 0.0
 
@@ -470,7 +470,7 @@ class ConventionReport:
 
     @property
     def label_only_share(self) -> float:
-        """The share of ALL words that are attachment-correct but label-wrong — the part of
+        """The share of all words that are attachment-correct but label-wrong: the part of
         the LAS gap that is pure relabelling (``uas - las == label_only_share``)."""
         return self.label_only_errors / self.n_words if self.n_words else 0.0
 
@@ -647,7 +647,7 @@ def proiel_convention_report(
     """Decompose the PROIEL UD-fold UFeats and LAS gaps into annotation-convention divergence
     versus real disagreement, on the neural pipeline's own outputs.
 
-    Runs the active neural pipeline (`aegean.greek.use_neural_pipeline` — the model behind the
+    Runs the active neural pipeline (`aegean.greek.use_neural_pipeline`, the model behind the
     published UD-PROIEL numbers) over the fold's gold tokens and compares its FEATS/HEAD/DEPREL
     to gold. Returns a `ConventionReport` whose ``ufeats``/``uas``/``las`` reproduce the
     official metrics from the model's outputs, split into: the UFeats gap's scheme-absent vs
@@ -656,7 +656,7 @@ def proiel_convention_report(
     a measurement DECOMPOSITION: it changes no published number and fits nothing to the fold.
 
     ``source`` overrides the UD-PROIEL fold path (tests pass a local CoNLL-U fixture);
-    ``batch_size`` batches the encoder passes (a throughput convenience — the diagnostic does
+    ``batch_size`` batches the encoder passes (a throughput convenience; the diagnostic does
     not feed the recorded sequential protocol); ``progress`` is called ``progress(done,
     total)`` per sentence. ``predictions`` injects the system outputs directly (one
     ``(feats, head, deprel)`` per gold token, sentence-aligned) so the decomposition can be

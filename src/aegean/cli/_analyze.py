@@ -1,6 +1,6 @@
 """The `aegean analyze` group: the workbench analysis methods from the shell.
 
-The Linear A material is undeciphered — these are **exploratory** surface
+The Linear A material is undeciphered; these are **exploratory** surface
 analyses (evidence to weigh, not conclusions), exactly as in the Python API.
 """
 
@@ -364,7 +364,7 @@ def hand(
     """One scribal hand's descriptive profile: its sites, series, and top words.
 
     The single-hand companion to `hands`: where `hands --hand X` reports what is
-    *characteristic* of a hand (keyness), this reports what the hand actually is —
+    *characteristic* of a hand (keyness), this reports what the hand actually is:
     its tablets, find-sites, archival series, and most frequent words."""
     from aegean.analysis.hands import hand_profile
 

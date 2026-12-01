@@ -1294,7 +1294,7 @@ class ReviewConflict:
     """One field of one token where reviewers proposed different actions or values.
 
     ``field`` is the human field name (``lemma`` / ``pos`` / ``morph``); ``options`` lists each
-    reviewer's proposed value (and note). A conflict is never resolved silently — it is surfaced
+    reviewer's proposed value (and note). A conflict is never resolved silently; it is surfaced
     for a human to settle."""
 
     doc_id: str
@@ -1421,7 +1421,7 @@ def _verify_against_corpus(
     """Confirm every table is a corrected copy of *this* corpus's export: each corrected row's
     ``(doc_id, position)`` must exist in the corpus and its ``token`` text must match the corpus
     token there. A row that names a different token (a table exported from another corpus) or one
-    that matches no token raises `ValueError` — the same 0.32.0 guards `from_review_table`
+    that matches no token raises `ValueError`, applying the same 0.32.0 guards `from_review_table`
     applies, checked once up front across every table."""
     _check_corpus_identity(corpus)
     corpus_tokens: dict[tuple[str, int], Token] = {}

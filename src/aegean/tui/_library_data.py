@@ -96,8 +96,8 @@ def fetch_dataset(
 
 
 def read_corpus_spec(spec: str) -> "Corpus":
-    """Load any corpus spec — a registered id, a Greek work id (``tlg0012.tlg001``), or a
-    ``.json``/``.db`` file — re-raising failures as a clean :class:`TuiError`.
+    """Load any corpus spec (a registered id, a Greek work id such as ``tlg0012.tlg001``, or a
+    ``.json``/``.db`` file), re-raising failures as a clean :class:`TuiError`.
 
     A superset of :func:`load_corpus` (registered ids only): this is how the corpus browser
     opens a fetched Greek work or a saved file. The registered corpora resolve identically."""
@@ -146,7 +146,7 @@ def remove_work(work_id: str) -> bool:
 
 def fetched_work_entries() -> list[CorpusEntry]:
     """Every downloaded Greek work as a :class:`CorpusEntry`, so the corpus browser can list
-    them alongside the registered corpora — a fetched work is a permanent, selectable corpus,
+    them alongside the registered corpora; a fetched work is a permanent, selectable corpus,
     not a transient one. Blurb is ``author — title (Greek work)``; always on disk, never
     undeciphered."""
     entries: list[CorpusEntry] = []
@@ -231,7 +231,7 @@ def fetch_author_works(
 ) -> list[str]:
     """Fetch every catalogue work by ``author`` into the cache; returns the ids present after.
 
-    Drives the shared ``fetch_works`` generator (idempotent — cached works are skipped), streaming
+    Drives the shared ``fetch_works`` generator (idempotent: cached works are skipped), streaming
     a per-work line through ``on_progress``. A rate limit or abort surfaces as :class:`TuiError` /
     :class:`FetchCanceled` after the works already fetched are kept."""
     from ..data import FetchAborted
@@ -280,7 +280,7 @@ def load_tui_config() -> dict[str, Any]:
 
 
 def save_tui_config(data: dict[str, Any]) -> None:
-    """Persist the TUI config (best-effort — a write failure is swallowed, like the REPL history)."""
+    """Persist the TUI config (best-effort: a write failure is swallowed, like the REPL history)."""
     import json
 
     path = config_path()

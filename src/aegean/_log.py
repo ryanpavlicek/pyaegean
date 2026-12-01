@@ -1,17 +1,17 @@
-"""Opt-in logging for the pyaegean library — stdlib ``logging`` only, off by default.
+"""Opt-in logging for the pyaegean library: stdlib ``logging`` only, off by default.
 
 The library follows the standard-library guidance for a package: it attaches a
 ``logging.NullHandler`` to its top-level ``aegean`` logger and otherwise never
 configures global logging or writes to stderr. Nothing is emitted until the user
 opts in with `set_verbosity`, which attaches a single terse stderr handler and
 raises the ``aegean`` logger's level. The existing print-based CLI progress lines
-are a separate concern and are unaffected by this layer — this is for the
+are a separate concern and are unaffected by this layer; this is for the
 Python-API user who wants to see the fetch/load/build journey.
 
 Module code obtains a logger via `get_logger("data")` (``aegean.data``) and logs
 INFO at the genuinely informative step boundaries (fetching, extracting, loading a
 corpus) and DEBUG for internals (cache hits, checksum verification). It never logs
-token or text content — corpora can be license-restricted, so only ids and counts
+token or text content: corpora can be license-restricted, so only ids and counts
 are logged.
 
 ``set_verbosity`` works both as a plain call (persists) and as a context manager
@@ -153,9 +153,9 @@ def set_verbosity(level: str | int) -> _Verbosity:
     ``level`` is ``"debug"``, ``"info"``, or ``"warning"`` (case-insensitive), or a
     ``logging`` level int (``logging.INFO``). Usable two ways:
 
-    - as a plain call — ``aegean.set_verbosity("info")`` — which persists until
+    - as a plain call (``aegean.set_verbosity("info")``), which persists until
       changed;
-    - as a context manager — ``with aegean.set_verbosity("debug"): ...`` — which
+    - as a context manager (``with aegean.set_verbosity("debug"): ...``), which
       restores the previous level (and removes the stderr handler if it added one)
       on exit.
 

@@ -2,7 +2,7 @@
 
 The pipeline otherwise passes these surface contractions through opaquely. This
 module expands them to the underlying word(s), with a provenance note and an
-honest uncertainty flag, so downstream stages (lemmatize, gloss, parse) see real
+explicit uncertainty flag, so downstream stages (lemmatize, gloss, parse) see real
 words rather than clipped or fused surface forms.
 
 Three phenomena, each conservative by design:
@@ -13,7 +13,7 @@ Three phenomena, each conservative by design:
   the coronis is unicode-identical to a smooth breathing, detection keys on its
   position (a breathing where a consonant already precedes it cannot be a normal
   word-initial breathing), and expansion is driven by a SMALL curated,
-  test-enforced lexicon (`_CRASIS` below — contributions welcome, see
+  test-enforced lexicon (`_CRASIS` below; contributions welcome, see
   ``CONTRIBUTING.md``). Forms not in the lexicon are reported, flagged
   ``uncertain``, and left unexpanded.
 

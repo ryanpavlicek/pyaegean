@@ -1,4 +1,4 @@
-"""Abbott-Smith — A Manual Greek Lexicon of the New Testament (opt-in).
+"""Abbott-Smith: A Manual Greek Lexicon of the New Testament (opt-in).
 
 G. Abbott-Smith's NT lexicon (Scribner's, 1922; public domain), TEI-marked by
 ``translatable-exegetical-tools/Abbott-Smith``: ``<entry n="λόγος|G3056">`` with an

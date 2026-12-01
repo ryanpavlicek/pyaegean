@@ -22,7 +22,7 @@ __all__ = [
 
 
 class Cypriot(Script):
-    """The Cypriot syllabary — Arcado-Cypriot Greek."""
+    """The Cypriot syllabary: Arcado-Cypriot Greek."""
 
     id = "cypriot"
     name = "Cypriot syllabary"

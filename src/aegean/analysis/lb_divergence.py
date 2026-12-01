@@ -3,7 +3,7 @@
 Compares how the two scripts use their shared signary. The join key is the
 conventional phonetic value: Linear A's AB signs are matched to the Linear B
 syllabograms they are graphically identified with (KU ↔ ku). **That
-identification is exactly the hypothesis the comparison probes** — the
+identification is exactly the hypothesis the comparison probes**; the
 circularity is real, so read this as exploratory, not as evidence the values
 are right.
 
@@ -79,7 +79,7 @@ def parse_damos_frequencies(payload: dict[str, object]) -> LbFrequencies:
     Counting basis (mirrored on the Linear A side): signs inside multi-sign word
     tokens only. Logograms, numerals, single-sign words, and pieces that don't
     parse as syllabogram chains are skipped. Damaged-sign dots and editorial
-    brackets are stripped rather than excluded — DAMOS marks uncertainty densely,
+    brackets are stripped rather than excluded, because DAMOS marks uncertainty densely,
     and dropping every dotted sign would bias against worn tablets."""
     counts: dict[str, int] = {}
     total_signs = 0
@@ -143,7 +143,7 @@ class LaValueCounts:
 
 def linear_a_sign_value_counts(words: Sequence[tuple[str, int]]) -> LaValueCounts:
     """Token-weighted Linear A sign counts over the lexical multi-sign vocabulary,
-    keyed by each sign's conventional phonetic value (lowercase — the Linear B
+    keyed by each sign's conventional phonetic value (lowercase, matching the Linear B
     join key).
 
     ``words`` is an iterable of ``(word, count)`` pairs; non-lexical words (see
@@ -206,7 +206,7 @@ def build_lb_divergence(la: LaValueCounts, lb: LbFrequencies) -> list[Divergence
 
     Rates are smoothed add-half before the log₂ ratio. Only values attested in
     *both* scripts are returned. Empty if either side has no signs. **The
-    join itself assumes the conventional sign values — that is the hypothesis,
+    join itself assumes the conventional sign values; that is the hypothesis,
     not a result.**"""
     rows: list[DivergenceRow] = []
     if la.total_signs == 0 or lb.total_signs == 0:

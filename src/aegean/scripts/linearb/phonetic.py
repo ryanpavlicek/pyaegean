@@ -27,7 +27,7 @@ def _lookup_key(sign: str) -> str:
     """Normalize one transliterated sign to its uppercase sign-table key.
 
     Folds subscripts (a₂ -> A2), drops editorial markers, and removes the Leiden
-    underdot (U+0323, "damaged but legible" = a settled reading) — the sibling lexicon
+    underdot (U+0323, "damaged but legible" = a settled reading); the sibling lexicon
     bridge strips it too, so `pọ-me` reads as `pome`, not the raw `pọme`. Without this a
     damaged-but-legible DAMOS sign silently falls through to its transliteration.
     """

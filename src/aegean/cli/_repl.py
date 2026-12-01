@@ -1,4 +1,4 @@
-"""``aegean repl`` — an interactive shell over the whole command tree.
+"""``aegean repl``: an interactive shell over the whole command tree.
 
 Drops the ``aegean`` prefix: inside the shell you type subcommands directly
 (``stats lineara --top 5``, ``greek catalog plato``, ``ai translate …``) with
@@ -16,7 +16,7 @@ harness) commands are read line-by-line instead, so the shell is scriptable too.
 
 The Click that backs the command tree is reached through Typer (``typer.Context``
 and the group object itself), never by importing the standalone ``click``
-package — typer ≥ 0.26 vendors its own Click, so the standalone package may not
+package; typer ≥ 0.26 vendors its own Click, so the standalone package may not
 be installed.
 """
 
@@ -121,7 +121,7 @@ def run_repl(ctx: typer.Context) -> None:
 
 
 def repl(ctx: typer.Context) -> None:
-    """Start an interactive shell — run commands without the ``aegean`` prefix.
+    """Start an interactive shell to run commands without the ``aegean`` prefix.
 
     Type subcommands directly (``stats lineara --top 5``, ``greek catalog plato``,
     ``bible read John 1.1 --interlinear``) with live predictive inline suggestions,
@@ -184,7 +184,7 @@ def _run_line(group: click.Group, line: str, session: _Session) -> bool:
 
 
 def _print_menu(group: click.Group) -> None:
-    """Render the root command map — the same output bare ``aegean`` (and ``aegean --help``)
+    """Render the root command map, matching the output bare ``aegean`` (and ``aegean --help``)
     show. Dispatched through the live group so it can never drift from the real command
     surface; ``standalone_mode=False`` makes ``--help`` raise ``SystemExit``, which we swallow."""
     try:
@@ -300,7 +300,7 @@ def _session_corpus_error(spec: str) -> str | None:
 def _looks_like_corpus(token: str) -> bool:
     """Whether ``token`` has one of ``read_corpus``'s corpus shapes: a registered id
     (case forgiven), a Greek work id, stdin/inline JSON, or a .json/.db/.sqlite
-    extension. Purely syntactic — nothing is loaded and existence is not checked,
+    extension. Purely syntactic: nothing is loaded and existence is not checked,
     because a user who typed ``show missing.json HT13`` meant a corpus either way."""
     if token == "-" or _opens_json(token):
         return True
@@ -339,7 +339,7 @@ def _with_session_corpus(args: list[str], corpus: str | None) -> list[str]:
 
 def _history_path() -> Path:
     """Where the shell history persists: ``$XDG_CONFIG_HOME/pyaegean/repl_history``,
-    defaulting to ``~/.config/pyaegean/repl_history`` — the config-side sibling of
+    defaulting to ``~/.config/pyaegean/repl_history``, the config-side sibling of
     the data store's :func:`aegean.data.cache_dir` convention (kept out of the store
     itself so ``aegean data store`` lists downloads only)."""
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")

@@ -1,4 +1,4 @@
-"""Greek accent *placement* — the laws that decide where the accent legally falls.
+"""Greek accent *placement*: the laws that decide where the accent legally falls.
 
 Where :mod:`aegean.greek.accent` *reads* an accent that is already written, this module
 *places* one: given a bare (unaccented) word and its accent class, it predicts the legal
@@ -16,7 +16,7 @@ accent (acute or circumflex) and which syllable carries it, following the limita
 It restores accents on the rule engine's bare lemmas, on OCR / epigraphic / scriptio-continua
 text, and gives a verifiable cross-check on scansion (a circumflex forces a long penult).
 
-**Honest scope.** Accent length depends on *vowel* length, which Greek spelling leaves
+**Scope.** Accent length depends on *vowel* length, which Greek spelling leaves
 **undetermined** for the dichrona α/ι/υ (a problem the metrical scanner shares as ``common``).
 When a dichronon is the deciding factor the placement is returned with ``certain=False`` and a
 note; pass ``ultima_length`` / ``penult_length`` (e.g. from morphology) to resolve it. Out of

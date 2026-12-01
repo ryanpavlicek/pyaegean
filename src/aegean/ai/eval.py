@@ -1,19 +1,19 @@
 """A grounded-generation eval harness: measure how faithfully the AI layer uses
-its grounding — does the output *use* the evidence, and does it *avoid*
+its grounding: does the output *use* the evidence, and does it *avoid*
 fabricating beyond it?
 
 The generative layer is exploratory by construction, so its value rests on
 **grounding fidelity**, not factual authority. This harness measures that the way
 the lemmatizer is measured: fixed cases with known evidence, scored for two
-things —
+things:
 
 - **groundedness**: of the facts that the evidence supports (``must_use``), how
   many did the answer actually reference?
 - **fabrication**: did the answer assert any of the things the evidence does *not*
-  support (``must_avoid`` — a wrong gloss, an over-confident reading)?
+  support (``must_avoid``: a wrong gloss, an over-confident reading)?
 
 Scoring is deliberately simple and transparent (case-insensitive substring
-containment over the answer text) — a screen for gross failure, not a semantic
+containment over the answer text), acting as a screen for gross failure rather than a semantic
 judge. Run it against any `LLMClient` (a real provider, or a deterministic stub
 in tests); ``run_eval`` returns an aggregate `EvalReport`.
 """
@@ -125,7 +125,7 @@ def run_eval(cases: Sequence[GroundingCase], client: LLMClient) -> EvalReport:
     """Run each case through its capability with ``client`` and aggregate.
 
     Needs a working `LLMClient` (a provider with a key, or a stub). Returns an
-    `EvalReport` with mean groundedness and the fabrication rate — the AI
+    `EvalReport` with mean groundedness and the fabrication rate, the AI
     layer's analogue of the lemmatizer's held-out accuracy."""
     results = tuple(score_text(_invoke(c, client), c) for c in cases)
     n = len(results)

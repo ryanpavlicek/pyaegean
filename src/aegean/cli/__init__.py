@@ -138,7 +138,7 @@ def _build_app() -> Any:
             False, "--version", callback=_version, is_eager=True, help="Print the version and exit."
         ),
     ) -> None:
-        """pyaegean — Ancient Greek + Aegean scripts, from the command line."""
+        """pyaegean: Ancient Greek + Aegean scripts, from the command line."""
         if ctx.invoked_subcommand is None:
             if _is_interactive_tty():
                 _repl.run_repl(ctx)

@@ -1,5 +1,5 @@
-"""Error analysis for the Greek tagger/lemmatizer: not just *how accurate*, but *what kinds
-of mistakes*.
+"""Error analysis for the Greek tagger/lemmatizer: measuring *what kinds of mistakes*
+alongside aggregate accuracy.
 
 Aggregate accuracy (`evaluate_on_ud`, `evaluate_on_proiel`, `evaluate_on_nt`) tells a
 scholar a single number; it hides which parts of speech are confused, which lemmas are
@@ -381,7 +381,7 @@ def heldout_error_analysis(
     tag_sentence: TagSentence | None = None, *, holdout: float = 0.1,
     source_dir: str | None = None, samples: int = 40,
 ) -> ErrorAnalysis:
-    """Error analysis on the leakage-free AGDT held-out split — the one source with a real
+    """Error analysis on the leakage-free AGDT held-out split, the one source with a real
     seen/unseen contrast (so the seen/unseen figures are substantive here). Defaults to the
     active pipeline; disable the treebank backend first to avoid leakage (see
     `aegean.greek.heldout`)."""

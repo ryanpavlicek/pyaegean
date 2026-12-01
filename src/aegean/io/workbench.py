@@ -3,12 +3,12 @@
 Three bridges:
 
 - `to_workbench` emits the workbench's inscription-record shape from any
-  corpus, ready for the app's bring-your-own-corpus loader — point
+  corpus, ready for the app's bring-your-own-corpus loader: point
   ``?corpus=<url>`` at the file (or run ``aegean workbench --corpus <id-or-path>``)
   and every analysis module runs against your data.
-- `from_workbench_export` loads what the workbench produces — the schema-v1
+- `from_workbench_export` loads what the workbench produces (the schema-v1
   full-corpus export from its Data Export module / static data API, or a
-  plain inscriptions array — into a `Corpus` with the full pyaegean API. For
+  plain inscriptions array) into a `Corpus` with the full pyaegean API. For
   Linear A exports (``script_id="lineara"``), tokens are classified with the
   Linear A loader (preserving inline apparatus such as erased ``𐝫`` marks,
   bracketed uncertainty, logograms, and separators) and the Linear A sign
@@ -16,7 +16,7 @@ Three bridges:
 - `load_workbench_backup` / `save_workbench_backup` read and write the
   workbench's single-file workspace backup schema (``linear-a-workbench-backup``
   v1: annotations, collections, findings, notes, saved hypotheses, saved queries,
-  tablet categories, custom wordlists, and pins), enabling seamless round-trips
+  tablet categories, custom wordlists, and pins), supporting direct round-trips
   with ``aegean workbench --state <workspace.json>``.
 
 All functions speak plain JSON; neither tool needs the other installed.
@@ -111,7 +111,7 @@ def to_workbench(corpus: Corpus, path: str | Path | None = None) -> list[dict[st
     for the dating period)/``name``, the flat ``words`` list, per-line
     ``lines``, ``translations``, ``glyphs``, ``transcription``, and image
     references (plus ``imageRights`` / ``imageRightsURL`` if carried in
-    ``doc.meta.notes``). Image *files* are never embedded — the workbench treats
+    ``doc.meta.notes``). Image *files* are never embedded: the workbench treats
     the references as paths under its own mirror, so corpora without one simply
     show no imagery.
 
@@ -122,7 +122,7 @@ def to_workbench(corpus: Corpus, path: str | Path | None = None) -> list[dict[st
     ``𐝫`` or bracketed ``[?]``) is preserved and re-classified on re-import.
     For a fully lossless archive use `Corpus.to_json` or `aegean.db.to_sqlite`.
 
-    With ``path``, the records are also written as UTF-8 JSON — the file the
+    With ``path``, the records are also written as UTF-8 JSON, producing the file the
     app loads via ``?corpus=<url>``, ``aegean workbench --corpus``, or its
     corpus file picker.
     """
@@ -272,7 +272,7 @@ def from_workbench_export(
     ``source`` is a path to a JSON file, a JSON string, or already-parsed
     JSON. Both forms the workbench produces are accepted: the schema-v1
     export object (records under ``"inscriptions"``, provenance under
-    ``"_meta"``, per-record ``"derived"`` analyses — ignored here) and a
+    ``"_meta"``, per-record ``"derived"`` analyses, which are ignored here) and a
     plain array of inscription records. When ``script_id`` is omitted,
     ``_meta.script`` is used if present, falling back to ``"lineara"``.
 

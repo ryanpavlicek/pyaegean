@@ -1,4 +1,4 @@
-"""Generalizing Greek POS tagger — a greedy **averaged-perceptron** sequence tagger
+"""Generalizing Greek POS tagger: a greedy **averaged-perceptron** sequence tagger
 trained on the AGDT (pure Python, no heavy deps).
 
 **Opt-in, and the piece that generalizes.** The treebank backend is a *lookup* (attested
@@ -165,7 +165,7 @@ _ACTIVE: dict[str, Any] | None = None
 
 def use_tagger(*, train: bool = True, force: bool = False) -> None:
     """Activate the generalizing POS tagger. With ``train=True`` (default) it trains on
-    first use — from the cached AGDT, a few minutes — then caches the model; later calls
+    first use (from the cached AGDT, taking a few minutes), then caches the model; later calls
     load the cache. ``train=False`` loads an existing cached model without training (raises
     `TaggerNotLoadedError` if none exists). ``force=True`` retrains even if cached."""
     global _ACTIVE
@@ -202,7 +202,7 @@ def evaluate_tagger(
     *, source_dir: str | None = None, holdout: float = 0.1, epochs: int = 8
 ) -> dict[str, float]:
     """Train on the train split and score POS on the held-out split (overall + unseen),
-    via `aegean.greek.heldout` — the honest generalization number. Returns
+    via `aegean.greek.heldout` (the out-of-sample generalization score). Returns
     ``pos_all``/``pos_unseen`` plus the token counts (this tagger predicts POS only, so the
     lemma metrics are omitted)."""
     from . import heldout

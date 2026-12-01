@@ -1,4 +1,4 @@
-"""``aegean bundle`` — create, inspect, verify, extract, and hydrate research bundles."""
+"""``aegean bundle``: create, inspect, verify, extract, and hydrate research bundles."""
 
 from __future__ import annotations
 
