@@ -999,7 +999,7 @@ def test_notice_and_getting_started_notebook_accuracy() -> None:
     nb = json.loads((ROOT / "notebooks" / "getting-started.ipynb").read_text(encoding="utf-8"))
     all_src = "\n".join("".join(c.get("source", [])) for c in nb["cells"])
     assert "# 32 fetchable datasets" not in all_src
-    assert "# 47 fetchable datasets, all sha256-pinned:" in all_src
+    assert "# 48 fetchable datasets, all sha256-pinned:" in all_src
     assert "# 94 find-sites" not in all_src
     assert "# 144 find-sites" in all_src
     assert "seven Greek inscription corpora" in all_src

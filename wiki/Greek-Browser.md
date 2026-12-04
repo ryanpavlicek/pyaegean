@@ -63,13 +63,16 @@ The browser renders a three-pane scholarly reader:
      passage bar (with Masoretic/LXX Psalm mapping), and local text paste/upload.
    - **Collections & Catalog:** search across all 3,844 categorized Greek library
      works (8 collections) and 1,778 Perseus/First1KGreek works.
-   - **Search tab (Text FTS5 & Syntax / Constructions):** switch between
-     diacritic-insensitive full-text search (**Text (FTS5)**) and structural
-     dependency matching (**Syntax / Constructions**). Syntactic search offers
-     one-click preset chips (`@genitive_absolute`, `@articular_infinitive`,
-     `@accusative_infinitive`, `@conditional_protasis`, `@purpose_clause`), a
-     custom structural query input (`upos=VERB > [deprel=obj]`), and search over
-     either the **Active Document (parsed)** or a **Local `.db` / `.conllu` file**.
+   - **Search tab (Text, Hybrid/Semantic & Syntax / Constructions):** switch
+     between **Lexical (FTS5)** diacritic-insensitive full-text search,
+     **Hybrid (RRF)** and **Semantic (`grc-embed-v1`)** dense retrieval (accepting
+     Greek paraphrases or English concepts when `[neural]` and `grc-embed` are
+     installed), and structural dependency matching (**Syntax / Constructions**).
+     Syntactic search offers one-click preset chips (`@genitive_absolute`,
+     `@articular_infinitive`, `@accusative_infinitive`, `@conditional_protasis`,
+     `@purpose_clause`), a custom structural query input
+     (`upos=VERB > [deprel=obj]`), and search over either the **Active Document
+     (parsed)** or a **Local `.db` / `.conllu` file**.
    - **Library Manager tab:** unified local asset manager with live disk usage,
      store path, **Datasets** vs. **Packs** segmented views, status pills
      (`bundled`, `installed`, `available`), category filters, one-click
@@ -87,6 +90,12 @@ The browser renders a three-pane scholarly reader:
      panel with an **Arcs (SVG)** and **Clause Tree (SVG)** switcher, clickable
      **Smyth / BDF** grammatical construction chips showing span explanations,
      and **Download SVG** / **Download HTML** actions.
+   - **Intertextual Parallels drawer (`Parallels`):** queries the active
+     sentence or highlighted text against NT, LXX, Apostolic Fathers,
+     Chrysostom, Classical Greek, or *Patrologia Graeca* using `grc-embed-v1`
+     (`POST /api/parallels`), displaying side-by-side passages with shared Greek
+     content-stem highlighting, cosine similarity, and verbal vs. thematic
+     overlap badges.
    - **Parallel translations & NT editions:** align bundled, fetched, or custom
      translations and compare across 9 Greek NT editions (`compare_editions`)
      and 13 early manuscript witnesses (`01`–`05`, `032`, `P45`–`P75`).
@@ -137,8 +146,8 @@ The browser renders a three-pane scholarly reader:
   `/api/lexicon/activate`, `/api/library/fetch`, `/api/library/remove`,
   `/api/annotations/edit`, `/api/annotations/save-sqlite`,
   `/api/annotations/export-bundle`, `/api/diagram`, `/api/discourse`,
-  `/api/search/syntax`, `/api/export`) verify same-origin loopback `Origin`
-  headers and never delete bundled core data.
+  `/api/search/syntax`, `/api/parallels`, `/api/export`) verify same-origin
+  loopback `Origin` headers and never delete bundled core data.
 - Passing `--offline` disables all remote fetches from the UI and API.
 
 ---

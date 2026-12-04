@@ -353,5 +353,109 @@
   },
   "source_evidence": "training/results/v4-locked-test-qualification-2026-11-30.json",
   "protocol": "greek.use_calibration_registry(); Schema-2 logit-affine calibrators fitted on dev folds only (5-fold grouped OOF) for grc-joint-v4 (with historical grc-joint-v3 entries preserved); one-shot locked test qualification across literary and documentary_native domains, CPU sequential windowed"
+ },
+ "neural_embed_v1": {
+  "asset_sha256": "68f38842ba0095a93e89b965add47aa23416f57136103b16f0d93b4c9410fd38",
+  "tar_gz_bytes": 115412169,
+  "onnx_bytes": 127616081,
+  "fp32_onnx_mib": 478.51,
+  "quant_onnx_mib": 121.7,
+  "fp32_vs_onnx_cpu_mean_cosine": 0.9996,
+  "fp32_vs_onnx_cpu_top10_overlap": 98.5,
+  "cpu_batch1_vs_batch8_mean_cosine": 1.0,
+  "cpu_vs_cuda_mean_cosine": 1.0,
+  "n_test_pairs": 6531,
+  "gallery_size": 6483,
+  "onnx_quant": {
+   "mrr_at_10": 0.7955,
+   "recall_at_1": 73.6,
+   "recall_at_5": 87.21,
+   "recall_at_10": 90.86,
+   "ndcg_at_10": 0.823,
+   "hard_neg_win_rate": 98.22
+  },
+  "lexical_baseline": {
+   "mrr_at_10": 0.2086,
+   "recall_at_1": 19.05,
+   "recall_at_5": 23.2,
+   "recall_at_10": 24.88,
+   "ndcg_at_10": 0.2182,
+   "hard_neg_win_rate": 26.17
+  },
+  "matryoshka": {
+   "128": {
+    "mrr_at_10": 0.7701,
+    "recall_at_5": 85.96,
+    "recall_at_10": 90.08,
+    "hard_neg_win_rate": 97.93
+   },
+   "256": {
+    "mrr_at_10": 0.7868,
+    "recall_at_5": 86.83,
+    "recall_at_10": 90.69,
+    "hard_neg_win_rate": 98.19
+   },
+   "384": {
+    "mrr_at_10": 0.7913,
+    "recall_at_5": 87.02,
+    "recall_at_10": 90.58,
+    "hard_neg_win_rate": 98.16
+   },
+   "768": {
+    "mrr_at_10": 0.7955,
+    "recall_at_5": 87.21,
+    "recall_at_10": 90.86,
+    "hard_neg_win_rate": 98.22
+   }
+  },
+  "by_source_kind_mrr_at_10": {
+   "bible_grc_en": {
+    "count": 1857,
+    "onnx_quant": 0.8874,
+    "lexical": 0.0
+   },
+   "classical_grc_en": {
+    "count": 1857,
+    "onnx_quant": 0.8271,
+    "lexical": 0.0
+   },
+   "discourse_adjacent": {
+    "count": 1495,
+    "onnx_quant": 0.7359,
+    "lexical": 0.3497
+   },
+   "lexicon_grc_en": {
+    "count": 789,
+    "onnx_quant": 0.5636,
+    "lexical": 0.4077
+   },
+   "patristic_quotation": {
+    "count": 215,
+    "onnx_quant": 0.8754,
+    "lexical": 0.9806
+   },
+   "nt_edition_variant": {
+    "count": 120,
+    "onnx_quant": 0.9958,
+    "lexical": 0.9958
+   },
+   "orthographic_view": {
+    "count": 111,
+    "onnx_quant": 0.9562,
+    "lexical": 1.0
+   },
+   "intertextual_cross_author": {
+    "count": 39,
+    "onnx_quant": 0.5591,
+    "lexical": 0.9744
+   },
+   "patristic_paraphrase": {
+    "count": 34,
+    "onnx_quant": 0.5588,
+    "lexical": 0.8039
+   }
+  },
+  "source_evidence": "training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json",
+  "protocol": "One-shot CPU locked-test qualification (CPUExecutionProvider, max_length=256, length-bucketed batching) of the frozen grc-embed-v1 int8 ONNX bundle against the diacritic-folded TF-IDF lexical baseline on the work-disjoint held-out test split (6,531 pairs, 6,483-passage gallery, zero train/dev/test overlap). Zero test-set tuning, selection, or re-fitting."
  }
 }

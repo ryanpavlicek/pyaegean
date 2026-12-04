@@ -7,7 +7,7 @@ Shared by three surfaces so they can never drift:
 3. Native shell tab-completion (``aegean --install-completion`` via Typer/Click callbacks).
 
 All value providers are strictly offline and read only bundled/static metadata (registered
-corpus IDs, 47 remote dataset names, 27 NT books, 56 LXX books, 9 NT editions, 13
+corpus IDs, 48 remote dataset names, 27 NT books, 56 LXX books, 9 NT editions, 13
 early manuscript witnesses, 10 Greek meters, 6 dictionaries, etc.) so keystroke prediction
 stays instantaneous and never triggers a network fetch.
 """
@@ -315,8 +315,21 @@ def _option_value_choices(
                 ("lxx", "Septuagint numbering (1–151)"),
             ], False
 
-    # Unified full-text search options (`aegean find`)
+    # Unified full-text / semantic / hybrid search options (`aegean find`)
     if cmd_path == ("find",):
+        if opt in ("-m", "--mode"):
+            return [
+                ("lexical", "diacritic-folded SQLite FTS5 search (default)"),
+                ("hybrid", "Reciprocal Rank Fusion over lexical + grc-embed-v1"),
+                ("semantic", "dense grc-embed-v1 semantic retrieval"),
+            ], False
+        if opt == "--dim":
+            return [
+                ("128", "Matryoshka 128d (compact)"),
+                ("256", "Matryoshka 256d (default sidecar)"),
+                ("384", "Matryoshka 384d"),
+                ("768", "full 768d embedding"),
+            ], False
         if opt in ("-e", "--edition"):
             return _nt_edition_choices(), False
         if opt in ("-b", "--book"):
@@ -324,6 +337,20 @@ def _option_value_choices(
 
     # Greek NLP options
     if cmd_path and cmd_path[0] == "greek":
+        if cmd_path in (("greek", "embed"), ("greek", "parallels"), ("greek", "index-semantic")):
+            if opt == "--dim":
+                return [
+                    ("128", "Matryoshka 128d"),
+                    ("256", "Matryoshka 256d (recommended for indexing)"),
+                    ("384", "Matryoshka 384d"),
+                    ("768", "full 768d embedding"),
+                ], False
+            if opt in ("-t", "--target") and cmd_path == ("greek", "parallels"):
+                return _find_target_choices(), False
+            if opt in ("-e", "--edition"):
+                return _nt_edition_choices(), False
+            if opt in ("-b", "--book"):
+                return _nt_book_choices() + _lxx_book_choices(), False
         if cmd_path == ("greek", "constructions") and opt == "--kind":
             return _construction_kind_choices(), True
         if cmd_path == ("greek", "diagram"):
@@ -426,7 +453,7 @@ def _library_category_choices() -> list[tuple[str, str]]:
         ("work", "3,844 collection works + 1,778 Perseus / First1KGreek works"),
         ("commentary", "112 Greek patristic commentaries (11 Fathers/traditions)"),
         ("lexicon", "5 hosted Greek dictionaries"),
-        ("model", "4 NLP & neural models"),
+        ("model", "5 NLP & neural models"),
         ("other", "benchmarks, images, and web app"),
     ]
 
@@ -504,6 +531,8 @@ def _positional_choices(
     if cmd_path == ("bible", "install"):
         return _bible_install_choices()
     if cmd_path == ("find",) and pos_index == 1:
+        return _find_target_choices()
+    if cmd_path == ("greek", "index-semantic") and pos_index == 0:
         return _find_target_choices()
     if pos_index == 0:
         if cmd_path in _CORPUS_FIRST_PATHS:

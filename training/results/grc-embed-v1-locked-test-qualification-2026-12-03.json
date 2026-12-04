@@ -1,0 +1,456 @@
+{
+  "date": "2026-12-03",
+  "model": {
+    "model_id": "grc-embed-v1",
+    "dataset": "grc-embed",
+    "release_tag": "grc-embed-v1",
+    "asset_name": "grc-embed-v1.tar.gz",
+    "asset_sha256": "68f38842ba0095a93e89b965add47aa23416f57136103b16f0d93b4c9410fd38",
+    "bundle_manifest_sha256": "04bf51c7754aee0e6a6c8544f5edeae08fdbd1dc8d59e7ad6b0a61423cb2b03f",
+    "model_onnx_sha256": "f4b9fc6831831758e4ec14b7a5b114058e4d0176a135623d64be9f39da34dfdc",
+    "tokenizer_sha256": "9eaa843a512df60213473e209decd1c4411ca5ce7969d2b07578e7566c6b2da4",
+    "tar_gz_bytes": 115412169,
+    "onnx_bytes": 127616081,
+    "fp32_onnx_mib": 478.509,
+    "quant_onnx_mib": 121.704,
+    "quant_mode": "int8_matmul_int8_emb",
+    "pooling": "mean_l2",
+    "embedding_dim": 768,
+    "matryoshka_dims": [
+      128,
+      256,
+      384,
+      768
+    ],
+    "max_length": 512
+  },
+  "dataset_receipt": {
+    "receipt_sha256": "ea9521b81e246d3a234ed54bf8c538cdf7d68c49c21a6ab3a80a76eb912bf418",
+    "total_pairs": 135452,
+    "train_pairs": 121078,
+    "dev_pairs": 7843,
+    "test_pairs": 6531,
+    "zero_split_overlap_verified": true,
+    "cross_split_text_and_ref_isolation": true
+  },
+  "quantization_parity": {
+    "quantization": "MatMulNBits 8-bit weight-only (block 128, symmetric) + int8 word embeddings + fp16 non-MatMul weights, fp32 activations",
+    "fp32_vs_onnx_cpu": {
+      "passed": true,
+      "count": 400,
+      "dim": 768,
+      "mean_cosine": 0.999636,
+      "min_cosine": 0.993547,
+      "p05_cosine": 0.999463,
+      "top_k": 10,
+      "top_k_overlap": 0.985,
+      "max_cand_l2_norm_error": 0.0,
+      "ref_mean_norm": 1.0,
+      "cand_mean_norm": 1.0,
+      "gates": {
+        "min_mean_cosine": 0.995,
+        "min_top10_overlap": 0.95
+      }
+    },
+    "cpu_batch1_vs_batch8": {
+      "passed": true,
+      "count": 64,
+      "dim": 768,
+      "mean_cosine": 1.0,
+      "min_cosine": 0.999999,
+      "p05_cosine": 0.999999,
+      "top_k": 10,
+      "top_k_overlap": 0.998437,
+      "max_cand_l2_norm_error": 0.0,
+      "ref_mean_norm": 1.0,
+      "cand_mean_norm": 1.0,
+      "gates": {
+        "min_mean_cosine": 0.9995,
+        "min_top10_overlap": 0.98
+      }
+    },
+    "cpu_vs_cuda": {
+      "passed": true,
+      "count": 128,
+      "dim": 768,
+      "mean_cosine": 0.999999,
+      "min_cosine": 0.999996,
+      "p05_cosine": 0.999998,
+      "top_k": 10,
+      "top_k_overlap": 0.998437,
+      "max_cand_l2_norm_error": 0.0,
+      "ref_mean_norm": 1.0,
+      "cand_mean_norm": 1.0,
+      "gates": {
+        "min_mean_cosine": 0.999,
+        "min_top10_overlap": 0.97
+      }
+    },
+    "dev_mrr_at_10_pt_fp32": 0.780728,
+    "dev_mrr_at_10_onnx_quant": 0.780387,
+    "dev_mrr_drift": 0.000341,
+    "cpu_latency_batch1": {
+      "runs": 30,
+      "mean_ms": 31.399,
+      "p50_ms": 31.908,
+      "p95_ms": 39.027
+    }
+  },
+  "protocol": "One-shot CPU locked-test qualification (CPUExecutionProvider, max_length=256, length-bucketed batching) of the frozen grc-embed-v1 int8 ONNX bundle against the diacritic-folded TF-IDF lexical baseline on the work-disjoint held-out test split (6,531 pairs, 6,483-passage gallery, zero train/dev/test overlap). Zero test-set tuning, selection, or re-fitting.",
+  "locked_test_touched": true,
+  "locked_test_results": {
+    "onnx_quant": {
+      "eval_sha256": "69f6df6f35a53524a995844a7a1ac4ca15def7911385c16b389151e13a8a457a",
+      "gallery_size": 6483,
+      "unique_texts_encoded": 12736,
+      "overall": {
+        "count": 6531,
+        "mrr_at_10": 0.795514,
+        "recall_at_1": 0.736028,
+        "recall_at_5": 0.872148,
+        "recall_at_10": 0.90859,
+        "ndcg_at_10": 0.822968,
+        "hard_neg_pairs": 6531,
+        "hard_neg_win_rate": 0.982239,
+        "hard_neg_mean_margin": 0.435992
+      },
+      "matryoshka": {
+        "128": {
+          "count": 6531,
+          "mrr_at_10": 0.77014,
+          "recall_at_1": 0.702955,
+          "recall_at_5": 0.859593,
+          "recall_at_10": 0.900781,
+          "ndcg_at_10": 0.801821,
+          "hard_neg_pairs": 6531,
+          "hard_neg_win_rate": 0.979329,
+          "hard_neg_mean_margin": 0.437307
+        },
+        "256": {
+          "count": 6531,
+          "mrr_at_10": 0.78678,
+          "recall_at_1": 0.724544,
+          "recall_at_5": 0.86832,
+          "recall_at_10": 0.906906,
+          "ndcg_at_10": 0.815923,
+          "hard_neg_pairs": 6531,
+          "hard_neg_win_rate": 0.981932,
+          "hard_neg_mean_margin": 0.441209
+        },
+        "384": {
+          "count": 6531,
+          "mrr_at_10": 0.791274,
+          "recall_at_1": 0.73021,
+          "recall_at_5": 0.870158,
+          "recall_at_10": 0.905834,
+          "ndcg_at_10": 0.819149,
+          "hard_neg_pairs": 6531,
+          "hard_neg_win_rate": 0.981626,
+          "hard_neg_mean_margin": 0.43966
+        },
+        "768": {
+          "count": 6531,
+          "mrr_at_10": 0.795514,
+          "recall_at_1": 0.736028,
+          "recall_at_5": 0.872148,
+          "recall_at_10": 0.90859,
+          "ndcg_at_10": 0.822968,
+          "hard_neg_pairs": 6531,
+          "hard_neg_win_rate": 0.982239,
+          "hard_neg_mean_margin": 0.435992
+        }
+      },
+      "by_source_kind": {
+        "bible_grc_en": {
+          "count": 1857,
+          "mrr_at_10": 0.887387,
+          "recall_at_1": 0.833603,
+          "recall_at_5": 0.955843,
+          "recall_at_10": 0.974152,
+          "ndcg_at_10": 0.908891,
+          "hard_neg_pairs": 1857,
+          "hard_neg_win_rate": 0.995153,
+          "hard_neg_mean_margin": 0.493923
+        },
+        "classical_grc_en": {
+          "count": 1857,
+          "mrr_at_10": 0.827129,
+          "recall_at_1": 0.757674,
+          "recall_at_5": 0.91384,
+          "recall_at_10": 0.945073,
+          "ndcg_at_10": 0.856102,
+          "hard_neg_pairs": 1857,
+          "hard_neg_win_rate": 0.991922,
+          "hard_neg_mean_margin": 0.385172
+        },
+        "discourse_adjacent": {
+          "count": 1495,
+          "mrr_at_10": 0.735931,
+          "recall_at_1": 0.664883,
+          "recall_at_5": 0.827425,
+          "recall_at_10": 0.884281,
+          "ndcg_at_10": 0.771576,
+          "hard_neg_pairs": 1495,
+          "hard_neg_win_rate": 0.962542,
+          "hard_neg_mean_margin": 0.402525
+        },
+        "intertextual_cross_author": {
+          "count": 39,
+          "mrr_at_10": 0.559117,
+          "recall_at_1": 0.512821,
+          "recall_at_5": 0.615385,
+          "recall_at_10": 0.692308,
+          "ndcg_at_10": 0.590253,
+          "hard_neg_pairs": 39,
+          "hard_neg_win_rate": 0.923077,
+          "hard_neg_mean_margin": 0.326672
+        },
+        "lexicon_grc_en": {
+          "count": 789,
+          "mrr_at_10": 0.563557,
+          "recall_at_1": 0.509506,
+          "recall_at_5": 0.641318,
+          "recall_at_10": 0.707224,
+          "ndcg_at_10": 0.597402,
+          "hard_neg_pairs": 789,
+          "hard_neg_win_rate": 0.969582,
+          "hard_neg_mean_margin": 0.438163
+        },
+        "lexicon_idiom_grc_en": {
+          "count": 3,
+          "mrr_at_10": 0.375,
+          "recall_at_1": 0.333333,
+          "recall_at_5": 0.333333,
+          "recall_at_10": 0.666667,
+          "ndcg_at_10": 0.438488,
+          "hard_neg_pairs": 3,
+          "hard_neg_win_rate": 1.0,
+          "hard_neg_mean_margin": 0.528497
+        },
+        "lxx_nt_quotation": {
+          "count": 5,
+          "mrr_at_10": 1.0,
+          "recall_at_1": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "ndcg_at_10": 1.0,
+          "hard_neg_pairs": 5,
+          "hard_neg_win_rate": 1.0,
+          "hard_neg_mean_margin": 0.319107
+        },
+        "nt_edition_variant": {
+          "count": 120,
+          "mrr_at_10": 0.995833,
+          "recall_at_1": 0.991667,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "ndcg_at_10": 0.996924,
+          "hard_neg_pairs": 120,
+          "hard_neg_win_rate": 1.0,
+          "hard_neg_mean_margin": 0.674673
+        },
+        "orthographic_view": {
+          "count": 111,
+          "mrr_at_10": 0.956242,
+          "recall_at_1": 0.936937,
+          "recall_at_5": 0.972973,
+          "recall_at_10": 0.990991,
+          "ndcg_at_10": 0.964706,
+          "hard_neg_pairs": 111,
+          "hard_neg_win_rate": 0.990991,
+          "hard_neg_mean_margin": 0.534651
+        },
+        "patristic_paraphrase": {
+          "count": 34,
+          "mrr_at_10": 0.558824,
+          "recall_at_1": 0.529412,
+          "recall_at_5": 0.617647,
+          "recall_at_10": 0.617647,
+          "ndcg_at_10": 0.573302,
+          "hard_neg_pairs": 34,
+          "hard_neg_win_rate": 0.970588,
+          "hard_neg_mean_margin": 0.356386
+        },
+        "patristic_quotation": {
+          "count": 215,
+          "mrr_at_10": 0.875393,
+          "recall_at_1": 0.851163,
+          "recall_at_5": 0.911628,
+          "recall_at_10": 0.925581,
+          "ndcg_at_10": 0.887508,
+          "hard_neg_pairs": 215,
+          "hard_neg_win_rate": 0.967442,
+          "hard_neg_mean_margin": 0.443477
+        },
+        "synoptic_parallel": {
+          "count": 6,
+          "mrr_at_10": 1.0,
+          "recall_at_1": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "ndcg_at_10": 1.0,
+          "hard_neg_pairs": 6,
+          "hard_neg_win_rate": 1.0,
+          "hard_neg_mean_margin": 0.634491
+        }
+      }
+    },
+    "lexical_baseline": {
+      "eval_sha256": "ca492d2160aff8004ff0689367f99dea99702f3ac65c484022a7a3c857a9123e",
+      "gallery_size": 6483,
+      "overall": {
+        "count": 6531,
+        "mrr_at_10": 0.208566,
+        "recall_at_1": 0.190476,
+        "recall_at_5": 0.231971,
+        "recall_at_10": 0.248813,
+        "ndcg_at_10": 0.218187,
+        "hard_neg_pairs": 6531,
+        "hard_neg_win_rate": 0.261675,
+        "hard_neg_mean_margin": 0.071283
+      },
+      "by_source_kind": {
+        "bible_grc_en": {
+          "count": 1857,
+          "mrr_at_10": 0.0,
+          "recall_at_1": 0.0,
+          "recall_at_5": 0.0,
+          "recall_at_10": 0.0,
+          "ndcg_at_10": 0.0,
+          "hard_neg_pairs": 1857,
+          "hard_neg_win_rate": 0.0,
+          "hard_neg_mean_margin": -4e-06
+        },
+        "classical_grc_en": {
+          "count": 1857,
+          "mrr_at_10": 0.0,
+          "recall_at_1": 0.0,
+          "recall_at_5": 0.0,
+          "recall_at_10": 0.0,
+          "ndcg_at_10": 0.0,
+          "hard_neg_pairs": 1857,
+          "hard_neg_win_rate": 0.00377,
+          "hard_neg_mean_margin": 6.4e-05
+        },
+        "discourse_adjacent": {
+          "count": 1495,
+          "mrr_at_10": 0.349717,
+          "recall_at_1": 0.288963,
+          "recall_at_5": 0.4301,
+          "recall_at_10": 0.494983,
+          "ndcg_at_10": 0.384218,
+          "hard_neg_pairs": 1495,
+          "hard_neg_win_rate": 0.537124,
+          "hard_neg_mean_margin": 0.034906
+        },
+        "intertextual_cross_author": {
+          "count": 39,
+          "mrr_at_10": 0.974359,
+          "recall_at_1": 0.948718,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "ndcg_at_10": 0.981073,
+          "hard_neg_pairs": 39,
+          "hard_neg_win_rate": 0.948718,
+          "hard_neg_mean_margin": 0.39748
+        },
+        "lexicon_grc_en": {
+          "count": 789,
+          "mrr_at_10": 0.407667,
+          "recall_at_1": 0.382763,
+          "recall_at_5": 0.437262,
+          "recall_at_10": 0.452471,
+          "ndcg_at_10": 0.418609,
+          "hard_neg_pairs": 789,
+          "hard_neg_win_rate": 0.47275,
+          "hard_neg_mean_margin": 0.156748
+        },
+        "lexicon_idiom_grc_en": {
+          "count": 3,
+          "mrr_at_10": 0.0,
+          "recall_at_1": 0.0,
+          "recall_at_5": 0.0,
+          "recall_at_10": 0.0,
+          "ndcg_at_10": 0.0,
+          "hard_neg_pairs": 3,
+          "hard_neg_win_rate": 0.0,
+          "hard_neg_mean_margin": 0.0
+        },
+        "lxx_nt_quotation": {
+          "count": 5,
+          "mrr_at_10": 1.0,
+          "recall_at_1": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "ndcg_at_10": 1.0,
+          "hard_neg_pairs": 5,
+          "hard_neg_win_rate": 1.0,
+          "hard_neg_mean_margin": 0.214647
+        },
+        "nt_edition_variant": {
+          "count": 120,
+          "mrr_at_10": 0.995833,
+          "recall_at_1": 0.991667,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "ndcg_at_10": 0.996924,
+          "hard_neg_pairs": 120,
+          "hard_neg_win_rate": 1.0,
+          "hard_neg_mean_margin": 0.722043
+        },
+        "orthographic_view": {
+          "count": 111,
+          "mrr_at_10": 1.0,
+          "recall_at_1": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "ndcg_at_10": 1.0,
+          "hard_neg_pairs": 111,
+          "hard_neg_win_rate": 1.0,
+          "hard_neg_mean_margin": 0.826326
+        },
+        "patristic_paraphrase": {
+          "count": 34,
+          "mrr_at_10": 0.803922,
+          "recall_at_1": 0.705882,
+          "recall_at_5": 0.941176,
+          "recall_at_10": 0.941176,
+          "ndcg_at_10": 0.838706,
+          "hard_neg_pairs": 34,
+          "hard_neg_win_rate": 0.941176,
+          "hard_neg_mean_margin": 0.170223
+        },
+        "patristic_quotation": {
+          "count": 215,
+          "mrr_at_10": 0.98062,
+          "recall_at_1": 0.967442,
+          "recall_at_5": 0.995349,
+          "recall_at_10": 1.0,
+          "ndcg_at_10": 0.985488,
+          "hard_neg_pairs": 215,
+          "hard_neg_win_rate": 1.0,
+          "hard_neg_mean_margin": 0.401149
+        },
+        "synoptic_parallel": {
+          "count": 6,
+          "mrr_at_10": 1.0,
+          "recall_at_1": 1.0,
+          "recall_at_5": 1.0,
+          "recall_at_10": 1.0,
+          "ndcg_at_10": 1.0,
+          "hard_neg_pairs": 6,
+          "hard_neg_win_rate": 1.0,
+          "hard_neg_mean_margin": 0.433775
+        }
+      }
+    }
+  },
+  "dev_qualification_summary": {
+    "count": 7843,
+    "lexical_mrr_at_10": 0.327275,
+    "pt_fp32_mrr_at_10": 0.780728,
+    "onnx_quant_mrr_at_10": 0.780387,
+    "onnx_quant_recall_at_5": 0.867143,
+    "onnx_quant_hard_neg_win_rate": 0.970416
+  }
+}

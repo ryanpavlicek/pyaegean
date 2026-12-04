@@ -128,7 +128,7 @@ Pass `fetch(name, force=True)` to re-download over an existing valid cache entry
 
 ## The fetchable datasets
 
-Registered remote datasets (`aegean data list`, 47 entries). All are fetched to
+Registered remote datasets (`aegean data list`, 48 entries). All are fetched to
 the user store on demand and never bundled in the Apache-2.0 wheel. Each pinned
 URL and SHA-256 lives in `aegean.data._REMOTE`; set `PYAEGEAN_<NAME>_URL` to
 point any dataset at a custom mirror or local licensed copy.
@@ -152,6 +152,7 @@ point any dataset at a custom mirror or local licensed copy.
 | `ddbdp-uris` | DDbDP document-identifier map (file stem→ddb-hybrid) for papyri.info URIs in RDF export | ~337 KB | CC BY 3.0 (derived from papyri.info idp.data) | Project-hosted derivative; rebuild: `scripts/build_ddbdp_uri_map.py` |
 | `grc-lemma-neural` | GreTa seq2seq lemmatizer (int8 ONNX + tokenizer + gold lookup) | ~232 MB tar.gz | CC BY-SA 4.0: derived from AGDT (3.0) + Pedalion (4.0) + Gorman (4.0) | `[neural]` extra; fine-tuned from `bowphs/GreTa` (Apache-2.0 base) |
 | `grc-joint` | Multi-schema joint tagger-parser-lemmatizer (`grc-joint-v4`: quantized ONNX + tokenizer + label maps + preverb-aware lemma codec/lookup) | ~179 MB tar.gz | CC BY-SA 4.0: derived from AGDT (3.0) + Gorman (4.0) + Pedalion (4.0) + open CC-licensed Greek corpora | `[neural]` extra; GreBerta-based (Apache-2.0 base), eval folds excluded |
+| `grc-embed` | Dense Ancient Greek semantic & intertextual bi-encoder (`grc-embed-v1`: int8 ONNX + tokenizer + manifest; 768d Matryoshka `128/256/384/768`) | ~115 MB tar.gz | CC BY-SA 4.0: derived from GreBerta (Apache-2.0) and open PD/CC0/CC BY/CC BY-SA Greek corpora and lexica | `[neural]` extra; trained leakage-clean on work-disjoint splits; powers `aegean.greek.embed`, `mode="semantic"\|"hybrid"`, and `find_parallels()` |
 | `sigla-corpus` | SigLA Linear A dataset v4: 802 docs, 1,895 word-division groups (plus standalone single signs as `WORD` tokens) + commodity ideograms | ~1.3 MB JSON | CC BY-NC-SA 4.0 (SigLA: Salgarella & Castellan) | Decoded from SigLA web-app payload; drawings remain at sigla.phis.me |
 | `damos-corpus` | DAMOS Linear B corpus v2: ~5,900 tablets, transliterations + metadata | ~3 MB JSON | CC BY-NC-SA 4.0 (DAMOS: F. Aurora) | Decoded from DAMOS public API; no imagery |
 | `nt-corpus` | Greek NT (Nestle 1904): 260 chapters / ~137,800 tokens, gold lemma + Robinson morph + Strong's + UD UPOS | ~16 MB JSON | CC0-1.0 (morphology/lemmas/Strong's); base text public domain | From `biblicalhumanities/Nestle1904`; redistributable (CC0) |

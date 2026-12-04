@@ -92,6 +92,24 @@ _REMOTE: dict[str, DataSpec] = {
         note="multi-schema joint tagger-parser-lemmatizer (int8-weight + fp16 ONNX, 512 subwords, preverb-aware lemma codec + lookup), ~179 MB tar.gz; the [neural] extra (onnxruntime>=1.23).",
         extract=True,
     ),
+    # The opt-in [neural] dense semantic and intertextual encoder: a single GreBerta-512
+    # bi-encoder (768d Matryoshka embeddings: 128/256/384/768d) for Ancient Greek semantic
+    # search, cross-lingual Greek/English retrieval, and intertextual parallel discovery.
+    # Trained leakage-clean on open CC/PD Greek corpora and parallel alignments; measured
+    # locked-test retrieval results and protocol are in docs/benchmarks.md. URL is pinned
+    # to the grc-embed-v1 release asset; set PYAEGEAN_GRC_EMBED_URL to fetch from your
+    # own mirror instead.
+    "grc-embed": DataSpec(
+        name="grc-embed",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "grc-embed-v1/grc-embed-v1.tar.gz"
+        ),
+        sha256="68f38842ba0095a93e89b965add47aa23416f57136103b16f0d93b4c9410fd38",
+        license="CC BY-SA 4.0 — derived from GreBerta (Apache-2.0) and open PD/CC0/CC BY/CC BY-SA Greek corpora and lexica",
+        note="Ancient Greek dense semantic & intertextual bi-encoder (int8-weight + int8-embedding ONNX, 768d Matryoshka 128/256/384/768), ~115 MB tar.gz; the [neural] extra (onnxruntime>=1.23).",
+        extract=True,
+    ),
     # Prebuilt Perseus LSJ lemma index (built by greek.lexicon.build_index from
     # PerseusDL/lexica). Hosting the ~15 MB built index lets use_lsj() skip the
     # ~270 MB TEI download + local build. CC BY-SA 4.0 (Perseus); never bundled.

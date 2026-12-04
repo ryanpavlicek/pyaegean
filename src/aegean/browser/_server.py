@@ -302,6 +302,33 @@ def _make_handler(
                             self._qs_first(qs, "q"),
                             target=self._qs_first(qs, "target", "bible"),
                             limit=self._qs_int(qs, "limit", 30),
+                            mode=self._qs_first(qs, "mode", "lexical"),
+                            dim=self._qs_int(qs, "dim", 256),
+                            offline=self._effective_offline(qs, default=offline),
+                        ),
+                    )
+                    return
+
+                if route == "/api/embed/status":
+                    self._send_json(200, _service.embed_status_payload())
+                    return
+
+                if route == "/api/parallels":
+                    raw_min = self._qs_first(qs, "min_similarity", "")
+                    min_sim = float(raw_min) if raw_min else 0.25
+                    raw_targets = qs.get("target") or ["nt"]
+                    target_arg: str | list[str] = (
+                        raw_targets[0] if len(raw_targets) == 1 else list(raw_targets)
+                    )
+                    self._send_json(
+                        200,
+                        _service.parallels_payload(
+                            self._qs_first(qs, "passage") or self._qs_first(qs, "q"),
+                            target=target_arg,
+                            top_k=self._qs_int(qs, "top_k", self._qs_int(qs, "limit", 10)),
+                            dim=self._qs_int(qs, "dim", 256),
+                            min_similarity=min_sim,
+                            exclude_self=self._qs_bool(qs, "exclude_self", True),
                             offline=self._effective_offline(qs, default=offline),
                         ),
                     )
@@ -408,7 +435,11 @@ def _make_handler(
             except (ValueError, KeyError) as exc:
                 self._send_error_json(400, str(exc), kind=type(exc).__name__)
             except Exception as exc:
-                self._send_error_json(500, str(exc), kind=type(exc).__name__)
+                ename = type(exc).__name__
+                if ename in ("DataNotAvailableError", "EmbedderNotLoadedError", "EmbedBundleError"):
+                    self._send_error_json(503, str(exc), kind=ename)
+                else:
+                    self._send_error_json(500, str(exc), kind=ename)
 
         def do_POST(self) -> None:  # noqa: N802
             if not _is_loopback_host(self.headers.get("Host")):
@@ -718,6 +749,48 @@ def _make_handler(
                     )
                     return
 
+                if route == "/api/parallels":
+                    raw_passage = str(body.get("passage") if "passage" in body else body.get("q") or "")
+                    raw_target = body.get("target", "nt")
+                    if isinstance(raw_target, list):
+                        if not raw_target or not all(isinstance(t, str) for t in raw_target):
+                            raise ValueError("'target' list must contain non-empty strings")
+                        target_val: str | list[str] = raw_target
+                    elif isinstance(raw_target, str):
+                        target_val = raw_target
+                    else:
+                        raise ValueError("'target' must be a string or list of strings")
+                    raw_topk = body.get("top_k", body.get("limit", 10))
+                    if isinstance(raw_topk, bool):
+                        raise ValueError("'top_k' must be an integer")
+                    raw_dim = body.get("dim", 256)
+                    if isinstance(raw_dim, bool):
+                        raise ValueError("'dim' must be an integer")
+                    raw_min = body.get("min_similarity", 0.25)
+                    if isinstance(raw_min, bool):
+                        raise ValueError("'min_similarity' must be a float")
+                    raw_excl = body.get("exclude_refs")
+                    excl_refs: list[str] | None = None
+                    if raw_excl is not None:
+                        if not isinstance(raw_excl, list) or not all(isinstance(r, str) for r in raw_excl):
+                            raise ValueError("'exclude_refs' must be a list of strings")
+                        excl_refs = raw_excl
+                    eff_off = offline or bool(body.get("offline", offline))
+                    self._send_json(
+                        200,
+                        _service.parallels_payload(
+                            raw_passage,
+                            target=target_val,
+                            top_k=int(raw_topk),
+                            dim=int(raw_dim),
+                            min_similarity=float(raw_min),
+                            exclude_self=bool(body.get("exclude_self", True)),
+                            exclude_refs=excl_refs,
+                            offline=eff_off,
+                        ),
+                    )
+                    return
+
                 if route == "/api/export":
                     raw_sentences = body.get("sentences")
                     raw_blocks = body.get("blocks")
@@ -786,7 +859,11 @@ def _make_handler(
             except (ValueError, KeyError, TypeError) as exc:
                 self._send_error_json(400, str(exc), kind=type(exc).__name__)
             except Exception as exc:
-                self._send_error_json(500, str(exc), kind=type(exc).__name__)
+                ename = type(exc).__name__
+                if ename in ("DataNotAvailableError", "EmbedderNotLoadedError", "EmbedBundleError"):
+                    self._send_error_json(503, str(exc), kind=ename)
+                else:
+                    self._send_error_json(500, str(exc), kind=ename)
 
     return _Handler
 

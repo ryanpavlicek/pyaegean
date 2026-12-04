@@ -456,6 +456,49 @@ development machine, depending on sentence length. Throughput depends on CPU
 architecture, core count, and input length, and is reported as an
 order-of-magnitude estimate rather than a pinned benchmark.
 
+## Dense semantic and intertextual retrieval (`grc-embed-v1`)
+
+The opt-in dense semantic encoder (`grc-embed-v1`, dataset `grc-embed`,
+activated via `greek.use_embedder()`, `[neural]` extra) is a GreBerta-512
+bi-encoder producing L2-normalized 768-dimensional embeddings with Matryoshka
+truncation at `128`, `256` (default vector sidecar dimension), `384`, and `768`.
+It ships as a **115 MB** `tar.gz` (110.1 MiB; **128 MB** / 121.7 MiB
+uncompressed int8 `model.onnx`, down from 478.5 MiB fp32; 0.9996 mean cosine and
+98.5% top-10 overlap vs. fp32 PyTorch; 1.0000 mean cosine for batch-1 vs.
+batch-8 and CPU vs. CUDA).
+
+Trained leakage-clean on 121,078 work-disjoint pairs from open-licensed (PD,
+CC0, CC BY, CC BY-SA) Ancient Greek corpora, parallel English translations, and
+lexica, then evaluated once on the held-out locked test split (`6,531` pairs,
+`6,483`-passage gallery, zero train/dev/test overlap; evidence:
+`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`):
+
+| System | MRR@10 | R@1 (%) | R@5 (%) | R@10 (%) | nDCG@10 | Hard-Neg Win (%) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`grc-embed-v1` (ONNX int8, 768d)** | **0.7955** | **73.60** | **87.21** | **90.86** | **0.8230** | **98.22** |
+| Diacritic-folded TF-IDF lexical baseline | 0.2086 | 19.05 | 23.20 | 24.88 | 0.2182 | 26.17 |
+
+Matryoshka truncation on the same frozen ONNX model (`n = 6,531`):
+
+| Dimension | MRR@10 | % of 768d | R@5 (%) | R@10 (%) | Hard-Neg Win (%) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 128d | 0.7701 | 96.8% | 85.96 | 90.08 | 97.93 |
+| **256d (default sidecar)** | **0.7868** | **98.9%** | **86.83** | **90.69** | **98.19** |
+| 384d | 0.7913 | 99.5% | 87.02 | 90.58 | 98.16 |
+| 768d | 0.7955 | 100.0% | 87.21 | 90.86 | 98.22 |
+
+Per-source locked-test MRR@10 highlights why `mode="hybrid"` (Reciprocal Rank
+Fusion of dense cosine ranking and SQLite FTS5 lexical ranking) is recommended
+for Greek-to-Greek search: dense embeddings dominate cross-lingual queries
+(`bible_grc_en` **0.8874** vs. 0.0000; `classical_grc_en` **0.8271** vs.
+0.0000), thematic discourse continuity (`discourse_adjacent` **0.7359** vs.
+0.3497), and lexicon glosses (`lexicon_grc_en` **0.5636** vs. 0.4077), whereas
+diacritic-folded lexical retrieval stays stronger on verbatim Greek quotations
+(`patristic_quotation` 0.9806 vs. 0.8754), orthographic variants (`1.0000` vs.
+0.9562), and rare-n-gram echoes (`intertextual_cross_author` 0.9744 vs. 0.5591;
+`patristic_paraphrase` 0.8039 vs. 0.5588). Full per-source metrics appear in
+`docs/benchmarks.md`.
+
 ## Reproduce the numbers
 
 Score the shipped neural pipeline with gold tokenization on the UD and NT folds:

@@ -77,12 +77,14 @@ __all__ = [
     "diagram_payload",
     "discourse_payload",
     "document_payload",
+    "embed_status_payload",
     "engine_status_payload",
     "export_annotations_bundle",
     "export_payload",
     "library_fetch_payload",
     "library_payload",
     "library_remove_payload",
+    "parallels_payload",
     "save_annotations_to_sqlite",
     "scan_lines_payload",
     "search_payload",
@@ -1867,14 +1869,38 @@ def scan_lines_payload(lines: list[str], *, meter: str = "hexameter") -> dict[st
     return {"meter": meter, "results": results}
 
 
+def _format_hit_open_target(source: str, ref: str, fallback_target: str) -> str:
+    """Compute a jumpable browser target string for a semantic or hybrid search hit."""
+    src = (source or "").strip().lower()
+    if src in ("nt", "lxx") or src.startswith("nt:"):
+        base = "lxx" if src == "lxx" else "nt"
+        if " " in ref:
+            book_part, _, tail = ref.partition(" ")
+            tail = tail.split(" (", 1)[0].strip()
+            return f"{base}:{book_part} {tail}".strip()
+        if "." in ref:
+            book_part, _, tail = ref.partition(".")
+            return f"{base}:{book_part} {tail}".strip()
+    return fallback_target
+
+
+def embed_status_payload() -> dict[str, Any]:
+    """Return offline status of the optional ``grc-embed-v1`` semantic encoder."""
+    from ..greek.embed import embed_backend_info
+
+    return _json_safe(embed_backend_info())  # type: ignore[no-any-return]
+
+
 def search_payload(
     query: str,
     *,
     target: str = "bible",
     limit: int = 30,
+    mode: str = "lexical",
+    dim: int = 256,
     offline: bool = True,
 ) -> dict[str, Any]:
-    """Search Greek NT/LXX or any FTS5-indexed corpus and return jump-ready hits."""
+    """Search Greek NT/LXX or any FTS5/semantic-indexed corpus and return jump-ready hits."""
     from ..greek import bible
     from ..search import search_text
 
@@ -1882,11 +1908,50 @@ def search_payload(
     if not q:
         raise ValueError("search query must be non-empty")
     safe_limit = max(1, min(int(limit), 100))
+    mode_norm = (mode or "lexical").strip().lower()
+    if mode_norm not in ("lexical", "semantic", "hybrid"):
+        raise ValueError(f"unknown search mode {mode!r}; expected 'lexical', 'semantic', or 'hybrid'")
+
+    if mode_norm in ("semantic", "hybrid"):
+        shits = search_text(
+            q,
+            target,
+            limit=safe_limit,
+            offline=offline,
+            mode=mode_norm,  # type: ignore[arg-type]
+            dim=max(16, min(int(dim), 768)),
+        )
+        out_hits: list[dict[str, Any]] = []
+        for sh in shits:
+            meta = dict(sh.meta or {})
+            out_hits.append(
+                {
+                    "source": sh.source,
+                    "doc_id": sh.doc_id,
+                    "ref": sh.ref,
+                    "open_target": _format_hit_open_target(sh.source, sh.ref, target),
+                    "text": sh.text,
+                    "snippet": sh.snippet,
+                    "score": sh.score,
+                    "mode": mode_norm,
+                    "semantic_score": meta.get("semantic_score"),
+                    "lexical_score": meta.get("lexical_score"),
+                    "meta": _json_safe(meta),
+                }
+            )
+        return {
+            "query": q,
+            "target": target,
+            "mode": mode_norm,
+            "dim": int(dim),
+            "count": len(out_hits),
+            "hits": out_hits,
+        }
 
     if target in ("bible", "both", "nt+lxx"):
         hits = bible.search_bible(q, corpus="both", limit=safe_limit, offline=offline)
         nt_names = {b["name"] for b in bible.nt_books()}
-        out_hits: list[dict[str, Any]] = []
+        out_hits = []
         for h in hits:
             src_kind = "nt" if h.book in nt_names else "lxx"
             ref_tail = h.ref.split(" ", 1)[1] if " " in h.ref else (h.ref.split(".", 1)[1] if "." in h.ref else h.ref)
@@ -1906,6 +1971,7 @@ def search_payload(
         return {
             "query": q,
             "target": "bible",
+            "mode": "lexical",
             "count": len(out_hits),
             "hits": out_hits,
         }
@@ -1930,6 +1996,7 @@ def search_payload(
     return {
         "query": q,
         "target": target,
+        "mode": "lexical",
         "count": len(shits),
         "hits": [
             {
@@ -1943,6 +2010,50 @@ def search_payload(
             }
             for h in shits
         ],
+    }
+
+
+def parallels_payload(
+    passage: str,
+    *,
+    target: str | Sequence[str] = "nt",
+    top_k: int = 10,
+    dim: int = 256,
+    min_similarity: float = 0.25,
+    exclude_self: bool = True,
+    exclude_refs: Sequence[str] | None = None,
+    offline: bool = True,
+) -> dict[str, Any]:
+    """Find intertextual parallel passages with Greek content-stem diff highlights."""
+    from ..greek.embed import find_parallels
+
+    q = (passage or "").strip()
+    if not q:
+        raise ValueError("passage must be non-empty")
+    safe_k = max(1, min(int(top_k), 50))
+    safe_dim = max(16, min(int(dim), 768))
+    hits = find_parallels(
+        q,
+        target,
+        top_k=safe_k,
+        dim=safe_dim,
+        min_similarity=float(min_similarity),
+        exclude_self=bool(exclude_self),
+        exclude_refs=exclude_refs,
+        offline=offline,
+    )
+    fallback_target = target if isinstance(target, str) else (str(target[0]) if target else "nt")
+    parallels_out: list[dict[str, Any]] = []
+    for h in hits:
+        d = h.to_dict()
+        d["open_target"] = _format_hit_open_target(h.source, h.ref, fallback_target)
+        parallels_out.append(_json_safe(d))
+    return {
+        "passage": q,
+        "target": target if isinstance(target, str) else list(target),
+        "dim": safe_dim,
+        "count": len(parallels_out),
+        "parallels": parallels_out,
     }
 
 

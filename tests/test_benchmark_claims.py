@@ -490,3 +490,75 @@ def test_oov_reranker_and_schema2_calibration_match_registry_and_evidence() -> N
         assert f"**{cal_row['lemma_cal_ece15']:.2f}%**" in doc, fold
         assert f"**{cal_row['review_10pct_schema2_recall']:.1f}%**" in doc, fold
         assert f"**{cal_row['lemma_cal_ece15']:.2f}%**" in wiki_doc, fold
+
+
+def test_grc_embed_v1_claims_match_evidence_and_docs() -> None:
+    """The grc-embed-v1 locked-test retrieval benchmarks stay pinned across
+    published-claims.json, the evidence JSON, _REMOTE['grc-embed'], and docs."""
+    from aegean.data import _REMOTE
+
+    reg = _claims()["neural_embed_v1"]
+    ev = json.loads(_read(reg["source_evidence"]))
+    assert ev["locked_test_touched"] is True
+    assert reg["asset_sha256"] == ev["model"]["asset_sha256"] == _REMOTE["grc-embed"].sha256
+    assert reg["tar_gz_bytes"] == ev["model"]["tar_gz_bytes"]
+    assert reg["onnx_bytes"] == ev["model"]["onnx_bytes"]
+    assert reg["n_test_pairs"] == ev["dataset_receipt"]["test_pairs"] == 6531
+    assert reg["gallery_size"] == ev["locked_test_results"]["onnx_quant"]["gallery_size"] == 6483
+
+    qp = ev["quantization_parity"]
+    assert reg["fp32_vs_onnx_cpu_mean_cosine"] == round(qp["fp32_vs_onnx_cpu"]["mean_cosine"], 4)
+    assert reg["fp32_vs_onnx_cpu_top10_overlap"] == round(qp["fp32_vs_onnx_cpu"]["top_k_overlap"] * 100, 1)
+    assert reg["cpu_batch1_vs_batch8_mean_cosine"] == round(qp["cpu_batch1_vs_batch8"]["mean_cosine"], 4)
+    assert reg["cpu_vs_cuda_mean_cosine"] == round(qp["cpu_vs_cuda"]["mean_cosine"], 4)
+
+    for key in ("onnx_quant", "lexical_baseline"):
+        ev_ov = ev["locked_test_results"][key]["overall"]
+        reg_ov = reg[key]
+        assert reg_ov["mrr_at_10"] == round(ev_ov["mrr_at_10"], 4), key
+        assert reg_ov["ndcg_at_10"] == round(ev_ov["ndcg_at_10"], 4), key
+        for pct_k in ("recall_at_1", "recall_at_5", "recall_at_10", "hard_neg_win_rate"):
+            assert reg_ov[pct_k] == round(ev_ov[pct_k] * 100, 2), f"{key}.{pct_k}"
+
+    for dim_s, reg_m in reg["matryoshka"].items():
+        ev_m = ev["locked_test_results"]["onnx_quant"]["matryoshka"][dim_s]
+        assert reg_m["mrr_at_10"] == round(ev_m["mrr_at_10"], 4), dim_s
+        for pct_k in ("recall_at_5", "recall_at_10", "hard_neg_win_rate"):
+            assert reg_m[pct_k] == round(ev_m[pct_k] * 100, 2), f"matryoshka.{dim_s}.{pct_k}"
+
+    for src, reg_s in reg["by_source_kind_mrr_at_10"].items():
+        ev_onx = ev["locked_test_results"]["onnx_quant"]["by_source_kind"][src]
+        ev_lex = ev["locked_test_results"]["lexical_baseline"]["by_source_kind"][src]
+        assert reg_s["count"] == ev_onx["count"] == ev_lex["count"], src
+        assert reg_s["onnx_quant"] == round(ev_onx["mrr_at_10"], 4), src
+        assert reg_s["lexical"] == round(ev_lex["mrr_at_10"], 4), src
+
+    for rel in ("docs/benchmarks.md", "wiki/Benchmarks.md"):
+        text = _read(rel)
+        assert reg["source_evidence"] in text, rel
+        for tok in (
+            f"{reg['onnx_quant']['mrr_at_10']:.4f}",
+            f"{reg['onnx_quant']['recall_at_1']:.2f}",
+            f"{reg['onnx_quant']['recall_at_5']:.2f}",
+            f"{reg['onnx_quant']['recall_at_10']:.2f}",
+            f"{reg['onnx_quant']['ndcg_at_10']:.4f}",
+            f"{reg['onnx_quant']['hard_neg_win_rate']:.2f}",
+            f"{reg['lexical_baseline']['mrr_at_10']:.4f}",
+            f"{reg['matryoshka']['256']['mrr_at_10']:.4f}",
+            "115 MB",
+            "128 MB",
+        ):
+            assert tok in text, f"grc-embed-v1 metric {tok} missing from {rel}"
+
+    # 3-decimal MRR / 1-decimal percentage headline echoes in README and wiki/Home
+    ev_onx_ov = ev["locked_test_results"]["onnx_quant"]["overall"]
+    ev_lex_ov = ev["locked_test_results"]["lexical_baseline"]["overall"]
+    headline_mrr = f"{ev_onx_ov['mrr_at_10']:.3f}"
+    headline_r5 = f"{ev_onx_ov['recall_at_5'] * 100:.1f}%"
+    headline_hn = f"{ev_onx_ov['hard_neg_win_rate'] * 100:.1f}%"
+    headline_lex = f"{ev_lex_ov['mrr_at_10']:.3f}"
+    for rel in ("README.md", "wiki/Home.md"):
+        text = _read(rel)
+        for tok in ("grc-embed-v1", headline_mrr, headline_r5, headline_hn, headline_lex):
+            assert tok in text, f"grc-embed-v1 echo {tok} missing from {rel}"
+

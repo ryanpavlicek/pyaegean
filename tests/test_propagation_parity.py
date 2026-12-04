@@ -101,9 +101,9 @@ def test_neural_sessions_share_the_provider_resolver():
     two backends."""
     import inspect
 
-    from aegean.greek import _ort, joint, neural_lemmatizer
+    from aegean.greek import _ort, embed, joint, neural_lemmatizer
 
-    for mod, n_sessions in ((joint, 1), (neural_lemmatizer, 2)):
+    for mod, n_sessions in ((joint, 1), (neural_lemmatizer, 2), (embed, 1)):
         src = inspect.getsource(mod)
         assert mod._ort is _ort, mod.__name__            # the same shared module
         assert src.count("InferenceSession(") == n_sessions, mod.__name__
@@ -118,6 +118,9 @@ def test_neural_sessions_share_the_provider_resolver():
     lem_src = inspect.getsource(neural_lemmatizer)
     assert "prov = _ort.resolve_providers()" in lem_src
     assert lem_src.count("providers=prov") == 2
+    emb_src = inspect.getsource(embed)
+    assert "_ort.resolve_providers()" in emb_src
+    assert "providers=chosen_providers" in emb_src
 
 
 # ── CLASS: every hash / cache key is injective (length-prefixed, no separator collision) ──

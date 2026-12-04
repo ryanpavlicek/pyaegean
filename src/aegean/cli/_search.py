@@ -45,16 +45,31 @@ def find_cmd(
     limit: int = typer.Option(
         25, "--limit", "--top", "-n", help="Maximum hits to show (0 = all)."
     ),
+    mode: str = typer.Option(
+        "lexical",
+        "--mode",
+        "-m",
+        help="Search mode: lexical (FTS5, default), semantic (grc-embed-v1), or hybrid (RRF).",
+    ),
+    dim: int = typer.Option(
+        256,
+        "--dim",
+        help="Matryoshka embedding dimension for semantic/hybrid search (128, 256, 384, or 768).",
+    ),
     exact: bool = typer.Option(
-        False, "--exact", help="Require exact diacritic and case match."
+        False, "--exact", help="Require exact diacritic and case match (lexical mode)."
     ),
     offline: bool = typer.Option(
         False, "--offline", help="Use local cache / bundled sample without network."
     ),
     json_out: bool = JSON_OPT,
 ) -> None:
-    """Fast diacritic-insensitive full-text search across any corpus, Bible, or archive."""
+    """Fast diacritic-insensitive full-text, dense semantic, or hybrid Greek search."""
     from aegean.search import search_text
+
+    mode_norm = mode.strip().lower()
+    if mode_norm not in ("lexical", "semantic", "hybrid"):
+        raise fail(f"unknown --mode {mode!r}; expected lexical, semantic, or hybrid")
 
     try:
         hits = search_text(
@@ -65,6 +80,8 @@ def find_cmd(
             book=book,
             edition=edition,
             offline=offline,
+            mode=mode_norm,  # type: ignore[arg-type]
+            dim=dim,
         )
     except Exception as exc:
         raise fail(str(exc)) from None
@@ -72,6 +89,7 @@ def find_cmd(
     payload: dict[str, Any] = {
         "query": query,
         "target": target,
+        "mode": mode_norm,
         "count": len(hits),
         "hits": [h.to_dict() for h in hits],
     }
@@ -80,15 +98,23 @@ def find_cmd(
         return
 
     if not hits:
-        console().print(f"No matches for {query!r} in {target!r}.")
+        console().print(f"No matches for {query!r} in {target!r} ({mode_norm}).")
         return
 
-    rows = [[h.ref, h.snippet] for h in hits]
-    table(
-        f"find {query!r} in {target} ({len(hits)} hit(s))",
-        ["ref", "snippet"],
-        rows,
-    )
+    if mode_norm == "lexical":
+        rows = [[h.ref, h.snippet] for h in hits]
+        table(
+            f"find {query!r} in {target} ({len(hits)} hit(s))",
+            ["ref", "snippet"],
+            rows,
+        )
+    else:
+        rows = [[h.ref, f"{h.score:.4f}", h.snippet] for h in hits]
+        table(
+            f"find ({mode_norm}) {query!r} in {target} ({len(hits)} hit(s))",
+            ["ref", "score", "snippet"],
+            rows,
+        )
     console().print(
         f"[dim]Tip: pass --json for full text & metadata, or --limit {max(50, limit * 2)} for more hits.[/dim]"
     )

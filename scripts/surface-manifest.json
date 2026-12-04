@@ -2448,7 +2448,7 @@
       "id": "library-search",
       "since": "0.67.0",
       "python_api": "aegean.library.search",
-      "summary": "Unified offline discovery across all 47 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, 5 lexica, and neural models.",
+      "summary": "Unified offline discovery across all 48 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, 5 lexica, and neural models.",
       "surfaces": {
         "demo": {
           "status": "excluded",
@@ -2798,6 +2798,34 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Programmatic evaluation suite in aegean.translate; no dedicated TUI screen."
+        }
+      }
+    },
+    {
+      "id": "greek-semantic-embeddings",
+      "since": "0.77.0",
+      "python_api": "aegean.greek.embed_texts",
+      "summary": "Torch-free ONNX dense semantic encoder (grc-embed-v1) for Ancient Greek and cross-lingual English-to-Greek retrieval, Matryoshka float16 vector sidecar indexing, hybrid RRF search, and intertextual parallel discovery with Greek stem-overlap diff highlighting.",
+      "surfaces": {
+        "demo": {
+          "status": "excluded",
+          "reason": "needs-neural-model",
+          "note": "Requires the [neural] extra (onnxruntime, tokenizers, numpy) and the ~110 MiB grc-embed-v1 ONNX bundle, which cannot run in Pyodide."
+        },
+        "mcp": {
+          "status": "excluded",
+          "reason": "needs-neural-model",
+          "note": "The local MCP server intentionally loads no ONNX neural models; semantic and hybrid search remain available in Python, CLI (aegean find --mode / aegean greek parallels), and aegean browse."
+        },
+        "notebooks": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Documented with runnable Python and CLI examples in docs/benchmarks.md, wiki/Greek-NLP.md, and wiki/CLI.md, and surfaced interactively in aegean browse."
+        },
+        "tui": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Reachable via the TUI command console (aegean find --mode hybrid, aegean greek parallels) and the visual browser launched with v; no dedicated TUI screen."
         }
       }
     }

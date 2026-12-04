@@ -630,6 +630,74 @@ that relabelling mass (`discourse → advmod` 24.1%, `det → nmod` 17.6%, `obl 
 on `schema="koine_proiel"` in `grc-joint-v4` recovers +10.73 LAS points on the same trees
 (63.64 → 74.37).
 
+## Dense semantic and intertextual retrieval (`grc-embed-v1`)
+
+The opt-in dense semantic encoder (`grc-embed-v1`, dataset `grc-embed`, activated by
+`greek.use_embedder()`, `[neural]` extra) is a GreBerta-512 bi-encoder producing L2-normalized
+768-dimensional embeddings with Matryoshka truncation at `128`, `256` (default sidecar index
+dimension), `384`, and `768`. It powers `aegean.search.search_text(..., mode="semantic" | "hybrid")`,
+`greek.find_parallels()`, `aegean greek embed | parallels | index-semantic`, and the Intertextual
+Parallels drawer in `aegean browse`.
+
+**Training and leakage protocol.** Trained contrastively (Multiple Negatives Ranking with
+hard negatives and Matryoshka loss) on 121,078 work-disjoint pairs drawn exclusively from
+open-licensed (Public Domain, CC0, CC BY, CC BY-SA) Ancient Greek corpora, parallel English
+translations, lexica, and attested textual relations. Work-level and exact/folded text-and-reference
+isolation enforced zero overlap across train (121,078), dev (7,843), and locked test (6,531 pairs,
+6,483-passage gallery). All checkpoint selection and quantization checks ran on dev only; the
+locked test split was evaluated once on the frozen quantized ONNX bundle on CPU
+(`CPUExecutionProvider`, `max_length=256`, length-bucketed batching) against a diacritic-folded
+TF-IDF lexical baseline (evidence:
+`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`).
+
+**Locked-test retrieval (`n = 6,531` pairs, `6,483`-passage gallery):**
+
+| System | MRR@10 | R@1 (%) | R@5 (%) | R@10 (%) | nDCG@10 | Hard-Neg Win (%) |
+|---|---:|---:|---:|---:|---:|---:|
+| **`grc-embed-v1` (ONNX int8, 768d)** | **0.7955** | **73.60** | **87.21** | **90.86** | **0.8230** | **98.22** |
+| Diacritic-folded TF-IDF lexical baseline | 0.2086 | 19.05 | 23.20 | 24.88 | 0.2182 | 26.17 |
+
+**Matryoshka dimension truncation (same frozen ONNX bundle, `n = 6,531`):**
+
+| Dimension | MRR@10 | % of 768d | R@5 (%) | R@10 (%) | Hard-Neg Win (%) |
+|---|---:|---:|---:|---:|---:|
+| 128d | 0.7701 | 96.8% | 85.96 | 90.08 | 97.93 |
+| **256d (default sidecar)** | **0.7868** | **98.9%** | **86.83** | **90.69** | **98.19** |
+| 384d | 0.7913 | 99.5% | 87.02 | 90.58 | 98.16 |
+| 768d | 0.7955 | 100.0% | 87.21 | 90.86 | 98.22 |
+
+**Per-source locked-test MRR@10 (ONNX 768d vs. lexical baseline):**
+
+| Source category | Pairs | `grc-embed-v1` MRR@10 | Lexical MRR@10 | Notes |
+|---|---:|---:|---:|---|
+| Biblical Greek-English (`bible_grc_en`) | 1,857 | **0.8874** | 0.0000 | Cross-lingual retrieval (R@5 95.58%) |
+| Classical/Patristic Greek-English (`classical_grc_en`) | 1,857 | **0.8271** | 0.0000 | Cross-lingual retrieval (R@5 91.38%) |
+| Adjacent discourse (`discourse_adjacent`) | 1,495 | **0.7359** | 0.3497 | Thematic continuity without lexical overlap |
+| Lexicon definitions (`lexicon_grc_en`) | 789 | **0.5636** | 0.4077 | Hard-neg win 96.96% vs. 47.28% lexical |
+| Patristic quotations (`patristic_quotation`) | 215 | 0.8754 | **0.9806** | High verbatim Greek token overlap |
+| NT edition variants (`nt_edition_variant`) | 120 | **0.9958** | **0.9958** | R@5 100.00% |
+| Orthographic variants (`orthographic_view`) | 111 | 0.9562 | **1.0000** | Diacritic-folded TF-IDF sees exact match |
+| Cross-author rare-n-gram echoes (`intertextual_cross_author`) | 39 | 0.5591 | **0.9744** | Mined via shared rare Greek n-grams |
+| Patristic paraphrases (`patristic_paraphrase`) | 34 | 0.5588 | **0.8039** | Hard-neg win 97.06% vs. 94.12% lexical |
+
+*(Small-sample locked-test categories with fewer than 10 pairs: `synoptic_parallel` n=6 at 1.0000 vs. 1.0000, `lxx_nt_quotation` n=5 at 1.0000 vs. 1.0000, and `lexicon_idiom_grc_en` n=3 at 0.3750 vs. 0.0000.)*
+
+**Why hybrid RRF search is recommended for Greek-to-Greek queries.** On cross-lingual queries,
+thematic discourse links, and lexicon glosses, dense embeddings outperform lexical matching by a
+wide margin (+0.5869 overall MRR@10). On verbatim Greek quotations, orthographic variants, and
+rare-n-gram echoes, diacritic-folded lexical retrieval remains stronger because exact shared rare
+forms are a direct signal. Using `mode="hybrid"` in `search_text()` / `aegean find` fuses dense
+cosine ranking with SQLite FTS5 lexical ranking via Reciprocal Rank Fusion (`k=60`) so verbatim
+quotations and conceptual/cross-lingual parallels are both surfaced.
+
+**Size and quantization parity.** The release bundle ships as a **115 MB** `tar.gz` (110.1 MiB;
+**128 MB** / 121.7 MiB uncompressed `model.onnx`), roughly 3.9× smaller than the 478.5 MiB fp32
+ONNX export, using weight-only 8-bit `MatMulNBits` (block 128, symmetric) plus 8-bit word
+embeddings and fp16 non-MatMul weights with fp32 activations. On the verification sets, quantized
+CPU ONNX matches fp32 PyTorch at **0.9996 mean cosine** (98.5% top-10 overlap, `n=400`), CPU
+batch-1 vs. batch-8 at **1.0000 mean cosine** (`n=64`), CPU vs. CUDA at **1.0000 mean cosine**
+(`n=128`), and dev MRR@10 drift of 0.0003 (0.7807 fp32 vs. 0.7804 quantized ONNX).
+
 ## pyaegean — the pure-Python baseline
 
 The zero-dependency stack (`use_treebank() + use_tagger() + use_lemmatizer() +

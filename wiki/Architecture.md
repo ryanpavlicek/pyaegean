@@ -50,7 +50,7 @@ L5  greek (aegean.greek)  Greek NLP pipeline + aegean.greek.bible (9 NT editions
                           13 early witnesses, Strong's, 56 LXX books, 112 commentaries)
 L4  io · bundle · geo     aegean.io (text/CSV/EpiDoc/CoNLL-U/interop) ·
     · viz · data · cache  aegean.bundle (zero-dep portable research bundles) ·
-    · db                  aegean.geo · aegean.viz · aegean.data (47 pinned remote
+    · db                  aegean.geo · aegean.viz · aegean.data (48 pinned remote
                           assets) · aegean.cache · aegean.db (SQLite + resumable jobs)
 L3  analysis              distance · align · morphology · collocation · patterns
                           · query · accounting · structure

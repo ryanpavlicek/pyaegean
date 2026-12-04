@@ -256,6 +256,14 @@ _DATASET_META: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...], str |
         None,
         "~179 MB",
     ),
+    "grc-embed": (
+        "Dense Neural Greek Semantic & Intertextual Encoder (grc-embed-v1)",
+        "model",
+        ("model",),
+        ("embed", "embeddings", "semantic", "parallels"),
+        None,
+        "~115 MB",
+    ),
     "grc-lemma-neural": (
         "Neural Greek Seq2Seq Lemmatizer (GreTa ONNX)",
         "model",

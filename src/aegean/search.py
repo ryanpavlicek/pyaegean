@@ -34,7 +34,7 @@ import unicodedata
 from collections.abc import Iterable
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 if TYPE_CHECKING:
     from .core.corpus import Corpus
@@ -778,6 +778,18 @@ def _search_sqlite_db(
         con.close()
 
 
+_SEARCH_MODES: frozenset[str] = frozenset({"lexical", "semantic", "hybrid"})
+
+
+def _normalize_search_mode(mode: str) -> Literal["lexical", "semantic", "hybrid"]:
+    m = (mode or "lexical").strip().lower()
+    if m not in _SEARCH_MODES:
+        raise ValueError(
+            f"unknown search mode {mode!r}; expected 'lexical', 'semantic', or 'hybrid'"
+        )
+    return m  # type: ignore[return-value]
+
+
 def search_corpus(
     corpus: "Corpus",
     query: str,
@@ -785,13 +797,80 @@ def search_corpus(
     source: str = "",
     limit: int = 25,
     exact: bool = False,
+    mode: Literal["lexical", "semantic", "hybrid"] = "lexical",
+    dim: int = 256,
+    offline: bool = False,
+    embedder: Any | None = None,
 ) -> list[SearchHit]:
-    """Search an already-loaded in-memory :class:`~aegean.core.corpus.Corpus`."""
+    """Search an already-loaded in-memory :class:`~aegean.core.corpus.Corpus`.
+
+    Supports ``mode="lexical"`` (default, zero-dependency diacritic-folded substring
+    match), ``mode="semantic"`` (dense ``grc-embed-v1`` retrieval), and
+    ``mode="hybrid"`` (Reciprocal Rank Fusion over lexical and dense hits).
+    """
     q = query.strip()
     if not q:
         return []
-    needle = unicodedata.normalize("NFC", q) if exact else fold_greek(q)
+    m = _normalize_search_mode(mode)
     label = source or getattr(corpus, "script_id", None) or "corpus"
+
+    if m == "semantic":
+        from .greek.embed import semantic_search
+
+        sem_hits = semantic_search(
+            q,
+            corpus,
+            limit=limit,
+            dim=dim,
+            offline=offline,
+            embedder=embedder,
+        )
+        return [
+            SearchHit(
+                source=label,
+                doc_id=h.doc_id,
+                ref=h.ref,
+                snippet=h.snippet,
+                text=h.text,
+                score=h.score,
+                meta={**h.meta, "search_mode": "semantic", "semantic_score": h.score},
+            )
+            for h in sem_hits
+        ]
+
+    if m == "hybrid":
+        from .greek.embed import fuse_rrf, semantic_search
+
+        cand_cap = max(int(limit) * 3, 60) if limit > 0 else 0
+        lex_hits = search_corpus(corpus, q, source=label, limit=cand_cap, exact=exact, mode="lexical")
+        sem_hits = semantic_search(
+            q,
+            corpus,
+            limit=cand_cap,
+            dim=dim,
+            offline=offline,
+            embedder=embedder,
+        )
+        # Ensure source labels match for RRF alignment
+        aligned_sem = [
+            type(h)(
+                source=label,
+                doc_id=h.doc_id,
+                ref=h.ref,
+                snippet=h.snippet,
+                text=h.text,
+                score=h.score,
+                mode=h.mode,
+                semantic_score=h.semantic_score,
+                lexical_score=h.lexical_score,
+                shared_stems=h.shared_stems,
+                meta=h.meta,
+            )
+            for h in sem_hits
+        ]
+        return fuse_rrf(lex_hits, aligned_sem, limit=limit)
+
+    needle = unicodedata.normalize("NFC", q) if exact else fold_greek(q)
     hits: list[SearchHit] = []
     for doc in corpus:
         # Group by verse ref when present (e.g. NT/LXX corpora).
@@ -874,24 +953,106 @@ def _resolve_cached_asset(asset_name: str, *, offline: bool) -> Path:
 
 def search_text(
     query: str,
-    target: str = "nt",
+    target: str | Path = "nt",
     *,
     limit: int = 25,
     exact: bool = False,
     book: str | None = None,
     edition: str | None = None,
     offline: bool = False,
+    mode: Literal["lexical", "semantic", "hybrid"] = "lexical",
+    dim: int = 256,
+    auto_build: bool = True,
+    embedder: Any | None = None,
 ) -> list[SearchHit]:
     """Search any corpus, Bible edition, Septuagint, Patrologia Graeca, work, or local file.
 
-    Uses lazy SQLite FTS5 sidecar indexes for on-disk JSON/JSON.gz corpora so repeated
-    searches over multi-million-word archives return in milliseconds.
+    Supports three retrieval modes:
+
+    - ``mode="lexical"`` (default): fast diacritic-insensitive SQLite FTS5 sidecar search
+      with zero third-party dependencies.
+    - ``mode="semantic"``: dense semantic retrieval via ``grc-embed-v1`` (accepts Ancient
+      Greek paraphrases, cross-dialect forms, or English conceptual queries; requires the
+      ``[neural]`` extra).
+    - ``mode="hybrid"``: Reciprocal Rank Fusion (RRF) combining FTS5 lexical hits and
+      dense ``grc-embed-v1`` semantic hits.
     """
     q = query.strip()
     if not q:
         return []
-    t = target.strip()
+    m = _normalize_search_mode(mode)
+    t = str(target).strip()
     tl = t.lower()
+
+    if m == "semantic":
+        from .greek.embed import semantic_search
+
+        sem_hits = semantic_search(
+            q,
+            target,
+            limit=limit,
+            dim=dim,
+            book=book,
+            edition=edition,
+            offline=offline,
+            auto_build=auto_build,
+            embedder=embedder,
+        )
+        return [
+            SearchHit(
+                source=h.source,
+                doc_id=h.doc_id,
+                ref=h.ref,
+                snippet=h.snippet,
+                text=h.text,
+                score=h.score,
+                meta={**h.meta, "search_mode": "semantic", "semantic_score": h.score},
+            )
+            for h in sem_hits
+        ]
+
+    if m == "hybrid":
+        from .greek.embed import fuse_rrf, semantic_search
+
+        cand_cap = max(int(limit) * 3, 60) if limit > 0 else 0
+        if tl in ("bible", "both", "nt+lxx"):
+            lex_nt = search_text(
+                q, "nt", limit=cand_cap, exact=exact, book=book, edition=edition, offline=offline, mode="lexical"
+            )
+            lex_lxx = search_text(
+                q, "lxx", limit=cand_cap, exact=exact, book=book, edition=None, offline=offline, mode="lexical"
+            )
+            # Interleave NT and LXX lexical ranks so neither corpus dominates RRF
+            lex_hits: list[SearchHit] = []
+            max_len = max(len(lex_nt), len(lex_lxx))
+            for rank_i in range(max_len):
+                if rank_i < len(lex_nt):
+                    lex_hits.append(lex_nt[rank_i])
+                if rank_i < len(lex_lxx):
+                    lex_hits.append(lex_lxx[rank_i])
+        else:
+            lex_hits = search_text(
+                q,
+                target,
+                limit=cand_cap,
+                exact=exact,
+                book=book,
+                edition=edition,
+                offline=offline,
+                mode="lexical",
+            )
+        sem_hits = semantic_search(
+            q,
+            target,
+            limit=cand_cap,
+            dim=dim,
+            book=book,
+            edition=edition,
+            offline=offline,
+            auto_build=auto_build,
+            embedder=embedder,
+        )
+        return fuse_rrf(lex_hits, sem_hits, limit=limit)
 
     # 1. Local file path (.db/.sqlite/.json/.json.gz)
     p = Path(t)

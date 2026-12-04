@@ -24,8 +24,11 @@
     showUncertainty: false,
     showSyntax: false,
     showScansion: false,
+    showParallels: false,
     diagramMode: "arcs",
     searchMode: "fts",
+    retrievalMode: "lexical",
+    embedStatus: null,
     reviewerName: "scholar",
     greekFontRem: 1.38,
     worksOffset: 0,
@@ -141,9 +144,13 @@
     if (uncBtn) uncBtn.classList.toggle("active", state.showUncertainty);
     $("#toggle-syntax").classList.toggle("active", state.showSyntax);
     $("#toggle-scansion").classList.toggle("active", state.showScansion);
+    const parBtn = $("#toggle-parallels");
+    if (parBtn) parBtn.classList.toggle("active", state.showParallels);
     $("#pos-legend").classList.toggle("hidden", !state.showPosColors);
     $("#syntax-drawer").classList.toggle("hidden", !state.showSyntax);
     $("#scansion-drawer").classList.toggle("hidden", !state.showScansion);
+    const parDrawer = $("#parallels-drawer");
+    if (parDrawer) parDrawer.classList.toggle("hidden", !state.showParallels);
     renderCalibrationBanner();
     renderTranslationVisibility();
   }
@@ -396,34 +403,80 @@
     }
   }
 
+  async function loadEmbedStatus() {
+    try {
+      const info = await apiGet("/api/embed/status");
+      state.embedStatus = info;
+      updateSearchEmbedHint();
+    } catch (_) {
+      state.embedStatus = null;
+    }
+  }
+
+  function updateSearchEmbedHint() {
+    const modeSel = $("#search-mode-select");
+    const qInput = $("#search-query-input");
+    const hintEl = $("#search-embed-hint");
+    const mode = modeSel ? modeSel.value : "lexical";
+    state.retrievalMode = mode;
+    if (qInput) {
+      qInput.placeholder =
+        mode === "lexical"
+          ? "Greek word or phrase (e.g. λόγος, φῶς)…"
+          : "Greek paraphrase or English concept (e.g. wrath of Achilles)…";
+    }
+    if (!hintEl) return;
+    if (mode === "lexical") {
+      hintEl.classList.add("hidden");
+      hintEl.textContent = "";
+      return;
+    }
+    const info = state.embedStatus;
+    if (info && !info.ready_offline) {
+      hintEl.textContent = info.install_hint
+        ? `Requires grc-embed-v1: ${info.install_hint}`
+        : "Install pyaegean[neural] and grc-embed in Library → Models.";
+      hintEl.classList.remove("hidden");
+    } else {
+      hintEl.classList.add("hidden");
+      hintEl.textContent = "";
+    }
+  }
+
   async function runSearch(e) {
     if (e) e.preventDefault();
     const q = $("#search-query-input").value.trim();
     const target = $("#search-target-select").value;
+    const mode = $("#search-mode-select") ? $("#search-mode-select").value : "lexical";
     if (!q) return;
-    $("#search-meta").textContent = "Searching…";
+    $("#search-meta").textContent = mode === "lexical" ? "Searching…" : `Searching (${mode})…`;
     try {
       const offlineFlag = state.offline ? "1" : "0";
       const data = await apiGet(
-        `/api/search?q=${encodeURIComponent(q)}&target=${encodeURIComponent(target)}&limit=35&offline=${offlineFlag}`
+        `/api/search?q=${encodeURIComponent(q)}&target=${encodeURIComponent(target)}&mode=${encodeURIComponent(mode)}&limit=35&offline=${offlineFlag}`
       );
-      $("#search-meta").textContent = `${data.count} hit${data.count === 1 ? "" : "s"} in ${data.target}`;
+      const modeTag = data.mode && data.mode !== "lexical" ? ` · ${data.mode}` : "";
+      $("#search-meta").textContent = `${data.count} hit${data.count === 1 ? "" : "s"} in ${data.target}${modeTag}`;
       const wrap = $("#search-results");
       if (!data.hits.length) {
         wrap.innerHTML = `<div class="muted-meta">No cached matches found. Try fetching the corpus in Library or searching Bible (NT + LXX).</div>`;
         return;
       }
       wrap.innerHTML = data.hits
-        .map(
-          (h, idx) => `
+        .map((h, idx) => {
+          const scoreBadge =
+            data.mode && data.mode !== "lexical" && h.score !== null && h.score !== undefined
+              ? `<span class="tag-badge accent">${Number(h.score).toFixed(3)}</span>`
+              : "";
+          return `
           <button class="nav-item" type="button" data-hit="${idx}">
             <div class="nav-item-title">
               <span>${esc(h.ref || h.doc_id || h.source)}</span>
-              <span class="tag-badge indigo">${esc(h.source)}</span>
+              <span>${scoreBadge}<span class="tag-badge indigo">${esc(h.source)}</span></span>
             </div>
             <div class="nav-item-sub greek-inline">${esc((h.snippet || h.text || "").slice(0, 140))}</div>
-          </button>`
-        )
+          </button>`;
+        })
         .join("");
       wrap.querySelectorAll("[data-hit]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -437,6 +490,116 @@
       });
     } catch (err) {
       $("#search-meta").textContent = err.message;
+    }
+  }
+
+  function renderHighlightSpans(spans, fallbackText) {
+    if (!Array.isArray(spans) || !spans.length) {
+      return esc(fallbackText || "");
+    }
+    return spans
+      .map((sp) => {
+        const txt = esc(sp.text || "");
+        return sp.shared ? `<mark class="par-shared" title="Shared stem: ${esc(sp.stem || "")}">${txt}</mark>` : txt;
+      })
+      .join("");
+  }
+
+  function activePassageForParallels() {
+    const sel = window.getSelection ? String(window.getSelection()).trim() : "";
+    if (sel.length >= 6) {
+      return { text: sel, ref: "" };
+    }
+    if (state.doc && state.selectedTokenId !== null) {
+      const tok = state.tokensById.get(state.selectedTokenId);
+      if (tok && state.doc.sentences && state.doc.sentences[tok.sentence_index]) {
+        const sent = state.doc.sentences[tok.sentence_index];
+        return { text: sent.text || "", ref: sent.ref || "" };
+      }
+    }
+    if (state.doc && state.doc.sentences && state.doc.sentences.length) {
+      const sent = state.doc.sentences[0];
+      return { text: sent.text || "", ref: sent.ref || "" };
+    }
+    return { text: "", ref: "" };
+  }
+
+  async function runParallels() {
+    const meta = $("#parallels-meta");
+    const wrap = $("#parallels-results");
+    const preview = $("#parallels-query-preview");
+    const targetSel = $("#parallels-target-select");
+    if (!meta || !wrap) return;
+
+    const { text, ref } = activePassageForParallels();
+    if (!text) {
+      meta.textContent = "Open a Greek passage or select a sentence first.";
+      wrap.innerHTML = "";
+      return;
+    }
+    if (preview) {
+      preview.textContent = ref ? `${ref}: ${text}` : text;
+      preview.classList.remove("hidden");
+    }
+    const target = targetSel ? targetSel.value : "bible";
+    meta.textContent = `Searching intertextual parallels in ${target}…`;
+    try {
+      const data = await apiPost("/api/parallels", {
+        passage: text,
+        target,
+        top_k: 10,
+        dim: 256,
+        min_similarity: 0.25,
+        exclude_self: true,
+        exclude_refs: ref ? [ref] : [],
+        offline: state.offline,
+      });
+      meta.textContent = `${data.count} parallel${data.count === 1 ? "" : "s"} in ${target} (${data.dim}d)`;
+      if (!data.parallels || !data.parallels.length) {
+        wrap.innerHTML = `<div class="muted-meta">No parallels above threshold found in ${esc(target)}.</div>`;
+        return;
+      }
+      wrap.innerHTML = data.parallels
+        .map((p, idx) => {
+          const simPct = (Number(p.similarity || 0) * 100).toFixed(1);
+          const ovPct = (Number(p.lexical_overlap || 0) * 100).toFixed(0);
+          const kindLabel = Number(p.lexical_overlap || 0) >= 0.35 ? "Verbal" : "Thematic";
+          const stems = Array.isArray(p.shared_stems) && p.shared_stems.length
+            ? `<div class="parallel-stems"><span>Shared stems:</span>${p.shared_stems.slice(0, 8).map((s) => `<span class="tag-badge">${esc(s)}</span>`).join("")}</div>`
+            : "";
+          return `
+          <div class="parallel-card">
+            <div class="parallel-header">
+              <button type="button" class="parallel-ref-btn" data-par-idx="${idx}">${esc(p.ref || p.doc_id)}</button>
+              <div class="parallel-badges">
+                <span class="tag-badge indigo">${esc(p.source)}</span>
+                <span class="tag-badge accent">cos ${Number(p.similarity || 0).toFixed(3)} (${simPct}%)</span>
+                <span class="tag-badge">${kindLabel} · ${ovPct}% stem overlap</span>
+              </div>
+            </div>
+            <div class="parallel-grid">
+              <div class="parallel-col">
+                <div class="parallel-col-label">Active Passage</div>
+                <div class="parallel-text">${renderHighlightSpans(p.query_highlights, text)}</div>
+              </div>
+              <div class="parallel-col">
+                <div class="parallel-col-label">Parallel (${esc(p.ref || p.source)})</div>
+                <div class="parallel-text">${renderHighlightSpans(p.target_highlights, p.text)}</div>
+              </div>
+            </div>
+            ${stems}
+          </div>`;
+        })
+        .join("");
+      wrap.querySelectorAll("[data-par-idx]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const p = data.parallels[Number(btn.dataset.parIdx)];
+          if (p && p.open_target) openTarget(p.open_target);
+        });
+      });
+    } catch (err) {
+      meta.textContent = err.message;
+      wrap.innerHTML = "";
     }
   }
 
@@ -2614,8 +2777,14 @@
       loadWorksPage();
     });
 
-    // Search (Text FTS5 & Structural Syntax) & Library
+    // Search (Text FTS5, Semantic/Hybrid & Structural Syntax) & Library
     $("#search-form").addEventListener("submit", runSearch);
+    if ($("#search-mode-select")) {
+      $("#search-mode-select").addEventListener("change", () => {
+        if (!state.embedStatus) loadEmbedStatus();
+        updateSearchEmbedHint();
+      });
+    }
     $$("[data-search-mode]").forEach((btn) => {
       btn.addEventListener("click", () => switchSearchMode(btn.dataset.searchMode));
     });
@@ -2721,6 +2890,16 @@
     });
     $("#btn-rescan").addEventListener("click", runScansion);
     $("#scansion-meter-select").addEventListener("change", runScansion);
+    if ($("#toggle-parallels")) {
+      $("#toggle-parallels").addEventListener("click", () => {
+        state.showParallels = !state.showParallels;
+        syncReadingClasses();
+        if (state.showParallels) runParallels();
+      });
+    }
+    if ($("#btn-run-parallels")) {
+      $("#btn-run-parallels").addEventListener("click", runParallels);
+    }
     $("#btn-clear-lemma-filter").addEventListener("click", clearLemmaHighlight);
 
     $("#btn-font-dec").addEventListener("click", () => {

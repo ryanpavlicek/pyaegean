@@ -172,23 +172,30 @@
           </div>
 
           <div id="search-pane-fts">
-            <h3 class="section-label">Cross-Corpus Greek Search (FTS5)</h3>
+            <h3 class="section-label">Cross-Corpus Greek Search</h3>
             <form id="search-form" class="stack-form">
               <input id="search-query-input" class="sidebar-input" type="search" placeholder="Greek word or phrase (e.g. λόγος, φῶς)…" />
               <div class="form-grid">
-                <select id="search-target-select" class="sidebar-select">
-                  <option value="bible">Bible (NT + LXX)</option>
-                  <option value="nt">New Testament</option>
-                  <option value="lxx">Septuagint (LXX)</option>
-                  <option value="greek">Greek Samples</option>
-                  <option value="PG073">Patrologia Graeca PG073</option>
-                  <option value="apostolic-fathers">Apostolic Fathers</option>
-                  <option value="chrysostom">John Chrysostom</option>
-                  <option value="isicily">I.Sicily Epigraphy</option>
+                <select id="search-mode-select" class="sidebar-select" aria-label="Search retrieval mode">
+                  <option value="lexical">Lexical (FTS5)</option>
+                  <option value="hybrid">Hybrid (RRF)</option>
+                  <option value="semantic">Semantic (grc-embed)</option>
                 </select>
                 <button type="submit" class="btn-primary btn-sm">Find</button>
               </div>
+              <select id="search-target-select" class="sidebar-select" aria-label="Search target corpus">
+                <option value="bible">Bible (NT + LXX)</option>
+                <option value="nt">New Testament</option>
+                <option value="lxx">Septuagint (LXX)</option>
+                <option value="greek">Greek Samples</option>
+                <option value="PG073">Patrologia Graeca PG073</option>
+                <option value="apostolic-fathers">Apostolic Fathers</option>
+                <option value="chrysostom">John Chrysostom</option>
+                <option value="classical-greek">Classical Greek</option>
+                <option value="isicily">I.Sicily Epigraphy</option>
+              </select>
             </form>
+            <div id="search-embed-hint" class="muted-meta hidden"></div>
             <div id="search-meta" class="muted-meta"></div>
             <div id="search-results" class="item-list"></div>
           </div>
@@ -283,6 +290,7 @@
           <button id="toggle-uncertainty" class="pill-toggle" type="button" title="Highlight tokens with calibrated uncertainty (u)">Uncertainty</button>
           <button id="toggle-syntax" class="pill-toggle" type="button" title="Show interactive SVG dependency and clause diagrams for the active sentence">Syntax Arcs</button>
           <button id="toggle-scansion" class="pill-toggle" type="button" title="Run metrical scansion on displayed lines">Scansion</button>
+          <button id="toggle-parallels" class="pill-toggle" type="button" title="Find intertextual parallel passages via grc-embed-v1">Parallels</button>
           <button id="btn-custom-trans" class="pill-toggle" type="button" title="Attach or edit a custom parallel translation">+ Custom Translation</button>
           <div class="toolbar-spacer"></div>
           <div id="lemma-filter-pill" class="active-filter hidden">
@@ -339,6 +347,29 @@
           </div>
         </div>
         <div id="scansion-results" class="scansion-results"></div>
+      </section>
+
+      <!-- Optional Intertextual Parallels Drawer -->
+      <section id="parallels-drawer" class="feature-drawer hidden" aria-label="Intertextual parallel passages">
+        <div class="drawer-header">
+          <span class="drawer-title">Intertextual Parallels (grc-embed-v1)</span>
+          <div class="drawer-actions">
+            <select id="parallels-target-select" class="toolbar-select" aria-label="Parallels target corpus">
+              <option value="bible">Bible (NT + LXX)</option>
+              <option value="nt">New Testament</option>
+              <option value="lxx">Septuagint (LXX)</option>
+              <option value="greek">Greek Samples</option>
+              <option value="apostolic-fathers">Apostolic Fathers</option>
+              <option value="chrysostom">John Chrysostom</option>
+              <option value="classical-greek">Classical Greek</option>
+              <option value="patrologia">Patrologia Graeca</option>
+            </select>
+            <button id="btn-run-parallels" type="button" class="btn-primary btn-sm">Find Parallels</button>
+          </div>
+        </div>
+        <div id="parallels-query-preview" class="parallels-query-preview hidden"></div>
+        <div id="parallels-meta" class="muted-meta"></div>
+        <div id="parallels-results" class="parallels-results"></div>
       </section>
 
       <!-- Scrollable Reading Sheet -->

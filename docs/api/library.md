@@ -10,7 +10,7 @@ print(library.summary()["installed_size"])
 for pack in library.list_packs():
     print(pack.pack.id, f"{pack.installed_count}/{pack.total_count}")
 
-# Search across all 47 hosted datasets, 3,844 Greek collection works, 1,778 Perseus/First1KGreek works, 112 commentaries, lexica, and models
+# Search across all 48 hosted datasets, 3,844 Greek collection works, 1,778 Perseus/First1KGreek works, 112 commentaries, lexica, and models
 hits = library.search("Chrysostom", limit=5)
 
 # Install by pack name, alias, dataset ID, work title, TLG/OGC ID, or author:<name>

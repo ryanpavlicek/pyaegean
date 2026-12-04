@@ -95,6 +95,20 @@ Neural joint Greek pipeline model (fetched on demand, NOT bundled)
   local cache, never bundled in the Apache-2.0 wheel. Attribute the treebanks in
   academic work.
 
+Neural Greek dense semantic encoder (grc-embed-v1; fetched on demand, NOT bundled)
+  An int8 ONNX bi-encoder initialized from bowphs/GreBerta (Riemenschneider & Frank,
+  Apache-2.0; arXiv:2305.13698) and contrastively trained with Matryoshka loss on
+  open-licensed (CC BY-SA 4.0, CC BY 4.0, CC0, and Public Domain) Ancient, Classical,
+  Koine, Patristic, and Byzantine Greek corpora, Perseus / Open Greek and Latin CTS
+  parallel Greek-English works, CC0 Bible translations (Berean Standard Bible and
+  Modernized Brenton LXX), and open Greek lexica (LSJ, Middle Liddell, Cunliffe,
+  Autenrieth, Abbott-Smith, Extended Strong's), with zero NonCommercial or proprietary
+  training sources and held-out benchmark evaluation texts excluded. The resulting model
+  bundle (ONNX + tokenizer + manifest) is licensed CC BY-SA 4.0; downloaded by the user
+  on demand via aegean.greek.use_embedder() / aegean library install grc-embed (the
+  [neural] extra), fetched to the local cache, never bundled in the Apache-2.0 wheel.
+  Attribute GreBerta and the upstream open Greek corpora and lexica in academic work.
+
 Greek literary works — Perseus canonical-greekLit / First1KGreek (fetched on demand, NOT redistributed)
   TEI editions of Ancient Greek works from PerseusDL/canonical-greekLit (Perseus Digital
   Library) and OpenGreekAndLatin/First1KGreek (Open Greek and Latin), both CC BY-SA.

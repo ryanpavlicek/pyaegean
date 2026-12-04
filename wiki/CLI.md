@@ -105,8 +105,8 @@ aegean --version          # pyaegean 0.76.0
 | Group | Commands |
 |---|---|
 | **(top level)** | `quickstart` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
-| **`aegean library …`** | `status` `packs` `list` `search` `info` `install` `remove` (all 30 corpora, 47 datasets, 3,844 Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 10 named packs) |
-| **`aegean greek …`** | `normalize` `betacode` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse`, plus `constructions`, `diagram`, `discourse`, `syntax-search`, `valency`, `handout`, `pipeline`, `explain`, `stream`, `annotation-profiles list`/`show`, `interop export`/`import`/`report`, `gloss`/`usage`/`lexica`/`lexicon-link`, `rarity`, `missing-forms`, `conllu inspect`/`export`, `collections`/`work`/`works`/`catalog`, and `eval` |
+| **`aegean library …`** | `status` `packs` `list` `search` `info` `install` `remove` (all 30 corpora, 48 datasets, 3,844 Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 10 named packs) |
+| **`aegean greek …`** | `normalize` `betacode` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse`, plus `constructions`, `diagram`, `discourse`, `syntax-search`, `valency`, `handout`, `embed`, `parallels`, `index-semantic`, `pipeline`, `explain`, `stream`, `annotation-profiles list`/`show`, `interop export`/`import`/`report`, `gloss`/`usage`/`lexica`/`lexicon-link`, `rarity`, `missing-forms`, `conllu inspect`/`export`, `collections`/`work`/`works`/`catalog`, and `eval` |
 | **`aegean bible …`** | `read` `compare` `witnesses` `strongs` `word-study` `search` `commentary` `books` `psalm` `status` `install` (9 Greek NT editions, 13 early 2nd–5th c. CE manuscripts, Extended Strong's + roots, 56 LXX books with Masoretic numbering & auto-interlinear, 112 patristic commentaries) |
 | **`aegean analyze …`** | `distance` `align` `compare` `nearest` `assoc` `cooccur` `clusters` `structure` `hands` `hand` `dossiers` `syllabary` `bridge` |
 | **`aegean bundle …`** | `create` `inspect` `verify` `extract` `hydrate` (deterministic, SHA-256-verified, NC-safe research bundles `.zip`) |
@@ -261,6 +261,15 @@ aegean greek constructions --source treebank.conllu --json
 aegean greek diagram --source treebank.conllu --mode arcs --theme print -o tree.svg
 aegean greek discourse --source treebank.conllu --max-distance 5
 aegean greek handout --source corpus.db --format latex --template commentary --with-constructions -o handout.tex
+```
+
+**Run dense semantic/hybrid search and find intertextual parallels** (`[neural]` + `grc-embed`):
+
+```bash
+aegean greek embed "Ἐν ἀρχῇ ἦν ὁ λόγος" "In the beginning was the Word" --compare
+aegean greek index-semantic nt --dim 256
+aegean find "wrath of Achilles" classical-greek --mode hybrid --limit 10
+aegean greek parallels "Ἐν ἀρχῇ ἦν ὁ λόγος" --target nt --target lxx --top 10
 ```
 
 **Cite a corpus**:
@@ -481,7 +490,7 @@ Full-screen Textual interface with nine screens:
 - `c` Corpus browser (inline downloads, reader with word cursor and line analysis)
 - `g` Greek workbench (Beta Code toggle, 10 meters, live pipeline/lexicon/IPA)
 - `b` Biblical Greek (6 tabs: Interlinear, Editions, Manuscripts, Word Study, Septuagint, Patristics)
-- `l` Library manager (10 packs, 47 datasets, 3,844 collection works, installed resources, filterable catalogue)
+- `l` Library manager (10 packs, 48 datasets, 3,844 collection works, installed resources, filterable catalogue)
 - `r` Annotation review (`ReviewScreen`: single CSVs, multi-reviewer conflict adjudication with `a`/`e`/`1`/`2`/`3`/`d`/`x`/`n`/`p`/`f`/`s`, or live corpus risk queues)
 - `w` Works library (~1,778 Perseus/First1KGreek works)
 - `d` Data store (`aegean doctor` + dataset fetch/remove)

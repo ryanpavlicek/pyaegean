@@ -61,6 +61,7 @@ upgrade accuracy behind the same function calls.
 | Constructions & sense narrowing | `recognize_constructions` / `narrow_lexicon_senses` | `aegean greek constructions` | no (parsed input; lexica on demand) |
 | Dependency & clause diagrams | `diagram_sentence` / `render_dependency_svg` | `aegean greek diagram` | no (parsed input) |
 | Exploratory discourse tracking | `track_discourse` / `render_discourse_report` | `aegean greek discourse` | no (parsed input) |
+| Semantic search & parallels | `embed_texts` / `semantic_search` / `find_parallels` | `aegean find --mode` / `aegean greek parallels` | yes (`grc-embed`, `[neural]`) |
 | Scholarly handout export | `io.export_scholarly_handout` / `export_latex` / `export_docx` | `aegean greek handout` | no |
 | LSJ gloss | `gloss` / `lookup` | `aegean greek gloss` | yes (first use) |
 | Dialect / register | `usage` | `aegean greek usage` | yes (LSJ) |
@@ -1805,6 +1806,42 @@ aegean greek discourse --source treebank.conllu --max-distance 5 --json
 All outputs carry `exploratory=True` and a provenance note: pro-drop recovery,
 anaphora links, and entity chains are heuristic hypotheses, not verified
 philological ground truth.
+
+## Dense semantic embeddings, hybrid search, and intertextual parallels
+
+With the `[neural]` extra installed (`pip install "pyaegean[neural]"`),
+`grc-embed-v1` (~115 MB `tar.gz` / 110.1 MiB int8 ONNX, torch-free, fetched on demand via
+`aegean library install grc-embed` or `greek.use_embedder()`) encodes Ancient,
+Classical, Koine, Patristic, and Byzantine Greek passages alongside English
+conceptual queries into unit-normalized Matryoshka vectors `(128, 256, 384, 768)`:
+
+```python
+from aegean import greek
+from aegean.search import search_text
+
+# Compute dense embeddings or cross-lingual similarity
+vecs = greek.embed_texts(["Ἐν ἀρχῇ ἦν ὁ λόγος", "In the beginning was the Word"], dim=256)
+sim = greek.semantic_similarity("μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος", "wrath of Achilles", dim=256)
+
+# Hybrid Reciprocal Rank Fusion (FTS5 lexical + grc-embed-v1 semantic)
+hits = search_text("wrath of Achilles", "classical-greek", mode="hybrid", limit=10)
+
+# Intertextual parallel discovery with Greek content-stem diff highlights
+parallels = greek.find_parallels("Ἐν ἀρχῇ ἦν ὁ λόγος", ["nt", "lxx"], top_k=10)
+[(p.ref, p.similarity, p.lexical_overlap, p.shared_stems[:4]) for p in parallels]
+```
+
+Compact `float16` `256d` vector sidecar indexes (512 bytes per passage, stored
+under `PYAEGEAN_CACHE/embed/` and invalidated automatically on source or model
+changes) build lazily on first query or ahead of time via
+`greek.build_semantic_index("nt")` / `aegean greek index-semantic nt`.
+
+```bash
+aegean greek embed "μῆνιν ἄειδε" "wrath of Achilles" --compare
+aegean greek index-semantic nt --dim 256
+aegean find "wrath of Achilles" classical-greek --mode hybrid --limit 10
+aegean greek parallels "Ἐν ἀρχῇ ἦν ὁ λόγος" --target nt --target lxx --top 10
+```
 
 ## The Greek New Testament and Biblical Greek (`aegean.greek.bible`)
 

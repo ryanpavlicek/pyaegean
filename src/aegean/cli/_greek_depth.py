@@ -1040,6 +1040,252 @@ def handout_cmd(
         sys.stdout.write("\n")
 
 
+def embed_cmd(
+    texts: list[str] = typer.Argument(
+        ...,
+        help="One or more Greek or English passages to embed ('-' reads one passage from stdin).",
+    ),
+    dim: int = typer.Option(
+        768,
+        "--dim",
+        help="Matryoshka embedding dimension (128, 256, 384, or 768).",
+    ),
+    compare: bool = typer.Option(
+        False,
+        "--compare",
+        help="Compute pairwise cosine similarities between the provided passages.",
+    ),
+    offline: bool = typer.Option(
+        False, "--offline", help="Require locally cached grc-embed weights without network."
+    ),
+    output: Path | None = RESULT_OPT,
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Compute dense Ancient Greek / cross-lingual embeddings or similarity via grc-embed-v1."""
+    from aegean.greek.embed import embed_texts
+
+    resolved_texts: list[str] = []
+    for raw in texts:
+        val = read_text(raw) if raw == "-" else raw
+        if not val.strip():
+            raise fail("input text must be non-empty")
+        resolved_texts.append(val)
+
+    try:
+        vecs = embed_texts(resolved_texts, dim=dim, offline=offline)
+    except Exception as exc:
+        raise fail(str(exc)) from None
+
+    n = len(resolved_texts)
+    sim_matrix: list[list[float]] | None = None
+    if compare or n == 2:
+        mat = vecs @ vecs.T
+        sim_matrix = [[round(float(mat[i, j]), 4) for j in range(n)] for i in range(n)]
+
+    payload: dict[str, Any] = {
+        "count": n,
+        "dim": int(vecs.shape[1]),
+        "texts": resolved_texts,
+        "embeddings": [[round(float(v), 6) for v in row] for row in vecs],
+    }
+    if sim_matrix is not None:
+        payload["similarity_matrix"] = sim_matrix
+
+    if emit_result(payload, json_output=json_out, output=output):
+        return
+
+    if sim_matrix is not None and n >= 2:
+        rows = [
+            [f"[{i}] {resolved_texts[i][:45]}", f"[{j}] {resolved_texts[j][:45]}", f"{sim_matrix[i][j]:.4f}"]
+            for i in range(n)
+            for j in range(i + 1, n)
+        ]
+        table(f"grc-embed-v1 cosine similarity ({vecs.shape[1]}d)", ["text A", "text B", "cosine"], rows)
+        return
+
+    rows = [
+        [
+            str(i),
+            resolved_texts[i][:60],
+            f"{vecs.shape[1]}d",
+            ", ".join(f"{float(x):.4f}" for x in vecs[i, :4]) + ", …",
+        ]
+        for i in range(n)
+    ]
+    table(f"grc-embed-v1 embeddings ({vecs.shape[1]}d)", ["#", "text", "dim", "head"], rows)
+
+
+def parallels_cmd(
+    passage: str = typer.Argument(
+        ...,
+        help="Greek or English passage ('-' reads stdin) to search for intertextual parallels.",
+    ),
+    target: list[str] = typer.Option(
+        ["nt"],
+        "--target",
+        "-t",
+        help="Target corpus/corpora to search (repeatable: nt, lxx, bible, apostolic-fathers, chrysostom, classical-greek, or local file).",
+    ),
+    top_k: int = typer.Option(
+        10,
+        "--top",
+        "--limit",
+        "-n",
+        help="Maximum parallel passages to return (0 = all above --min-similarity).",
+    ),
+    dim: int = typer.Option(
+        256, "--dim", help="Matryoshka vector index dimension (128, 256, 384, or 768)."
+    ),
+    min_similarity: float = typer.Option(
+        0.25, "--min-similarity", help="Minimum cosine similarity threshold."
+    ),
+    book: str | None = typer.Option(
+        None, "--book", "-b", help="Optional book or Patrologia volume scope filter."
+    ),
+    edition: str | None = typer.Option(
+        None, "--edition", "-e", help="NT edition when targeting nt / nt-editions."
+    ),
+    include_self: bool = typer.Option(
+        False, "--include-self", help="Include exact normalized self-matches."
+    ),
+    offline: bool = typer.Option(
+        False, "--offline", help="Use local cache only without network downloads."
+    ),
+    output: Path | None = RESULT_OPT,
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Find intertextual parallel passages across Greek corpora with stem-overlap diffs."""
+    from aegean.greek.embed import find_parallels
+
+    raw = read_text(passage) if passage == "-" else passage
+    if not raw.strip():
+        raise fail("passage must be non-empty")
+    if top_k < 0:
+        raise fail("--top must be >= 0")
+
+    targets_arg: str | list[str] = target[0] if len(target) == 1 else list(target)
+    try:
+        hits = find_parallels(
+            raw,
+            targets_arg,
+            top_k=top_k,
+            dim=dim,
+            min_similarity=min_similarity,
+            exclude_self=not include_self,
+            book=book,
+            edition=edition,
+            offline=offline,
+        )
+    except Exception as exc:
+        raise fail(str(exc)) from None
+
+    payload: dict[str, Any] = {
+        "passage": raw,
+        "targets": list(target),
+        "dim": dim,
+        "count": len(hits),
+        "parallels": [h.to_dict() for h in hits],
+    }
+    if emit_result(payload, json_output=json_out, output=output):
+        return
+
+    if not hits:
+        print(f"No parallels >= {min_similarity:.2f} found in {', '.join(target)}.")
+        return
+
+    rows = [
+        [
+            f"{h.source}:{h.ref}",
+            f"{h.similarity:.4f}",
+            f"{h.lexical_overlap * 100:.0f}%",
+            ", ".join(h.shared_stems[:5]) or "—",
+            h.snippet,
+        ]
+        for h in hits
+    ]
+    table(
+        f"Intertextual parallels ({len(hits)} hit(s), {dim}d)",
+        ["ref", "sim", "overlap", "shared stems", "snippet"],
+        rows,
+    )
+
+
+def index_semantic_cmd(
+    target: str | None = typer.Argument(
+        None,
+        help="Corpus id or local file to build/inspect a compact semantic vector sidecar index for.",
+    ),
+    dim: int = typer.Option(
+        256, "--dim", help="Matryoshka index dimension (default 256: 512 B/passage in float16)."
+    ),
+    batch_size: int = typer.Option(32, "--batch-size", help="ONNX encoding batch size."),
+    max_length: int = typer.Option(256, "--max-length", help="Maximum subword length per passage."),
+    edition: str | None = typer.Option(
+        None, "--edition", "-e", help="NT edition when indexing nt-editions."
+    ),
+    force: bool = typer.Option(False, "--force", help="Rebuild even if a fresh sidecar exists."),
+    status: bool = typer.Option(
+        False, "--status", help="Inspect semantic sidecar status without building."
+    ),
+    clear: bool = typer.Option(
+        False, "--clear", help="Delete all cached semantic sidecar files under PYAEGEAN_CACHE/embed/."
+    ),
+    offline: bool = typer.Option(
+        False, "--offline", help="Require locally cached corpus and grc-embed model."
+    ),
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Build, inspect, or clear compact float16 semantic vector sidecar indexes."""
+    from aegean.greek.embed import (
+        build_semantic_index,
+        clear_semantic_cache,
+        semantic_index_status,
+    )
+
+    if clear:
+        reclaimed = clear_semantic_cache()
+        payload: dict[str, Any] = {"cleared": True, "bytes_reclaimed": reclaimed}
+        if emit_result(payload, json_output=json_out, output=None):
+            return
+        print(f"Cleared semantic vector cache ({reclaimed:,} bytes reclaimed).")
+        return
+
+    if not target:
+        raise fail("provide a TARGET corpus/file, or pass --clear")
+
+    try:
+        if status:
+            st = semantic_index_status(target, dim=dim, edition=edition, offline=offline)
+        else:
+            st = build_semantic_index(
+                target,
+                dim=dim,
+                batch_size=batch_size,
+                max_length=max_length,
+                edition=edition,
+                offline=offline,
+                force=force,
+            )
+    except Exception as exc:
+        raise fail(str(exc)) from None
+
+    if emit_result(st.to_dict(), json_output=json_out, output=None):
+        return
+
+    state = "ready" if st.ready else ("stale" if st.stale else "not built")
+    rows = [
+        [
+            st.target,
+            state,
+            f"{st.rows:,}",
+            f"{st.dim}d",
+            f"{st.bytes / (1024 * 1024):.2f} MiB" if st.bytes else "in-memory",
+            st.model_id or "—",
+        ]
+    ]
+    table("Semantic vector index", ["target", "status", "rows", "dim", "size", "model"], rows)
+
+
 def register(greek_app: typer.Typer) -> None:
     """Attach the philology and syntax depth commands to ``greek_app``."""
     greek_app.command("constructions")(constructions_cmd)
@@ -1048,3 +1294,6 @@ def register(greek_app: typer.Typer) -> None:
     greek_app.command("syntax-search")(syntax_search_cmd)
     greek_app.command("valency")(valency_cmd)
     greek_app.command("handout")(handout_cmd)
+    greek_app.command("embed")(embed_cmd)
+    greek_app.command("parallels")(parallels_cmd)
+    greek_app.command("index-semantic")(index_semantic_cmd)

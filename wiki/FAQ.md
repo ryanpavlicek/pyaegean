@@ -133,7 +133,7 @@ corpora by ID:
   (`byzantine`, `homer-scholia`).
 
 Inspect local status and install named packs with `aegean library` (the primary
-resource manager) or inspect the 47 raw remote pins with `aegean data`:
+resource manager) or inspect the 48 raw remote pins with `aegean data`:
 
 ```bash
 aegean library status     # installed vs available assets and disk usage
@@ -149,7 +149,7 @@ aegean.registered_scripts()
 # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
-See [Data & Provenance](Data-and-Provenance) for all 47 hosted datasets with
+See [Data & Provenance](Data-and-Provenance) for all 48 hosted datasets with
 sizes and licenses.
 
 ### How do I find which Greek works and books I can load?
@@ -509,7 +509,7 @@ aegean library status       # installed packs, corpora, works, models, disk usag
 aegean library install PACK # download a themed pack (or individual target)
 aegean library remove NAME  # delete cached datasets, works, or packs
 aegean data store           # cache path and per-entry sizes
-aegean data list            # all 47 remote datasets with download state and sizes
+aegean data list            # all 48 remote datasets with download state and sizes
 aegean data remove NAME     # delete one raw dataset (--all clears all datasets)
 aegean data versions        # reproducibility manifest (version + sha256 per dataset)
 ```
