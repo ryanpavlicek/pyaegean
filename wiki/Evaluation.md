@@ -21,7 +21,7 @@ Three rules govern the evaluation stack:
   on, respecting their NonCommercial and ShareAlike terms.
 
 The Greek pipeline and backends are documented in [Greek NLP](Greek-NLP);
-dataset provenance and licences are in [Data & Provenance](Data-and-Provenance);
+dataset provenance and licenses are in [Data & Provenance](Data-and-Provenance);
 full measured numbers, confidence intervals, and cross-tool comparisons are in
 [Benchmarks](Benchmarks).
 
@@ -42,6 +42,8 @@ desired backend first (`use_treebank`, `use_tagger`, `use_lemmatizer`,
 | Documentary Koine | `evaluate_on_papygreek` | PapyGreek treebank (`reg` and `orig` layers) | Documentary papyrus parsing and tagging (CoNLL 2018 scorer) |
 | Byzantine verse | `evaluate_on_dbbe` | DBBE book-epigram gold | Medieval verse tagging and lemmatization (no parse trees) |
 | Classical tragedy | `evaluate_on_verse` | UNESP Trees (*Bacchae* 1–169) | Small-sample verse parsing and tagging with wide CIs |
+| Dense retrieval (`grc-embed-v1`) | locked qualification record (`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`) | 6,531 work-disjoint locked pairs / 6,483-passage gallery (open PD/CC0/CC BY/CC BY-SA) | MRR@10, R@1/5/10, nDCG@10, hard-negative win rate vs. TF-IDF, Matryoshka dims, and ONNX cosine parity |
+| Translation fidelity | `aegean.translate.evaluate_translation_fidelity` | Curated multi-register Greek passages (`DEFAULT_FIDELITY_CASES`) | Grounding-mode and checking-policy comparison across six philological dimensions with corrections vs. regressions and SHA-256 receipts |
 | Error analysis | `proiel_error_analysis`, `ud_error_analysis`, `nt_error_analysis`, `heldout_error_analysis`, `proiel_drift`, `papygreek_convention_report` | Any gold fold | POS confusion matrices, per-POS accuracy, lemma confusions, and convention decompositions (see [When the Tool Is Wrong](When-the-Tool-Is-Wrong)) |
 | Held-out (in-AGDT) | `evaluate_tagger`, `evaluate_lemmatizer`, `evaluate_parser` | 90/10 AGDT sentence split | Leakage-free generalization of each pure-Python backend |
 | Leakage manifest | `agdt_ud_overlap` | AGDT ↔ UD-Perseus | Exact sentence IDs excluded from training |
@@ -197,7 +199,8 @@ scores.
 `evaluate_on_nt()` scores predictions against the **Nestle 1904** corpus's gold
 lemmas and reconciled UPOS (the same gold loaded by `bible.load_nt()`). Unlike
 PROIEL's NT annotation, this evaluates against Nestle 1904 directly; neither
-source appears in pyaegean's training corpus (AGDT + Gorman + Pedalion).
+source appears in pyaegean's training corpus (AGDT + Gorman + Pedalion plus
+leakage-filtered non-NT open CC-licensed Greek corpora).
 
 ```python
 from aegean import greek
@@ -278,15 +281,15 @@ pin the underlying data versions alongside a receipt, export
 `aegean data versions --json` (see
 [Data & Provenance](Data-and-Provenance#data-versioning--pinning-for-papers)).
 
-## Evaluation-set licences
+## Evaluation-set licenses
 
 Gold evaluation folds are fetched on demand into the local cache for scoring
 only. They are never bundled in the wheel and never trained on. Because the two
 UD Ancient Greek repositories specify different Creative Commons versions in
-their respective READMEs at the pinned commits, each dataset's licence is tracked
+their respective READMEs at the pinned commits, each dataset's license is tracked
 separately:
 
-| Evaluation set | Licence | Use |
+| Evaluation set | License | Use |
 | --- | --- | --- |
 | UD Ancient Greek (Perseus) | CC BY-NC-SA 2.5 | `evaluate_on_ud`; evaluation only, never bundled or trained on |
 | UD Ancient Greek (PROIEL) | CC BY-NC-SA 3.0 | `evaluate_on_ud`; evaluation only, never bundled or trained on |
@@ -296,6 +299,7 @@ separately:
 | UNESP Trees verse fold | CC BY-SA 4.0 | `evaluate_on_verse`; evaluation only, never bundled or trained on |
 | CoNLL 2018 evaluator (`conll18_ud_eval.py`) | MPL-2.0 | Fetched, SHA-256-pinned, imported from cache |
 | Nestle 1904 NT gold (`nt-corpus`) | CC0 (morphology/lemmas); base text public domain | `evaluate_on_nt` (full 27-book asset required) |
+| `grc-embed-v1` retrieval evaluation pairs | Public Domain / CC0 / CC BY / CC BY-SA (zero NC data) | Work-disjoint locked test (`6,531` pairs, `6,483` gallery); evaluation only |
 
 The UD and PROIEL treebanks carry NonCommercial and ShareAlike terms that apply
 directly to downstream users. Nestle 1904 annotations are CC0, which permits
@@ -345,7 +349,7 @@ analysis.
 ## See also
 
 - [Greek NLP](Greek-NLP): pipeline, backends, and held-out AGDT generalization numbers
-- [Data & Provenance](Data-and-Provenance): licences, provenance, and pinned commits for evaluation datasets and models
+- [Data & Provenance](Data-and-Provenance): licenses, provenance, and pinned commits for evaluation datasets and models
 - [Analysis](Analysis): statistical utilities behind `bootstrap_ud` and significance tests
 - [Benchmarks](Benchmarks): full methodology, leakage controls, comparison tables, and cited numbers
 - [Limitations](Limitations): scope and known gaps for each backend

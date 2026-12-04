@@ -104,9 +104,11 @@ aegean review export corpus.json -o review.csv \
 Use `--confidence-domain documentary_native` for documentary papyri.
 `--layout editable` places decision columns first and stores full provenance in
 a SHA-256-bound `.companion.json` sidecar. You can edit the CSV in a
-spreadsheet or review and adjudicate multi-reviewer copies directly in the
-terminal via `aegean tui --review review.csv` (see
-[Validation & Review](Validation-and-Review) and [TUI](TUI)).
+spreadsheet, review and adjudicate multi-reviewer copies directly in the
+terminal via `aegean tui --review review.csv`, or proof Greek passages visually
+inline in `aegean browse` with Schema-2 uncertainty highlighting (see
+[Greek Visual Browser](Greek-Browser), [Validation & Review](Validation-and-Review),
+and [TUI](TUI)).
 
 ### Recording decisions and preserving history
 

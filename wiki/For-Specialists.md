@@ -21,8 +21,8 @@ travels with the text.
 | Register | Scope | Marking | What a wrong result means |
 |---|---|---|---|
 | **Established** | Facts carried from editions, lexica, and Unicode: Linear B and Cypriot sign values, Greek lexicon and morphology (Perseus AGDT, LSJ), bundled transliterations, and the find-site gazetteer. | Source citations via `info`/`cite`, [Data & Provenance](Data-and-Provenance), and `NOTICE`. | A **correction** against the source. |
-| **Measured** | Model accuracies evaluated on held-out folds without training leakage (Greek lemmatizer, tagger, parser, and joint neural pipeline). | Reproducible protocol and figures in [Benchmarks](Benchmarks) and [Methodology](Methodology). | A **reproduction or challenge** to the measurement. |
-| **Exploratory** | Analytical output over undeciphered scripts (cross-linguistic distances, morphological clusters, structure heuristics, metrological estimates) and all AI-layer output. | `[EXPLORATORY …]` prefix, `exploratory=True` flag, red Jupyter badge, and auditable `trace()`. | A **validation** (confirmation or refutation). |
+| **Measured** | Model accuracies evaluated on held-out folds without training leakage (Greek lemmatizer, tagger, parser, joint neural pipeline, and the dense semantic/intertextual encoder `grc-embed-v1`). | Reproducible protocol and figures in [Benchmarks](Benchmarks) and [Methodology](Methodology). | A **reproduction or challenge** to the measurement. |
+| **Exploratory** | Analytical output over undeciphered scripts (cross-linguistic distances, morphological clusters, structure heuristics, metrological estimates), cross-sentence Greek pro-drop/anaphora tracking (`greek.track_discourse`), and all AI-layer output. | `[EXPLORATORY …]` prefix, `exploratory=True` flag, red Jupyter badge, and auditable `trace()`. | A **validation** (confirmation or refutation). |
 
 Limits imposed by evidence, licensing, engineering scope, and deliberate
 trade-offs are catalogued on [Limitations](Limitations).
@@ -195,9 +195,14 @@ exploratory AI layer (§5). See [Linear A](Linear-A) and [Cypriot](Cypriot).
 
 Rule-based Greek utilities (syllabification, accent classification, scansion)
 implement standard grammar and metrical rules (Smyth and standard editions).
-Statistical and neural taggers, lemmatizers, and parsers belong to the measured
-tier; their held-out accuracy is reported on [Benchmarks](Benchmarks). See
-[Greek NLP](Greek-NLP) and [Meters](Meters) for full coverage.
+Over parsed sentences, `greek.recognize_constructions()` detects 23 deterministic
+Greek grammatical constructions across 16 Smyth/BDF families, and
+`greek.narrow_lexicon_senses()` ranks LSJ and Abbott-Smith senses against a
+token's syntactic valency frame as a reading aid (not automated word-sense
+disambiguation; full lexicon entries stay intact). Statistical and neural
+taggers, lemmatizers, and parsers belong to the measured tier; their held-out
+accuracy is reported on [Benchmarks](Benchmarks). See [Greek NLP](Greek-NLP)
+and [Meters](Meters) for full coverage.
 
 ```python
 from aegean import greek
@@ -398,8 +403,13 @@ Built-in cases:
 
 Custom `GroundingCase` objects (`must_use` / `must_avoid` strings) can be passed
 to `ai.run_eval`. Scoring uses case-insensitive substring matching: it screens
-for overt failures and does not evaluate semantic nuance. See
-[AI Layer](AI-Layer).
+for overt failures and does not evaluate semantic nuance. For Greek-to-English
+translations specifically, `aegean.translate.evaluate_translation_fidelity()`
+compares grounding modes and checking policies across `DEFAULT_FIDELITY_CASES`
+on six philological dimensions (meaning, grammatical role, negation, clause
+coverage, lexical choice, and hallucination), tracking both corrections and
+regressions relative to a baseline and emitting a canonical SHA-256 receipt.
+See [AI Layer](AI-Layer) and [Translation](Translation).
 
 ---
 
@@ -495,8 +505,9 @@ and [Data & Provenance](Data-and-Provenance).
   DAMOS (`aegean.load("damos")`) or a local edition such as LiBER, each under
   its own license.
 - **Measured accuracy is not a guarantee on new texts.** Neural Greek scores
-  come from held-out folds under a fixed protocol; see [Benchmarks](Benchmarks)
-  and [Greek NLP](Greek-NLP).
+  come from held-out folds under fixed protocols, both for `grc-joint-v4`
+  parsing and tagging folds and for `grc-embed-v1` retrieval pairs; see
+  [Benchmarks](Benchmarks) and [Greek NLP](Greek-NLP).
 - **AI output is exploratory.** Hosted providers require an API key; `local`
   runs without one. The eval harness checks grounding fidelity, not scholarly
   truth.

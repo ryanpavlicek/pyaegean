@@ -48,31 +48,45 @@ aegean greek annotation-profiles list
 aegean greek annotation-profiles show pyaegean-canonical-v1 --json
 ```
 
-The canonical profile is the supported inference and output convention.
-UD-PROIEL and Perseus/AGDT profiles exist for comparison and loss diagnostics;
-they do not perform automatic tagset conversion, since POS collapse,
-tokenization differences, feature gaps, and dependency shifts are not always
-invertible. Separately, `evaluate_on_proiel()`'s native-XML projection strips
-`#N` homograph suffixes and omits empty tokens; exact UD-fold scoring skips
-that cleanup. For PapyGreek, the `orig` profile changes the diplomatic `FORM`
-surface while retaining regularized-layer gold analyses and documented
-fallbacks. Receipt schema 3 records any composed output profile and ordered
-post-processing chain; older receipt schemas remain readable.
+The canonical profile is the default inference and output convention. On
+`grc-joint-v4`, explicit schema conditioning (`schema="agdt_perseus"`,
+`"koine_proiel"`, `"documentary"`, `"gorman"`, `"pedalion"`) is supported at
+inference and evaluation time; passing `schema="koine_proiel"` activates the
+five PROIEL auxiliary feature heads and PROIEL relation mapping without training
+on PROIEL. The standalone UD-PROIEL and Perseus/AGDT profile descriptors remain
+comparison and loss-diagnostic tools rather than automatic tagset converters,
+since POS collapse, tokenization differences, feature gaps, and dependency
+shifts are not always invertible. Separately, `evaluate_on_proiel()`'s
+native-XML projection strips `#N` homograph suffixes and omits empty tokens;
+exact UD-fold scoring skips that cleanup. For PapyGreek, the `orig` profile
+changes the diplomatic `FORM` surface while retaining regularized-layer gold
+analyses and documented fallbacks. Receipt schema 4 records any composed output
+profile, runtime variant, registry/evidence digests, and ordered
+post-processing chain; older receipt schemas (1–3) remain readable.
 
 ## Material to pipeline
 
 | Material | Start with | Activation call | Trade-off |
 | --- | --- | --- | --- |
 | **Clean digital text** (edited literary passage or `load_work` corpus) | neural pipeline for measured generalization, or treebank lexicon for attested-gold lemmas without heavy dependencies | `greek.use_neural_pipeline()` / `greek.use_treebank()` | neural pipeline carries published in-domain and out-of-domain scores ([Benchmarks](Benchmarks)) and needs `[neural]` plus a model fetch; treebank stays lightweight and covers attested forms only |
+| **Koine / Biblical text** (NT, LXX, Patristic) | neural pipeline (passing `schema="koine_proiel"` where PROIEL conventions are desired), or Nestle 1904 gold for the NT | `greek.use_neural_pipeline()`, `schema="koine_proiel"`, or `aegean.load("nt")` | `schema="koine_proiel"` closes most of the PROIEL UFeats and LAS convention gap with zero PROIEL training data |
 | **Damaged inscription or papyrus** (restorations, lacunae, unclear readings) | any Greek backend on certain text, keeping the reading-status apparatus and reviewing editorial tokens | a backend above, `sentence_policy="inscription"` or `"papyrus"`, `greek.needs_review(...)`, and token `ReadingStatus` | analyses of restored or lost characters depend on editorial restoration; check them against the apparatus ([Using Critical Editions](Using-Critical-Editions)) |
 | **OCR or noisy text** | lenient normalization first, then a backend, then review | `greek.normalize(text, lenient=True)`, then a backend | repairs common encoding artifacts and emits warnings; surviving OCR errors still corrupt downstream tags and lemmas |
-| **Teaching** | offline baseline plus a concise dictionary | default (no backend), with `greek.use_lexicon("dodson")` or `greek.use_lexicon("middle-liddell")` | inspectable rules with zero extra installs; ordinary words can be mistagged, so verify outputs before using them as answers |
+| **Corpus search & intertextual parallels** | lexical FTS5 for verbatim quotes, `mode="hybrid"` (RRF) for general Greek search, `mode="semantic"` for English concepts | `search_text(..., mode="lexical"\|"hybrid"\|"semantic")` / `greek.find_parallels(...)` | lexical FTS5 needs zero extra dependencies and stays strongest on verbatim quotations; `grc-embed-v1` adds cross-lingual and conceptual retrieval (~115 MB, `[neural]`) |
+| **Teaching** | offline baseline plus a concise dictionary, SVG diagrams, and handout export | default (no backend), `greek.use_lexicon("dodson")`, `greek.diagram_sentence()`, `aegean greek handout` | inspectable rules with zero extra installs; ordinary words can be mistagged, so verify outputs before using them as answers |
 | **Verse or line-oriented material** | any backend with explicit physical-line boundaries | `greek.pipeline(text, sentence_policy="verse")` or `greek.segment_text(text, policy="verse")` | every non-empty physical line ends a sentence; confirm this matches the edition's convention |
 | **Benchmarking** | evaluation harness on leakage-checked folds | `greek.evaluate_on_ud(...)` / `greek.bootstrap_ud(...)` | measures live outputs against gold, reporting out-of-domain folds alongside in-family scores ([Benchmarks](Benchmarks)) |
 
 Glossing is independent of tagging: the **dictionary registry** (`use_lsj`,
 `use_dodson`, `use_lexicon`) supplies definitions and composes with any tier
-above.
+above. Parsed dependency trees also feed deterministic post-parse philology
+tools: morpho-syntactic search and verb valency profiling
+(`greek.search_syntax()`, `greek.profile_valency()`), 23 Smyth/BDF grammatical
+constructions (`greek.recognize_constructions()`), valency-frame sense
+narrowing (`greek.narrow_lexicon_senses()`), pure-stdlib SVG dependency and
+clause diagrams (`greek.diagram_sentence()`), exploratory cross-sentence
+pro-drop/anaphora tracking (`greek.track_discourse()`, `exploratory=True`), and
+scholarly handout export (`aegean.io.export_scholarly_handout()`).
 
 ## Choose sentence segmentation explicitly
 
@@ -117,10 +131,11 @@ mix with heuristic splits in the same document.
 | Offline baseline | none (default) | rules and seed tables; can mistag ordinary open-class words | stdlib only | instant import, fast | all tokens, offline |
 | Treebank lexicon | `greek.use_treebank()` | gold lemmas and features for attested forms | prebuilt index fetch, cached | instant after fetch | attested forms only |
 | Pure-Python trained | `greek.use_tagger()`, then `greek.use_lemmatizer()`, `greek.use_parser()` | generalizes to unseen forms ([Greek NLP](Greek-NLP)) | small model fetch, cached | fast | open-class and unseen forms |
-| Neural pipeline | `greek.use_neural_pipeline(variant="default")` | highest measured on UD Perseus ([Benchmarks](Benchmarks)); only `default` is currently shipped | `[neural]` extra (`onnxruntime`, no PyTorch) | model fetch once, CPU or GPU inference ([Greek NLP](Greek-NLP)) | UPOS, UD FEATS, dependency trees, and lemmas in one pass |
+| Neural pipeline | `greek.use_neural_pipeline(variant="default")` | highest measured on UD Perseus ([Benchmarks](Benchmarks)); only `default` is currently shipped | `[neural]` extra (`onnxruntime`, no PyTorch) | model fetch once (~179 MB), CPU or GPU inference ([Greek NLP](Greek-NLP)) | UPOS, UD FEATS, dependency trees, and lemmas across 5 schemas in one pass |
+| Dense semantic encoder | `greek.use_embedder()` / `mode="semantic"\|"hybrid"` / `greek.find_parallels()` | 0.7955 MRR@10 / 87.21% R@5 / 98.22% hard-negative win vs. 0.2086 lexical ([Benchmarks](Benchmarks)) | `[neural]` extra (`onnxruntime`, no PyTorch) | model fetch once (~115 MB) + lazy `float16` sidecar index | cross-lingual Greek/English retrieval, conceptual search, and intertextual parallels (`128/256/384/768d`) |
 | Opt-in neural refinements | `greek.use_oov_lemma_reranker(config="weighted")` and `greek.use_calibration_registry()` | improves unseen/poetic/papyrus lemmas (+0.42 to +1.53 pp across locked folds) and provides calibrated probabilities for `literary` and `documentary_native` | bundled with neural pipeline (no extra download) | zero overhead when inactive | neural pipeline outputs; `grc-joint-v4` weights unchanged |
 | Dictionary registry | `greek.use_lsj()`, `greek.use_dodson()`, `greek.use_lexicon(id)` | scholarly lexica | index fetch (Dodson is bundled offline) | instant after fetch | glossing only |
-| Manual review | `aegean tui --review` (`r` in `aegean tui`), `aegean review export --layout editable` / `apply`, or `greek.annotate_corpus(...)` | reviewer-verified | `[tui]` for interactive review, `[cli]` for CSV export/apply | human-paced (prioritized via `priority="calibrated_risk"`) | any selected tokens or conflicts |
+| Manual review | `aegean browse` (inline proofing → SQLite or `aegean.bundle`), `aegean tui --review` (`r` in `aegean tui`), or `aegean review export --layout editable` / `apply` | reviewer-verified | stdlib for `aegean browse`, `[tui]` for TUI review, `[cli]` for CSV export/apply | human-paced (prioritized via `priority="calibrated_risk"`) | any selected tokens or conflicts |
 
 The `use_*` functions configure the module-level default. For isolated
 configurations in servers, notebooks, or tests, construct `GreekPipeline()`

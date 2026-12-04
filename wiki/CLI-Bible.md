@@ -180,7 +180,7 @@ aegean bible strongs G26 --fetch --roots         # fetch Extended Strong's if no
 
 ---
 
-## `bible word-study` — Unified Koine word study
+## `bible word-study` — Koine word study
 
 ```text
 aegean bible word-study QUERY [-b BOOK] [-n/--limit N] [--offline] [--json]
@@ -230,6 +230,12 @@ aegean bible search φῶς -b Gen --offline               # auto-detects LXX of
 | `--corpus` | Target corpus: `auto` (default), `nt`, `lxx`, or `both`. |
 | `--lxx` | Shorthand for `--corpus lxx`. |
 | `-n`, `--limit`, `--top` | Maximum hits (`0` = all). |
+
+For cross-lingual conceptual search or intertextual parallel retrieval across
+Biblical corpora using `grc-embed-v1` (`[neural]`), see
+`aegean find "good shepherd" nt --mode hybrid` ([CLI: Corpora](CLI-Corpora))
+and `aegean greek parallels "Ἐν ἀρχῇ ἦν ὁ λόγος" -t nt -t lxx`
+([CLI: Greek NLP & Review](CLI-Greek)).
 
 ---
 

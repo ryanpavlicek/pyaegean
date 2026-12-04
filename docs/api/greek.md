@@ -227,3 +227,36 @@ Pro-drop subject recovery, pronoun anaphora linking, and Centering-salience
 entity chains are exploratory rule-based hypotheses derived from morphological
 agreement and syntactic roles, not verified philological ground truth.
 
+## Dense semantic embeddings and intertextual parallels
+
+The opt-in `grc-embed-v1` model (dataset `grc-embed`, `[neural]` extra, ~115 MB `tar.gz` /
+110.1 MiB; 128 MB uncompressed int8 ONNX) is a torch-free GreBerta-512 Matryoshka
+bi-encoder producing L2-normalized embeddings at dimensions `128`, `256` (default sidecar
+index dimension), `384`, and `768`.
+
+- **Lifecycle and inspection:** `use_embedder(*, path=None, offline=False, force=False,
+  providers=None, verify_sha256=True)` fetches and activates a `GreekEmbedder` instance;
+  `get_embedder(offline=False, auto_load=True)` returns the active embedder;
+  `disable_embedder()` clears it; and `embed_backend_info()` reports active model
+  metadata, ONNX SHA-256, and runtime provider without triggering a download.
+- **Encoding and similarity:** `embed_text(text, *, dim=768, ...)` and
+  `embed_texts(texts, *, dim=768, batch_size=32, ...)` return L2-normalized vectors
+  (truncated to the requested Matryoshka dimension), and
+  `semantic_similarity(text_a, text_b, *, dim=768, ...)` computes cosine similarity.
+- **Sidecar vector indexes:** `build_semantic_index(target, *, dim=256, ...)` builds a
+  content-stamped 256d Matryoshka sidecar index for a registered corpus or local file;
+  `semantic_index_status(target, *, dim=256, ...)` returns a `SemanticIndexStatus` record
+  (`ready`, `rows`, `dim`, `model_id`, `onnx_sha256`, `bytes`, `stale`);
+  `semantic_index_path()` resolves the sidecar location; and `clear_semantic_cache()`
+  reclaims cached vector sidecars.
+- **Semantic search, hybrid RRF, and parallels:** `semantic_search(query, target="nt", *,
+  limit=25, dim=256, ...)` returns `list[SemanticHit]`. `fuse_rrf(lexical_hits,
+  semantic_hits, *, limit=25, rrf_k=60, ...)` combines SQLite FTS5 lexical hits with
+  dense semantic hits via Reciprocal Rank Fusion (also exposed through
+  `aegean.search.search_text(..., mode="hybrid")`), which is recommended for
+  Greek-to-Greek queries because dense retrieval alone trails lexical matching on
+  verbatim quotations and rare-n-gram echoes. `find_parallels(passage, target="nt", *,
+  top_k=10, dim=256, min_similarity=0.25, ...)` returns `list[ParallelHit]` enriched with
+  shared Greek stems and character spans computed by `highlight_greek_overlap(query_text,
+  target_text)`. Retrieved parallels are discovery leads for scholarly inspection, not
+  proof of literary dependence.

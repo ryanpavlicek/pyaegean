@@ -39,14 +39,14 @@ Verify the install:
 
 ```bash
 python -c "import aegean; print(aegean.__version__, aegean.registered_scripts())"
-# 0.76.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
+# 0.77.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
 ### What `[dev]` installs
 
 `pip install -e ".[dev]"` installs test runners, linters, build tools, static
 API validation, and the optional runtime extras exercised by the core test
-matrix. Real framework-adapter tests additionally need `[interop]`:
+matrix. Real framework-adapter tests also need `[interop]`:
 
 | Tool | Role |
 | --- | --- |
@@ -124,7 +124,7 @@ untyped optional libraries sit under `ignore_missing_imports`:
 
 ```bash
 mypy
-# Success: no issues found in 243 source files
+# Success: no issues found in 253 source files
 ```
 
 **3. Tests (pytest).** Run the full suite or a focused file:
@@ -158,7 +158,7 @@ Wheel check confirming code and JSON only (no binaries):
 
 ```bash
 python scripts/check_footprint.py --wheel "dist/*.whl"
-# wheel dist/pyaegean-0.76.0-py3-none-any.whl: ... KB uncompressed, ... files
+# wheel dist/pyaegean-0.77.0-py3-none-any.whl: ... KB uncompressed, ... files
 # OK  nothing-heavy-bundled
 ```
 
@@ -166,7 +166,7 @@ Metadata check for PyPI:
 
 ```bash
 python -m twine check dist/*
-# Checking dist/pyaegean-0.76.0-py3-none-any.whl: PASSED
+# Checking dist/pyaegean-0.77.0-py3-none-any.whl: PASSED
 ```
 
 ### The footprint guard in detail
@@ -292,7 +292,7 @@ user-visible changes recorded in `CHANGELOG.md` and synced across the manifest,
 docs, and tests. Compatibility remains mandatory for currently hosted assets,
 models, and published evidence. Fetched artifacts version forward under new
 content-addressed names; a successor candidate must never overwrite or mutate an
-already-published asset (`grc-joint-v3`, `grc-joint-v4`).
+already-published asset (`grc-joint-v3`, `grc-joint-v4`, `grc-embed-v1`).
 
 ---
 
@@ -538,24 +538,26 @@ src/aegean/
                segmentation seriation significance stats surprisal
   greek/       normalize tokenize syllabify accent prosody meter phonology pos morphology lemmatize
                pipeline treebank lexicon lexicons paradigms syntax neural_lemmatizer
-               joint mst udfeats lemma_rerank documentary confidence calibrate
+               joint _v4_codec mst udfeats lemma_rerank documentary confidence calibrate
+               annotation_profiles model_variants syntactic_search constructions diagrams
+               discourse embed
                bible/{_catalogs,_editions,_lxx,_mes,_strongs,_study,_witnesses}
                proiel ud papygreek dbbe verse_eval nt_eval benchmark
-  io/          text epidoc tabular workbench rdf review interop
+  io/          text epidoc tabular workbench rdf review interop scholarly_export
   bundle.py    zero-dep portable SHA-256 research bundles (aegean-research-bundle/1)
-  library.py   unified pack/corpus/work/model library manager
-  browser/     `aegean browse` zero-dep loopback Greek visual corpus browser
+  library.py   pack/corpus/work/model library manager
+  browser/     `aegean browse` zero-dep loopback Greek visual corpus browser (+ _workspace)
   cli/         `aegean` CLI + REPL ([cli] extra; typer + rich + prompt_toolkit)
   tui/         `aegean tui` terminal UI ([tui] extra; textual), including
                tui/screens/review.py and tui/_review_data.py
-  db.py        SQLite corpus persistence + FTS5 search (+ db_jobs.py resumable jobs)
-  search.py    unified FTS5 Greek search across cached corpora
+  db.py        SQLite corpus persistence + FTS5 + lexical/syntactic indexes (+ db_jobs.py resumable jobs)
+  search.py    FTS5 lexical, dense semantic (grc-embed-v1), and hybrid RRF Greek search
   geo/         Pleiades-aligned gazetteer (GeoDataFrames require [geo])
   viz.py       plotting ([viz] matplotlib; [viz-interactive] plotly)
   cache.py     opt-in analysis cache
   mcp/         MCP tool implementations + mcp_server.py (`aegean-mcp`, [mcp] extra)
   ai/          client cache providers grounding idioms sense capabilities eval
-  translate/   hybrid morphology/lexicon + LLM translator
+  translate/   hybrid morphology/lexicon + LLM translator (+ eval.py fidelity harness)
   data/        bundled/{lineara,linearb,cypriot,cyprominoan,greek,geo}/*.json + _registry.py / fetch()
 tests/         fixtures/golden/ (+ parity, property, CLI, TUI, and corpus tests)
 packaging/     conda-forge/recipe.yaml (staged rattler-build v1 recipe)

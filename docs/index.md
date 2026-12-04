@@ -1,7 +1,7 @@
 # pyaegean
 
 **A specialist Python toolkit for Ancient Greek and the Aegean syllabic scripts**: alphabetic
-Greek (Archaic through Koine) and Linear A, Linear B, the Cypriot syllabary, and Cypro-Minoan,
+Greek (Archaic through Byzantine) and Linear A, Linear B, the Cypriot syllabary, and Cypro-Minoan,
 in one small, dependency-light library.
 
 [Source on GitHub](https://github.com/ryanpavlicek/pyaegean){ .md-button .md-button--primary }
@@ -11,15 +11,17 @@ in one small, dependency-light library.
 [Benchmarks](benchmarks.md){ .md-button }
 [PyPI](https://pypi.org/project/pyaegean/){ .md-button }
 
-**Latest PyPI release: v0.76.0 (beta).** See the
+**Latest PyPI release: v0.77.0 (beta).** See the
 [scholarly workflow](scholarly-workflow.md) for source preservation, optional review,
 counting choices, and translation evidence.
 
 The core installs with zero third-party dependencies and runs offline. The opt-in neural
 pipeline (`grc-joint-v4`) scores **97.4 UPOS / 96.5 UFeats / 95.0 lemma / 90.9 UAS / 86.5 LAS** end-to-end on
-the UD Ancient Greek (Perseus) test fold ([protocol and tables](benchmarks.md)). Structural
-and generative outputs on undeciphered scripts (Linear A, Cypro-Minoan) carry an `exploratory`
-flag.
+the UD Ancient Greek (Perseus) test fold, and the opt-in dense semantic encoder (`grc-embed-v1`)
+scores **0.796 MRR@10** versus **0.209** lexical on 6,531 work-disjoint locked test pairs,
+powering hybrid Reciprocal Rank Fusion search and `greek.find_parallels()` ([protocol and tables](benchmarks.md)).
+Structural and generative outputs on undeciphered scripts (Linear A, Cypro-Minoan) carry an
+`exploratory` flag.
 
 ## Quick start (60 seconds)
 
@@ -70,24 +72,37 @@ and [getting-started notebook](https://colab.research.google.com/github/ryanpavl
 run in Colab, and the [in-browser demo](https://pyaegean.xyz/demo/) runs
 the core pipeline client-side.
 
-Recent releases add the **multi-schema `grc-joint-v4` Greek neural model**
-(GreBerta-512 with 18 heads, explicit `agdt_perseus`/`koine_proiel`/`documentary`/
-`gorman`/`pedalion` schema conditioning, preverb-aware lemmatization, and updated
-calibration and OOV lemma reranking), the zero-dependency local **Greek visual corpus browser**
-([`aegean.browser`](api/browser.md) / `aegean browse`, with interlinear glosses, parallel
-translations, grammar/Strong's/LSJ/commentary inspectors, and a visual Library Manager),
-**8 categorized open-licensed Ancient, Classical, Patristic, and Byzantine
-Greek collections** (3,844 works across 1,414 authors, 64.35M tokens, 8th c. BCE–1453 CE,
-including the complete open Greek corpus of John Chrysostom), **56-book Septuagint
-(LXX) parity** (adding Ecclesiastes, inline references, Masoretic Psalm numbering, and automatic
-offline interlinear), interactive annotation and conflict review in `aegean tui` (`r` key / `aegean tui --review`),
-portable SHA-256-verified research bundles (`aegean.bundle` / `aegean bundle`), named sentence
-policies (`prose`, `verse`, `inscription`, `papyrus`), compact editable review spreadsheets
-(`layout="editable"`) with calibrated-risk prioritization, resumable SQLite corpus annotation jobs
-(`aegean db annotate`), contextual dictionary grounding for AI translation, lossless CoNLL-U
-preservation, and optional [interoperability adapters](interoperability.md) for spaCy,
-Stanza, and CLTK. The
-[Greek NLP guide](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-NLP#one-call-pipeline)
+Key capabilities across the toolkit:
+
+- **Corpora and critical editions:** 8 categorized open-licensed Ancient, Classical,
+  Patristic, and Byzantine Greek collections (3,844 works across 1,414 authors, 64.35M tokens,
+  8th c. BCE–1453 CE, including the complete open Greek corpus of John Chrysostom), 56-book
+  Septuagint (LXX) parity (Ecclesiastes, inline references, Masoretic Psalm numbering, and
+  automatic offline interlinear), 9 collated Greek NT editions, 13 early manuscripts, 112
+  patristic commentaries, 7 Greek inscription corpora, and 57,331 DDbDP documentary papyri.
+- **Neural Greek NLP and philology depth:** the multi-schema `grc-joint-v4` GreBerta-512
+  18-head model (`agdt_perseus`, `koine_proiel`, `documentary`, `gorman`, `pedalion`) with
+  preverb-aware lemmatization, Schema-2 calibration, and OOV reranking; morpho-syntactic
+  corpus search and cross-register verb valency profiling; 23 deterministic Smyth/BDF
+  grammatical constructions and frame-based LSJ/Abbott-Smith sense narrowing; zero-dependency
+  SVG dependency and clause-indentation diagrams; exploratory cross-sentence pro-drop and
+  anaphora discourse tracking; and zero-dependency LaTeX, Markdown, OOXML DOCX, and BibTeX
+  scholarly handout exports.
+- **Interactive workspace, review, and interoperability:** the local zero-dependency Greek
+  visual corpus browser and scholarly workspace ([`aegean.browser`](api/browser.md) /
+  `aegean browse`), interactive annotation review in `aegean tui` (`r` / `aegean tui --review`),
+  portable SHA-256-verified research bundles (`aegean.bundle`), named sentence policies
+  (`prose`, `verse`, `inscription`, `papyrus`), compact editable review spreadsheets with
+  calibrated-risk prioritization, resumable SQLite annotation jobs (`aegean db annotate`),
+  lossless CoNLL-U preservation, optional [interoperability adapters](interoperability.md)
+  for spaCy, Stanza, and CLTK, contextual dictionary grounding for AI translation, and the
+  multi-register `evaluate_translation_fidelity` harness.
+- **Dense semantic retrieval and intertextual discovery:** the opt-in `grc-embed-v1`
+  GreBerta-512 Matryoshka bi-encoder (`greek.use_embedder()`), hybrid Reciprocal Rank Fusion
+  search (`mode="semantic"|"hybrid"`), `greek.find_parallels()` with shared-stem highlighting,
+  and the Intertextual Parallels drawer in `aegean browse`.
+
+The [Greek NLP guide](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-NLP#one-call-pipeline)
 shows runnable examples.
 
 ## Find your path
@@ -156,7 +171,7 @@ The core is zero-dependency; everything heavier is an opt-in extra:
 | `pip install pyaegean` | Core + Linear A + Greek (zero heavy dependencies) |
 | `pip install "pyaegean[cli]"` | The `aegean` command line |
 | `pip install "pyaegean[tui]"` | The `aegean tui` full-screen terminal UI |
-| `pip install "pyaegean[neural]"` | The neural Greek pipeline and lemmatizer (onnxruntime; no torch) |
+| `pip install "pyaegean[neural]"` | The neural Greek pipeline, lemmatizer, and semantic encoder (onnxruntime; no torch) |
 | `pip install "pyaegean[interop]"` | spaCy/Stanza adapters plus CLTK on Python 3.13+; Stanza installs PyTorch |
 | `pip install "pyaegean[ai]"` | Anthropic / OpenAI / Grok / Gemini / OpenRouter clients, plus a local no-key option |
 | `pip install "pyaegean[mcp]"` | The `aegean-mcp` Model Context Protocol server (for agents) |

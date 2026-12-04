@@ -9,7 +9,7 @@ dependency-light library.
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](https://github.com/ryanpavlicek/pyaegean/blob/main/LICENSE)
 [![CI](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml/badge.svg)](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml)
 
-> **Latest PyPI release: v0.76.0 (beta).** The API may still shift before 1.0.
+> **Latest PyPI release: v0.77.0 (beta).** The API may still shift before 1.0.
 > The bundled Linear A corpus is a normalized transcription without full epigraphic
 > apparatus; for edition-grade readings consult GORILA or SigLA.
 
@@ -129,7 +129,7 @@ For persistent corpora and reviewed annotations, see the
 pip install pyaegean              # core + Linear A + Greek (zero heavy dependencies)
 pip install "pyaegean[cli]"       # + the `aegean` command line
 pip install "pyaegean[tui]"       # + the `aegean tui` full-screen terminal UI (Textual)
-pip install "pyaegean[neural]"    # + the neural Greek pipeline & lemmatizer (onnxruntime; no torch)
+pip install "pyaegean[neural]"    # + the neural Greek pipeline, lemmatizer & semantic encoder (onnxruntime; no torch)
 pip install "pyaegean[ai]"        # + Anthropic / OpenAI / Grok / Gemini / OpenRouter clients (the openai SDK also drives the local option)
 pip install "pyaegean[mcp]"       # + the `aegean-mcp` Model Context Protocol server (for agents)
 pip install "pyaegean[interop]"   # + Python adapters; combine with [cli] for the interop CLI commands
@@ -312,7 +312,7 @@ If pyaegean helped with work you publish, please cite it. In the scholarly spiri
   author  = {Pavlicek, Ryan},
   title   = {{pyaegean: a Python toolkit for Ancient Greek and the Aegean syllabic scripts}},
   year    = {2026},
-  version = {0.76.0},
+  version = {0.77.0},
   url     = {https://github.com/ryanpavlicek/pyaegean}
 }
 ```

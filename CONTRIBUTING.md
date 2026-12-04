@@ -194,7 +194,7 @@ example, `grc-joint-v4` published under a new release tag rather than mutating
 ## Tests
 
 Every public function gets a **correctness** test, old and new: a test that checks
-the actual output is *right*, not merely that the call runs without error. Use gold
+the actual output is *right*, rather than only checking that the call runs without error. Use gold
 or hand-computed expected values, a known-answer case, or a property invariant
 (round-trip identity, range bound, symmetry, monotonicity). Ports get parity tests
 against `tests/fixtures/golden/`; statistical functions get cross-checks against a

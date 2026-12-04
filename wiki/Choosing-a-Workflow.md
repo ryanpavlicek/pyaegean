@@ -18,7 +18,7 @@ baseline), select your output and review path, and record citations.
 
 | Goal | Workflow | Details |
 | --- | --- | --- |
-| **Teaching and demonstration** | Bundled samples, offline baseline first so fallback rules are visible, then a stronger backend for contrast. | [§ Teaching](#teaching-and-demonstration) |
+| **Teaching and demonstration** | Bundled samples, offline baseline first so fallback rules are visible, then a stronger backend with `aegean browse`, SVG syntax diagrams, construction labels, and classroom handouts. | [§ Teaching](#teaching-and-demonstration) |
 | **Research toward a citable result** | Edition matching your question, highest suitable backend, full per-token records, human review of annotations, portable research bundle and subset citation. | [§ Research](#research-toward-a-citable-result) |
 | **Exploratory decipherment** | Undeciphered corpora (`lineara`, `cyprominoan`), structural tools tested against null models, exploratory labels retained on every output. | [§ Exploratory](#exploratory-decipherment) |
 | **Reproducible benchmarking** | Locked evaluation folds, fixed protocol, pinned datasets, evaluation receipts, and the claims registry. | [§ Benchmarking](#reproducible-benchmarking) |
@@ -27,7 +27,7 @@ baseline), select your output and review path, and record citations.
 
 ### 1. Which pipeline tier
 
-The Greek stack provides a zero-dependency default plus three opt-in tiers
+The Greek stack ships a zero-dependency default plus three opt-in tiers
 activated with a single call or CLI flag:
 
 - **Offline baseline** (zero dependencies, default): `greek.pipeline(text)`
@@ -53,8 +53,10 @@ Choose the output granularity your task requires:
 | Lemma only | `greek.lemmatize(word)` | citation form string |
 | Lemma with provenance | `greek.lemmatize_sourced(word)` | `(lemma, LemmaSource)`; `greek.needs_review(source)` flags fallbacks; `greek.lemmatize_verbose` returns `(lemma, known)` |
 | Full per-token analysis | `greek.pipeline(text)` | one `TokenRecord` per token with `lemma_source`, `lemma_resolved`, `lemma_verified`, and `review_recommended`, plus `head` / `relation` (with a parser or neural backend) and `xpos` / `feats` (neural only) |
+| Structural & valency search | `aegean db index-syntax`, `aegean greek syntax-search`, `aegean greek valency` | dependency-pattern matches across parsed corpora and cross-register verb valency profiles |
 | Editable review table | `aegean review export` → edit → `aegean review apply` | CSV/editable spreadsheet with `needs_review`, corrected fields, and stamped reviewer metadata |
 | Interactive terminal review & conflict adjudication | `aegean tui --review` (or `r` in `aegean tui`) | field-level inspection, sentence context, calibrated-risk ordering, and multi-reviewer conflict resolution |
+| Inline browser proofing | `aegean browse` → SQLite or `aegean.bundle` | calibrated uncertainty highlighting, SVG diagram and construction inspection, and transactional edits saved to SQLite or verified research bundles |
 
 Each `LemmaSource` (`attested`, `neural_lookup`, `neural_edit`, generic
 `neural`, `rule`, `seed`, `paradigm`, `identity`, `unresolved`, `punct`, or
@@ -101,17 +103,25 @@ worked methods-section wording.
   lemma. `needs_review` isolates identity/unresolved fallbacks; check resolved
   rows as well, since heuristic tags can be wrong even when a lemma resolves.
   See [Reading a Parse](Reading-a-Parse).
+- **Workspace & handouts.** Open passages in the zero-dependency local browser
+  (`aegean browse`) to inspect glosses, SVG syntax diagrams, and clickable
+  Smyth/BDF construction chips side by side. Generate standalone diagrams
+  (`aegean greek diagram`), construction tables (`aegean greek constructions`),
+  or classroom handouts (`aegean greek handout --format latex|docx|markdown`).
 - **Citation.** End classroom examples with `corpus.cite()` so students see the
   edition and license attached to every dataset.
-- **Start with:** [Tutorial](Tutorial), [Reading a Parse](Reading-a-Parse), and
-  the single-task examples in [Recipes](Recipes).
+- **Start with:** [Tutorial](Tutorial), [Reading a Parse](Reading-a-Parse),
+  [Greek Visual Browser](Greek-Browser), and the single-task examples in
+  [Recipes](Recipes).
 
 ## Research toward a citable result
 
 *Produce an annotated subset, lexical statistic, or corpus export for
 publication.*
 
-- **Corpus.** Load the edition your question requires: a literary work
+- **Corpus.** Load the edition your question requires: any of the 8 categorized
+  Greek library collections (`greek.collections()`, 3,844 works across 1,414
+  authors, 64.35M tokens), a Perseus/First1KGreek literary work
   (`greek.load_work`), a Greek New Testament or Septuagint passage
   (`from aegean.greek import bible` → `bible.load_nt`, `bible.load_lxx`),
   Patristic or Byzantine texts (`patrologia`, `apostolic-fathers`,
@@ -122,7 +132,12 @@ publication.*
   For inscriptions and papyri, preserve the apparatus (`ReadingStatus` and
   `edition_fidelity`; see [Using Critical Editions](Using-Critical-Editions)).
   Query or stream `ddbdp` via `aegean find` / `aegean.db` instead of loading
-  all 57,331 texts into memory.
+  all 57,331 texts into memory. For cross-lingual and conceptual retrieval, run
+  hybrid search (`aegean find "..." <corpus> --mode hybrid`) or intertextual
+  parallel discovery (`greek.find_parallels()` / `aegean greek parallels`); over
+  parsed SQLite or CoNLL-U corpora, build and query structural patterns and
+  verb valency with `aegean db index-syntax`, `aegean greek syntax-search`, and
+  `aegean greek valency`.
 - **Pipeline.** Use `use_treebank()` for attested-gold lemmas with minimal
   dependencies, or `use_neural_pipeline()` for the highest measured accuracy
   across UPOS, morphology, lemmas, and syntax. Check
@@ -130,11 +145,12 @@ publication.*
   out-of-domain accuracy outside Classical literary prose.
 - **Review.** Retain full `TokenRecord` outputs. `review_recommended` catches
   only `identity` and `unresolved` lemmas and does not verify correctness. For
-  publishable annotations, review tokens either through spreadsheet round-trips
+  publishable annotations, review tokens through spreadsheet round-trips
   (`aegean review export` with `--selection all|flagged|unverified` → edit →
-  `aegean review apply`) or directly in the terminal with `aegean tui --review`
-  (`r` key in `aegean tui`), which supports single-reviewer editing and
-  multi-reviewer conflict adjudication. See
+  `aegean review apply`), directly in the terminal with `aegean tui --review`
+  (`r` key in `aegean tui`, supporting single-reviewer editing and
+  multi-reviewer conflict adjudication), or inline in `aegean browse` with
+  transactional persistence to SQLite or verified `aegean.bundle` archives. See
   [When the Tool Is Wrong](When-the-Tool-Is-Wrong).
 - **Package and cite.** Record `cite()` on the exact subset,
   `aegean.__version__`, and an `eval_receipt` for any reported accuracy score.
@@ -158,7 +174,7 @@ claiming deciphered readings.*
 
 - **Corpus.** Linear A (`lineara`, `sigla`) and Cypro-Minoan (`cyprominoan`).
   Linear B (`linearb`, `damos`) and Cypriot (`cypriot`) are deciphered and
-  support the Greek-reading bridge (`aegean bridge`), providing a deciphered
+  support the Greek-reading bridge (`aegean bridge`) as a deciphered
   comparative baseline.
 - **Tools.** Linear A and Cypro-Minoan have no reading pipeline or Greek
   bridge. Start from established data (sign inventories, accounting structure),
@@ -183,17 +199,24 @@ claiming deciphered readings.*
 *Measure accuracy, reproduce published scores, or audit error classes.*
 
 - **Data.** Universal Dependencies Ancient Greek folds (UD-Perseus, UD-PROIEL),
-  Nestle 1904 NT gold, and domain evaluation folds. Evaluation folds are
-  leakage-checked and never used in training; see
+  Nestle 1904 NT gold, documentary and verse folds (PapyGreek `reg`/`orig`,
+  DBBE Byzantine epigrams, UNESP Trees tragedy), work-disjoint `grc-embed-v1`
+  retrieval pairs, and curated multi-register translation fidelity cases.
+  Evaluation folds are leakage-checked and never used in training; see
   [Methodology → leakage control](Methodology#3-leakage-control).
-- **Pipeline.** Use `use_neural_pipeline()` for published benchmark scores. The
-  offline stack provides a floor (noting in-training overlap caveats where
+- **Pipeline.** Use `use_neural_pipeline()` for published parsing/tagging
+  scores and `use_embedder()` for dense retrieval (`grc-embed-v1`). The offline
+  stack establishes a floor (noting in-training overlap caveats where
   applicable on Perseus).
 - **Execution.** Run `greek.evaluate_on_ud("perseus", "test")`,
-  `evaluate_on_proiel`, and `evaluate_on_nt`; compute confidence intervals with
+  `greek.evaluate_on_ud("proiel", "test", schema="koine_proiel")`,
+  `evaluate_on_proiel`, `evaluate_on_nt`, `evaluate_on_papygreek`,
+  `evaluate_on_dbbe`, and `evaluate_on_verse`; compute confidence intervals with
   `greek.bootstrap_ud`; inspect per-category errors with
-  `aegean greek eval … --drift`; and slice by genre with
-  `greek.evaluate_by_genre` (`aegean greek eval ud --by-genre --neural`).
+  `aegean greek eval … --drift`; slice by genre with `greek.evaluate_by_genre`
+  (`aegean greek eval ud --by-genre --neural`); verify dense retrieval against
+  the locked `grc-embed-v1` qualification record; and screen parse-grounded
+  translations with `aegean.translate.evaluate_translation_fidelity`.
 - **Reproducibility.** Pin datasets with `data.versions()` (`aegean data versions`)
   and record `aegean.__version__`. Published figures live in
   `training/results/published-claims.json` and are checked against documentation

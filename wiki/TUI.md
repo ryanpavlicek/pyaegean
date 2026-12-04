@@ -528,7 +528,7 @@ reset to the default theme.
 
 ## See also
 
-- [Greek Visual Browser](Greek-Browser): local web reader launched with `v` or `aegean browse`.
+- [Greek Visual Browser](Greek-Browser): local web reader and scholarly workspace (SVG arcs/clauses, Smyth/BDF constructions, inline proofing, semantic/hybrid search, and Intertextual Parallels drawer) launched with `v` or `aegean browse`.
 - [The CLI](CLI): command-line interface and scripting flags.
 - [CLI: Greek NLP & Review](CLI-Greek#review--aegean-review-): exporting, merging, and applying review CSVs.
 - [Greek Works and Books](Greek-Works-and-Books): the 1,778-work Perseus/First1KGreek catalogue, 3,844 categorized collection works, and citation schemes.

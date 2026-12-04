@@ -11,6 +11,7 @@ workbench, and portable verification archives.
 | RDF Turtle / JSON-LD | `aegean.io.rdf` | Write only | Linked Open Data with canonical URIs and license pass-through |
 | Browser workbench bundles & backups | `aegean.io.workbench` | Read & write | Multi-script corpus bundles (`v2.1.0`) + lossless workspace backups |
 | Portable research bundles (`.zip`) | `aegean.bundle` | Create, verify, hydrate | Deterministic SHA-256 archive (`aegean-research-bundle/1`), NC-safe |
+| Scholarly handouts & commentary | `aegean.io.scholarly_export` | Write only | Zero-dependency XeLaTeX/LuaLaTeX, Markdown, OOXML `.docx`, and BibTeX (`aegean greek handout`) |
 | Native lossless archive | `Corpus.to_json` / `aegean.db` | Read & write | Lossless internal persistence (see [Data Model](Data-Model)) |
 
 ---
@@ -370,6 +371,41 @@ aegean bundle verify study.zip
 aegean bundle extract study.zip ./unpacked
 aegean bundle hydrate study.zip ./hydrated --fetch
 ```
+
+---
+
+## Scholarly handouts and commentary export (`aegean.io.scholarly_export`)
+
+`aegean.io.scholarly_export` exports annotated Greek passages to publication
+and teaching formats with zero third-party dependencies:
+
+- **XeLaTeX / LuaLaTeX (`export_latex`)**: polytonic Greek text, morphological
+  interlinear or commentary blocks, Smyth/BDF construction notes, and escaped
+  macros ready to compile.
+- **Markdown (`export_markdown`)**: clean GFM tables and apparatus blocks for
+  notebooks, course pages, and static sites.
+- **OOXML `.docx` (`export_docx`)**: stdlib-generated Word document written
+  atomically to disk with interlinear or commentary layout.
+- **BibTeX (`export_bibtex`)**: escaped bibliography entries derived from the
+  passage's provenance and edition metadata.
+
+```python
+from aegean.io import export_scholarly_handout
+
+export_scholarly_handout(
+    passage,
+    fmt="latex",
+    template="commentary",
+    output="handout.tex",
+)
+```
+
+```bash
+aegean greek handout parsed.conllu -f latex -t commentary --with-constructions -o handout.tex
+aegean greek handout --text "ἐν ἀρχῇ ἦν ὁ λόγος." -f docx -o john1.docx
+```
+
+See [CLI: Greek NLP & Review](CLI-Greek) for full `aegean greek handout` options.
 
 ---
 

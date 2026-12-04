@@ -17,9 +17,9 @@ print([token.text for token in document.words])
 
 The default import retains decoded text and character offsets. Non-Greek words,
 numerals, and punctuation remain accessible as tokens but do not enter Greek word
-counts. `token_view="words"` explicitly requests the older lossy import. File
-decoding can remove a BOM; decoded-text reconstruction is not a promise of original
-file bytes. Archive the source file and its checksum separately.
+counts. `token_view="words"` retains word tokens only, without source alignment or
+nonword tokens. File decoding can remove a BOM; decoded-text reconstruction is not a
+promise of original file bytes. Archive the source file and its checksum separately.
 
 Perseus `source_text` is the selected TEI reading, with its documented whitespace
 normalization and apparatus selection, rather than raw XML. Structured speaker
@@ -53,6 +53,44 @@ than scholarly certainty, and register differences still matter: regularized and
 diplomatic papyrus readings can produce different analyses. For large SQLite corpora,
 `aegean.db.annotate_sqlite_job()` (`aegean db annotate`) checkpoints progress one
 document at a time so long runs can pause and resume without losing work.
+
+## Query syntax, constructions, diagrams, and handouts
+
+Once passages are parsed, downstream philological helpers stay transparent about what
+is deterministic rule output versus exploratory inference:
+
+- **Morpho-syntactic search and valency:** `greek.search_syntax()` (accelerated by
+  `aegean.db.build_syntactic_index()` on SQLite corpora) matches structural dependency
+  queries and nine named `@...` patterns, while `greek.profile_valency()` and
+  `greek.compare_valency()` profile verb complementation frames across corpora or
+  registers.
+- **Grammatical constructions and sense narrowing:** `greek.recognize_constructions()`
+  identifies 23 canonical Smyth/BDF constructions deterministically from a dependency
+  parse, and `greek.narrow_lexicon_senses()` highlights LSJ or Abbott-Smith senses that
+  match a verb's local valency frame without asserting the author's intended meaning.
+- **Diagrams and exploratory discourse:** `greek.diagram_sentence()` renders
+  zero-dependency SVG dependency arc and clause-indentation diagrams (`light`, `dark`,
+  and `print` themes), while `greek.track_discourse()` proposes cross-sentence pro-drop
+  subjects, pronoun anaphora links, and entity chains explicitly labeled
+  `exploratory=True`.
+- **Scholarly exports and interactive workspace:** `aegean.io.export_scholarly_handout()`
+  (`export_latex`, `export_markdown`, `export_docx`, `export_bibtex`; CLI:
+  `aegean greek handout`) produces publication-ready interlinear or commentary drafts
+  with zero third-party dependencies. For interactive reading and inline proofing,
+  `aegean browse` (`aegean.browser`) brings uncertainty highlighting, SVG diagrams,
+  construction chips, frame-narrowed senses, and transactional SQLite or `aegean.bundle`
+  persistence into a local loopback workspace.
+
+## Search semantically and inspect intertextual parallels
+
+With the `[neural]` extra, `greek.use_embedder()` activates the opt-in `grc-embed-v1`
+Matryoshka bi-encoder for dense semantic retrieval (`aegean.search.search_text(...,
+mode="semantic" | "hybrid")`) and cross-passage parallel discovery
+(`greek.find_parallels()`, also available in the `aegean browse` Intertextual Parallels
+drawer). For Greek-to-Greek queries, prefer `mode="hybrid"` (Reciprocal Rank Fusion over
+dense cosine and SQLite FTS5) so both conceptual parallels and verbatim quotations or
+rare-n-gram echoes are surfaced. Treat every returned parallel as a discovery lead for
+philological verification, never as proof of literary dependence or quotation.
 
 ## Review the evidence needed for the claim
 
@@ -132,7 +170,10 @@ changes and their reasons; neither is a human acceptance decision. Use
 `style="annotated"` to display the notes, or `style="concise"` for a short reading
 with the details retained in JSON and `trace()`. A malformed provider response is
 marked unstructured and kept verbatim; unavailable notes are not treated as an
-empty list of concerns. See [the translation guide](api/translate.md).
+empty list of concerns. For structured multi-register experiments,
+`translate.evaluate_translation_fidelity()` compares configurations across fidelity
+test cases, logs exact check-level corrections and regressions relative to a baseline,
+and attaches a deterministic SHA-256 report receipt. See [the translation guide](api/translate.md).
 
 Keep complete
 outputs, prompts, model identifiers, grounding, failures, latency, and cost. Blind

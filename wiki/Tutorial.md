@@ -628,10 +628,14 @@ Perseus/First1KGreek catalogue (and `greek.collections()` indexes 3,844 works
 across 8 categorized open Greek collections); `load_work()` /
 `aegean greek work` fetch pinned, citable corpora to the local cache; and the
 Greek pipeline runs on the loaded documents. To read works visually in a local
-browser, run `aegean browse` ([Greek Visual Browser](Greek-Browser)); to review
-machine annotations interactively, launch `aegean tui --review` (`r` in
-`aegean tui`); to archive a reproducible snapshot with citations and SHA-256
-checksums, use `aegean bundle create` (`aegean.bundle`).
+browser, run `aegean browse` ([Greek Visual Browser](Greek-Browser)); to render
+SVG syntax diagrams or export LaTeX/DOCX handouts, use `aegean greek diagram`
+and `aegean greek handout`; to run cross-lingual hybrid search or intertextual
+parallel retrieval (`[neural]`), use `aegean find --mode hybrid` and
+`aegean greek parallels`; to review machine annotations interactively, launch
+`aegean tui --review` (`r` in `aegean tui`); to archive a reproducible snapshot
+with citations and SHA-256 checksums, use `aegean bundle create`
+(`aegean.bundle`).
 
 **Where next:** [Greek NLP](Greek-NLP) for every pipeline stage,
 [Recipes](Recipes) for end-to-end research tasks, and

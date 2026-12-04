@@ -44,14 +44,15 @@ aegean ai translate "KU-RO DA-RO" --script lineara    # exploratory: Linear A is
 echo "μῆνιν ἄειδε θεά" | aegean ai translate -         # '-' reads stdin
 ```
 
-The Python module exposes two functions:
+The Python module exposes translation, grounding, and fidelity-evaluation functions:
 
 | Function | Returns | Purpose |
 | --- | --- | --- |
 | `translate.translate(text, *, script=, target=, mode=, glosses=, lexical_evidence=, verify=, check_policy=, style=, source_context=, max_tokens=, greek_pipeline=, greek_long_input=, grounding_failure=, grounding=, client=)` | `ExploratoryResult` | Build local grounding, attach supplied evidence and optional `source_context`, and call the model (optionally checking with `verify=True` and `check_policy="clauses"`). |
 | `translate.grounding_for(text, script, *, mode=, glosses=, lexical_evidence=, greek_pipeline=, greek_long_input=, grounding_failure=)` | `list[GroundingItem]` | Return local grounding without making a provider call (set `lexical_evidence="contextual"` for bounded dictionary sense excerpts with construction cues from active lexica). |
+| `translate.evaluate_translation_fidelity(configs, *, cases=None, client=None)` | `FidelityComparisonReport` | Run a multi-register translation fidelity comparison across six philological dimensions (`DEFAULT_FIDELITY_CASES` or custom `TranslationEvalCase` lists), separating corrections from regressions (`ConfigDelta`) with deterministic SHA-256 receipts (`score_translation_case`, `render_fidelity_report`). |
 
-Both are re-exported from `aegean.translate`. The CLI command `aegean ai
+All of these are re-exported from `aegean.translate`. The CLI command `aegean ai
 translate` calls `translate.translate` and exposes `--check-policy clauses`,
 `--lexical-evidence contextual`, repeatable `--dictionary ID`,
 `--source-context` / `--source-context-file`, and `--max-tokens`.

@@ -69,7 +69,7 @@ on macOS do not expand the square brackets:
 
 ```bash
 pip install "pyaegean[ai]"          # generative AI provider SDKs
-pip install "pyaegean[neural]"      # neural Greek pipeline and lemmatizer
+pip install "pyaegean[neural]"      # neural Greek pipeline, lemmatizer, and dense semantic encoder
 pip install "pyaegean[interop]"     # spaCy/Stanza, plus CLTK on Python 3.13+
 pip install "pyaegean[cli,interop]" # adapters plus interop CLI commands
 pip install "pyaegean[cli,viz]"     # combine extras with commas
@@ -81,7 +81,7 @@ Complete extras matrix:
 | Extra | Pulls in | What it adds |
 | --- | --- | --- |
 | `pyaegean[data]` | `pandas>=2.2.2` | DataFrame interop (`corpus.to_dataframe()`) |
-| `pyaegean[neural]` | `onnxruntime>=1.23`, `tokenizers>=0.20`, `numpy>=1.24` | neural Greek pipeline (`greek.use_neural_pipeline()`) and lemmatizer (`greek.use_neural_lemmatizer()`), without PyTorch |
+| `pyaegean[neural]` | `onnxruntime>=1.23`, `tokenizers>=0.20`, `numpy>=1.24` | neural Greek pipeline (`greek.use_neural_pipeline()`), lemmatizer (`greek.use_neural_lemmatizer()`), and dense semantic encoder (`greek.use_embedder()`), without PyTorch |
 | `pyaegean[spacy]` | `spacy>=3.8.13` | loss-aware spaCy `Doc` import/export |
 | `pyaegean[stanza]` | `stanza>=1.13.0` | loss-aware Stanza `Document` import/export (installs Stanza's PyTorch runtime) |
 | `pyaegean[cltk]` | `cltk>=2.5.1` | CLTK `Doc` import/export and explicit `Process` integration (Python 3.13+) |
@@ -132,7 +132,7 @@ installation:
 ```bash
 pip install "pyaegean[cli]"
 aegean --version
-# pyaegean 0.76.0
+# pyaegean 0.77.0
 ```
 
 ## Verify
@@ -141,7 +141,7 @@ Run this offline check against the bundled data:
 
 ```python
 import aegean
-print(aegean.__version__)                 # 0.76.0
+print(aegean.__version__)                 # 0.77.0
 print(aegean.registered_scripts())        # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 print(len(aegean.load("lineara")))        # 1721
 print(len(aegean.load("greek")))          # 5  (bundled offline sample; full works
@@ -158,7 +158,7 @@ With `[cli]` installed:
 
 ```bash
 aegean --version
-# pyaegean 0.76.0
+# pyaegean 0.77.0
 
 aegean info lineara
 ```
@@ -188,16 +188,17 @@ lexicon, and all phonology, metre, and analysis code.
 
 **Fetched on demand into a user cache** (never bundled in the Apache-2.0 wheel;
 SHA-256-verified on download and cached for offline reuse): 48 hosted assets
-covering **8 categorized Ancient, Classical, Patristic, and Byzantine Greek
+span **8 categorized Ancient, Classical, Patristic, and Byzantine Greek
 collections** (3,844 works across 1,414 authors, 64.35M tokens, including the
 complete open Greek corpus of John Chrysostom), Biblical & Koine Greek (9 NT
 editions, 13 early manuscripts, 56 LXX books including Ecclesiastes, Extended
 Strong's), Patristic & Second Temple texts (*Patrologia Graeca*, Open Apostolic
-Fathers, Old Testament Pseudepigrapha), seven Greek epigraphic corpora and DDbDP
-documentary papyri (I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias, Crete, EDH,
-DDbDP), Byzantine vernacular Greek, Homer Multitext *Iliad* & *scholia*, DAMOS
-Linear B, SigLA Linear A, five prebuilt lexica, AGDT/neural models, facsimile
-imagery, and the local multi-script browser workbench (`workbench-app-v2.1.0`).
+Fathers, Old Testament Pseudepigrapha), Byzantine vernacular Greek, and Homer
+Multitext *Iliad* & *scholia*. The same cache also holds seven Greek epigraphic
+corpora (I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias, Crete, EDH), DDbDP
+documentary papyri, DAMOS Linear B, SigLA Linear A, five prebuilt lexica,
+AGDT/neural models, facsimile imagery, and the local multi-script browser
+workbench (`workbench-app-v2.1.0`).
 
 Use `aegean library` (or the TUI Library Manager via `l`) as the primary
 resource manager, with `aegean data` available for low-level dataset cache
@@ -223,8 +224,9 @@ TEI, and `greek.use_treebank()` / `use_tagger()` / `use_lemmatizer()` /
 `use_parser()` share one ~15 MB AGDT-derived bundle instead of a 75 MB download
 and local training. Each falls back to building from upstream source if a
 prebuilt artifact is unavailable. The neural models are fetched only when you
-call `greek.use_neural_lemmatizer()` or `greek.use_neural_pipeline()` under
-`[neural]`.
+call `greek.use_neural_lemmatizer()`, `greek.use_neural_pipeline()`, or
+`greek.use_embedder()` (including semantic/hybrid search and
+`greek.find_parallels()`) under `[neural]`.
 
 ### Cache location and overrides
 

@@ -40,18 +40,24 @@ plugin.
 ```
 L7  interfaces            cli (aegean CLI & REPL) · tui (aegean tui, including
                           tui/screens/review.py + tui/_review_data.py) ·
-                          browser (aegean browse zero-dep Greek visual browser) ·
+                          browser (aegean browse zero-dep Greek visual browser
+                          + _workspace scholarly proofing/diagram/parallels layer) ·
                           mcp_server (aegean-mcp) · library (aegean.library
-                          unified pack/corpus/work/model manager); shared views
-                          in aegean._view keep surfaces aligned
+                          pack/corpus/work/model manager); shared views in
+                          aegean._view keep surfaces aligned
 L6  ai (aegean.ai)        provider-agnostic LLM clients + grounded capabilities
-L5  translate             hybrid: lexicon/morphology grounding -> LLM
-L5  greek (aegean.greek)  Greek NLP pipeline + aegean.greek.bible (9 NT editions,
-                          13 early witnesses, Strong's, 56 LXX books, 112 commentaries)
-L4  io · bundle · geo     aegean.io (text/CSV/EpiDoc/CoNLL-U/interop) ·
+L5  translate             hybrid: lexicon/morphology grounding -> LLM (+ eval.py
+                          multi-register translation fidelity harness)
+L5  greek (aegean.greek)  Greek NLP pipeline (syntactic_search · constructions ·
+                          diagrams · discourse · embed [grc-embed-v1]) +
+                          aegean.greek.bible (9 NT editions, 13 early witnesses,
+                          Strong's, 56 LXX books, 112 commentaries)
+L4  io · bundle · geo     aegean.io (text/CSV/EpiDoc/CoNLL-U/interop/scholarly_export) ·
     · viz · data · cache  aegean.bundle (zero-dep portable research bundles) ·
-    · db                  aegean.geo · aegean.viz · aegean.data (48 pinned remote
-                          assets) · aegean.cache · aegean.db (SQLite + resumable jobs)
+    · search · db         aegean.geo · aegean.viz · aegean.data (48 pinned remote
+                          assets) · aegean.cache · aegean.search (FTS5 +
+                          semantic/hybrid RRF) · aegean.db (SQLite + lexical/
+                          syntactic index-syntax + resumable jobs)
 L3  analysis              distance · align · morphology · collocation · patterns
                           · query · accounting · structure
 L2  scripts (plugins)     lineara · linearb · cypriot · cyprominoan · greek
@@ -59,13 +65,17 @@ L1  core                  Corpus · Document · Token · Sign · SignInventory �
                           Numeral · Script(ABC) · Registry · Provenance
 ```
 
-The Greek layer (L5) hosts the opt-in backends: the AGDT treebank
-(`treebank.py`), LSJ and multi-dictionary glossing (`lexicon.py`), dependency
-parser (`syntax.py`), POS tagger (`tagger.py`), lemmatizers (`lemmatizer.py`,
-`paradigms.py`, and the neural seq2seq backend `neural_lemmatizer.py`), and the
-neural joint pipeline (`joint.py`, with `mst.py` arc decoding, `udfeats.py` FEATS
-rendering, `lemma_rerank.py` opt-in OOV lemma reranking, and `documentary.py`
-post-processing). These backends fetch and build their artifacts through L4
+The Greek layer (L5) hosts the opt-in backends and philology depth modules: the
+AGDT treebank (`treebank.py`), LSJ and multi-dictionary glossing (`lexicon.py`),
+dependency parser (`syntax.py`), POS tagger (`tagger.py`), lemmatizers
+(`lemmatizer.py`, `paradigms.py`, and the neural seq2seq backend
+`neural_lemmatizer.py`), the neural joint pipeline (`joint.py`, with `mst.py`
+arc decoding, `udfeats.py` FEATS rendering, `_v4_codec.py`, `lemma_rerank.py`
+opt-in OOV lemma reranking, and `documentary.py` post-processing), the dense
+semantic bi-encoder (`embed.py`, powered by `grc-embed-v1` for cross-lingual
+retrieval and intertextual parallels), and zero-dependency philology modules
+(`syntactic_search.py`, `constructions.py`, `diagrams.py`, and exploratory
+`discourse.py`). These backends fetch and build their artifacts through L4
 `data`/`cache`, preserving downward layering. See [Greek NLP](Greek-NLP).
 
 `import aegean` loads zero third-party packages. pandas, lxml, provider SDKs,
@@ -369,10 +379,11 @@ general resolver used by every CLI corpus argument. Resolution order:
    `Corpus.to_json` output.
 2. Exact registered corpus id (`"lineara"`, `"damos"`, `"nt"`, …); registered ids
    take precedence over same-named files.
-3. Greek work id (such as `"tlg0012.tlg001"`), fetched via
-   `aegean.greek.load_work` and cached locally.
-4. File path: `.json` via `Corpus.from_json`; `.db`, `.sqlite`, or `.sqlite3` via
-   `Corpus.from_sql`.
+3. Open Greek Corpus work id (`"ogc002060"` or `"chrysostom:In Matthaeum"`),
+   *Patrologia Graeca* volume (`"PG073"`), or Perseus/First1KGreek CTS work id
+   (`"tlg0012.tlg001"`), fetched and cached locally.
+4. File path: `.json` or `.json.gz` via `Corpus.from_json`; `.db`, `.sqlite`, or
+   `.sqlite3` via `Corpus.from_sql`.
 
 Unmatched inputs raise `CorpusNotFound` (a `ValueError` subclass) listing valid
 forms.
@@ -932,6 +943,11 @@ Supported corpus export formats:
 | SQLite DB | `Corpus.to_sql` / `db.to_sqlite` | `export -f sqlite` | lossless | none |
 | Workbench JSON | `io.to_workbench` / `io.from_workbench_export` | `aegean workbench` (serves the app) | tokenized text + surface forms; statuses, annotations, and typed form state are lossy | none |
 | RDF Turtle / JSON-LD | `io.to_rdf` | `export -f ttl` / `export -f jsonld` | graph view (export only) | none |
+
+For zero-dependency scholarly publication handouts and commentaries (XeLaTeX /
+LuaLaTeX, Markdown, OOXML `.docx`, and BibTeX), see
+`aegean.io.scholarly_export` (`aegean.io.export_scholarly_handout`, CLI
+`aegean greek handout`).
 
 Single CLI entry point:
 

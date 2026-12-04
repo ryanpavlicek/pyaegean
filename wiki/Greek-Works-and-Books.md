@@ -1,8 +1,9 @@
 # Greek Works and Books
 
 This page covers loading complete Ancient Greek texts into pyaegean as standard
-`Corpus` objects ready for tokenization, scansion, tagging, and frequency
-analysis.
+`Corpus` objects ready for tokenization, scansion, tagging, frequency analysis,
+syntactic and valency search, semantic/hybrid search, intertextual parallels,
+and visual reading in `aegean browse`.
 
 Four loaders cover the Greek text collections:
 
@@ -49,7 +50,7 @@ on the result.
 
 > New to pyaegean? Start with [Getting Started](Getting-Started) and the
 > [Tutorial](Tutorial), which walks through loading the *Iliad*. For CLI options
-> see [CLI](CLI); for licences and cache layout see
+> see [CLI](CLI); for licenses and cache layout see
 > [Data & Provenance](Data-and-Provenance).
 
 ---
@@ -514,6 +515,21 @@ aegean db search lineara.db KU-RO --limit 3
 #  └───────┴─────┴───────┘
 ```
 
+### Annotating, syntactic indexing, and semantic/parallel search
+
+Once a Greek corpus is stored in SQLite (or accessed by registered corpus ID),
+you can annotate it durably, index its dependency trees for structural queries,
+or search semantically and across corpora:
+
+```bash
+aegean db annotate homer.db --neural                 # durable, resumable neural annotation
+aegean db index-syntax homer.db                      # build trigger-maintained syntactic index
+aegean greek index-semantic homer.db --dim 256       # build grc-embed-v1 vector sidecar ([neural])
+aegean find "wrath of Achilles" homer.db --mode hybrid
+aegean find "wrath of Achilles" homer.db --mode semantic
+aegean greek parallels "μῆνιν ἄειδε θεὰ" --target classical-greek --target nt
+```
+
 ### Appending to an existing database: `db add`
 
 `aegean db add` upserts additional documents into an existing `.db` file
@@ -752,7 +768,10 @@ greek.syllabify("Ἀχιλῆος")            # syllabify an individual word
 ```
 
 See [Greek NLP](Greek-NLP) for syllabification, accentuation, metrical scansion,
-tagging, lemmatization, and dependency parsing.
+tagging, lemmatization, dependency parsing, syntactic and valency search,
+grammatical constructions, SVG dependency and clause diagrams, semantic/hybrid
+search, intertextual parallels, and scholarly handouts, or open any work
+interactively in `aegean browse` ([Greek Visual Browser](Greek-Browser)).
 
 ---
 
@@ -767,11 +786,18 @@ corpus.provenance.data_version   # 'PerseusDL/canonical-greekLit@d4fab69a2c26'
 corpus.provenance.license        # 'CC BY-SA 4.0 (Perseus Digital Library)'
 ```
 
-| Collection | Repository / asset | Licence |
+| Collection | Repository / asset | License |
 |------------|--------------------|---------|
 | canonical-greekLit | `PerseusDL/canonical-greekLit` | CC BY-SA 4.0 (Perseus Digital Library) |
 | First1KGreek | `OpenGreekAndLatin/First1KGreek` | CC BY-SA 4.0 (Open Greek and Latin) |
-| New Testament (Nestle 1904) | `biblicalhumanities/Nestle1904` | CC0 (morphology/lemmas/Strong's); base text public domain |
+| 8 Greek library collections (3,844 works) | `chrysostom-corpus`, `church-fathers-early-corpus`, `church-fathers-late-corpus`, `classical-greek-corpus`, `hellenistic-greek-corpus`, `imperial-greek-corpus`, `late-antique-greek-corpus`, `byzantine-lit-corpus` | Public Domain / CC BY 4.0 / CC BY-SA 4.0 |
+| New Testament (Nestle 1904) | `biblicalhumanities/Nestle1904` (`nt-corpus`) | CC0 (morphology/lemmas/Strong's); base text public domain |
+| Septuagint (LXX, 56 books) | `lxx-corpus` (`lxx-corpus-v2`: Swete + Ecclesiastes) | CC BY-SA 4.0 |
+| *Patrologia Graeca* (33 volumes, OCR) | `patrologia-graeca-corpus` (`patrologia`) | CC BY 4.0 (CGPG) |
+| Open Apostolic Fathers (15 works) | `apostolic-fathers-corpus` (`apostolic-fathers`) | CC BY-SA 4.0 |
+| Online Critical Pseudepigrapha (44 works) | `pseudepigrapha-corpus` (`pseudepigrapha`) | CC BY 4.0 |
+| Byzantine & Early Modern Vernacular (12 works) | `byzantine-corpus` (`byzantine`) | Public Domain / CC BY-SA 3.0 |
+| Homer Multitext *Iliad* & *Scholia* (54 docs) | `homer-scholia-corpus` (`homer-scholia`) | CC BY-NC 4.0 (NonCommercial) |
 
 Environment variables override upstream pins or authenticate GitHub API
 requests during large-scale discovery:
@@ -799,9 +825,10 @@ John 1 and Philemon 1 bundled offline. See
 - **Varying TEI hierarchies.** `ref` follows each edition's declared `<div>` and
   `<l>` structure. A `ref` incompatible with the edition's scheme raises a
   `ValueError` naming that scheme.
-- **Shortlist vs. full catalogue.** `popular_works()` lists 25 entries; search
-  all 1,778 loadable works via `catalog()` / `aegean greek catalog`
-  ([§3](#3-finding-any-other-work)), or browse the
+- **Shortlist vs. full catalogues.** `popular_works()` lists 25 entries; search
+  all 1,778 Perseus/First1KGreek works via `catalog()` / `aegean greek catalog`
+  ([§3](#3-finding-any-other-work)), browse all 3,844 categorized Greek library
+  works offline via `collections()` / `collection_works()`, or browse the
   [Scaife Viewer](https://scaife.perseus.org).
 - **Edition line numbering.** Verse `<l>` lines filter on numeric `n`
   attributes; unnumbered or non-numeric lines do not match numeric ranges.
@@ -819,5 +846,5 @@ For broader scope notes, see [Limitations](Limitations).
 - [New Testament](New-Testament): full `aegean.greek.bible` guide (9 editions, witnesses, Strong's, LXX, commentaries)
 - [CLI: Greek NLP & Review](CLI-Greek) and [CLI: Biblical & Koine Greek](CLI-Bible)
 - [Tutorial](Tutorial): guided end-to-end walkthrough loading the *Iliad*
-- [Data & Provenance](Data-and-Provenance): caches, licences, and pinned commits
+- [Data & Provenance](Data-and-Provenance): caches, licenses, and pinned commits
 - [Limitations](Limitations): scope and known gaps

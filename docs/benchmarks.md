@@ -526,7 +526,7 @@ usage, not spelling alone). Measured once, CPU sequential:
 The pair isolates the cost of the scribes' non-standard documentary usage:
 lemma takes the largest hit (−2.64 points, down from −4.00 points under `grc-joint-v3`
 thanks to diplomatic orthographic training and `PreverbStemCodec`), morphology loses
-~2.34, attachment the least. Notably, `grc-joint-v4` on raw diplomatic `orig` text
+~2.34, attachment the least. `grc-joint-v4` on raw diplomatic `orig` text
 (LAS 79.73, UPOS 93.16, UFeats 89.18) now exceeds `grc-joint-v3` on editorially
 regularized `reg` text (LAS 79.57, UPOS 91.53, UFeats 88.73), and the opt-in weighted
 OOV reranker raises diplomatic `orig` lemma to 90.21. (Evidence:

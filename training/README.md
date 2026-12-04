@@ -6,50 +6,90 @@ bundled. The evaluation protocol and all benchmark numbers are in `docs/benchmar
 The public [independent review kit](../review/README.md) provides the one-command
 evidence receipt plus the shipped model and data cards.
 
-## Shipped model
+## Shipped models
 
-The shipped release asset is **`grc-joint-v3`**: the combined-corpus checkpoint quantized
-weight-only (int8 MatMulNBits, block 128, symmetric on the MatMul weights; fp16 elsewhere,
-including the word-embedding table; activations kept fp32), ~173 MB, produced from the fp32
-`grc-joint-v2` checkpoint by `quantize_grc_joint.py`. The fp32 `grc-joint-v2` (~518 MB) is
-retained for reproducibility. One GreBerta encoder serves UPOS, XPOS, UD FEATS, dependency
-trees, and lemmas. On the UD Ancient Greek (Perseus) test fold it scores lemma 94.27 /
-UAS 90.24 / LAS 85.65 / UPOS 97.02 / UFeats 96.03 / XPOS 93.47, and lemma 90.51 on PROIEL
-(out of domain). The recorded decoder-v1 quantization comparison was lossless within ±0.02
-on its measured metrics. Five historical decoder-v1 training seeds averaged LAS
-85.58 ± 0.10 / UAS 90.15 ± 0.12; that is training-stability evidence, not decoder-v2
-replication.
+Two optional Greek neural release assets ship as SHA-256-pinned GitHub release archives:
+
+- **`grc-joint-v4`** (dataset `grc-joint`, ~179 MB `tar.gz` / 171.2 MiB; 190 MB uncompressed
+  `model.onnx`): a domain-adapted GreBerta-512 encoder with 18 output heads, explicit
+  multi-schema conditioning (`agdt_perseus`, `gorman`, `pedalion`, `documentary`,
+  `koine_proiel`), five PROIEL-schema auxiliary feature heads, biaffine dependency parsing
+  with single-root Chu-Liu/Edmonds MST decoding, and preverb-aware lemmatization
+  (`PreverbStemCodec`). Quantized weight-only (int8 `MatMulNBits`, block 128, symmetric on
+  MatMul weights; fp16 elsewhere; fp32 activations). On the UD Ancient Greek (Perseus) test
+  fold it scores lemma 95.02 (95.44 with the opt-in weighted OOV reranker) / UAS 90.89 /
+  LAS 86.47 / UPOS 97.36 / UFeats 96.55 / XPOS 94.36. On UD PROIEL (out of domain, never
+  trained on PROIEL) with `schema="koine_proiel"`, it scores LAS 74.37 / UFeats 88.10 /
+  lemma 91.15 / UAS 82.66 / UPOS 87.94. Locked-test qualification record:
+  `results/v4-locked-test-qualification-2026-11-30.json`.
+- **`grc-embed-v1`** (dataset `grc-embed`, ~115 MB `tar.gz` / 110.1 MiB; 128 MB / 121.7 MiB
+  uncompressed `model.onnx`): a GreBerta-512 768-dimensional Matryoshka bi-encoder
+  (`128/256/384/768`, 256d default sidecar index dimension) quantized weight-only with int8
+  `MatMulNBits` plus int8 word embeddings and fp16 non-MatMul weights (fp32 activations). On
+  the 6,531-pair work-disjoint locked test split (6,483-passage gallery), it scores 0.7955
+  MRR@10 (R@5 87.21%, hard-negative win 98.22%) versus 0.2086 for the diacritic-folded TF-IDF
+  lexical baseline, with 256d Matryoshka truncation at 0.7868 MRR@10. Locked-test
+  qualification record: `results/grc-embed-v1-locked-test-qualification-2026-12-03.json`.
+
+Historical `grc-joint-v3` (~173 MB, quantized) and fp32 `grc-joint-v2` (~518 MB) remain hosted
+at their immutable release tags for reproducibility. Five historical decoder-v1 training seeds
+of the v2/v3 recipe averaged LAS 85.58 ± 0.10 / UAS 90.15 ± 0.12; that record is historical
+training-stability evidence, not `grc-joint-v4` replication.
 
 ## Pipeline
 
-The model is built in stages. Each stage has a dataset builder and a training script in
-this directory; `results/` holds the shipped-model evidence (the grc-joint-v2 seed
-replicates, the export gate report, and bootstrap CIs).
+`results/` holds the shipped-model evidence (locked-test qualification records for
+`grc-joint-v4` and `grc-embed-v1`, historical `grc-joint-v2` seed replicates, the export gate
+report, and bootstrap CIs).
 
-- **Stage A — encoder selection.** Fine-tune UPOS on each candidate encoder under an
+### Historical `grc-joint-v2` / `grc-joint-v3` stage recipe
+
+Each stage in the original v2/v3 build has a dataset builder and training script in this
+directory:
+
+- **Stage A: encoder selection.** Fine-tune UPOS on each candidate encoder under an
   identical budget; pick on dev accuracy, generalization to unseen forms, size, and
   license. GreBerta (RoBERTa, Ancient Greek, Apache-2.0) is the shipped encoder.
-- **Stage B — joint tagger.** UPOS + XPOS + UD FEATS on the GreBerta encoder, trained on
+- **Stage B: joint tagger.** UPOS + XPOS + UD FEATS on the GreBerta encoder, trained on
   UD-convention labels from the AGDT→UD converter (`agdt_ud.py`).
-- **Stage C — biaffine parser.** Dozat–Manning arc and relation scorers on the shared
+- **Stage C: biaffine parser.** Dozat–Manning arc and relation scorers on the shared
   encoder, with single-root Chu-Liu/Edmonds MST decoding at evaluation (non-projective
   trees handled natively). Trees come from the AGDT→UD dependency converter
   (`agdt_ud_deps.py`).
-- **Stage D — lemmas.** A word-level edit-script classifier (Chrupała edit trees) plus a
+- **Stage D: lemmas.** A word-level edit-script classifier (Chrupała edit trees) plus a
   train-only lookup, on the same checkpoint. The result is one model serving tags, trees,
   and lemmas.
-- **Stage E — export and quantize.** Export the checkpoint to ONNX (fp32, torch-free at
+- **Stage E: export and quantize.** Export the checkpoint to ONNX (fp32, torch-free at
   inference; this is the reproducibility `grc-joint-v2` asset), then quantize weight-only
-  (int8 MatMulNBits + fp16) with `quantize_grc_joint.py` to produce the shipped `grc-joint-v3`
-  asset (~173 MB, lossless within ±0.02 on the UD Perseus metrics). The alternative full int8
-  with *quantized activations* was gated on a ≤0.3-point drop and rejected: the GreBerta
-  encoder's activation outliers collapse under 8-bit activations (UPOS 97→16–32). Keeping
-  activations fp32 and quantizing only the weights ships the size win at no accuracy cost.
-- **Post-hoc calibration & OOV lemma reranking.** `calibrate_temperature.py` fits Scalar
+  (int8 MatMulNBits + fp16) with `quantize_grc_joint.py` to produce the historical
+  `grc-joint-v3` asset (~173 MB, lossless within ±0.02 on the UD Perseus metrics). The
+  alternative full int8 with *quantized activations* was gated on a ≤0.3-point drop and
+  rejected: the GreBerta encoder's activation outliers collapse under 8-bit activations
+  (UPOS 97→16–32). Keeping activations fp32 and quantizing only the weights ships the size
+  win at no accuracy cost.
+
+### `grc-joint-v4` and `grc-embed-v1` additions
+
+- **`grc-joint-v4` multi-schema pipeline.** Extends the joint GreBerta-512 recipe with
+  continued pretraining on leakage-filtered open CC-licensed Greek corpora, 5-teacher
+  probability-space silver distillation, explicit multi-schema conditioning across five
+  annotation schemas (including five auxiliary PROIEL feature heads), diplomatic orthographic
+  augmentation for documentary texts, and `PreverbStemCodec` for preverb-aware edit-script
+  lemmatization. Weight-only int8 `MatMulNBits` + fp16 quantization verified at 99.92%
+  minimum 18-head parity on Perseus dev and 100.00% dynamic batch-4 and GPU-vs-CPU parity.
+- **`grc-embed-v1` dense semantic encoder.** Fine-tunes GreBerta-512 as a mean-pooled,
+  L2-normalized bi-encoder using contrastive Multiple Negatives Ranking (MNR) loss with hard
+  negatives and Matryoshka loss across dimensions `128`, `256`, `384`, and `768` on 121,078
+  work-disjoint open-licensed pairs (7,843 dev, 6,531 locked test; zero NC sources). Exported
+  to ONNX with weight-only int8 `MatMulNBits` + int8 word embeddings + fp16 non-MatMul
+  weights (fp32 activations), verified at 0.9996 mean cosine parity vs. fp32 PyTorch.
+- **Post-hoc calibration and OOV lemma reranking.** `calibrate_temperature.py` fits Scalar
   (Schema-1) and per-task/per-route logit-affine (Schema-2) calibrations strictly on
-  development folds. The locked-test qualification record for the bundled Schema-2
-  calibration registry (`calibration_registry_v2.json`) and bundled weighted top-10 OOV
-  lemma reranker (`oov_lemma_reranker_v1.json`) is archived in
+  development folds. The locked-test qualification record for the bundled `grc-joint-v4`
+  Schema-2 calibration registry (`calibration_registry_v2.json`, which retains historical
+  `grc-joint-v3` entries) and bundled weighted top-10 OOV lemma reranker
+  (`oov_lemma_reranker_v1.json`) is `results/v4-locked-test-qualification-2026-11-30.json`;
+  the historical `grc-joint-v3` qualification record remains archived in
   `results/stage1-oov-rerank-and-calibration-2026-11-24.json`.
 
 ## Data protocol
@@ -98,13 +138,14 @@ now supplies approved native diplomatic labels and a human-annotated tragedy pas
 along with two plays undergoing editorial review. Its source and exposure records
 are available for designing a successor development manifest.
 
-The live runner activates `grc-joint-v3`, uses CPU-sequential inference and complete-word
-overlap windows, and verifies that every selected gold token receives a prediction. Its
-report recomputes UPOS, XPOS, UFeats, lemma, UAS, LAS, and official CLAS F1, then requires
-exact parity with the CoNLL-2018 evaluator. Predictions, performance values, error samples,
-and development reports remain private and gitignored; only the source manifest is public.
-This freezes an auditable gate population without turning development performance into a
-published benchmark claim.
+The legacy development runner activates `grc-joint-v3` as the frozen v3 baseline (while
+`grc-joint-v4` and `grc-embed-v1` are now the shipped release artifacts), uses CPU-sequential
+inference and complete-word overlap windows, and verifies that every selected gold token
+receives a prediction. Its report recomputes UPOS, XPOS, UFeats, lemma, UAS, LAS, and
+official CLAS F1, then requires exact parity with the CoNLL-2018 evaluator. Predictions,
+performance values, error samples, and development reports remain private and gitignored;
+only the source manifest is public. This freezes an auditable gate population without turning
+development performance into a published benchmark claim.
 
 ## Declarative candidate selection
 
@@ -168,11 +209,11 @@ ceilings are safeguards, not performance claims. In particular, weight-only quan
 called fast merely because it is smaller; runtime labels require the separate award below.
 
 Reference and candidate preprocessing/output contracts must match. Runtime evidence is bound to
-the report's model identity and complete artifact digest, and optimization additionally requires
+the report's model identity and complete artifact digest, and optimization also requires
 the supplied source artifact to match the reference operational record exactly. Candidate reports,
 predictions, timings, and rejected artifacts stay in the gitignored `training/out/` tree. The gate
-does not read a locked test fold and does not change the published `grc-joint-v3` artifact or its
-measurements.
+does not read a locked test fold and does not change the published `grc-joint-v4` or
+`grc-joint-v3` artifacts or their measurements.
 
 For a frozen candidate, the command sequence is:
 
@@ -180,7 +221,7 @@ For a frozen candidate, the command sequence is:
 # First produce a verified development report and predictions for the trained PyTorch candidate.
 python training/export_onnx.py \
     --checkpoint training/out/full/model \
-    --model-id grc-joint-v4-candidate-fp32 \
+    --model-id grc-joint-candidate-fp32 \
     --perseus-dev-source training/data/grc_perseus-ud-dev.conllu \
     --papygreek-tagging-source training/data/papygreek-dev-tagging.conllu \
     --papygreek-parse-source training/data/papygreek-dev-parse.conllu \
@@ -189,14 +230,14 @@ python training/export_onnx.py \
 
 # Optimize only the fp32 artifact that produced the supplied operational evidence.
 python training/quantize_grc_joint.py \
-    training/out/export/grc-joint-v4-candidate-fp32 \
-    --model-id grc-joint-v4-candidate-compact \
+    training/out/export/grc-joint-candidate-fp32 \
+    --model-id grc-joint-candidate-compact \
     --perseus-dev-source training/data/grc_perseus-ud-dev.conllu \
     --papygreek-tagging-source training/data/papygreek-dev-tagging.conllu \
     --papygreek-parse-source training/data/papygreek-dev-parse.conllu \
-    --reference-report training/out/qualification/grc-joint-v4-candidate-fp32-export/development-report.json \
-    --reference-predictions training/out/qualification/grc-joint-v4-candidate-fp32-export/predictions-SHA256.json \
-    --reference-operational training/out/qualification/grc-joint-v4-candidate-fp32-export/operational-evidence.json
+    --reference-report training/out/qualification/grc-joint-candidate-fp32-export/development-report.json \
+    --reference-predictions training/out/qualification/grc-joint-candidate-fp32-export/predictions-SHA256.json \
+    --reference-operational training/out/qualification/grc-joint-candidate-fp32-export/operational-evidence.json
 ```
 
 The source paths and content-addressed prediction filename are examples; use the exact private
@@ -240,11 +281,13 @@ right truncation, builds tag/dependency/edit-script supervision, and composes lo
 edit-script, lowercase, and identity lemma paths. This prevents a training checkpoint and
 its exported runtime from silently interpreting the same token sequence differently.
 
-`export_onnx.py` requires an explicit new candidate identity. It refuses
-`grc-joint-v3`, validates the checkpoint metadata against the saved tokenizer, and writes a
-schema-1 content manifest for each exported graph variant. Reusing an output directory with
-stale artifact files is refused.
-The published v3 archive retains its exact legacy manifest and preprocessing behavior.
+`export_onnx.py` requires an explicit new candidate identity. It refuses already
+shipped release identities (such as `grc-joint-v3` and `grc-joint-v4`), validates the
+checkpoint metadata against the saved tokenizer, and writes a schema-1 content manifest
+for each exported graph variant. Reusing an output directory with stale artifact files
+is refused. The shipped `grc-joint-v4` archive carries a native schema-1 manifest, while
+the historical `grc-joint-v3` archive retains its exact legacy manifest and preprocessing
+behavior.
 
 ## Reproducible training contract
 
@@ -284,7 +327,8 @@ the loaded `libcudart` API independently of the Torch CUDA build value. The GreB
 and tokenizer are already pinned to the immutable Git commit in `backbone.revision`;
 training code and notebooks must pass that value as the Hugging Face `revision`, never
 resolve mutable `main`. This prospective contract does not rebuild or change the
-identity/evidence of `grc-joint-v3`.
+identity/evidence of already shipped artifacts (`grc-joint-v3`, `grc-joint-v4`, or
+`grc-embed-v1`).
 
 Promotion revalidates the receipt's full observation against a fresh live probe: exact
 Python, platform, all nine direct roots and their resolved closure, the required clean source
@@ -361,11 +405,12 @@ remains readable only for the already-reviewed inference-free environment fixtur
 The `training/` scripts are not in the wheel, so clone the repo and run them from the
 clone. Training runs on a single GPU (the scripts auto-detect bf16/fp16); datasets fetch
 the AGDT and UD folds to the cache on first build. The commands below describe the historical
-v3 stage flow only. They are not the v4 orchestration and are not compliant with the current
-reproducibility and selection contracts until an orchestrating script or notebook reads
-`backbone.revision` from the lock, passes it to every `from_pretrained` call, writes a schema-2
-training receipt, and applies the frozen development gate. The test command is shown only to
-reproduce the historical recipe; a new candidate must not use a locked test fold for selection.
+v2/v3 single-stage flow only (`grc-joint-v4` and `grc-embed-v1` are the shipped release
+artifacts). They are not compliant with the current reproducibility and selection contracts
+until an orchestrating script or notebook reads `backbone.revision` from the lock, passes it
+to every `from_pretrained` call, writes a schema-2 training receipt, and applies the frozen
+development gate. The test command is shown only to reproduce the historical recipe; a new
+candidate must not use a locked test fold for selection.
 
 ```bash
 # The candidate direct versions in the template are not yet a runnable environment lock.

@@ -40,8 +40,10 @@ aegean review export corpus.json -o sample.csv --selection sample --sample-size 
 
 Use `--confidence-domain literary` for Classical prose, verse, or NT Greek, or
 `--confidence-domain documentary_native` for documentary papyri. On the five held-out
-qualification corpora, reviewing only the riskiest 10% of tokens surfaced roughly half to
-nearly three-quarters of all lemmatization errors (see [Benchmarks](benchmarks.md)).
+qualification corpora, reviewing only the riskiest 10% of tokens surfaced 43% to 66%
+of all lemmatization errors (see [Benchmarks](benchmarks.md)). For interactive inline
+proofing instead of spreadsheets, edit annotations directly in `aegean browse` (persisted
+to SQLite or `aegean.bundle`) or in the terminal with `aegean tui --review`.
 
 To generate predictions first, add `--annotate` and backend flags such as
 `--neural` to **export**. Export saves the actual annotated corpus beside the CSV

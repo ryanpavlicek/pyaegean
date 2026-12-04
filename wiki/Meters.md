@@ -423,6 +423,7 @@ For full prosody and scansion limitations, see [Limitations](Limitations).
 - [Greek NLP](Greek-NLP): syllabification, accents, prosody, IPA, morphology, and lemmatization
 - [Greek NLP · Prosody](Greek-NLP#prosody-syllable-quantity): single-word syllable weights
 - [Greek NLP · Metrical scansion](Greek-NLP#metrical-scansion): scansion within the wider pipeline
+- [Greek Visual Browser](Greek-Browser): interactive scansion overlay in `aegean browse`
 - [CLI](CLI): `aegean` commands and flags
 - [Tutorial](Tutorial): guided walkthroughs, including scansion
 - [Limitations](Limitations): scope and known gaps

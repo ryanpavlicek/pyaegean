@@ -39,8 +39,8 @@ the kind of claim being made and determines how errors are handled.
 | Register | Scope | Marking | Error handling |
 | --- | --- | --- | --- |
 | **Established** | Facts taken from editions, lexica, and Unicode: Linear B and Cypriot sign values, Greek lexicon and morphology (Perseus AGDT, LSJ), bundled transliterations, and the find-site gazetteer. | Source citations (`info` / `cite`, [Data & Provenance](Data-and-Provenance), `NOTICE`). | **Correction** against the source |
-| **Measured** | Model accuracies evaluated on held-out folds without training leakage (Greek lemmatizer, tagger, parser, and neural pipeline). | Reproducible protocol ([Benchmarks](Benchmarks), [Greek NLP](Greek-NLP)). | **Reproduce or challenge** the figure |
-| **Exploratory** | Analytical output over undeciphered scripts (cross-linguistic distances, morphological clusters, structure heuristics, metrological estimates) and all AI-layer output. | `[EXPLORATORY …]` tag, `exploratory=True` flag, red Jupyter badge, and auditable `trace()`. | **Validation** (confirm or refute) |
+| **Measured** | Model accuracies evaluated on held-out folds without training leakage (Greek lemmatizer, tagger, parser, neural pipeline, and dense semantic encoder `grc-embed-v1`). | Reproducible protocol ([Benchmarks](Benchmarks), [Greek NLP](Greek-NLP)). | **Reproduce or challenge** the figure |
+| **Exploratory** | Analytical output over undeciphered scripts (cross-linguistic distances, morphological clusters, structure heuristics, metrological estimates), cross-sentence Greek pro-drop/anaphora tracking (`greek.track_discourse`, `exploratory=True`), and all AI-layer output. | `[EXPLORATORY …]` tag, `exploratory=True` flag, red Jupyter badge, and auditable `trace()`. | **Validation** (confirm or refute) |
 
 ### Editorial certainty on tokens
 
@@ -83,7 +83,10 @@ items by source and reference. A trace reading
 `grounding: none (ungrounded generation …)` indicates that the model relied only
 on its pretraining weights. Grounding fidelity is tested via `ai.run_eval` /
 `aegean ai eval`, which measures **groundedness** and **fabrication rate** on
-fixed cases. See [For Specialists](For-Specialists) for details.
+fixed cases, while `aegean.translate.evaluate_translation_fidelity` compares
+parse-grounded Greek-to-English translation configurations across six
+philological dimensions with corrections, regressions, and SHA-256 receipts.
+See [For Specialists](For-Specialists) for details.
 
 ---
 
@@ -122,15 +125,15 @@ literature citations appear on [Benchmarks](Benchmarks) (mirrored from
   tuning, and quantization gating. Test folds are evaluated once on the frozen
   release candidate and never used for selection.
 
-### Successor checkpoint selection
+### Checkpoint selection and export gating
 
-While the historical v3 script selected checkpoints by a local average of LAS
-and lemma accuracy, successor selection enforces a frozen, machine-readable
-policy over the leakage-checked Perseus and PapyGreek development sources. The
-policy binds the exact release decoder, guards all seven reported tasks globally
-and per source alongside OOV lemma accuracy, and weights literary and
-documentary sources equally. No guarded development metric may drop more than
-0.01 percentage point below its baseline.
+Candidate model selection enforces a frozen, machine-readable policy over the
+leakage-checked Perseus and PapyGreek development sources (superseding the
+historical v3 script's local average of LAS and lemma accuracy). The policy
+binds the exact release decoder, guards all seven reported tasks globally and
+per source alongside OOV lemma accuracy, and weights literary and documentary
+sources equally. No guarded development metric may drop more than 0.01
+percentage point below its baseline.
 
 The selector verifies the source manifest and every candidate report, recomputes
 scores from integer counts, rejects missing or mismatched evidence, and ranks
@@ -146,7 +149,7 @@ its reference; an optimized artifact must reduce total artifact bytes while
 staying within its declared tolerances. Qualification runs the full development
 set through ONNX Runtime on CPU in sequential/windowed mode, recording latency,
 resident memory, artifact size, runtime versions, and the active execution
-provider (probing CUDA if installed). These private development records govern
+provider (probing CUDA if installed). Development qualification records govern
 promotion; they are not published benchmarks and never touch locked test folds.
 A smaller ONNX graph is not guaranteed to run faster.
 
@@ -164,8 +167,8 @@ All metrics are percentages against human-annotated gold data (higher is better)
 | **LAS** | Labeled Attachment Score: correct syntactic head and correct dependency relation label. |
 
 The evaluator reports **F1** per metric. **Bootstrap confidence intervals**
-(e.g. `[89.6, 90.9]`) estimate sampling variability by resampling sentences with
-replacement (`greek.bootstrap_ud`, default 999 resamples).
+(e.g. `[90.29, 91.51]`) estimate sampling variability by resampling sentences
+with replacement (`greek.bootstrap_ud`, default 999 resamples).
 
 ### Measured neural pipeline scores
 
@@ -319,14 +322,14 @@ model identity, rejects stale or foreign output files, and writes a schema-1
 content manifest. Historical `grc-joint-v3` retains its original legacy manifest
 and measured numbers unchanged.
 
-Successor training receipts bind the exact selection-policy file and digest so a
+Release training receipts bind the exact selection-policy file and digest so a
 checkpoint stays tied to its selection criteria. Operational records bind the
 report's model identity and full bundle digest. Optimization accepts only the
 exact fp32 source named in its reference evidence and writes reproducible
 archives for passing candidates.
 
 The runtime registry defines four variant labels (`default`, `fast`, `compact`,
-and optional `balanced`) independently of any successor model:
+and optional `balanced`) independently of any candidate model:
 
 - `default`: the release-selected artifact (currently `grc-joint-v4`); makes no
   speed or size claim.
@@ -337,7 +340,7 @@ and optional `balanced`) independently of any successor model:
   and median peak resident memory each ≤ 105% of the reference.
 
 An ONNX numeric format never earns a variant label without meeting these gates.
-Until a qualified successor earns them, `fast`, `compact`, and `balanced` remain
+Until a qualified candidate earns them, `fast`, `compact`, and `balanced` remain
 reserved and unavailable. Public award receipts record operational summaries and
 hashes rather than development scores, predictions, rejected candidates, or raw
 timing series.
@@ -368,6 +371,28 @@ by hardware and sentence length and is illustrative rather than a pinned
 benchmark. The quantized asset requires `onnxruntime >= 1.23` for its 8-bit
 `MatMulNBits` CPU kernel. Models run torch-free on `numpy` + `onnxruntime` and
 load only when activated.
+
+### Dense semantic encoder (`grc-embed-v1`)
+
+`grc-embed-v1` (activated via `greek.use_embedder()`, `[neural]` extra) is a
+GreBerta-512 bi-encoder fine-tuned leakage-clean on **121,078 work-disjoint
+pairs** drawn strictly from open-licensed (Public Domain, CC0, CC BY, CC BY-SA)
+Ancient Greek corpora, parallel English translations, and lexica, with zero
+NonCommercial training or evaluation data. It outputs unit-normalized
+Matryoshka vectors at `128`, `256`, `384`, and `768` dimensions (defaulting to
+compact `float16` `256d` corpus sidecars).
+
+The shipped ONNX archive (**~115 MB** / 110.1 MiB `tar.gz`; **~128 MB** / 121.7
+MiB uncompressed `model.onnx`) combines 8-bit weight-only `MatMulNBits` with
+int8 word embeddings and fp16 non-MatMul weights, verified against the fp32
+PyTorch model (mean cosine `0.9996`, top-10 overlap `0.985`, CPU batch-1 vs.
+batch-8 and CPU-vs-CUDA mean cosine `1.0000`). Evaluated once on the held-out
+locked test split (`6,531` pairs, `6,483`-passage gallery, zero split overlap;
+evidence: `training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`),
+`grc-embed-v1` reaches **0.7955 MRR@10** and **98.22% hard-negative win rate**
+versus `0.2086` / `26.17%` for diacritic-folded TF-IDF. For Greek-to-Greek
+search, hybrid Reciprocal Rank Fusion (`mode="hybrid"`) pairs dense conceptual
+recall with FTS5 lexical exactness on verbatim quotations and rare n-grams.
 
 ### Annotation and domain profile records
 
@@ -415,13 +440,13 @@ import speed. Cached downloads persist until deleted explicitly.
   `evaluate_on_proiel()`, with NonCommercial and ShareAlike terms passing
   through to the user.
 
-The base encoder `bowphs/GreBerta` is Apache-2.0; the derived `grc-joint`
-release archive is CC BY-SA 4.0; the pyaegean wheel remains Apache-2.0. Bundled
-Aegean sign data derives from the Unicode Character Database (Unicode-3.0), and
-the Linear A corpus JSON derives from GORILA via `mwenge/lineara.xyz`
-(Apache-2.0) without redistributing facsimile plates. NonCommercial corpora
-(DAMOS, SigLA, IIP, IGCyr, Crete, Homer Multitext) and CC0 Nestle 1904 NT are
-catalogued on [Data & Provenance](Data-and-Provenance).
+The base encoder `bowphs/GreBerta` is Apache-2.0; the derived `grc-joint` and
+`grc-embed` release archives are CC BY-SA 4.0; the pyaegean wheel remains
+Apache-2.0. Bundled Aegean sign data derives from the Unicode Character
+Database (Unicode-3.0), and the Linear A corpus JSON derives from GORILA via
+`mwenge/lineara.xyz` (Apache-2.0) without redistributing facsimile plates.
+NonCommercial corpora (DAMOS, SigLA, IIP, IGCyr, Crete, Homer Multitext) and
+CC0 Nestle 1904 NT are catalogued on [Data & Provenance](Data-and-Provenance).
 
 ### Pinning an analysis
 
@@ -453,15 +478,14 @@ citations. Cite the underlying scholarly edition alongside pyaegean; see
 
 ### Training-environment evidence
 
-`training/environment-lock.json` is a non-authorizing template. Reviewed records
-under `training/results/a17-environment/` capture a 48-package resolver closure,
-CPython 3.12.13, a clean source commit, and an NVIDIA RTX PRO 6000 Blackwell
-Server Edition allocation (CUDA 12.8, cuDNN 9.10.2, compute capability 12.0,
-96 GB-class VRAM, bf16). GreBerta was resolved at an immutable commit via
-metadata only, and a deterministic fixture receipt binds configuration, input,
-output, hardware, environment, and artifact hashes without running a model.
-These records document environment capture only; they make no training or model
-quality claim.
+`training/environment-lock.json` defines the reproducible training environment
+specification (Python, CUDA/cuDNN, PyTorch, and ONNX Runtime versions) used for
+model builds. Completed locked-test qualification records, artifact SHA-256
+digests, quantization parity checks, and dataset receipts for the shipped models
+are archived in `training/results/v4-locked-test-qualification-2026-11-30.json`
+(`grc-joint-v4`) and
+`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`
+(`grc-embed-v1`).
 
 ### Bounded public review receipt
 

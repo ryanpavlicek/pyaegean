@@ -93,8 +93,10 @@ Across pyaegean, outputs belong to three registers:
 - **Measured** (statistical and neural NLP): reproducible under a stated
   protocol; expect the per-genre error rates documented on
   [Benchmarks](Benchmarks).
-- **Exploratory** (Linear A and Cypro-Minoan analysis, AI-layer readings and
-  translations): labeled unverified at the point of use; treat as hypotheses.
+- **Exploratory** (Linear A and Cypro-Minoan analysis, cross-sentence Greek
+  pro-drop and anaphora tracking via `greek.track_discourse` with
+  `exploratory=True`, and AI-layer readings and translations): labeled
+  unverified at the point of use; treat as hypotheses.
 
 When `lemma_source` is `identity` or `unresolved`, the token falls outside
 confident automated resolution and should be checked against a lexicon or
@@ -124,7 +126,12 @@ pyaegean imposes no default threshold on an edition.
 
 ## See also
 
-- [Greek NLP](Greek-NLP): running the pipeline and activating backends
+- [Greek NLP](Greek-NLP): running the pipeline, activating backends, and downstream
+  analysis over parsed tokens (`recognize_constructions()`,
+  `narrow_lexicon_senses()`, `diagram_sentence()`)
+- [Greek Visual Browser](Greek-Browser): interactive local reading, uncertainty
+  highlighting, SVG syntax diagrams, construction chips, and inline proofing via
+  `aegean browse`
 - [When the Tool Is Wrong](When-the-Tool-Is-Wrong): error profiles and
   human-in-the-loop correction workflows
 - [For Specialists](For-Specialists): evidence registers and audit trails

@@ -30,7 +30,7 @@ Related pages: [Greek NLP](Greek-NLP) · [Meters](Meters) · [Linear A](Linear-A
 | Full Linear B corpus | NonCommercial (CC BY-NC-SA 4.0); fetched on demand (`load("damos")`), not bundled | [Licensing](#limits-of-licensing-fixable-only-by-permission) |
 | SigLA / UD / PROIEL | NonCommercial; fetched for research or evaluation only | [Licensing](#limits-of-licensing-fixable-only-by-permission) |
 | Offline rule morphology | Misses irregular, third-declension, and contract paradigms | [Engineering](#engineering-status-and-remaining-limits) |
-| Neural model download | ~179 MB quantized download (`[neural]` extra) | [Engineering](#engineering-status-and-remaining-limits) |
+| Neural model downloads | `grc-joint-v4` (~179 MB) and `grc-embed-v1` (~115 MB) quantized downloads (`[neural]` extra) | [Engineering](#engineering-status-and-remaining-limits) |
 | Out-of-domain Greek NLP | Accuracy drops on held-out genres and treebanks | [Accuracy](#measured-accuracy-boundaries) |
 | Zero-dependency baselines | Fast offline floors; accuracy claims rest on the neural pipeline | [Accuracy](#measured-accuracy-boundaries) |
 | AI layer | Exploratory hypotheses only, never attested readings | [Trade-offs](#documented-trade-offs-not-on-the-roadmap) |
@@ -162,7 +162,8 @@ obligations pass through to the user.
 
 - **Evaluation treebanks (UD and PROIEL).** Both are **CC BY-NC-SA** and are
   fetched strictly for evaluation, never for model training. Models train only
-  on CC BY-SA treebanks (AGDT, Gorman, Pedalion).
+  on open-licensed (Public Domain, CC0, CC BY, and CC BY-SA) treebanks, Greek
+  corpora, and lexica, never on CC BY-NC-SA evaluation sets.
 
 - **Linear A facsimile imagery.** Facsimile plates are © École Française
   d'Athènes and other rightsholders. They are referenced and available through
@@ -194,6 +195,7 @@ Fetched assets and why they stay outside the wheel:
 | 8 Greek library collections (`chrysostom`, `classical-greek`, …) | 3,844 open Greek works across 1,414 authors (64.35M tokens) | PD / CC BY 4.0 / CC BY-SA 4.0 | Size (bundled offline index only) |
 | UD / PROIEL folds | Evaluation treebanks | CC BY-NC-SA | NonCommercial; evaluation only |
 | Neural model (`grc-joint-v4`) | Joint multi-schema tagger, parser, lemmatizer | CC BY-SA 4.0 | Size (~179 MB); `[neural]` extra |
+| Dense semantic encoder (`grc-embed` / `grc-embed-v1`) | Cross-lingual and intertextual Greek embedding model | CC BY-SA 4.0 | Size (~115 MB); `[neural]` extra |
 | Facsimile mirror | Linear A photos and drawings | © rightsholders | Redistribution restricted |
 
 Local bring-your-own editions are also supported: point
@@ -216,6 +218,10 @@ Open work is tracked on the [roadmap](Home#roadmap).
 | Offline rule morphology misses irregular, third-declension, and contract paradigms and does not restore accents on reconstructed lemmas. | Covered by treebank and neural tiers; opt-in UniMorph paradigms (`greek.use_paradigms()`, CC BY-SA) cover irregular and third-declension nominals (NT lemma 66.98% → 71.21%, leaving ambiguous and capitalized forms unguessed); offline verbs remain rule-based. |
 | 128 of 144 gazetteer find-sites carry Pleiades IDs; the remaining 16 are mostly minor findspots, peak sanctuaries, or modern place-names absent from Pleiades. | Coordinates checked weekly by `scripts/check_gazetteer.py`; unaligned sites listed in `docs/pleiades-candidates.md`. |
 | Syllabification exceptions list dictionary headwords; inflected compounds fall back to phonotactic rules. | One-line, test-enforced additions via [CONTRIBUTING](https://github.com/ryanpavlicek/pyaegean/blob/main/CONTRIBUTING.md). |
+| Dense semantic search and intertextual parallels (`grc-embed-v1`) require `[neural]`, a ~115 MB download, and `float16` vector sidecars under `PYAEGEAN_CACHE/embed/`. Pure dense retrieval trails diacritic-folded lexical search on verbatim Greek quotations and rare n-grams. | Use `mode="hybrid"` (Reciprocal Rank Fusion with FTS5) for Greek-to-Greek search; see [Benchmarks](Benchmarks#dense-semantic-and-intertextual-retrieval-grc-embed-v1). |
+| Syntactic search, grammatical construction recognition (`recognize_constructions`), SVG diagrams, and valency-frame sense narrowing (`narrow_lexicon_senses`) operate over parsed tokens rather than raw unparsed text. | Activate `use_neural_pipeline()` (or load a parsed CoNLL-U / SQLite corpus) first; `narrow_lexicon_senses()` is a reading aid rather than automated word-sense disambiguation and leaves full entries intact. |
+| Cross-sentence pro-drop subject recovery and pronoun anaphora tracking (`greek.track_discourse`) are heuristic analyses over parsed text. | Always tagged `exploratory=True`; treat links and entity chains as hypotheses rather than verified philological ground truth. |
+| Epigraphic and papyrological lacuna restoration is not yet shipped. | Tracked on the [roadmap](Home#roadmap) as an opt-in specialist ONNX model. |
 
 Offline catalog helpers list curated literary works, categorized collections,
 and biblical books without network access:
@@ -293,7 +299,7 @@ These choices are intentional architectural boundaries:
   | Extra | Dependencies | Enables |
   | --- | --- | --- |
   | `cli` | `typer`, `rich`, `prompt_toolkit` | `aegean` CLI and REPL |
-  | `neural` | `onnxruntime`, `tokenizers`, `numpy` | Joint neural Greek pipeline (torch-free) |
+  | `neural` | `onnxruntime`, `tokenizers`, `numpy` | Joint neural Greek pipeline (`grc-joint-v4`), dense semantic encoder (`grc-embed-v1`), and neural lemmatizer (torch-free) |
   | `data` | `pandas` | DataFrame interop |
   | `parquet` | `pyarrow` | Parquet export |
   | `epidoc` | `lxml` | DAMOS-style Linear B EpiDoc import and schema validation (generic token-carrier EpiDoc I/O is stdlib-only) |
@@ -341,10 +347,12 @@ These choices are intentional architectural boundaries:
 - **Browser and no-Python options.** Core functionality runs client-side in
   Pyodide at [the web demo](https://pyaegean.xyz/demo/). Locally,
   [`aegean browse`](Greek-Browser) (`aegean.browser`) serves a zero-dependency
-  visual corpus browser for Greek texts (interlinear, translations, morphology,
-  lexica, commentaries, and Library Manager), and the [CLI](CLI) and [TUI](TUI)
-  cover terminal workflows without writing Python. (An optional companion viewer
-  for the Aegean syllabic scripts is also available via `aegean workbench`.)
+  scholarly workspace for Greek texts (interlinear glosses, parallel editions,
+  SVG syntax diagrams, Smyth/BDF constructions, semantic/hybrid search,
+  intertextual parallels, inline proofing, lexica, commentaries, and Library
+  Manager), and the [CLI](CLI) and [TUI](TUI) cover terminal workflows without
+  writing Python. (An optional companion viewer for the Aegean syllabic scripts
+  is also available via `aegean workbench`.)
 
 ---
 

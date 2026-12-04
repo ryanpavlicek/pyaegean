@@ -50,13 +50,15 @@ inscriptions) and the fetched `damos` Linear B corpus.
 | Multivariate (CA / UPGMA / communities) | `correspondence_analysis`, `upgma_with_bootstrap`, `label_propagation` | — |
 | Linear A vs Linear B divergence | `build_lb_divergence`, `spearman_rho` | — |
 | Tablet structure | `classify_structure`, `classify_corpus` | `aegean analyze structure` |
-| Scribal hands | `scribal_hands`, `hand_keyness` | `aegean analyze hands` |
-| Document-type / dossier / metrology profile | `document_type_profile`, `account_dossiers`, `metrology_profile` | — |
+| Scribal hands | `scribal_hands`, `hand_keyness`, `hand_profile` | `aegean analyze hands` / `aegean analyze hand` |
+| Document-type / dossier / metrology profile | `document_type_profile`, `account_dossiers`, `metrology_profile` | `aegean analyze dossiers` |
+| Cypriot syllabary grid & Greek-bridge coverage | `cypriot.analysis.syllabary_profile`, `bridge_coverage` | `aegean analyze syllabary` / `aegean analyze bridge` |
 | Commodity / ideogram line stats | `line_cooccurrence_pmi`, `ideogram_group_exclusivity` | — |
 | Accounting balance | `balance_check`, `checkable_accounts` | `aegean balance` |
 | Sign-pattern search | `word_matches_sign_pattern` | `aegean search` |
 | Compound query | `run_query`, `FilterRow` | `aegean query` |
-| SQLite persistence + FTS | `db.to_sqlite`, `db.search`, `Corpus.from_sql` | `aegean db build` / `aegean db search` |
+| Full-text, semantic & hybrid Greek search | `aegean.search.search_text` (`lexical`/`semantic`/`hybrid`) | `aegean find` |
+| SQLite persistence, FTS & indexes | `db.to_sqlite`, `db.search`, `db.build_lexical_index`, `db.build_syntactic_index`, `Corpus.from_sql` | `aegean db build` / `search` / `index` / `index-syntax` |
 | Figures | `aegean.viz.*` | `aegean plot` |
 
 Reporting commands accept `--json`; file-writing commands (`db build`, `plot`)
@@ -1026,6 +1028,7 @@ again = Corpus.from_sql("corpus.db")        # len(again) == 1721
 db.search("corpus.db", "KU-RO")             # whole-token search → 37 hits; first ('HT9a', 25, 'KU-RO')
 # db.search("corpus.db", "KU-RO", mode="substring") -> 39 hits (includes PO-TO-KU-RO)
 db.build_lexical_index("corpus.db")         # optional index for fast exact surface/normalized/lemma search
+db.build_syntactic_index("corpus.db")       # materialized morpho-syntactic index for syntax-search and valency
 for doc in db.stream("corpus.db"):          # iterate without loading full corpus into RAM
     ...
 ```
@@ -1034,13 +1037,18 @@ For large Greek SQLite corpora,
 `db.annotate_sqlite_job("corpus.db", "annotated.db", job_dir="./job-state")`
 annotates one document per transaction with lease protection and resumable
 checkpoints (`db.job_status("./job-state")`, CLI `aegean db annotate` and
-`aegean db job-status`).
+`aegean db job-status`). For cross-corpus Greek full-text, dense semantic
+(`grc-embed-v1`), and hybrid Reciprocal Rank Fusion search over cached corpora
+or local files, use
+`aegean.search.search_text(query, target, mode="lexical"|"semantic"|"hybrid")`
+(CLI `aegean find --mode`).
 
 `Corpus.to_sql` and `Corpus.from_sql` wrap these calls. CLI commands:
 
 ```bash
 aegean db build lineara -o la.db            # --no-fts skips FTS5
 aegean db index la.db                       # optional lexical index
+aegean db index-syntax parsed.db            # optional morpho-syntactic index
 aegean db search la.db KU-RO --limit 3
 # doc    pos  text
 # HT9a   25   KU-RO

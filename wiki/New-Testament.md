@@ -404,7 +404,17 @@ aegean bible psalm 23 --from mt
 aegean bible commentary John --search λόγος --limit 3
 aegean bible commentary PG073 --search λόγος --limit 3
 aegean library install patristic
+
+# Cross-lingual hybrid search, intertextual parallels, BDF constructions, and handouts
+aegean find "in the beginning was the Word" nt --mode hybrid
+aegean greek parallels "Ἐν ἀρχῇ ἦν ὁ λόγος" --target nt --target lxx --target chrysostom
+aegean greek constructions "Ἐν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν." --neural
+aegean greek handout "Ἐν ἀρχῇ ἦν ὁ λόγος." --format latex -o john1_handout.tex
 ```
+
+In Python, `greek.recognize_constructions()` detects Smyth and BDF grammatical
+constructions over parsed Biblical passages, and `greek.find_parallels()` links
+NT, Septuagint, and patristic passages with shared Greek content stems.
 
 In `aegean tui`, press `b` to open the Biblical Greek study screen (Interlinear
 Reader, 9-Edition Comparison, Early Manuscripts, Strong's Word Study, LXX
@@ -415,7 +425,7 @@ on the [MCP server](MCP): `biblical_strongs`, `biblical_word_study`,
 
 ---
 
-## Source, licence, and provenance
+## Source, license, and provenance
 
 The default annotated NT text is **Nestle 1904** (*Novum Testamentum Graece*, ed.
 Eberhard Nestle). Per-token morphology, lemmas, and Strong's numbers come from
@@ -438,7 +448,7 @@ corpus.provenance.data_version
 
 The full corpus is a SHA-256-pinned release asset. Set `PYAEGEAN_NT_CORPUS_URL` to
 point `bible.load_nt()` at a local or alternate copy. See
-[Data and Provenance](Data-and-Provenance) for caches, pins, and licences across
+[Data and Provenance](Data-and-Provenance) for caches, pins, and licenses across
 all datasets.
 
 ---
@@ -446,11 +456,12 @@ all datasets.
 ## Measuring a tagger on the NT
 
 Because the Nestle 1904 annotations are gold and independent of pyaegean's
-predictions, the NT also functions as an out-of-domain benchmark.
+predictions, the NT also works as an out-of-domain benchmark.
 `greek.evaluate_on_nt()` (CLI: `aegean greek eval nt`) scores the neural pipeline
 against Nestle 1904 gold lemmas and reconciled UPOS. The shipped models train on
-AGDT, Gorman, and Pedalion, not on the NT. Measured figures and lemma-convention
-notes are in [Benchmarks](Benchmarks).
+AGDT, Gorman, and Pedalion plus leakage-filtered non-NT open CC-licensed Greek
+corpora, not on the NT. Measured figures and lemma-convention notes are in
+[Benchmarks](Benchmarks).
 
 Evaluation requires the fetched, pinned **full 27-book corpus**. The bundled John 1
 and Philemon sample works for offline reading and examples, but it is too small
@@ -471,8 +482,9 @@ if only the offline sample is present.
   editions (`nt-editions`), the Septuagint (`lxx-corpus`), and patristic
   commentaries (First1KGreek and `patrologia-graeca-corpus`) do not carry Nestle
   1904 Robinson tags; run `greek.pipeline()` or `greek.annotate_corpus()` to
-  analyze them. *Patrologia Graeca* (`PG*`) volumes are automated OCR
-  transcriptions (`edition_fidelity="ocr"`).
+  analyze them. Passing `interlinear=True` to `bible.load_lxx()` adds offline
+  auto-lexicon glosses (`annotation_source="auto-lexicon"`). *Patrologia Graeca*
+  (`PG*`) volumes are automated OCR transcriptions (`edition_fidelity="ocr"`).
 
 ---
 
@@ -482,6 +494,6 @@ if only the offline sample is present.
 - [Greek Visual Browser](Greek-Browser): local web reader (`aegean browse`) across all 9 NT editions, 56 LXX books, and 112 patristic commentaries
 - [Greek Works and Books](Greek-Works-and-Books): classical literary works (`greek.load_work` and CTS IDs)
 - [Greek NLP](Greek-NLP): syllabification, scansion, tagging, lemmatization, and parsing
-- [Data and Provenance](Data-and-Provenance): caches, pinned commits, and licences
+- [Data and Provenance](Data-and-Provenance): caches, pinned commits, and licenses
 - [Getting Started](Getting-Started) and the [Tutorial](Tutorial): introductory guides
 - [Limitations](Limitations): scope and known gaps

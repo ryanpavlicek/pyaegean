@@ -7,7 +7,7 @@ deciding what to examine next. From a source checkout, run:
 python scripts/reproduce_review.py
 ```
 
-The command supports CPython 3.10 through 3.14 and uses only the standard library
+The command supports CPython 3.10 through 3.15 and uses only the standard library
 plus the checked-out, zero-dependency package source. It:
 
 - rejects a modified checkout by default and reports the exact Git commit when Git
@@ -31,10 +31,11 @@ that the small deterministic package journey matches its reviewed result. This i
 tamper-evident receipt, not a claim that every number has been independently rerun.
 
 The offline benchmark is a project-authored regression fixture. Its counts are not
-the published neural accuracy rows. The neural rows require a separately downloaded
-model, pinned evaluation data, ONNX Runtime, and the complete protocol in
-[`docs/benchmarks.md`](../docs/benchmarks.md). No passing command can substitute for
-examining the protocol, data, code, or scholarly assumptions.
+the published neural accuracy rows. The neural rows require separately downloaded
+models (`grc-joint-v4` and `grc-embed-v1`), pinned evaluation data, ONNX Runtime,
+and the complete protocol in [`docs/benchmarks.md`](../docs/benchmarks.md). No
+passing command can substitute for examining the protocol, data, code, or scholarly
+assumptions.
 
 ```mermaid
 flowchart LR
@@ -54,9 +55,9 @@ flowchart LR
 | --- | --- |
 | Which measured values are published? | [`training/results/published-claims.json`](../training/results/published-claims.json) |
 | How were the neural values measured? | [`docs/benchmarks.md`](../docs/benchmarks.md) |
-| What is the shipped model and what should it be used for? | [Model card](MODEL_CARD.md) |
-| Which data trained and evaluated it? | [Data card](DATA_CARD.md) |
-| Which neural artifact does `default` mean? | [`neural-runtime-variants.json`](../src/aegean/data/bundled/greek/neural-runtime-variants.json) |
+| What are the shipped models (`grc-joint-v4` and `grc-embed-v1`) and what should they be used for? | [Model cards](MODEL_CARD.md) |
+| Which data trained and evaluated them? | [Data card](DATA_CARD.md) |
+| Which joint neural artifact does `default` mean? | [`neural-runtime-variants.json`](../src/aegean/data/bundled/greek/neural-runtime-variants.json) |
 | What policy can award future runtime labels? | [`runtime-variant-policy-v1.json`](../training/runtime-variant-policy-v1.json) |
 | Is the intended training environment fully resolved? | [Normalized environment evidence](../training/results/a17-environment/evidence-summary.json) |
 | What is known not to work or not to be known? | [Limitations register](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations) |
@@ -70,10 +71,10 @@ an orientation aid, not a second manifest.
 | Area | Current boundary | Canonical detail |
 | --- | --- | --- |
 | Linear A and Cypro-Minoan | Undeciphered; analytical and generated results are exploratory | [Limits of the evidence](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#limits-of-the-evidence-not-fixable-by-code) |
-| Fetched corpora and model | Some assets are kept out of the wheel because of size or license terms | [Limits of licensing](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#limits-of-licensing-fixable-only-by-permission) |
+| Fetched corpora and models | Some assets are kept out of the wheel because of size or license terms | [Limits of licensing](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#limits-of-licensing-fixable-only-by-permission) |
 | Baseline Greek NLP | The no-download rules are useful floors, not the accuracy tier | [Measured accuracy boundaries](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#measured-accuracy-boundaries) |
-| Neural Greek NLP | Accuracy changes by domain and annotation convention | [`docs/benchmarks.md`](../docs/benchmarks.md) |
-| Shipped v3 parser | Bare apposition may be labeled `cc` because of an old training conversion | [Measured accuracy boundaries](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#measured-accuracy-boundaries) |
+| Neural Greek NLP (`grc-joint-v4`) | Accuracy changes by domain and annotation convention (bare apposition `cc` drift was historical in `v3` and corrected in `v4`) | [`docs/benchmarks.md`](../docs/benchmarks.md) |
+| `grc-embed-v1` semantic retrieval | Dense retrieval trails lexical search on verbatim Greek quotations; use hybrid RRF for Greek-to-Greek queries | [`docs/benchmarks.md`](../docs/benchmarks.md) |
 | Runtime variants | Only `default` is available; other labels are reserved until earned | [`neural-runtime-variants.json`](../src/aegean/data/bundled/greek/neural-runtime-variants.json) |
 | Generative AI | Output is exploratory and provider-dependent | [By-design limits](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#by-design-documented-trade-offs-not-on-the-roadmap) |
 | Outside review | The project's code and integrated conclusions have not had formal external review | [Validation and review](https://github.com/ryanpavlicek/pyaegean/wiki/Validation-and-Review#what-has-had-outside-review-and-what-has-not) |

@@ -501,7 +501,8 @@ diacritic-folded lexical retrieval stays stronger on verbatim Greek quotations
 
 ## Reproduce the numbers
 
-Score the shipped neural pipeline with gold tokenization on the UD and NT folds:
+Score the shipped neural pipeline with gold tokenization on the UD, NT,
+documentary, and verse folds:
 
 ```python
 from aegean import greek
@@ -509,6 +510,9 @@ greek.use_neural_pipeline()
 greek.evaluate_on_ud("perseus", "test")                        # {'upos': …, 'ufeats': …, 'lemma': …, 'uas': …, 'las': …, 'xpos': …}
 greek.evaluate_on_ud("proiel", "test", schema="koine_proiel")  # out of domain (PROIEL schema)
 greek.evaluate_on_nt()                                         # whole Nestle 1904 NT
+greek.evaluate_on_papygreek()                                  # documentary papyri (reg; pass layer="orig" for diplomatic)
+greek.evaluate_on_dbbe()                                       # Byzantine book epigrams (tagging only)
+greek.evaluate_on_verse()                                      # small-sample tragedy fold
 greek.bootstrap_ud("perseus", "test")                          # percentile CIs, 999 resamples
 ```
 
@@ -518,8 +522,15 @@ From the shell (`pip install "pyaegean[cli,neural]"`):
 aegean greek eval ud --fold perseus --split test --neural
 aegean greek eval ud --fold proiel --split test --schema koine_proiel --neural
 aegean greek eval nt --neural
+aegean greek eval papygreek --neural
+aegean greek eval papygreek --layer orig --neural
+aegean greek eval dbbe --neural
+aegean greek eval verse --neural
 ```
 
+The locked-test `grc-embed-v1` retrieval protocol, hashes, and per-source
+results are recorded in
+`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`.
 Offline-baseline and held-out AGDT numbers reproduce with the pure-Python
 backends and `greek.evaluate_tagger()`, `greek.evaluate_lemmatizer()`, and
 `greek.evaluate_parser()`. See

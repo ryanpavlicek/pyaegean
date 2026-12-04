@@ -134,7 +134,7 @@ round-trips unchanged, and expands into columns in token-level DataFrames.
 | Writer | Keys | Meaning |
 | --- | --- | --- |
 | NT corpus (gold) | `lemma`, `morph`, `strongs`, `gloss`, `normalized`, `upos`, `ref` | Edition-supplied annotations |
-| `greek.annotate_corpus` | `lemma`, `upos`, `lemma_source`, `lemma_resolved`, `lemma_verified`, `review_recommended` | Machine analysis, provenance, and review flags (§4) |
+| `greek.annotate_corpus` | `lemma`, `upos`, `lemma_source`, `lemma_resolved`, `lemma_verified`, `review_recommended` (plus `head`, `deprel`, `xpos`, `feats`, `confidence_*`, `analysis_receipt`, `analysis_generation` when `with_dependencies=True` or calibrated confidence is enabled) | Machine analysis, provenance, calibrated confidence, and review flags (§4) |
 | `aegean.io.from_review_table` | `<field>__pred`, `<field>_review_decision`, `<field>_verified`, `<field>_reviewed_by`, `<field>_review_note`, `<field>_review_evidence`, `review_status`, `reviewed_by`, `review_note`, `review_evidence`, `review_history` | Reviewer decisions and dated audit trail (§7.3) |
 | User code | Any other string key | Custom per-token metadata |
 
@@ -435,11 +435,15 @@ fresh load clean: True
 - **SQLite (`Corpus.to_sql` / `Corpus.from_sql`, `aegean.db`) is lossless and
   supports FTS5.** The `tokens` table stores an explicit `token_order` column so
   tokens with `position=None` or non-monotonic positions reload in list order.
-  Pre-0.19.4 databases fall back to `position` on read and migrate on the first
-  `append=True` write; schema-1 and schema-2 databases load with absent
-  alignment/form-state values and migrate atomically to schema 3 on append. For
-  large corpora, `aegean.db.annotate_sqlite_job` (`aegean db annotate`) runs
-  resumable document-by-document annotation with lease protection, inspected via
+  Older databases lacking `token_order` fall back to `position` on read and
+  migrate on the first `append=True` write; schema-1 and schema-2 databases load
+  with absent alignment/form-state values and migrate atomically to schema 3 on
+  append. Optional materialized indexes (`aegean db index` for lexical lookups
+  and the trigger-invalidated `syntactic_tokens` table via
+  `aegean db index-syntax` for morpho-syntactic queries and verb valency) build
+  on demand and automatically mark stale when tokens change. For large corpora,
+  `aegean.db.annotate_sqlite_job` (`aegean db annotate`) runs resumable
+  document-by-document annotation with lease protection, inspected via
   `aegean.db.job_status`.
 - **Schema versions guard forward compatibility.** `SCHEMA_VERSION` (currently
   `3`; stored as `_meta.schemaVersion` in JSON and `schema_version` in SQLite)

@@ -28,11 +28,10 @@ pip install "pyaegean[mcp]"
 aegean-mcp                     # serve the tools over stdio
 ```
 
-The server uses the SDK's `MCPServer` API introduced in `mcp` 2.0 (replacing the
-removed `FastMCP`). Because no single SDK release ships both APIs, the extra
-declares `mcp>=2`; if an environment pins an older SDK, upgrade it
-(`pip install -U 'mcp>=2'`). MCP SDK 2.0 supports Python 3.10+, matching
-pyaegean.
+The server requires the `MCPServer` API from `mcp` 2.0+. Because no single SDK
+release ships both APIs, the extra declares `mcp>=2`; if an environment pins an
+older SDK, upgrade it (`pip install -U 'mcp>=2'`). MCP SDK 2.0 supports Python
+3.10+, matching pyaegean.
 
 `aegean-mcp` communicates over stdio and is launched by an MCP client. Run bare
 in a terminal, it waits for a client connection.
@@ -75,7 +74,7 @@ Once connected, the client discovers all 29 tools below.
 ## The tools
 
 Every tool returns JSON. The tools span four groups: corpora/search/accounting,
-unified library discovery, Greek NLP/works/lexica, and Biblical/Septuagint/Patristic
+library discovery, Greek NLP/works/lexica, and Biblical/Septuagint/Patristic
 Greek.
 
 ### Corpora, search, query, and provenance
@@ -86,15 +85,15 @@ Greek.
 | `corpus_info` | `corpus` | Corpus summary: script, document count, source, license, and citation. |
 | `show_document` | `corpus`, `doc_id` | One document's metadata and text line by line (`doc_id` matching is case- and space-forgiving: `ht13`, `py ta 641`). |
 | `search_signs` | `corpus`, `pattern`, `limit=50`, `offset=0` | Words matching a wildcard sign pattern such as `KU-*-RO`, with frequencies and pagination (`total`, `has_more`, `next_offset`). |
-| `search_text` | `query`, `target="nt"`, `book=None`, `edition=None`, `limit=20`, `exact=False` | Diacritic-insensitive SQLite FTS5 full-text search across any cached corpus, `lxx`, `nt-editions`, the 8 Greek library collections (`chrysostom`, `ogc002060`, …), *Patrologia Graeca* volume (`PG073`), or CTS work ID (names/IDs only, never filesystem paths; offline-only). |
-| `balance_accounts` | `corpus`, `doc_id=None`, `exact=False`, `tolerance=0.10` | Accounting reconciliation with optional rational equality and intact-account eligibility tolerance. |
+| `search_text` | `query`, `target="nt"`, `book=None`, `edition=None`, `limit=20`, `exact=False` | Diacritic-insensitive SQLite FTS5 full-text search across any cached corpus, `lxx`, `nt-editions`, the 8 Greek library collections (`chrysostom`, `ogc002060`, …), *Patrologia Graeca* volume (`PG073`), or CTS work ID (names/IDs only, never filesystem paths; offline-only). Dense semantic and hybrid RRF search run via Python `aegean.search.search_text`, `aegean find --mode`, or `aegean browse`. |
+| `balance_accounts` | `corpus`, `doc_id=None`, `exact=False`, `tolerance=0.10`, `limit=0`, `offset=0` | Accounting reconciliation with optional rational equality, intact-account eligibility tolerance, and pagination. |
 | `query_corpus` | `corpus`, `where`, `output_kind="inscriptions"`, `limit=50`, `offset=0`, `view=None`, `count_unit="document"`, `statuses=None` | Compound query engine with explicit word view, counting population, pagination metadata, and citation. |
 | `cite_corpus` | `corpus`, `style="plain"`, `site`, `period`, `scribe`, `support` | Cite a corpus or filtered subset as plain text, BibTeX, or APA. |
 | `geo_sites` | `corpus`, `word=None` | Find-site coordinates (WGS84), Pleiades ids, and contested-provenance flags; with `word`, per-site attestation counts. |
 | `data_status` | (none) | Local data store status: every fetchable dataset, downloaded state, on-disk size, and license (read-only). |
 | `corpus_diagnose` | `corpus`, `deep=False` | Descriptive corpus-health report: reading-status profile (including alternate-reading tokens), provenance and citability, accounting reconciliation, numeral anomalies, review state, and with `deep` a sign scan. |
 
-### Unified library discovery
+### Library discovery
 
 | Tool | Arguments | Purpose |
 | --- | --- | --- |

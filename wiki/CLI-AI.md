@@ -144,8 +144,9 @@ aegean ai ask "What is KU-RO?" --corpus lineara -o answer.txt
 
 In Python, `ExploratoryResult.to_dict()`, `.to_json(path)`, and
 `ExploratoryResult.from_dict(data)` round-trip results with label and grounding
-intact. See [AI Layer](AI-Layer) for the grounding design and
-[Limitations](Limitations) for scope boundaries.
+intact. For multi-register Ancient Greek translation fidelity evaluation in
+Python, see `aegean.translate.eval`. See [AI Layer](AI-Layer) for the grounding
+design and [Limitations](Limitations) for scope boundaries.
 
 ---
 
@@ -161,7 +162,7 @@ pip install "pyaegean[mcp]"
 aegean-mcp                # serve the read/analysis tools over stdio
 ```
 
-It exposes **29 read/analysis tools** across corpora, unified library discovery,
+It exposes **29 read/analysis tools** across corpora, library discovery,
 Greek NLP, and Biblical, Septuagint, and Patristic Greek (see [MCP](MCP) for the
 complete tool table). Corpora and works are addressed by registry name or
 catalogue work id only, never by filesystem path, and domain misses return a

@@ -508,6 +508,8 @@ Data commands accept `--json` for machine-readable output. `CORPUS` may be
 | `aegean dispersion CORPUS ITEM` | Gries' DP dispersion |
 | `aegean keyness CORPUS ...` | Log-likelihood G² keyness against a reference |
 | `aegean analyze hands CORPUS` | Scribal-hand profiles and per-hand keyness |
+| `aegean analyze hand CORPUS HAND_ID` | Single scribal hand's descriptive profile (tablets, sites, series, top words) |
+| `aegean analyze dossiers CORPUS` | Linear B `(site, series)` archival dossiers |
 | `aegean balance CORPUS [DOC_ID]` | Accounting check (`--strict` exits 1 on failure) |
 | `aegean workbench --corpus CORPUS` | Launch multi-script browser workbench (`v2.1.0`) |
 | `aegean export CORPUS ...` | Export JSON / CSV / Parquet / EpiDoc / SQLite / Workbench / RDF Turtle / JSON-LD |

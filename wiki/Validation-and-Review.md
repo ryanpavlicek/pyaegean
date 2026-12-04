@@ -55,8 +55,11 @@ alongside in-family scores.
 Two controls prevent test leakage: `greek.agdt_ud_overlap()` maps every
 UD-Perseus dev and test sentence back to its AGDT source and removes it from
 training, and models train only on CC BY-SA treebanks while CC BY-NC-SA
-treebanks remain strictly evaluation-only. Full details appear on
-[Methodology](Methodology) and [Benchmarks](Benchmarks).
+treebanks remain strictly evaluation-only. Dense retrieval (`grc-embed-v1`) is
+qualified under the same one-shot locked-test discipline on 6,531 work-disjoint
+pairs against a 6,483-passage gallery
+(`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`).
+Full details appear on [Methodology](Methodology) and [Benchmarks](Benchmarks).
 
 ### Claims registry
 
@@ -138,7 +141,11 @@ disagreement as numbered one-key choices (`1`, `2`, `3`). Screen bindings:
 - `s`: save changes
 
 Saving preserves the immutable snapshot hashes and companion metadata so the
-saved CSV passes straight into `aegean review apply`. See [TUI](TUI) and
+saved CSV passes straight into `aegean review apply`. For visual browser-based
+proofing of Greek passages with zero extra dependencies, `aegean browse`
+provides inline token proofing (with Schema-2 uncertainty highlighting) that
+persists corrections transactionally to SQLite or verified `aegean.bundle`
+archives (see [Greek Visual Browser](Greek-Browser)). See [TUI](TUI) and
 [When the Tool Is Wrong](When-the-Tool-Is-Wrong).
 
 ---

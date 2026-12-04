@@ -1474,7 +1474,7 @@ def _format_bibtex_entry(entry_type: str, cite_key: str, fields: Sequence[tuple[
 def _pyaegean_bibtex_entry() -> str:
     import aegean
 
-    version = getattr(aegean, "__version__", "0.76.0")
+    version = getattr(aegean, "__version__", "0.77.0")
     return "\n".join(
         [
             "@software{pyaegean,",
@@ -1686,7 +1686,7 @@ def _latex_bibliography_section(passage: HandoutPassage) -> list[str]:
         if passage.provenance.url
         else ""
     )
-    version = getattr(aegean, "__version__", "0.76.0")
+    version = getattr(aegean, "__version__", "0.77.0")
 
     lines = [
         r"\section*{References}",

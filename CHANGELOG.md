@@ -4,6 +4,32 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.77.0 (2026-12-04)
+
+### Added
+
+- **Dense Ancient Greek semantic & intertextual encoder (`grc-embed-v1`, `aegean.greek.embed`, dataset `grc-embed`, `[neural]` extra)**:
+  - Shipped the opt-in torch-free ONNX bi-encoder (`grc-embed-v1`, `~115 MB` / `110.1 MiB` `tar.gz`, `128 MB` / `121.7 MiB` uncompressed int8-weight + int8-embedding `model.onnx`, SHA-256 pinned in `aegean.data._REMOTE["grc-embed"]` and tracked in `aegean.library` and `aegean doctor`).
+  - Produces unit-normalized 768-dimensional embeddings with Matryoshka truncation at `128`, `256` (default sidecar dimension), `384`, and `768`, serialized safely with a per-model `RLock` and sharing the unified ONNX Runtime execution provider resolver (`aegean.greek._ort`).
+  - Recorded one-shot CPU locked-test qualification (`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`, `6,531` work-disjoint pairs, `6,483`-passage gallery, zero train/dev/test overlap): **0.7955 MRR@10 / 73.60% R@1 / 87.21% R@5 / 90.86% R@10 / 0.8230 nDCG@10 / 98.22% hard-negative win** vs. 0.2086 MRR@10 for the diacritic-folded TF-IDF lexical baseline (`256d` retains `0.7868` MRR@10, 98.9% of `768d`; fp32 PyTorch vs. quantized CPU ONNX mean cosine `0.9996`, batch-1 vs. batch-8 `1.0000`, CPU vs. CUDA `1.0000`).
+  - Added public APIs re-exported lazily from `aegean.greek`: `GreekEmbedder`, `EmbedManifest`, `SemanticHit`, `ParallelHit`, `SemanticIndexStatus`, `use_embedder`, `get_embedder`, `disable_embedder`, `embed_backend_info`, `embed_texts`, `embed_text`, `semantic_similarity`, `build_semantic_index`, `semantic_index_status`, `semantic_index_path`, `clear_semantic_cache`, `semantic_search`, `fuse_rrf`, `find_parallels`, and `highlight_greek_overlap`.
+  - Added atomic `float16` SQLite vector sidecar caching under `PYAEGEAN_CACHE/embed/` (512 bytes per passage at `256d`, invalidated automatically on source or model digest changes).
+- **Hybrid RRF search, CLI commands, and browser Intertextual Parallels workspace (`aegean.search`, `aegean.cli`, `aegean.browser`)**:
+  - Extended `aegean.search.search_text()` and `search_corpus()` with `mode="lexical" | "semantic" | "hybrid"` (default `"lexical"` unchanged; `"hybrid"` fuses SQLite FTS5 lexical hits and dense `grc-embed-v1` cosine hits via Reciprocal Rank Fusion so both verbatim quotations and conceptual or cross-lingual parallels surface).
+  - Added `--mode` and `--dim` to `aegean find`, plus three Greek CLI commands (`aegean greek embed`, `aegean greek parallels`, `aegean greek index-semantic`) with REPL and shell tab-completion support.
+  - Added `GET /api/embed/status`, `GET /api/search?mode=...`, and `GET`/`POST /api/parallels` to `aegean browse`, with a Search mode switcher and an inline **Intertextual Parallels** drawer displaying side-by-side shared Greek content-stem diff highlighting (`<mark class="par-shared">`).
+
+### Changed
+
+- **Documentation, review kit, and notebook staleness sweep**:
+  - Updated `review/MODEL_CARD.md`, `review/DATA_CARD.md`, `review/README.md`, `training/README.md`, `docs/`, `wiki/`, and all five Jupyter notebooks for `grc-joint-v4`, `grc-embed-v1`, 48 hosted datasets, and the v0.76.0 philology workbench features; refreshed `review/review-manifest-v1.json`.
+  - Fixed broken CLI snippets (`aegean greek handout` positional source in `wiki/CLI.md`, `aegean db annotate` flags in `wiki/Recipes.md`, and `aegean bible read` in `notebooks/walkthrough-nt-koine.ipynb`) and corrected `strongs-greek` license and `nt-witnesses` size echoes in `wiki/Data-and-Provenance.md`.
+
+### Fixed
+
+- **`aegean.search.search_text` `Path` targets**: accepted `pathlib.Path` directly for `target=` alongside `str` across all search modes.
+- **`aegean.greek.find_parallels` `top_k=0`**: honored `top_k=0` (`aegean greek parallels --top 0`) to return all parallels above `min_similarity` and rejected negative values cleanly.
+
 ## 0.76.0 (2026-12-01)
 
 ### Added

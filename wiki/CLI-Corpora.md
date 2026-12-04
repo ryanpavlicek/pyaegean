@@ -48,6 +48,9 @@ aegean library remove biblical              # remove all datasets in a pack (bun
 | `lexica` | `dictionaries`, `lexicons` | `lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index` | ~19.3 MB |
 | `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~179 MB |
 
+The dense semantic bi-encoder `grc-embed` (`grc-embed-v1`, ~115 MB) installs
+separately via `aegean library install grc-embed` or `aegean data fetch grc-embed`.
+
 In Python, `aegean.library` exposes `summary()`, `list_packs()`, `list_items()`,
 `search()`, `install()`, and `remove()`. In the TUI (`aegean tui`), press `l`.
 
@@ -182,22 +185,33 @@ flattened `form_*` fields and nested `form_state`. Text output adds a `form N:`
 line beneath a token when diplomatic, regularized, normalized, or model-input
 values differ.
 
-### `find` — diacritic-insensitive full-text search
+### `find` — lexical, semantic, and hybrid full-text search
 
-Searches any bundled or hosted corpus, `lxx`, `nt-editions`, `patrologia` (or a
-volume such as `PG073`), a Greek work id (`tlg0012.tlg001`), or a local
-`.json`/`.json.gz`/`.db` file using lazy SQLite FTS5 sidecar indexes under
-`PYAEGEAN_CACHE/fts/`. Diacritics are folded by default unless `--exact` is set.
+Searches any bundled or hosted corpus, `lxx`, `nt-editions`, the 8 categorized
+Greek library collections (`chrysostom`, `church-fathers-early`,
+`church-fathers-late`, `classical-greek`, `hellenistic-greek`,
+`imperial-greek`, `late-antique-greek`, `byzantine-lit`, or individual work IDs
+such as `ogc002060`), `patrologia` (or a volume such as `PG073`), a Perseus /
+First1KGreek work id (`tlg0012.tlg001`), or a local `.json`/`.json.gz`/`.db`
+file. Lexical search (`--mode lexical`, default) uses lazy SQLite FTS5 sidecar
+indexes under `PYAEGEAN_CACHE/fts/` and folds Greek diacritics unless `--exact`
+is set. Semantic search (`--mode semantic`, powered by `grc-embed-v1` under
+`[neural]`) and hybrid search (`--mode hybrid`, Reciprocal Rank Fusion over
+lexical + semantic rankings) support Greek and cross-lingual English queries
+with selectable Matryoshka dimension `--dim {128|256|384|768}` (default `256`).
 
 ```bash
 aegean find λόγος nt --book John --limit 10
 aegean find λόγος patrologia --book PG073
+aegean find ἀγάπη chrysostom --mode hybrid --dim 256
+aegean find "shepherd and sheep" nt --mode hybrid --limit 10
 aegean find φῶς lxx --offline
 aegean find ἀγάπη nt-editions --edition sblgnt --exact --json
 ```
 
-Options: `-b/--book`, `-e/--edition`, `-n/--limit/--top` (`25` default; `0` =
-all), `--exact`, `--offline`, `--json`.
+Options: `-m/--mode {lexical|semantic|hybrid}`, `--dim {128|256|384|768}`
+(`256` default), `-b/--book`, `-e/--edition`, `-n/--limit/--top` (`25` default;
+`0` = all), `--exact` (lexical mode), `--offline`, `--json`.
 
 ### `search` — wildcard sign-pattern word search
 
@@ -648,7 +662,7 @@ aegean doctor
 │    │ check    │ value                     │
 ├────┼──────────┼───────────────────────────┤
 │ OK │ python   │ 3.14.4                    │
-│ OK │ pyaegean │ 0.76.0                    │
+│ OK │ pyaegean │ 0.77.0                    │
 │ OK │ platform │ Windows-11-10.0.26200-SP0 │
 └────┴──────────┴───────────────────────────┘
 …four more tables: optional extras, data store, neural model bundles, analysis cache…
@@ -660,6 +674,16 @@ their install/fetch commands. Actual errors (Python < 3.10, unwritable cache,
 leftover partial downloads) exit `1` and print the remediation. Supports
 `--json` (`{ok, issues, versions, extras, data_store, models, analysis_cache}`)
 and `-o`.
+
+For an offline descriptive health report on one corpus (reading-status profile,
+provenance and citation completeness, Aegean accounting reconciliation, numeral
+anomalies, review state, and with `--deep` sign-frequency outliers), run
+`doctor corpus`:
+
+```bash
+aegean doctor corpus lineara --deep
+aegean doctor corpus nt --json -o nt-health.json
+```
 
 ### `plot` — generate static figures (`[viz]` extra)
 
@@ -810,20 +834,38 @@ aegean analyze assoc lineara KU-RO KI-RO    # χ², log-likelihood, Fisher, PMI
 aegean analyze cooccur lineara KU-RO        # words co-occurring on the same tablet, ranked
 ```
 
-### Morphology, structure, scribal hands
+### Morphology, structure, scribal hands, dossiers, and Cypriot profiles
 
 ```bash
 aegean analyze clusters lineara             # stem + productive-suffix clusters
 aegean analyze structure lineara            # accounting / libation / list / text / other census
 aegean analyze structure lineara HT13       # classify one document
 aegean analyze hands damos                  # scribal-hand profiles (requires scribe metadata)
-aegean analyze hands damos --hand 103       # one hand's characteristic vocabulary
+aegean analyze hands damos --hand 103       # one hand's characteristic vocabulary (keyness)
+aegean analyze hand damos 117               # one hand's descriptive profile (tablets, sites, series, top words)
+aegean analyze dossiers damos --min-docs 5  # Linear B (site, series) archival dossiers
+aegean analyze syllabary cypriot            # Cypriot sign frequency grid and unattested gaps
+aegean analyze bridge cypriot               # Cypriot Greek-reading lexicon coverage by reading status
 ```
 
+- `analyze hand CORPUS HAND_ID` (`--top/--limit`, `-o/--output`, `--json`)
+  summarizes one scribal hand's tablets, find-sites, archival series, and top
+  words (descriptive companion to `hands --hand`).
+- `analyze dossiers CORPUS` (`--top/--limit`, `--min-docs`, `--site`,
+  `--period`, `--scribe`, `--support`, `-o/--output`, `--json`) groups Linear B
+  tablets by `(site, series)` archival dossiers.
+- `analyze syllabary [CORPUS]` (`--top/--limit`, `-o/--output`, `--json`) counts
+  Cypriot syllabograms and lists unattested grid gaps (descriptive: a gap means
+  unattested in the corpus).
+- `analyze bridge [CORPUS]` (`-o/--output`, `--json`) reports the share of
+  Cypriot lexical words resolved by the bundled Greek-reading lexicon, broken
+  down by editorial reading status.
+
 > **Saving analysis outputs:** `assoc`, `cooccur`, `clusters`, `structure`,
-> `hands`, and `nearest` accept `--output/-o` (`.json`, `.csv`, or `.txt`) and
-> `--top 0`. `structure` and `hands` also accept `--site`, `--period`,
-> `--scribe`, and `--support`:
+> `hands`, `hand`, `dossiers`, `syllabary`, `bridge`, and `nearest` accept
+> `--output/-o` (`.json`, `.csv`, or `.txt`), and ranked tables accept
+> `--top 0`. `structure`, `hands`, and `dossiers` also accept `--site`,
+> `--period`, `--scribe`, and `--support`:
 >
 > ```bash
 > aegean analyze cooccur lineara KU-RO -o ku-ro-neighbours.json
@@ -946,6 +988,22 @@ aegean db search corpus.db λόγος --view lemma --statuses certain --json
 indexing). Subsequent token edits invalidate the index and fall back to table
 scans until `db index` is re-run. Search and status checks stay read-only;
 substring searches continue using table scans.
+
+### `db index-syntax` — materialized morpho-syntactic indexes
+
+Extracts persisted morphology and dependency parses into indexed
+`syntactic_tokens` rows so `aegean greek syntax-search` and
+`aegean greek valency` execute without scanning raw token JSON:
+
+```bash
+aegean db index-syntax corpus.db
+aegean db index-syntax corpus.db --status --json
+aegean db index-syntax corpus.db --force
+```
+
+SQLite triggers mark the syntactic index stale automatically when underlying
+tokens change; pass `--status` to inspect index state read-only or `--force` to
+rebuild unconditionally. Python equivalent: `aegean.db.build_syntactic_index()`.
 
 ### `db annotate` & `db job-status` — resumable annotation jobs
 

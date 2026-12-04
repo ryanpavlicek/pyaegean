@@ -1,22 +1,31 @@
-# Model card: `grc-joint-v4`
+# Model cards: `grc-joint-v4` and `grc-embed-v1`
 
 ## Summary
 
-`grc-joint-v4` is the currently shipped optional Ancient Greek neural artifact. A
-single domain-adapted GreBerta-512 encoder with multi-schema conditioning serves
-18 output heads: UPOS, 9-position AGDT XPOS, Universal Dependencies features,
-five PROIEL-schema auxiliary morphological feature heads (`Definite`, `PronType`,
-`Polarity`, `Reflex`, `Poss`), dependency parsing, and preverb-aware
-lemmatization. The inference bundle uses weight-only int8 MatMulNBits for matrix
-weights, fp16 elsewhere, and fp32 activations. It is fetched to the user's cache
-and is not included in the Python wheel.
+pyaegean ships two optional Ancient Greek ONNX neural artifacts, both fetched to the
+user's cache and excluded from the Apache-2.0 Python wheel:
 
-The stable runtime label `default` resolves to this exact artifact. `fast`, `compact`,
-and `balanced` are reserved and unavailable unless a future artifact earns them under
-the checked-in measurement policy. The canonical identity and hashes are in
+- **`grc-joint-v4`** (dataset `grc-joint`): a domain-adapted GreBerta-512 encoder with
+  multi-schema conditioning serving 18 output heads: UPOS, 9-position AGDT XPOS, Universal
+  Dependencies features, five PROIEL-schema auxiliary morphological feature heads
+  (`Definite`, `PronType`, `Polarity`, `Reflex`, `Poss`), dependency parsing, and
+  preverb-aware lemmatization. Quantized weight-only (int8 `MatMulNBits` for matrix
+  weights, fp16 elsewhere, fp32 activations).
+- **`grc-embed-v1`** (dataset `grc-embed`): a GreBerta-512 768-dimensional Matryoshka
+  bi-encoder (`128/256/384/768`, 256d default sidecar index) for dense semantic search,
+  hybrid Reciprocal Rank Fusion (RRF) search, and intertextual parallel discovery.
+  Quantized weight-only (int8 `MatMulNBits` + int8 word embeddings + fp16 non-MatMul
+  weights, fp32 activations).
+
+For the joint pipeline, the stable runtime label `default` resolves to `grc-joint-v4`.
+`fast`, `compact`, and `balanced` are reserved and unavailable unless a future artifact
+earns them under the checked-in measurement policy. The canonical identity and hashes for
+the joint runtime variants are in
 [`neural-runtime-variants.json`](../src/aegean/data/bundled/greek/neural-runtime-variants.json).
 
-## Intended use
+## `grc-joint-v4` (joint Greek NLP pipeline)
+
+### Intended use
 
 - Contextual analysis of tokenized Ancient Greek: part of speech, morphology,
   dictionary headword, and dependency structure across literary, Koine/Biblical,
@@ -30,7 +39,7 @@ The model is not intended to establish a unique philological reading, replace an
 edition or expert annotation, translate undeciphered scripts, or provide calibrated
 confidence outside the scope carried by the returned confidence record.
 
-## Architecture and output
+### Architecture and output
 
 | Component | Function |
 | --- | --- |
@@ -53,7 +62,7 @@ remain off by default and record their provenance on Schema-4 receipts
 (`training/results/v4-locked-test-qualification-2026-11-30.json`).
 See [Methodology](../docs/methodology.md) for the full runtime and evaluation account.
 
-## Training and evaluation
+### Training and evaluation
 
 Training uses permitted AGDT, Gorman, and Pedalion material (after exclusion of
 UD Perseus development and test sentences by normalized form-sequence identity
@@ -72,7 +81,7 @@ machine-readable registry is
 [`published-claims.json`](../training/results/published-claims.json). This card does
 not duplicate that registry because a copied number can drift from its evidence.
 
-## Quantization and artifact identity
+### Quantization and artifact identity
 
 Weight-only quantization (int8 `MatMulNBits` + fp16 weights, fp32 activations)
 was accepted by comparing decoded predictions across all 18 output heads against
@@ -87,9 +96,9 @@ The archive is approximately 179 MB (`tar.gz`, 171.2 MiB; 190 MB uncompressed
 `model.onnx`). Its content identity is not its filename: reviewers should use
 the asset and bundle-manifest SHA-256 values in the runtime registry. The
 [one-command review](README.md) hashes the registry and supporting evidence but
-intentionally does not download or execute the model.
+intentionally does not download or execute the models.
 
-## Limitations and risks
+### Limitations and risks
 
 - Results are strongest on in-family literary prose and weaker in some out-of-domain
   registers (tragedy, Byzantine book epigrams, unregularized diplomatic orthography)
@@ -102,19 +111,69 @@ intentionally does not download or execute the model.
 - Model output can inherit errors and representational limits from its annotated data.
 - Tokenization and source normalization remain separate decisions from the model heads.
 
-The maintained, fuller register is the wiki's
+## `grc-embed-v1` (dense semantic and intertextual encoder)
+
+### Intended use and architecture
+
+`grc-embed-v1` (`greek.use_embedder()`, dataset `grc-embed`) is a torch-free ONNX
+GreBerta-512 bi-encoder using mean pooling and L2 normalization. It produces
+768-dimensional embeddings with Matryoshka truncation at `128`, `256` (the default
+sidecar index dimension), `384`, and `768` (context window up to 512 tokens;
+locked-test evaluation ran at `max_length=256`).
+
+It supports cross-lingual Greek-English retrieval, thematic passage search
+(`aegean.search.search_text(..., mode="semantic" | "hybrid")`), intertextual
+parallel discovery (`greek.find_parallels()`), and the Intertextual Parallels drawer
+in `aegean browse`.
+
+### Training, quantization, and artifact identity
+
+`grc-embed-v1` was trained contrastively using Multiple Negatives Ranking (MNR) with
+hard negatives and Matryoshka loss over 121,078 work-disjoint open-licensed pairs
+(Public Domain, CC0, CC BY, CC BY-SA; zero NC data), with 7,843 development pairs and
+6,531 locked test pairs (6,483-passage gallery) verified for zero split overlap and
+exact/folded text-and-reference isolation. See the [data card](DATA_CARD.md) for pair
+provenance and split controls.
+
+The release archive is approximately 115 MB (`tar.gz`, 110.1 MiB; 128 MB / 121.7 MiB
+uncompressed int8 `model.onnx`), quantized with weight-only int8 `MatMulNBits` (block
+128, symmetric), int8 word embeddings, fp16 non-MatMul weights, and fp32 activations.
+Quantization and runtime parity checks pass at `0.9996` mean cosine vs. fp32 PyTorch
+(`98.5%` top-10 overlap, `n=400`), `1.0000` CPU batch-1 vs. batch-8 (`n=64`), and
+`1.0000` CPU vs. CUDA (`n=128`), with 0.0003 dev MRR@10 drift. Complete locked-test
+metrics, Matryoshka rows, per-source breakdowns, and artifact SHA-256 digests are
+recorded in
+[`grc-embed-v1-locked-test-qualification-2026-12-03.json`](../training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json),
+[`docs/benchmarks.md`](../docs/benchmarks.md), and
+[`published-claims.json`](../training/results/published-claims.json).
+
+### Limitations and epistemic boundary
+
+- Dense retrieval outperforms diacritic-folded lexical search on cross-lingual queries,
+  thematic discourse continuity, and lexicon definitions, but trails lexical search on
+  verbatim Greek quotations, orthographic variants, and rare-n-gram echoes where exact
+  shared forms are a direct signal. Use `mode="hybrid"` (Reciprocal Rank Fusion over
+  dense cosine and SQLite FTS5) for Greek-to-Greek queries.
+- Candidate parallels returned by `semantic_search()` or `find_parallels()` are
+  discovery leads for scholarly inspection, not proof of literary dependence, quotation,
+  or chronological direction.
+- Embeddings encode surface/contextual text similarity and do not replace critical
+  apparatus, lexicography, or syntactic analysis.
+
+The maintained, fuller register for both models is the wiki's
 [Limitations](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations) page.
 
 ## License and citation
 
-The model bundle is CC BY-SA 4.0 because its training data carries ShareAlike terms.
-The package code is Apache-2.0. Artifact citation and upstream attributions travel in
-the fetched bundle manifest and package notices; consult [`NOTICE`](../NOTICE) and
-[`training/README.md`](../training/README.md) before redistribution.
+Both model bundles (`grc-joint-v4` and `grc-embed-v1`) are distributed under CC BY-SA 4.0
+because their training data carries ShareAlike terms. The package code is Apache-2.0.
+Artifact citation and upstream attributions travel in each fetched bundle manifest and
+package notices; consult [`NOTICE`](../NOTICE) and [`training/README.md`](../training/README.md)
+before redistribution.
 
 ## Review status
 
-The component datasets and methods rest on outside scholarship, but pyaegean's model,
+The component datasets and methods rest on outside scholarship, but pyaegean's models,
 integration, and reported conclusions have not undergone formal external scholarly
 peer review or an external software audit. Independent reproduction and critical
 findings are invited through the [review kit](README.md).

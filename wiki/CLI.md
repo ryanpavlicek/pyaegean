@@ -10,9 +10,11 @@ a terminal, then return here.
 > flag on one page. This page walks through each command group with worked
 > examples.
 
-> **Available in v0.76.0.** All commands, flags, Greek library collections,
-> Septuagint parity options, research bundle workflows, multi-script workbench
-> controls, and TUI review options on this page match the current release.
+> **Available in v0.77.0.** All commands, flags, Greek library collections,
+> Septuagint parity options, morpho-syntactic search, SVG diagrams, scholarly
+> handouts, dense semantic/hybrid search, intertextual parallels, research
+> bundle workflows, multi-script workbench controls, and TUI review options on
+> this page match the current release.
 
 ```bash
 pip install "pyaegean[cli]"     # adds typer + rich; core library stays zero-dependency
@@ -74,7 +76,7 @@ Usage: aegean stats [OPTIONS] CORPUS
   optional arguments: `aegean balance [OPTIONS] CORPUS [DOC_ID]` checks one
   tablet when `DOC_ID` is given, or the whole corpus when omitted.
 - **`[OPTIONS]`** are named flags starting with `-` or `--` that can appear in
-  any order. Options either take a value (`--top 5`) or act as boolean switches
+  any order. Options either take a value (`--top 5`) or toggle boolean flags
   (`--signs`). Run `aegean stats --help` to see all options for a command.
 - **Short and long flags.** Common options have one-letter aliases: `-o` equals
   `--output`, `-f` equals `--format`. The docs prefer long names for clarity.
@@ -99,12 +101,12 @@ single quotes work too; on PowerShell, prefer double quotes.
 ## Command map
 
 ```bash
-aegean --version          # pyaegean 0.76.0
+aegean --version          # pyaegean 0.77.0
 ```
 
 | Group | Commands |
 |---|---|
-| **(top level)** | `quickstart` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
+| **(top level)** | `quickstart` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` (`doctor corpus`) `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
 | **`aegean library …`** | `status` `packs` `list` `search` `info` `install` `remove` (all 30 corpora, 48 datasets, 3,844 Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 10 named packs) |
 | **`aegean greek …`** | `normalize` `betacode` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse`, plus `constructions`, `diagram`, `discourse`, `syntax-search`, `valency`, `handout`, `embed`, `parallels`, `index-semantic`, `pipeline`, `explain`, `stream`, `annotation-profiles list`/`show`, `interop export`/`import`/`report`, `gloss`/`usage`/`lexica`/`lexicon-link`, `rarity`, `missing-forms`, `conllu inspect`/`export`, `collections`/`work`/`works`/`catalog`, and `eval` |
 | **`aegean bible …`** | `read` `compare` `witnesses` `strongs` `word-study` `search` `commentary` `books` `psalm` `status` `install` (9 Greek NT editions, 13 early 2nd–5th c. CE manuscripts, Extended Strong's + roots, 56 LXX books with Masoretic numbering & auto-interlinear, 112 patristic commentaries) |
@@ -260,7 +262,7 @@ aegean greek valency λέγω --source classical=plato.db --source koine=nt.db -
 aegean greek constructions --source treebank.conllu --json
 aegean greek diagram --source treebank.conllu --mode arcs --theme print -o tree.svg
 aegean greek discourse --source treebank.conllu --max-distance 5
-aegean greek handout --source corpus.db --format latex --template commentary --with-constructions -o handout.tex
+aegean greek handout corpus.db --format latex --template commentary --with-constructions -o handout.tex
 ```
 
 **Run dense semantic/hybrid search and find intertextual parallels** (`[neural]` + `grc-embed`):
@@ -510,7 +512,7 @@ Each command group has a dedicated reference page:
 |---|---|
 | [CLI Cheatsheet](CLI-Cheatsheet) | One-page index of every command and flag |
 | [CLI: Corpora, Library, Analysis & Data](CLI-Corpora) | `aegean library`, top-level corpus commands (`info`, `load`, `show`, `find`, `search`, `query`, `stats`, `balance`, `export`, `import`, `geo`, `plot`, `workbench`), `aegean bundle`, `aegean analyze`, `aegean data`, and `aegean db` |
-| [CLI: Greek NLP & Review](CLI-Greek) | `aegean greek` (normalization, scansion, tagging, lemmatization, parsing, dictionaries, Perseus/First1KGreek works, CoNLL-U, interop, eval) and `aegean review` |
+| [CLI: Greek NLP & Review](CLI-Greek) | `aegean greek` (normalization, scansion, tagging, lemmatization, parsing, morpho-syntactic search, verb valency, constructions, SVG diagrams, discourse, scholarly handouts, dense embeddings, intertextual parallels, dictionaries, Perseus/First1KGreek works, CoNLL-U, interop, eval) and `aegean review` |
 | [CLI: Biblical & Koine Greek](CLI-Bible) | `aegean bible` (`read`, `compare`, `witnesses`, `strongs`, `word-study`, `search`, `commentary`, `books`, `psalm`, `status`, `install`) |
-| [Greek Visual Browser](Greek-Browser) | `aegean browse` zero-dependency loopback Greek visual corpus reader (also launched from `aegean tui` with `v`) |
+| [Greek Visual Browser](Greek-Browser) | `aegean browse` zero-dependency loopback Greek visual corpus reader and scholarly workspace (SVG arcs/clauses, Smyth/BDF constructions, inline proofing, semantic/hybrid search, Intertextual Parallels drawer; also launched from `aegean tui` with `v`) |
 | [CLI: AI & MCP](CLI-AI) | `aegean ai`, `aegean-mcp`, troubleshooting, and recipes |

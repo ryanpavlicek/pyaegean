@@ -255,7 +255,41 @@ parses and lexicon used by pyaegean's opt-in treebank and trained backends. See
 Directed syntactic tree linking each token to its head with a grammatical
 relation (subject, object, modifier, etc.). pyaegean outputs Universal
 Dependencies relations under the neural pipeline and AGDT-style relations under
-the pure-Python parser. See [Greek NLP](Greek-NLP).
+the pure-Python parser. Parsed trees can be rendered as zero-dependency SVG arc
+or clause diagrams (`aegean greek diagram`) and queried structurally
+(`aegean greek syntax-search`). See [Greek NLP](Greek-NLP).
+
+### Construction (Smyth/BDF)
+Canonical Ancient Greek grammatical pattern (23 recognized kinds across 16
+Smyth/BDF families, such as genitive absolutes, articular infinitives, and
+conditional clauses) identified deterministically from dependency parses via
+`greek.recognize_constructions()` or `aegean greek constructions`.
+
+### Valency
+The set of grammatical complements (cases, prepositional phrases, infinitival
+or participial clauses) governed by a Greek verb lemma. `greek.profile_valency()`
+and `aegean greek valency` summarize complementation frames and compare
+registers with log-likelihood `G²` and `p`-values; `greek.narrow_lexicon_senses()`
+uses observed valency frames to narrow LSJ and Abbott-Smith sub-senses.
+
+### Dense semantic search / Matryoshka embeddings (`grc-embed-v1`)
+Vector retrieval that maps Greek and English passages into a shared embedding
+space (`grc-embed-v1`, `[neural]` extra) so conceptually related passages match
+even without shared vocabulary. Matryoshka representation lets the same 768d
+model truncate cleanly to `128`, `256`, `384`, or `768` dimensions (`256`
+default for compact float16 sidecars via `aegean greek index-semantic`).
+
+### Reciprocal Rank Fusion (RRF)
+Rank-combination method used by hybrid search (`aegean find --mode hybrid`,
+`aegean.search.search_text(..., mode="hybrid")`) to merge exact lexical FTS5
+rankings with dense semantic (`grc-embed-v1`) rankings without tuning raw score
+scales across retrieval systems.
+
+### Intertextual parallels
+Passages across Greek corpora that share conceptual, lexical, or thematic
+alignment with a query passage, retrieved via `greek.find_parallels()` or
+`aegean greek parallels` (with Greek stem-overlap diff highlights) and surfaced
+in the `aegean browse` Intertextual Parallels drawer.
 
 ### Pipeline
 Single call running normalization, tokenization, POS tagging, lemmatization,
@@ -386,7 +420,7 @@ See [Greek Works & Books](Greek-Works-and-Books#3-finding-any-other-work).
 | **AGDT** | *Ancient Greek Dependency Treebank* (Perseus): gold grammatical annotations behind the Greek treebank and trained backends. | [Greek NLP](Greek-NLP) |
 | **EpiDoc** | TEI XML schema for ancient inscriptions; pyaegean imports and exports EpiDoc TEI while preserving supported editorial reading statuses and typed forms. | [CLI](CLI), [Data & Provenance](Data-and-Provenance) |
 | **Research bundle (`aegean.bundle`)** | Deterministic, SHA-256-verified `.zip` archive (`aegean bundle create\|inspect\|verify\|extract\|hydrate`) packaging redistributable corpora (or retrieval pointers for NC-licensed datasets), citations, workbench state, editable review tables, and analysis receipts. | [Data & Provenance](Data-and-Provenance), [CLI](CLI) |
-| **Greek Visual Browser (`aegean browse`)** | Local, zero-dependency loopback web reader for alphabetic Greek corpora, Biblical editions, Greek library collections, lexica, commentaries, scansion, and NLP inspection. | [Greek Visual Browser](Greek-Browser), [CLI](CLI) |
+| **Greek Visual Browser (`aegean browse`)** | Local, zero-dependency loopback web reader and scholarly workspace for alphabetic Greek corpora, Biblical editions, Greek library collections, lexica, commentaries, scansion, SVG arc/clause diagrams, Smyth/BDF constructions, inline proofing, semantic/hybrid search, and the Intertextual Parallels drawer. | [Greek Visual Browser](Greek-Browser), [CLI](CLI) |
 | **Workbench (`workbench-app-v2.1.0`)** | Local multi-script browser UI for Linear A, Linear B, Cypriot, and Cypro-Minoan served via `aegean workbench --corpus` and interoperable with `aegean.io.to_workbench_bundle`. | [CLI](CLI), [Linear A](Linear-A) |
 | **Pleiades** | Open gazetteer of ancient places; pyaegean attaches verified Pleiades IDs to 128 of 144 bundled Aegean and Greek epigraphy find-sites. | [Geography](Geography) |
 

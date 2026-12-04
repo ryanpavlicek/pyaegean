@@ -2,9 +2,12 @@
 
 Reference for the Ancient Greek NLP pipeline (`aegean greek …`: normalization,
 tokenization, syllabification, accentuation, sandhi, scansion, IPA,
-POS/lemma/morphology/parsing, dictionaries, Perseus & First1KGreek literary
-works, CoNLL-U, interoperability bundles, and benchmark reproductions) and
-annotation review workflows (`aegean review …`).
+POS/lemma/morphology/parsing, grammatical constructions, SVG dependency and
+clause diagrams, exploratory discourse tracking, morpho-syntactic search, verb
+valency profiling, scholarly handouts, dense semantic embeddings and
+intertextual parallels, dictionaries, Perseus & First1KGreek literary works,
+CoNLL-U, interoperability bundles, and benchmark reproductions) and annotation
+review workflows (`aegean review …`).
 
 For Greek New Testament editions, early manuscripts, Strong's lexicon,
 Septuagint (LXX), and patristic commentaries, see
@@ -309,6 +312,102 @@ and per-word breakdown. The score is corpus-relative and measures lexical
 scarcity, not translation accuracy. Python equivalent:
 `greek.terminology_rarity(text, corpus)` (with `.overall` and `.hardest(n)`).
 
+### Morpho-syntactic search and verb valency (`syntax-search`, `valency`)
+
+`syntax-search` queries parsed Greek corpora (`.db`, `.conllu`, `.json`, or a
+registered corpus ID) for structural dependency patterns or any of the 9 named
+`@...` scholarly patterns (`--list-patterns`, including `@genitive_absolute`,
+`@articular_infinitive`, and `@purpose_clause`). For fast repeated searches on
+SQLite corpora, build a materialized syntactic index once with
+`aegean db index-syntax corpus.db` (see
+[CLI: Corpora](CLI-Corpora#db-index-syntax--materialized-morpho-syntactic-indexes));
+pass `--no-index` to scan tokens directly.
+
+`valency` profiles a Greek verb lemma's complementation frames (diacritic- and
+final-sigma-insensitive) in one corpus or compares frame distributions across
+two or more corpora with log-likelihood `G²` and `p`-values (`--compare` is
+automatic when 2+ sources are supplied).
+
+```bash
+aegean greek syntax-search --list-patterns
+aegean greek syntax-search @genitive_absolute -s annotated.db --limit 25 --json
+aegean greek valency λέγω -s attic=attic.db -s koine=nt.db --max-examples 3 -o valency.json
+```
+
+Options: `syntax-search` accepts `-s/--source`, `--limit/--top` (`50` default;
+`0` = all), `--offset`, `--period`, `--site`, `--doc-id`, `--no-index`,
+`--list-patterns`, `-o/--output`, and `--json`. `valency` accepts repeatable
+`-s/--source PATH|LABEL=PATH` (or trailing positional `MORE_SOURCES`),
+`--compare`, `--max-examples` (`3` default), `-o/--output`, and `--json`.
+Python equivalents: `greek.search_syntax()`, `greek.profile_valency()`, and
+`greek.compare_valency()`.
+
+### Constructions, SVG diagrams, discourse, and handouts (`constructions`, `diagram`, `discourse`, `handout`)
+
+- **`constructions`** recognizes 23 canonical Ancient Greek grammatical
+  constructions across 16 Smyth/BDF families (list them with `--list-kinds`,
+  filter with repeatable `--kind`). Accepts inline `TEXT` (or `-` for stdin) or
+  `-s/--source` (`.conllu`, `.db`, `.json`, or corpus ID), plus `--neural` or
+  `--parser`, `-o/--output`, and `--json`.
+- **`diagram`** renders zero-dependency SVG dependency arcs (`--mode arcs`,
+  default), SVG clause-indentation diagrams (`--mode clauses`), plain-text
+  outlines (`--mode text`), or standalone HTML (`--mode html`) with `--theme
+  light|dark|print`, `--sentence N` (1-based), `--no-constructions`,
+  `--neural`/`--parser`, and `-o/--output`.
+- **`discourse`** runs exploratory rule-based pro-drop, anaphora, and
+  entity-chain tracking across sentences (`--max-distance` default `5`,
+  `--source`, `--neural`/`--parser`, `-o/--output`, `--json`). Treat linked
+  chains as exploratory hypotheses rather than verified coreference.
+- **`handout`** exports an annotated Greek passage from positional `[SOURCE]`
+  (`.db`, `.json`, `.conllu`, or corpus ID) or `--text TEXT` (`-` for stdin) to
+  `-f/--format latex|markdown|docx|bibtex` using `-t/--template
+  interlinear|commentary`, with optional `--title`, `--citation`,
+  `--with-constructions`, and `-o/--output` (required for `--format docx`).
+
+```bash
+aegean greek constructions --list-kinds
+aegean greek constructions "τούτων δὲ γενομένων ἀπῆλθον." --neural --json
+aegean greek diagram "ἐν ἀρχῇ ἦν ὁ λόγος." --neural --mode arcs --theme print -o john1.svg
+aegean greek discourse -s parsed.conllu --max-distance 5 --json
+aegean greek handout parsed.conllu -f latex -t commentary --with-constructions -o handout.tex
+aegean greek handout --text "ἐν ἀρχῇ ἦν ὁ λόγος." -f docx -o john1.docx
+```
+
+Python equivalents: `greek.recognize_constructions()`,
+`greek.render_dependency_svg()`, `greek.render_clause_diagram_svg()`,
+`greek.track_discourse()`, and `aegean.io.export_scholarly_handout()`.
+
+### Dense semantic embeddings, sidecar indexes, and intertextual parallels (`embed`, `index-semantic`, `parallels`)
+
+Powered by the `grc-embed-v1` quantized ONNX bi-encoder (`grc-embed`, ~115 MB
+tar.gz / 110.1 MiB, `[neural]` extra) with Matryoshka dimensions `128`, `256`,
+`384`, and `768`:
+
+- **`embed`** encodes one or more Greek or English passages (`-` reads one
+  passage from stdin) at `--dim` (`768` default), or computes pairwise cosine
+  similarities with `--compare` (`--offline`, `-o/--output`, `--json`).
+- **`index-semantic`** builds, inspects (`--status`), or deletes (`--clear`)
+  compact float16 semantic vector sidecar indexes under `PYAEGEAN_CACHE/embed/`
+  (`--dim 256` default: 512 B per passage; `--batch-size 32`, `--max-length 256`,
+  `-e/--edition`, `--force`, `--offline`, `--json`).
+- **`parallels`** retrieves intertextual parallel passages across one or more
+  target corpora (repeatable `-t/--target`, default `nt`: e.g. `nt`, `lxx`,
+  `bible`, `apostolic-fathers`, `chrysostom`, `classical-greek`, or a local
+  file) with Greek stem-overlap diff highlights. Options: `-n/--top/--limit`
+  (`10` default; `0` returns all matches above `--min-similarity`), `--dim 256`,
+  `--min-similarity 0.25`, `-b/--book`, `-e/--edition`, `--include-self`,
+  `--offline`, `-o/--output`, and `--json`.
+
+```bash
+aegean greek embed "ἐν ἀρχῇ ἦν ὁ λόγος" "In the beginning was the Word" --compare --dim 256
+aegean greek index-semantic nt --dim 256
+aegean greek index-semantic --status --json
+aegean greek parallels "Ἐν ἀρχῇ ἦν ὁ λόγος" -t nt -t lxx --top 10 --min-similarity 0.3
+```
+
+Python equivalents: `greek.use_embedder()`, `greek.embed_texts()`,
+`greek.build_semantic_index()`, and `greek.find_parallels()`.
+
 ### Backend flags (download/build on first use)
 
 Each flag mirrors a `use_*()` call in Python. First use downloads a model or
@@ -321,8 +420,9 @@ prebuilt index to the local cache (noted on stderr); later runs stay offline.
 | `--lemmatizer` | edit-tree lemmatizer | shared prebuilt AGDT bundle; source training fallback |
 | `--parser` | pure-Python arc-eager dependency parser | shared prebuilt AGDT bundle; source training fallback |
 | `--neural-lemmatizer` | GreTa seq2seq lemmatizer (`[neural]`) | ~232 MB model |
-| `--neural` | joint neural tagger/parser/lemmatizer (`[neural]`) | ~179 MB model |
+| `--neural` | joint neural tagger/parser/lemmatizer (`grc-joint-v4`, `[neural]`) | ~179 MB model |
 | `--neural-variant LABEL` | Runtime artifact for `--neural`: `default`, `fast`, `compact`, `balanced` (only `default` currently exists) | no extra download unless a separate artifact is released |
+| `grc-embed` (auto via `embed` / `parallels` / `index-semantic` / `find --mode semantic\|hybrid`) | dense semantic & cross-lingual bi-encoder (`grc-embed-v1`, `[neural]`, `greek.use_embedder()`) | ~115 MB tar.gz (110.1 MiB) |
 | `--lsj` | LSJ glossing (implied by `greek gloss`) | ~15 MB prebuilt index; ~270 MB source fallback |
 
 ```bash
@@ -566,18 +666,29 @@ saves results.
 
 - `--schema SCHEMA` (`ud` only): selects an explicit `grc-joint-v4` annotation
   schema (`agdt_perseus`, `gorman`, `pedalion`, `documentary`, `koine_proiel`).
+- `--track {tragedy|all}` (`verse` only): scores either the Euripides tragedy
+  subset or the full verse fold (default `all`; small-sample, wide CIs).
+- `--layer {reg|orig}` (`papygreek` only): scores either `reg` (the regularized
+  reading behind the published numbers, default) or `orig` (the raw diplomatic
+  orthography over the same sentences and gold).
+- `--documentary` (`ud`, `nt`, `papygreek`, `verse` score runs): applies opt-in
+  documentary-Koine post-processing over the neural pipeline (closed-class
+  coordinator reconciliation and offline lemma OOV rescue). Off by default; a
+  separate opt-in variant, not the published baseline number.
 - `--bootstrap` (`ud` only): reports percentile confidence intervals as
   `estimate [low, high]`.
-- `--drift` (`ud`, `proiel`, `nt`): prints a gold→predicted POS confusion table,
-  per-POS accuracy, frequent lemma confusions, and seen-vs-unseen splits to
-  separate annotation-convention drift from model error. See
+- `--drift` (`ud`, `proiel`, `nt`, `papygreek`): prints a gold→predicted POS
+  confusion table, per-POS accuracy, frequent lemma confusions, and
+  seen-vs-unseen splits (or for `papygreek`, the UPOS/XPOS convention
+  decomposition) to separate annotation-convention drift from model error. See
   [When the Tool Is Wrong](When-the-Tool-Is-Wrong).
 - `--by-genre` (`ud` only): groups sentences by `sent_id` author into literary
   genres (`epic`, `tragedy`, `prose`). Because the leakage-clean Perseus test
   fold is prose-only, this currently emits a single `prose` bucket; see
   [Benchmarks](Benchmarks).
-- `--batch-size N` (`ud`, `nt`, `--by-genre`): evaluates `N` sentences per
-  neural call for faster runs; rejected where no batched loop exists (`proiel`,
+- `--batch-size N` (`ud`, `nt`, `papygreek`, `dbbe`, `verse`, `--by-genre`):
+  evaluates `N` sentences per neural call for faster runs (published numbers
+  use the sequential default); rejected where no batched loop exists (`proiel`,
   `--bootstrap`, `--drift`).
 
 Published figures and protocols live on [Benchmarks](Benchmarks),

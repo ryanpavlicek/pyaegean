@@ -31,10 +31,10 @@ model/configuration identity. CLI annotation exports save the exact analysis
 for later merge/apply and quote its path. CoNLL-U metadata
 keys match exactly, preserving extension comments during canonical serialization.
 
-Plain-text imports now default to `token_view="all"`: decoded source text,
+Plain-text imports default to `token_view="all"`: decoded source text,
 punctuation, foreign text, numerals, and aligned offsets are retained. Use
-`Document.words` for lexical tokens, or explicitly choose the former lossy import
-with `token_view="words"` (`aegean import --token-view words`).
+`Document.words` for lexical tokens, or pass `token_view="words"`
+(`aegean import --token-view words`) to retain word tokens only.
 EpiDoc `<num value="…">` preserves the literal source attribute as
 `annotations["epidoc:num_value"]`; this does not validate its numeric interpretation.
 

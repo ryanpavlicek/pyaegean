@@ -41,6 +41,8 @@ bibliography. For installation and terminal setup, see
 | 27 | [Search 57,000 papyri without loading them (DDbDP)](#27--search-57000-papyri-without-loading-them-ddbdp) | Greek papyri / DDbDP | yes (DDbDP, ~219 MB) |
 | 28 | [Package, verify, and hydrate a portable research bundle](#28--package-verify-and-hydrate-a-portable-research-bundle) | any | no (pointer corpora optional) |
 | 29 | [Review annotations and adjudicate conflicts in the TUI](#29--review-annotations-and-adjudicate-conflicts-in-the-tui) | any | no (`[tui]` extra) |
+| 30 | [Search Greek syntax, profile verb valency, diagram, and export a handout](#30--search-greek-syntax-profile-verb-valency-diagram-and-export-a-handout) | Greek | optional (`--neural`) |
+| 31 | [Run cross-lingual hybrid RRF search and find intertextual parallels](#31--run-cross-lingual-hybrid-rrf-search-and-find-intertextual-parallels) | Greek / Biblical | yes (`grc-embed-v1`, `[neural]`) |
 
 For multi-step projects, [Workflows: end to end](#workflows-end-to-end) chains
 these recipes into eight role-based walkthroughs:
@@ -56,14 +58,16 @@ these recipes into eight role-based walkthroughs:
 Reporting commands accept `--json` for piping into
 [`jq`](https://jqlang.github.io/jq/) or Python/pandas. Commands whose primary job
 is file output take `-o` (`export`, `db build`, `db add`, `review export`/`review
-apply`, `plot`), and interactive entry points (`repl`, `tui`, `browse`,
-`workbench`, `quickstart`) have no JSON mode.
+apply`, `greek diagram`, `greek handout`, `plot`), and interactive entry points
+(`repl`, `tui`, `browse`, `workbench`, `quickstart`) have no JSON mode.
 
 Every CLI corpus argument resolves through `aegean.read_corpus(spec)`: a
-registered id (`lineara`), a Greek work id (`tlg0012.tlg001`), a saved `.json` or
-`.db` file, or `-` for JSON on stdin. That lets commands chain directly (for
-example, `aegean db build tlg0012.tlg001 -o iliad.db`, `aegean stats iliad.json`,
-or `aegean export tlg0012.tlg002 -f csv -o odyssey.csv`).
+registered id (`lineara`), an Open Greek Corpus work id (`ogc002060`), a
+*Patrologia Graeca* volume (`PG073`), a Perseus/First1KGreek work id
+(`tlg0012.tlg001`), a saved `.json`, `.json.gz`, or `.db` file, or `-` for JSON
+on stdin. That lets commands chain directly (for example,
+`aegean db build tlg0012.tlg001 -o iliad.db`, `aegean stats ogc002060`,
+`aegean stats iliad.json`, or `aegean export tlg0012.tlg002 -f csv -o odyssey.csv`).
 
 ---
 
@@ -387,7 +391,7 @@ from the Fq series. Record the version, corpus fingerprint, and citation:
 import aegean
 
 damos = aegean.load("damos")
-print(aegean.__version__)          # 0.76.0
+print(aegean.__version__)          # 0.77.0
 print(damos.fingerprint()[:16])    # ca93e51fd26a8f6c
 print(damos.cite())
 # Aurora, F. (2015). DAMOS (Database of Mycenaean at Oslo). Annotating a fragmentarily
@@ -1215,8 +1219,9 @@ SQLite client (`aegean export CORPUS -f sqlite -o …` writes the same format).
 Overwriting an existing database runs inside a SQLite online-backup transaction
 so active WAL readers keep their snapshot; a busy writer raises a lock error
 without corrupting existing data. For resumable, document-by-document annotation
-of large databases, run `aegean db annotate la.sqlite --neural` (or
-`aegean.db.annotate_sqlite_job`). See [CLI](CLI).
+of large Greek databases, run
+`aegean db annotate homer.db -o homer-annotated.db --job-dir ./job-state --neural`
+(or `aegean.db.annotate_sqlite_job`). See [CLI](CLI).
 
 ## 20 · Look up one sign in the inventory
 
@@ -1275,7 +1280,7 @@ aegean data remove damos-corpus   # delete one dataset (--all clears all)
 ```python
 import aegean
 print(aegean.__version__, aegean.registered_scripts())
-# 0.76.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
+# 0.77.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
 Include `aegean --version` and the relevant rows from `aegean data versions` (or
@@ -1714,6 +1719,76 @@ aegean review apply john1-analysis.json review.csv -o reviewed.json
 ```
 
 See [TUI](TUI) and [Validation and Review](Validation-and-Review).
+
+## 30 · Search Greek syntax, profile verb valency, diagram, and export a handout
+
+*Index a parsed SQLite corpus for morpho-syntactic search, compare verb
+complementation across registers, detect Smyth/BDF constructions, render a
+print-ready SVG dependency diagram, and export a LaTeX or Word handout:*
+
+```bash
+# 1. Materialize a trigger-invalidated syntactic index on a parsed SQLite DB
+aegean db index-syntax parsed.db
+
+# 2. Query any of the 9 named @... patterns (or a custom structural query)
+aegean greek syntax-search @genitive_absolute -s parsed.db --limit 10
+
+# 3. Compare verb complementation frames across two registers (G² and p-values)
+aegean greek valency λέγω -s attic=attic.db -s koine=nt.db --max-examples 3
+
+# 4. Recognize canonical Smyth/BDF constructions and render an SVG diagram
+aegean greek constructions "τούτων δὲ γενομένων ἀπῆλθον." --neural
+aegean greek diagram "ἐν ἀρχῇ ἦν ὁ λόγος." --neural --mode arcs --theme print -o john1.svg
+
+# 5. Export a zero-dependency XeLaTeX/LuaLaTeX commentary or OOXML .docx handout
+aegean greek handout parsed.conllu -f latex -t commentary --with-constructions -o handout.tex
+aegean greek handout parsed.conllu -f docx -t interlinear -o handout.docx
+```
+
+In Python, call `greek.search_syntax()`, `greek.compare_valency()`,
+`greek.recognize_constructions()`, `greek.render_dependency_svg()` (or
+`greek.render_clause_diagram_svg()`), and `aegean.io.export_scholarly_handout()`.
+See [CLI: Greek NLP & Review](CLI-Greek) and [Interoperability](Interoperability).
+
+## 31 · Run cross-lingual hybrid RRF search and find intertextual parallels
+
+*Use the quantized `grc-embed-v1` bi-encoder (`pip install "pyaegean[neural]"`)
+to build a compact float16 semantic sidecar, run hybrid lexical + semantic
+search in Greek or English, and retrieve intertextual parallels with
+stem-overlap diffs:*
+
+```bash
+# 1. Pre-fetch grc-embed-v1 (~115 MB tar.gz) and build a 256d float16 sidecar
+aegean library install grc-embed
+aegean greek index-semantic nt --dim 256
+
+# 2. Cross-lingual hybrid Reciprocal Rank Fusion (FTS5 + dense semantic) search
+aegean find "shepherd and sheep" nt --mode hybrid --dim 256 --limit 10
+
+# 3. Retrieve intertextual parallels across NT and LXX with stem-overlap diffs
+aegean greek parallels "Ἐν ἀρχῇ ἦν ὁ λόγος" -t nt -t lxx --top 10 --min-similarity 0.3
+
+# 4. Measure direct cosine similarity between Greek and English passages
+aegean greek embed "ἐν ἀρχῇ ἦν ὁ λόγος" "In the beginning was the Word" --compare --dim 256
+```
+
+```python
+from aegean import greek
+from aegean.search import search_text
+
+hits = search_text("shepherd and sheep", "nt", mode="hybrid", dim=256, limit=5)
+parallels = greek.find_parallels(
+    "Ἐν ἀρχῇ ἦν ὁ λόγος",
+    target=("nt", "lxx"),
+    top_k=10,
+    dim=256,
+)
+```
+
+For interactive visual exploration with the Intertextual Parallels drawer and
+Hybrid search toggle, run `aegean browse`. Record the `grc-embed-v1` SHA-256
+digest from `aegean data versions`, search mode, and Matryoshka dimension when
+citing results; see [Citing Computational Assistance](Citing-Computational-Assistance).
 
 ---
 

@@ -50,7 +50,7 @@ form deterministically and records both the selection and any normalization, so
 a prediction traces back to its editorial evidence.
 
 This typed state is available when a token-carrier EpiDoc source exposes the
-matching choices or apparatus. The six currently hosted epigraphy and papyri
+matching choices or apparatus. The eight currently hosted epigraphy and papyri
 assets are still legacy aggregate-status data and do not yet provide
 `TokenFormState`.
 
@@ -114,7 +114,7 @@ XPOS, UD features, lemmas, and dependency trees from one shared encoder.
 
 A pipeline `TokenRecord` names the source of a lemma. `lemma_resolved` means a
 decision was returned; its `lemma_verified` property is true for the `user`
-source. Corpus annotations can additionally record an explicit human acceptance
+source. Corpus annotations can also record an explicit human acceptance
 of an unchanged prediction: `lemma_verified=true` then retains the original
 prediction source and accompanies a field-level review record. A correction
 uses the `user` source. `review_recommended` flags identity/unresolved lemmas
@@ -147,6 +147,41 @@ predictions and evaluation metrics against the fp32 artifact (99.92% minimum
 18-head parity on Perseus dev; 100.00% dynamic batch-4 and GPU-vs-CPU parity),
 not by assuming that a smaller file is equivalent. CPU throughput depends on the
 hardware and is reported only as an illustration, not as a portable benchmark.
+
+### Dense semantic and intertextual retrieval (`grc-embed-v1`)
+
+The opt-in `grc-embed-v1` encoder (`greek.use_embedder()`, dataset `grc-embed`) is
+a GreBerta-512 bi-encoder trained contrastively with Multiple Negatives Ranking
+(MNR), hard negatives, and Matryoshka loss (`128`, `256`, `384`, and `768`
+dimensions; 256d default sidecar index). Its dataset comprises work-disjoint
+open-licensed pairs (Public Domain, CC0, CC BY, and CC BY-SA only; zero NC data)
+split into 121,078 train, 7,843 development, and 6,531 locked test pairs
+(6,483-passage gallery), verified for zero split overlap and exact/folded
+text-and-reference isolation.
+
+The quantized ONNX bundle (weight-only int8 `MatMulNBits` + int8 word embeddings +
+fp16 non-MatMul weights, fp32 activations; ~115 MB `tar.gz`) was gated on dev
+against fp32 PyTorch (`0.9996` mean cosine parity, `98.5%` top-10 overlap, `n=400`;
+`1.0000` CPU batch-1 vs. batch-8; `1.0000` CPU vs. CUDA; `0.0003` dev MRR@10 drift)
+before one-shot CPU locked-test evaluation (`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`).
+Because dense embeddings lead lexical search on cross-lingual and thematic queries
+but trail diacritic-folded lexical search on verbatim Greek quotations and
+rare-n-gram echoes, `mode="hybrid"` Reciprocal Rank Fusion (`k=60`) is recommended
+for Greek-to-Greek queries. Epistemically, every parallel returned by
+`semantic_search()` or `find_parallels()` is a discovery lead for philological
+inspection, never proof of literary dependence or quotation.
+
+### Deterministic constructions versus exploratory discourse
+
+Downstream philological helpers separate rule-derived observations from discourse
+hypotheses. `recognize_constructions()` matches 23 canonical Smyth/BDF grammatical
+constructions deterministically from a dependency parse, and
+`narrow_lexicon_senses()` scores LSJ or Abbott-Smith entries against the local
+valency frame to surface compatible candidate senses without asserting authorial
+intent. By contrast, `track_discourse()` proposes cross-sentence pro-drop subjects,
+pronoun anaphora links, and Centering-salience entity chains from agreement and
+syntactic roles; every `DiscourseAnalysis` carries `exploratory=True` and a
+provenance note so those hypotheses are not mistaken for established annotations.
 
 ### Evaluation protocol
 
@@ -255,8 +290,8 @@ available. A high confidence value is still a model estimate, not scholarly
 certainty, and it does not override editorial status.
 
 Scope is resolved by the schema-2 `CalibrationRegistry`. An exact model, task,
-source, and domain entry takes precedence, and only an entry marked broad may
-serve as a fallback. `confidence_domain=` is a caller-supplied label, not a genre
+source, and domain entry takes precedence, and only an entry marked broad can be
+used as a fallback. `confidence_domain=` is a caller-supplied label, not a genre
 detector. An `AbstentionPolicy` is likewise caller-owned: its thresholds produce
 accept, review, or unavailable decisions and carry a canonical policy hash. No
 threshold is bundled, and no out-of-domain claim is implied. A locked-test-qualified
@@ -426,6 +461,14 @@ prompt bias but can still inherit an incorrect analysis. For Linear A, any
 generated translation is necessarily a hypothesis, because the script is
 undeciphered.
 
+To compare grounding and clause-checking settings systematically without relying
+on ad-hoc anecdotes, `aegean.translate.evaluate_translation_fidelity()` evaluates
+explicit `TranslationConfigSpec` configurations across multi-register fidelity
+cases, computing per-dimension scores, exact check-level corrections and
+regressions relative to a baseline, and a deterministic SHA-256 report receipt.
+Its output measures defined structural checks over the selected cases; it does
+not replace blinded scholarly assessment.
+
 ## Claims, review, and reproduction
 
 Published benchmark values are registered in
@@ -459,10 +502,10 @@ pip install "pyaegean[neural]"
 ```python
 from aegean import data, greek
 
-data.versions()                              # asset identities and digests
-greek.use_neural_pipeline()                 # fetch grc-joint and activate its v3 artifact
-greek.evaluate_on_ud("perseus", "test")    # in-family UD evaluation
-greek.evaluate_on_ud("proiel", "test")     # out-of-domain UD evaluation
+data.versions()                                                # asset identities and digests
+greek.use_neural_pipeline()                                    # fetch grc-joint and activate its v4 artifact
+greek.evaluate_on_ud("perseus", "test")                        # in-family UD evaluation
+greek.evaluate_on_ud("proiel", "test", schema="koine_proiel")  # out-of-domain UD evaluation (PROIEL schema)
 ```
 
 Some full-fold evaluations take hours on CPU. The detailed

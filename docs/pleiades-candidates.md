@@ -60,7 +60,7 @@ Classical Pylos/Koryphasion, about 8.9 km away. Release 0.61.0 uses
 at 37.027138° N, 21.694962° E. That record describes the Mycenaean palace and
 cites Blegen's excavation publications and the Pylos Regional Archaeological
 Project. The offline regression pins both the place identity and its coordinates.
-This correction does not independently revalidate the other 93 entries.
+This 0.61.0 correction did not independently revalidate the other 93 entries present at that time.
 
 ## Candidates to contribute upstream
 

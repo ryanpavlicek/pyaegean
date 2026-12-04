@@ -3,7 +3,10 @@
 `aegean.greek` provides pyaegean's Ancient Greek NLP pipeline: Beta Code
 conversion, Unicode normalization, tokenization, syllabification, accentuation,
 metrical scansion, phonology, POS tagging, morphology, lemmatization, dependency
-parsing, dictionary glossing, and work loaders.
+parsing, morpho-syntactic search, verb valency profiling, construction
+recognition, SVG dependency and clause diagrams, exploratory discourse tracking,
+dense semantic/hybrid search, intertextual parallels, scholarly handouts,
+dictionary glossing, and work loaders.
 
 Every stage is an independent function that can be called directly or chained
 through `pipeline()`. The core package runs offline with zero third-party
@@ -61,7 +64,7 @@ upgrade accuracy behind the same function calls.
 | Constructions & sense narrowing | `recognize_constructions` / `narrow_lexicon_senses` | `aegean greek constructions` | no (parsed input; lexica on demand) |
 | Dependency & clause diagrams | `diagram_sentence` / `render_dependency_svg` | `aegean greek diagram` | no (parsed input) |
 | Exploratory discourse tracking | `track_discourse` / `render_discourse_report` | `aegean greek discourse` | no (parsed input) |
-| Semantic search & parallels | `embed_texts` / `semantic_search` / `find_parallels` | `aegean find --mode` / `aegean greek parallels` | yes (`grc-embed`, `[neural]`) |
+| Semantic search & parallels | `embed_texts` / `semantic_search` / `find_parallels` | `aegean find --mode` / `aegean greek embed` / `parallels` / `index-semantic` | yes (`grc-embed`, `[neural]`) |
 | Scholarly handout export | `io.export_scholarly_handout` / `export_latex` / `export_docx` | `aegean greek handout` | no |
 | LSJ gloss | `gloss` / `lookup` | `aegean greek gloss` | yes (first use) |
 | Dialect / register | `usage` | `aegean greek usage` | yes (LSJ) |
@@ -76,10 +79,13 @@ upgrade accuracy behind the same function calls.
 
 ## One call: `pipeline()`
 
-> **Available in v0.76.0.** Isolated pipeline instances, multi-schema neural
-> conditioning (`grc-joint-v4`), explicit long-input and runtime-variant
-> selection, analysis receipts, source alignment, typed editorial form states,
-> and lossless CoNLL-U representation are part of the current release.
+> **Available in v0.77.0.** Isolated pipeline instances, multi-schema neural
+> conditioning (`grc-joint-v4`), dense semantic and intertextual retrieval
+> (`grc-embed-v1`), philology workbench tools (syntactic search, valency
+> profiling, constructions, SVG diagrams, handouts, and `aegean browse`),
+> explicit long-input and runtime-variant selection, analysis receipts, source
+> alignment, typed editorial form states, and lossless CoNLL-U representation
+> are part of the current release.
 
 `pipeline()` chains tokenization, sentence splitting, POS tagging,
 lemmatization, and optional dependency parsing in one call, returning one
@@ -122,7 +128,7 @@ Each `TokenRecord` exposes these fields:
 | `upos` | UD coarse part of speech |
 | `lemma` | predicted or resolved lemma |
 | `lemma_source` | lemma provenance: `attested`, `neural_lookup`, `neural_edit`, generic `neural`, `rule`, `seed`, `paradigm`, `identity`, `unresolved`, `punct`, or human-corrected `user` |
-| `lemma_source_path` | neural composition route: `lookup_form_upos`, `lookup_form`, `edit_script`, `lookup_lower_fallback`, or `identity_fallback` (when typed neural confidence is requested) |
+| `lemma_source_path` | neural composition route: `lookup_form_upos`, `lookup_form`, `lookup_folded_upos`, `lookup_koine_upos`, `lookup_koine_any`, `edit_script`, `lookup_lower`, `identity_fallback`, or `oov_rerank:<route>` (when typed neural confidence is requested) |
 | `lemma_resolved` | whether a lemma decision was made rather than a surface fallback |
 | `lemma_verified` | whether an imported human lemma correction is recorded (`user`) |
 | `review_recommended` | whether `lemma_source` is `identity` or `unresolved` (not a general error detector) |
@@ -575,15 +581,16 @@ The legacy `upos_confidence` and `lemma_confidence` floats remain for backward
 compatibility only and carry no source or domain scope. For scoped calibration,
 call `greek.use_calibration_registry()` with no arguments to load the bundled
 Schema-2 `CalibrationRegistry` (`calibration_registry_v2.json`, covering
-`literary` and `documentary_native` across all six tasks and all four lemma
+`literary` and `documentary_native` across all six tasks and all six named lemma
 routes), or pass a custom registry path, then pass
 `confidence_domain="literary"` or `"documentary_native"`. The legacy
 `use_calibration()` aggregate remains available as an explicitly unscoped
 fallback. Lookup prefers exact model/task/source/domain matches and flags any
 broader entry as a fallback. Offline lexicon, rule, seed, and paradigm lemmas
 never borrow neural confidence. `lemma_source_path` records the exact
-composition route (`lookup_form_upos`, `lookup_form`, `edit_script`,
-`lookup_lower_fallback`, or `identity_fallback`).
+composition route (`lookup_form_upos`, `lookup_form`, `lookup_folded_upos`,
+`lookup_koine_upos`, `lookup_koine_any`, `edit_script`, `lookup_lower`,
+`identity_fallback`, or `oov_rerank:<route>`).
 
 Development fitting utilities `fit_temperature(logits, correct)` and
 `fit_logit_affine(probs, correct)` fit scalar temperature or monotone
@@ -597,9 +604,8 @@ Abstention policies are caller-owned. Pass an immutable `AbstentionPolicy` via
 `--confidence-domain` and `--confidence-policy PATH` on `aegean greek pipeline`.
 No default abstention threshold or automatic OOD detector is bundled; for
 editorial triage, sort review exports with `priority="calibrated_risk",
-budget=N`. Schema-4 `AnalysisReceipt` output binds runtime-variant identity,
-calibration and policy hashes, and the composed output profile; schemas 1–3
-remain readable for older outputs.
+budget=N`. Calibration and policy hashes are recorded on the Schema-4
+`AnalysisReceipt` described above.
 
 ### Opt-in weighted OOV lemma reranking
 
@@ -657,10 +663,8 @@ bounded by the batch plus the largest sentence.
 an isolated instance.
 
 Each yielded `AnalysisReceipt` preserves the immutable neural inference
-identity. When documentary reconciliation, lemma rescue, or the OOV reranker is
-active, receipt schema 4 additionally binds the runtime variant, registry and
-evidence digests, composed output profile ID and SHA-256, and ordered
-post-processing chain (schemas 1–3 remain readable for prior evidence).
+identity and also binds any active post-processing chain (documentary
+reconciliation, lemma rescue, or the OOV reranker) under receipt schema 4.
 
 `greek.analyze_sentences(..., length_bucket=False)` collects all results into a
 list; passing `length_bucket=True` groups similar-length sentences inside each
@@ -670,12 +674,16 @@ For crash-safe pause/resume annotation over large SQLite corpora, use
 `annotate_corpus()`, and CoNLL-U serialization remain collecting APIs.
 
 Evaluators accept `batch_size` as well (CLI:
-`aegean greek eval ud --batch-size 32`). Batched and GPU runs were verified
-prediction-identical to sequential CPU inference on the fixed verification set
-(`training/results/gpu-verify-2026-07-10.json`), giving roughly 4× throughput
-from CPU batching and ~90× on a data-center GPU at `batch_size=32`. **Every
-published benchmark number is measured sequentially on CPU** per the canonical
-protocol; GPU and batching are throughput options only.
+`aegean greek eval ud --batch-size 32`). On `grc-joint-v4`, dynamic batch-4
+(64 sentences, 1,280 tokens) and GPU-vs-CPU inference (200 Perseus dev
+sentences, 3,931 tokens) both reached **100.00% 18-head parity**
+(`training/results/v4-locked-test-qualification-2026-11-30.json`); use
+`length_bucket=True` with larger CPU batches to avoid cross-length padding
+drift while keeping roughly 4× throughput (and ~90× on a data-center GPU at
+`batch_size=32`, recorded on the historical GPU check in
+`training/results/gpu-verify-2026-07-10.json`). **Every published benchmark
+number is measured sequentially on CPU** per the canonical protocol; GPU and
+batching are throughput options only.
 
 ### Documentary-register post-processing (opt-in)
 
@@ -753,9 +761,9 @@ mismatches, feature gaps, dependency shifts) are recorded as diagnostics because
 they are not generally invertible. Native-PROIEL XML evaluation strips `#N`
 homograph suffixes and omits empty tokens, whereas exact UD-fold scoring does
 not. PapyGreek's `orig` profile changes only the diplomatic `FORM` surface
-while retaining regularized-layer gold annotations. Receipt schema 4 binds any
-attached post-processing chain, runtime variant, and composed output profile;
-schemas 1–3 remain readable for prior evidence.
+while retaining regularized-layer gold annotations. Attached post-processing
+chains and composed output profiles are recorded in the Schema-4
+`AnalysisReceipt` described above.
 
 ## Normalization & Beta Code
 
@@ -1810,7 +1818,8 @@ philological ground truth.
 ## Dense semantic embeddings, hybrid search, and intertextual parallels
 
 With the `[neural]` extra installed (`pip install "pyaegean[neural]"`),
-`grc-embed-v1` (~115 MB `tar.gz` / 110.1 MiB int8 ONNX, torch-free, fetched on demand via
+`grc-embed-v1` (~115 MB / 110.1 MiB `tar.gz`; 128 MB / 121.7 MiB uncompressed
+int8 ONNX, torch-free, fetched on demand via
 `aegean library install grc-embed` or `greek.use_embedder()`) encodes Ancient,
 Classical, Koine, Patristic, and Byzantine Greek passages alongside English
 conceptual queries into unit-normalized Matryoshka vectors `(128, 256, 384, 768)`:
@@ -1842,6 +1851,11 @@ aegean greek index-semantic nt --dim 256
 aegean find "wrath of Achilles" classical-greek --mode hybrid --limit 10
 aegean greek parallels "Ἐν ἀρχῇ ἦν ὁ λόγος" --target nt --target lxx --top 10
 ```
+
+See
+[Benchmarks → Dense semantic and intertextual retrieval](Benchmarks#dense-semantic-and-intertextual-retrieval-grc-embed-v1)
+for locked-test MRR@10, Matryoshka truncation, and per-source lexical vs. dense
+metrics.
 
 ## The Greek New Testament and Biblical Greek (`aegean.greek.bible`)
 
@@ -1918,9 +1932,9 @@ complementing PROIEL. Measured figures and convention notes appear in
 
 ## Terminology rarity
 
-`greek.terminology_rarity(text, corpus)` provides a deterministic offline
-vocabulary-difficulty signal by scoring each content word on a log-frequency
-scale against a reference `Corpus` (or `QueryResults`):
+`greek.terminology_rarity(text, corpus)` scores vocabulary rarity
+deterministically offline by ranking each content word on a log-frequency scale
+against a reference `Corpus` (or `QueryResults`):
 
 ```python
 from aegean import greek
@@ -2273,6 +2287,13 @@ pure-Python arc-eager parser is projective-only (~31% of AGDT sentences are
 projective; use `--neural` for research parsing); reconstructed IPA reflects
 scholarly conventions; scansion covers hexameter, pentameter, iambic trimeter,
 and seven aeolic cola (not dactylo-epitrite or free astrophic lyric), with
-strictly lexical synizesis. See [Limitations](Limitations) for complete scope
-notes and [Data & Provenance](Data-and-Provenance) for dataset licences and
-provenance.
+strictly lexical synizesis. Syntactic search, grammatical construction
+recognition, and SVG diagrams require parsed input (activate `--neural` or load
+a parsed corpus first); `narrow_lexicon_senses()` is a valency-frame reading
+aid rather than automated word-sense disambiguation and leaves full entries
+intact; `track_discourse()` is heuristic and always carries `exploratory=True`;
+and `grc-embed-v1` requires `[neural]` plus a ~115 MB download (use
+`mode="hybrid"` for Greek-to-Greek search so FTS5 lexical matching covers
+verbatim quotations and rare n-grams). See [Limitations](Limitations) for
+complete scope notes and [Data & Provenance](Data-and-Provenance) for dataset
+licenses and provenance.

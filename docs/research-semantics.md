@@ -127,10 +127,12 @@ Further research validation requires independent material and specialist labor:
   document bootstrap helpers can resample supplied author/work clusters through
   their sequence interface, but no default automatically supplies author balance,
   clustered inference, or a multiple-comparison correction.
-- Geography/chronology: the current gazetteer uses approximate WGS84 site points,
-  and missing sites are omitted. Audit omitted sites and findspot versus origin
-  before interpreting a map. Date ranges, coordinate uncertainty distributions,
-  spatial sampling bias, and uncertainty-aware cluster sensitivity require
+- Geography/chronology: the current gazetteer uses approximate WGS84 site points
+  annotated with per-entry `precision` (`"monument"`, `"site"`, or `"region"`) and
+  `location_role` (`"findspot"` or `"origin"`) metadata, and missing sites are omitted.
+  Use `aegean.geo.unmapped_sites(corpus)` to audit omitted sites and check findspot
+  versus origin before interpreting a map. Date ranges, coordinate uncertainty
+  distributions, spatial sampling bias, and uncertainty-aware cluster sensitivity require
   curated source data and additional analysis; current maps do not model them.
 - Aegean and undeciphered scripts: audit tablet editions for sign readings,
   fractions, subtotal boundaries, and damaged/restored quantities, including

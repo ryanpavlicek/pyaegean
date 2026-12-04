@@ -81,7 +81,7 @@ Additional options:
   python -c "import aegean; print(aegean.__version__)"
   ```
 
-- **Pin a release** for reproducibility: `pip install pyaegean==0.76.0`.
+- **Pin a release** for reproducibility: `pip install pyaegean==0.77.0`.
 - **Cached datasets persist across upgrades.** Downloaded assets live in your
   cache directory (see
   [Where are downloaded/fetched files stored?](#where-are-downloadedfetched-files-stored))
@@ -113,7 +113,7 @@ missing extra.
 
 ### How do I see which corpora are available?
 
-`aegean.load("…")` (or unified `aegean.open("…")`) loads bundled and hosted
+`aegean.load("…")` (or `aegean.open("…")`) loads bundled and hosted
 corpora by ID:
 
 - **Bundled offline:** `lineara` (1,721 documents), `linearb` (sample), `greek`
@@ -383,8 +383,10 @@ blocker or unstable connection, reload or install locally with
 
 The browser demo runs only the offline core. The `[neural]` pipeline, AI
 providers, and large hosted datasets require a local install. For local visual
-reading and grammatical inspection of Greek texts, Biblical editions, Greek
-library collections, lexica, and commentaries with zero extra dependencies, run
+reading and scholarly inspection of Greek texts, Biblical editions, Greek
+library collections, lexica, and commentaries with zero extra dependencies
+(including SVG dependency/clause diagrams, Smyth/BDF construction chips, inline
+proofing, semantic/hybrid search, and the Intertextual Parallels drawer), run
 `aegean browse` (or `aegean.browser.serve(...)`; see
 [Greek Visual Browser](Greek-Browser)). For local multi-script visual
 exploration of Aegean corpora (Linear A, Linear B, Cypriot, and Cypro-Minoan),
@@ -466,17 +468,22 @@ local cache and work offline thereafter:
 - Hosted corpora: `damos` (~3 MB), `sigla` (~1.3 MB), the seven Greek
   epigraphic corpora (`isicily`, `iip`, `iospe`, `igcyr`, `aphrodisias`,
   `crete`, `edh`), `ddbdp` documentary papyri (~219 MB SQLite), Biblical &
-  Patristic corpora (`nt`, `patrologia`, `apostolic-fathers`, `pseudepigrapha`,
-  plus `bible.load_nt` / `bible.load_lxx` bundles), `byzantine`, and
+  Patristic corpora (`nt`, `lxx`, `patrologia`, `apostolic-fathers`,
+  `pseudepigrapha`, plus `bible.load_nt` / `bible.load_lxx` bundles), the 8
+  categorized Greek library collections (`chrysostom`, `church-fathers-early`,
+  `church-fathers-late`, `classical-greek`, `hellenistic-greek`,
+  `imperial-greek`, `late-antique-greek`, `byzantine-lit`), `byzantine`, and
   `homer-scholia`.
 - Literary works fetched via `greek.load_work(...)` (pinned upstream commits).
 - Prebuilt Greek backend artifacts: `greek.use_lsj()` (~15 MB index) and
   `greek.use_treebank()` / `use_tagger()` / `use_lemmatizer()` / `use_parser()`
   (one shared ~15 MB AGDT-derived bundle), each falling back to building from
   upstream source if unreachable.
-- Neural models under `[neural]`: `greek.use_neural_lemmatizer()` (~232 MB) and
-  `greek.use_neural_pipeline()` (~179 MB, quantized, requiring
-  `onnxruntime>=1.23`).
+- Neural models under `[neural]`: `greek.use_neural_lemmatizer()` (~232 MB),
+  `greek.use_neural_pipeline()` (`grc-joint-v4`, ~179 MB, quantized, requiring
+  `onnxruntime>=1.23`), and `greek.use_embedder()` (`grc-embed-v1`, ~115 MB
+  tar.gz / 110.1 MiB, quantized bi-encoder for dense semantic and intertextual
+  retrieval).
 - Optional assets: Linear A facsimile imagery (`data.fetch`) and the local
   multi-script browser workbench (`workbench-app-v2.1.0`).
 
@@ -555,6 +562,15 @@ Opt-in backends raise accuracy above that baseline:
   poetic and documentary lemmas (+0.42 to +1.53 pp across the five locked test
   folds), and `greek.use_calibration_registry()` provides calibrated
   probabilities across literary prose and documentary papyri.
+- **Dense semantic retrieval (`greek.use_embedder()`, `grc-embed-v1`, `[neural]`
+  extra):** quantized ONNX bi-encoder with Matryoshka dimensions (`128`/`256`/
+  `384`/`768`), measured at 0.796 MRR@10 / 87.2% Recall@5 / 98.2% hard-negative
+  win rate against 0.209 MRR@10 for the diacritic-folded lexical baseline on
+  6,531 work-disjoint locked-test pairs (6,483-passage gallery). Because exact
+  Greek lexical matching still excels on verbatim patristic quotations and
+  near-exact orthographic echoes, hybrid Reciprocal Rank Fusion
+  (`aegean find --mode hybrid`) is recommended for general Greek search (see
+  [Benchmarks](Benchmarks)).
 - **Lighter tiers:** `greek.use_treebank()` returns attested, accented lemmas,
   morphology, and gold POS for forms present in AGDT; `greek.use_tagger()`
   reaches ~84% POS accuracy on unseen forms; `greek.use_neural_lemmatizer()`

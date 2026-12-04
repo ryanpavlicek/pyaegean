@@ -156,9 +156,9 @@ point any dataset at a custom mirror or local licensed copy.
 | `sigla-corpus` | SigLA Linear A dataset v4: 802 docs, 1,895 word-division groups (plus standalone single signs as `WORD` tokens) + commodity ideograms | ~1.3 MB JSON | CC BY-NC-SA 4.0 (SigLA: Salgarella & Castellan) | Decoded from SigLA web-app payload; drawings remain at sigla.phis.me |
 | `damos-corpus` | DAMOS Linear B corpus v2: ~5,900 tablets, transliterations + metadata | ~3 MB JSON | CC BY-NC-SA 4.0 (DAMOS: F. Aurora) | Decoded from DAMOS public API; no imagery |
 | `nt-corpus` | Greek NT (Nestle 1904): 260 chapters / ~137,800 tokens, gold lemma + Robinson morph + Strong's + UD UPOS | ~16 MB JSON | CC0-1.0 (morphology/lemmas/Strong's); base text public domain | From `biblicalhumanities/Nestle1904`; redistributable (CC0) |
-| `strongs-greek` | Extended Strong's Greek Lexicon: 11,142 Strong's & STEPBible extended entries with definitions, derivations, Hebrew equivalents, KJV usage, and root links | ~1.5 MB JSON.gz | CC BY 4.0 (STEPBible TBESG) + Public Domain (OpenScriptures Strong's) | Project-hosted derivative; rebuild: `scripts/build_strongs_greek.py` |
+| `strongs-greek` | Extended Strong's Greek Lexicon: 11,142 Strong's & STEPBible extended entries with definitions, derivations, Hebrew equivalents, KJV usage, and root links | ~1.5 MB JSON.gz | CC BY-SA 4.0 (STEPBible TBESG CC BY 4.0 + OpenScriptures Strong's CC BY-SA) | Project-hosted derivative; rebuild: `scripts/build_strongs_greek.py` |
 | `nt-editions` | Eight Greek New Testament critical & traditional editions (`sblgnt`, `srgnt`, `bhp`, `tisch`, `wh`, `byz`, `antoniades`, `tr`; 27 books each) for word-level variant collation | ~3.3 MB JSON.gz | CC BY-SA 3.0 / CC BY 4.0 / Public Domain (SBLGNT/MorphGNT; CNTR SR, BHP & KJTR; Tischendorf 8th, Westcott–Hort, Robinson–Pierpont BYZ, Antoniades 1904) | Project-hosted derivative; rebuild: `scripts/build_nt_editions.py` |
-| `nt-witnesses` | Thirteen 2nd–5th c. CE Greek NT manuscript transcriptions (`01`/ℵ, `02`/A, `03`/B, `04`/C, `05`/D, `032`/W, `P45`–`P75`) with original and corrector hands | ~1.5 MB JSON.gz | CC BY-SA 4.0 (Center for New Testament Restoration Class 1 transcriptions) | Project-hosted derivative; rebuild: `scripts/build_nt_witnesses.py` |
+| `nt-witnesses` | Thirteen 2nd–5th c. CE Greek NT manuscript transcriptions (`01`/ℵ, `02`/A, `03`/B, `04`/C, `05`/D, `032`/W, `P45`–`P75`) with original and corrector hands | ~2.0 MB JSON.gz | CC BY-SA 4.0 (Center for New Testament Restoration Class 1 transcriptions) | Project-hosted derivative; rebuild: `scripts/build_nt_witnesses.py` |
 | `lxx-corpus` | Septuagint (LXX) v2: all 56 Greek Old Testament & Deuterocanonical books (`tlg0527.*`, incl. Ecclesiastes; 29,470 verses, 592,436 tokens) | ~1.7 MB JSON.gz | CC BY-SA 4.0 (OpenGreekAndLatin / First1KGreek Swete 1887–1894 + Greek Wikisource Ecclesiastes) | Project-hosted derivative (`lxx-corpus-v2`; `v1` kept in `_REMOTE_HISTORY`); rebuild: `scripts/build_lxx_corpus.py` |
 | `chrysostom-corpus` | John Chrysostom Complete Open Greek Corpus: 155 works across 3 authors (3,738,372 tokens: homilies, sermons, biblical commentaries, treatises, letters) | ~12.3 MB JSON.gz | Public Domain / CC BY 4.0 / CC BY-SA 4.0 (Open Greek Corpus, Calfa PG, First1KGreek, PTA) | Project-hosted collection; `aegean.load("chrysostom")` or `aegean.open("ogc002060")`; rebuild: `scripts/build_greek_collections.py` |
 | `church-fathers-early-corpus` | Early & Nicene Church Fathers (2nd–4th c. CE): 432 works across 58 authors (6,216,570 tokens: Athanasius, Basil, Gregory of Nazianzus, Gregory of Nyssa, Origen, Eusebius, Clement, Irenaeus, Justin) | ~21.0 MB JSON.gz | Public Domain / CC BY 4.0 / CC BY-SA 4.0 (Open Greek Corpus, First1KGreek, PTA, Calfa PG) | Project-hosted collection; `aegean.load("church-fathers-early")`; rebuild: `scripts/build_greek_collections.py` |
@@ -310,10 +310,30 @@ raw timing traces.
 
 Base encoder: `bowphs/GreBerta` (Riemenschneider & Frank, Apache-2.0), fine-tuned
 with tagging heads, a biaffine dependency parser, and an edit-script lemma head
-on AGDT (CC BY-SA 3.0), Gorman (CC BY-SA 4.0), and Pedalion (CC BY-SA 4.0).
-Every UD-Perseus dev/test sentence and all PROIEL evaluation texts are excluded
-from training (`agdt_ud_overlap()`; protocol in [Benchmarks](Benchmarks)). The
-released bundle is CC BY-SA 4.0 and stays outside the wheel.
+on AGDT (CC BY-SA 3.0), Gorman (CC BY-SA 4.0), Pedalion (CC BY-SA 4.0), and
+open CC-licensed Greek corpora. Every UD-Perseus dev/test sentence and all
+PROIEL evaluation texts are excluded from training (`agdt_ud_overlap()`;
+protocol in [Benchmarks](Benchmarks)). The released bundle is CC BY-SA 4.0 and
+stays outside the wheel.
+
+#### The Greek semantic & intertextual encoder (`grc-embed`, `use_embedder`, `[neural]`)
+
+`aegean.greek.use_embedder()` (also activated on demand by semantic/hybrid
+search and `greek.find_parallels()`) fetches the SHA-256-pinned `grc-embed-v1`
+bundle (~115 MB / 110.1 MiB `tar.gz`; ~128 MB / 121.7 MiB uncompressed int8
+ONNX) from tag `grc-embed-v1`. It runs torch-free on `onnxruntime >= 1.23`,
+`tokenizers`, and `numpy`, producing unit-normalized Matryoshka vectors at
+`128`, `256`, `384`, or `768` dimensions.
+
+Base encoder: `bowphs/GreBerta` (Apache-2.0, 512-subword window), trained
+leakage-clean on 121,078 work-disjoint pairs drawn strictly from open-licensed
+(Public Domain, CC0, CC BY, and CC BY-SA) Ancient Greek corpora, parallel
+English translations, and lexica, with zero NonCommercial training or
+evaluation data (`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`).
+The released bundle is CC BY-SA 4.0 and stays outside the wheel. Compact
+`float16` corpus vector sidecars (default `256d`, 512 bytes per passage) are
+cached under `PYAEGEAN_CACHE/embed/` and automatically invalidated whenever the
+source corpus or model hash changes.
 
 #### The PROIEL evaluation set (`evaluate_on_proiel`)
 
@@ -571,6 +591,7 @@ Examples of `PYAEGEAN_<NAME>_URL`:
 | `abbott-smith-index` | `PYAEGEAN_ABBOTT_SMITH_INDEX_URL` |
 | `grc-lemma-neural` | `PYAEGEAN_GRC_LEMMA_NEURAL_URL` |
 | `grc-joint` | `PYAEGEAN_GRC_JOINT_URL` |
+| `grc-embed` | `PYAEGEAN_GRC_EMBED_URL` |
 | `sigla-corpus` | `PYAEGEAN_SIGLA_CORPUS_URL` |
 | `damos-corpus` | `PYAEGEAN_DAMOS_CORPUS_URL` |
 | `isicily-corpus` | `PYAEGEAN_ISICILY_CORPUS_URL` |
@@ -609,7 +630,7 @@ data.cache_dir()    # e.g. WindowsPath('C:/Users/you/.cache/pyaegean')
 from aegean import data
 v = data.versions()
 
-v["package"]                                  # '0.76.0'  (installed version)
+v["package"]                                  # '0.77.0'  (installed version)
 v["bundled"]["lineara/inscriptions.json"]     # {'sha256': '4705b2b2…', 'bytes': 720766}
 v["fetched"]["nt-corpus"]
 # {'url': 'https://github.com/ryanpavlicek/pyaegean/releases/download/nt-corpus-v1/nt-corpus.json',
@@ -674,7 +695,7 @@ corpus.provenance.license
 corpus.provenance.cite()
 # 'Godart, L. & Olivier, J.-P. (1976–1985). Recueil des inscriptions en linéaire A. — https://github.com/mwenge/lineara.xyz'
 corpus.provenance.data_version
-# '0.76.0'
+# '0.77.0'
 
 corpus.to_dict()["_meta"]
 # tool, schemaVersion, scriptId, documentCount, source, license, citation
@@ -778,6 +799,15 @@ its `alt` tuple so variants survive both EpiDoc and JSON round-trips.
   BY-SA 3.0), Gorman (CC BY-SA 4.0), Pedalion (CC BY-SA 4.0), and open
   CC-licensed Greek corpora with eval folds excluded; released under CC BY-SA
   4.0 (~179 MB), fetched.
+- **`grc-embed` (`grc-embed-v1`, `[neural]`)**: GreBerta-512 dense semantic and
+  intertextual bi-encoder (Apache-2.0 base) trained on open Public Domain, CC0,
+  CC BY, and CC BY-SA Greek corpora, translations, and lexica; released under
+  CC BY-SA 4.0 (~115 MB), fetched.
+- **8 categorized Greek library collections (`chrysostom`, `church-fathers-early`,
+  `church-fathers-late`, `classical-greek`, `hellenistic-greek`,
+  `imperial-greek`, `late-antique-greek`, `byzantine-lit`)**: 3,844 open Greek
+  works across 1,414 authors; Public Domain / CC BY 4.0 / CC BY-SA 4.0, fetched
+  per collection (offline discovery index bundled).
 - **PROIEL / UD evaluation sets**: UD-Perseus (CC BY-NC-SA 2.5), PROIEL and
   UD-PROIEL (CC BY-NC-SA 3.0); fetched for evaluation only, never bundled or
   trained on.

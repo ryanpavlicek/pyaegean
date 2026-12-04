@@ -759,6 +759,9 @@ can outrank the lead sense. Check `dominant` to distinguish them.
 
 **EXPLORATORY.** Sense ranking uses a lexical-overlap heuristic, not full
 word-sense disambiguation. Verify ranked senses against the passage and lexicon.
+When a dependency parse is available, prefer deterministic valency-frame sense
+narrowing via `greek.narrow_lexicon_senses()`, which matches LSJ and
+Abbott-Smith sub-senses directly against the token's observed grammatical frame.
 
 ### Grounding-regime detector (EXPLORATORY)
 
@@ -849,6 +852,11 @@ report = ai.run_eval([case], client)
 Scoring uses case-insensitive substring containment over the answer text. It
 screens for obvious grounding failures and does not evaluate semantic accuracy.
 Score an individual string directly with `ai.score_text(text, case)`.
+
+For multi-register Ancient Greek translation fidelity comparison across model or
+prompting configurations in Python, see `aegean.translate.eval`
+(`evaluate_translation_fidelity`, `DEFAULT_FIDELITY_CASES`, and
+`render_fidelity_report`).
 
 ---
 

@@ -19,9 +19,11 @@ follow the steps below in order from a clean machine to your first result.
 >   ([open in Colab](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb)).
 > - **In the local Greek visual browser.** After Steps 1–4, **`aegean browse`**
 >   (or `aegean.browser.serve("John 1:1-18")` on the zero-dependency core
->   install, no extra packages required) opens a local loopback Greek reader with
->   interlinear glosses, parallel editions, grammar/lexicon/Strong's inspection,
->   scansion, and a visual Library Manager ([Greek Visual Browser](Greek-Browser)).
+>   install, no extra packages required) opens a local loopback scholarly
+>   workspace with interlinear glosses, parallel editions, SVG syntax diagrams,
+>   grammar/lexicon/Strong's inspection, semantic and hybrid search,
+>   intertextual parallels, scansion, inline proofing, and a visual Library
+>   Manager ([Greek Visual Browser](Greek-Browser)).
 > - **In the terminal.** After Steps 1–4, `pip install "pyaegean[cli]"` adds
 >   **`aegean quickstart`**, an eight-step offline walkthrough that runs seven
 >   live commands on the bundled data (see
@@ -109,8 +111,9 @@ pip install pyaegean
 
 This installs the core library and the full Linear A corpus with zero
 third-party dependencies, ready for offline use. Optional Greek NLP backends
-(treebank lookup, dictionaries, and the neural pipeline via
-`greek.use_neural_pipeline()`) and downloadable corpora fetch on demand into a
+(treebank lookup, dictionaries, the neural pipeline via
+`greek.use_neural_pipeline()`, and the semantic embedder via
+`greek.use_embedder()`) and downloadable corpora fetch on demand into a
 local cache. Manage them with `aegean library` (or `aegean data`) after
 installing the CLI extra (`pip install "pyaegean[cli]"`), or see
 [Greek NLP](Greek-NLP) and [Data & Provenance](Data-and-Provenance).
@@ -119,7 +122,7 @@ Check the installation:
 
 ```bash
 python -c "import aegean; print(aegean.__version__, aegean.registered_scripts())"
-# 0.76.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
+# 0.77.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
 ## Step 5 — Run your first code
@@ -228,8 +231,10 @@ aegean greek catalog --author plato --limit 5
 Pass any `id` to `greek.load_work("tlg0059.tlg002", ref="1")` to fetch the text
 to your local cache on first use. Coverage matches the pinned upstream
 repositories, so authors absent upstream (such as Sappho) do not appear in the
-catalogue. See [Greek Works & Books](Greek-Works-and-Books) for full loading
-options.
+catalogue. For broader coverage across 3,844 categorized Ancient, Classical,
+Patristic, and Byzantine works, browse `greek.collections()` and
+`greek.collection_works("chrysostom")`. See
+[Greek Works & Books](Greek-Works-and-Books) for full loading options.
 
 ## Step 8 — Bring your own text
 

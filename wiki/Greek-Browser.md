@@ -102,13 +102,13 @@ The browser renders a three-pane scholarly reader:
    - **Hover & click highlighting:** hovering over a token highlights the word
      and, when parsed, its syntactic head and dependents; clicking pins the word
      in the right inspector.
-   - **Tools & Export menu (`Export ▾`):** live NLP engine toggles (baseline vs.
-     neural `grc-joint-v4`, OOV reranker, calibration registry, lexica), metrical
-     scansion overlay (all 10 supported metres), and export to CoNLL-U, CSV,
-     JSON, **LaTeX Interlinear (`.tex`)**, **Markdown Handout (`.md`)**, **Word
-     Handout (`.docx`)**, **Commentary Draft (`.md` / `.tex`)**, **BibTeX
-     Citations (`.bib`)**, **Diagram Sheet (`.html`)**, and **Research Bundle
-     (`.zip`)**.
+   - **Tools & Export menu (`Export ▾`):** switch live NLP settings (baseline
+     vs. neural `grc-joint-v4`, OOV reranker, calibration registry, lexica) and
+     toggle the metrical scansion overlay across all 10 supported metres. Export
+     the open passage to CoNLL-U, CSV, JSON, **LaTeX Interlinear (`.tex`)**,
+     **Markdown Handout (`.md`)**, **Word Handout (`.docx`)**, **Commentary
+     Draft (`.md` / `.tex`)**, **BibTeX Citations (`.bib`)**, **Diagram Sheet
+     (`.html`)**, or a **Research Bundle (`.zip`)**.
 
 3. **Right pane: Parallel Word, Lexicon, Context & Stats Inspector**
    - **Grammar & inline annotation editor:** surface form, lemma and
@@ -120,13 +120,13 @@ The browser renders a three-pane scholarly reader:
      **Save to SQLite…** (`POST /api/annotations/save-sqlite`) with reviewer
      attribution or package them via **Export Research Bundle (.zip)**
      (`POST /api/annotations/export-bundle`).
-   - **Lexicon & Strong's:** Dodson gloss, Extended Strong's number and
-     etymological root tree, active multi-lexicon entries (LSJ, Abbott-Smith,
+   - **Lexicon & Strong's:** inspect Dodson glosses, Extended Strong's numbers
+     and root trees, and active multi-lexicon entries (LSJ, Abbott-Smith,
      Cunliffe, Autenrieth, Middle Liddell) with **frame-narrowed LSJ and
      Abbott-Smith senses** ranked against the token's syntactic valency context
-     (preserving full entries in original order), Logeion links, and an
-     on-demand **Load NT & LXX Concordance** action (`word_study`) so word
-     clicks stay instant on high-frequency particles.
+     (preserving full entries in original order). External Logeion links and an
+     on-demand **Load NT & LXX Concordance** action (`word_study`) keep word
+     clicks instant even on high-frequency particles.
    - **Context & exploratory discourse panel:** patristic commentaries matched
      to the current Biblical book (112 Greek commentaries across Chrysostom,
      Cyril, Origen, *Catenae*, and *Patrologia Graeca*), classical work metadata
@@ -145,9 +145,10 @@ The browser renders a three-pane scholarly reader:
 - State-changing and analysis `POST` endpoints (`POST /api/engine`,
   `/api/lexicon/activate`, `/api/library/fetch`, `/api/library/remove`,
   `/api/annotations/edit`, `/api/annotations/save-sqlite`,
-  `/api/annotations/export-bundle`, `/api/diagram`, `/api/discourse`,
-  `/api/search/syntax`, `/api/parallels`, `/api/export`) verify same-origin
-  loopback `Origin` headers and never delete bundled core data.
+  `/api/annotations/export-bundle`, `/api/analyze-text`, `/api/scan`,
+  `/api/word`, `/api/diagram`, `/api/discourse`, `/api/search/syntax`,
+  `/api/parallels`, `/api/export`) verify same-origin loopback `Origin` headers
+  and never delete bundled core data.
 - Passing `--offline` disables all remote fetches from the UI and API.
 
 ---
