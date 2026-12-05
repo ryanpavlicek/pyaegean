@@ -9,7 +9,7 @@ small, zero-dependency-core library.
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](https://github.com/ryanpavlicek/pyaegean/blob/main/LICENSE)
 [![CI](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml/badge.svg)](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml)
 
-> **Latest PyPI release: v0.78.0 (beta).** The API may still shift before 1.0.
+> **Latest PyPI release: v0.79.0 (beta).** The API may still shift before 1.0.
 > The bundled Linear A corpus is a normalized transcription without full epigraphic
 > apparatus; for edition-grade readings consult GORILA or SigLA.
 
@@ -23,12 +23,19 @@ Patristic, documentary papyri/inscriptions, and Byzantine Greek) and all four
 **Aegean Bronze Age and Iron Age syllabaries**: Linear B and Cypriot (deciphered
 Greek scripts), plus Linear A and Cypro-Minoan (still undeciphered).
 
+- **Highest published accuracy on UD Ancient Greek (Perseus):** the opt-in
+  `grc-joint-v4` neural pipeline (`[neural]`, ~179 MB ONNX, no PyTorch) reaches
+  **97.4 UPOS, 96.5 UFeats, 95.0 lemma (95.4 with OOV reranking), 90.9 UAS, and
+  86.5 LAS** on the standard UD Ancient Greek (Perseus) test fold, ahead of
+  published results from GreBERTa/GreTa (88.2 UAS / 84.0 LAS / 91.1 lemma;
+  ACL 2023), Stanza (79.5 UAS / 74.0 LAS / 87.9 lemma), and odyCy (78.8 UAS /
+  73.1 LAS) ([benchmarks & protocol](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/benchmarks.md)).
 - **Lightweight core:** `pip install pyaegean` pulls in zero heavy third-party
   packages and runs offline with five bundled corpora.
-- **Large open library on demand:** 49 SHA-256-pinned downloadable datasets (over
+- **Large open library on demand:** 52 SHA-256-pinned downloadable datasets (over
   64 million tokens of open-licensed Greek literature, Biblical editions, papyri,
-  inscriptions, lexica, and neural models) fetch to a permanent local cache only when
-  you ask for them.
+  inscriptions, pre-parsed syntactic databases, lexica, and neural models) fetch to
+  a permanent local cache only when you ask for them.
 - **Clear scholarly boundaries:** established corpus readings and attested reference
   data stay separate from probabilistic or AI-assisted outputs, which are always
   labeled **exploratory** with their provenance.
@@ -184,7 +191,7 @@ If pyaegean helped with published work, please cite both layers:
   author  = {Pavlicek, Ryan},
   title   = {{pyaegean: a Python toolkit for Ancient Greek and the Aegean syllabic scripts}},
   year    = {2026},
-  version = {0.78.0},
+  version = {0.79.0},
   url     = {https://github.com/ryanpavlicek/pyaegean}
 }
 ```

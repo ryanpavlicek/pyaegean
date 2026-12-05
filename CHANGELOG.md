@@ -4,6 +4,25 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.79.0 (2026-12-05)
+
+### Added
+
+- **Pre-parsed canonical Greek syntactic SQLite databases (`syntax-db-v1`, `syntax` library pack)**:
+  - Hosted and SHA-256-pinned three ready-to-query SQLite syntactic databases (`nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db`; `2,169,511` total indexed tokens across `83,925` sentences, built reproducibly by `scripts/build_syntax_indexes.py` with `grc-joint-v4`, the bundled weighted OOV lemma reranker, Schema-2 literary calibration, SQLite FTS5, and materialized `syntactic_tokens` indexes):
+    - `nt-syntax-db` (`~27.5 MB` `tar.gz`, `~181.5 MB` unpacked): 260 Greek New Testament chapters (`6,707` sentences, `157,608` indexed tokens, `koine_proiel`, preserving Nestle 1904 Strong's numbers, verse refs, gold morphology, and Dodson glosses).
+    - `lxx-syntax-db` (`~99.6 MB` `tar.gz`, `~677.4 MB` unpacked): complete 56-book Swete Septuagint (`1,149` chapters, `25,910` sentences, `675,003` indexed tokens, `koine_proiel`).
+    - `classical-core-syntax-db` (`~205.1 MB` `tar.gz`, `~1.33 GB` unpacked): 37 canonical CC BY-SA 4.0 Classical Greek works from Homer to Aristotle and the Attic Orators (`51,308` sentences, `1,336,900` indexed tokens, `agdt_perseus`).
+  - Added `PREBUILT_SYNTACTIC_CORPORA`, `syntax_db_path()`, and `syntax_db_status()` (lazily re-exported from `aegean.greek`), transparent prebuilt corpus resolution (`"nt-syntax"`, `"lxx-syntax"`, `"classical-core-syntax"`) and `offline=False` support on `search_syntax()`, `profile_valency()`, and `compare_valency()`, CLI `--list-corpora` and `--offline` options on `aegean greek syntax-search` and `aegean greek valency`, browser Syntax Search dropdown integration, and the `syntax` pack in `aegean.library` (bringing the library to 52 hosted datasets and 11 named packs).
+
+### Changed
+
+- **Cross-Python portable syntactic indexes and SQLite query planner optimization (`aegean.greek.syntactic_search`)**:
+  - Replaced Python-version-specific `unicodedata.unidata_version` index stamps with portable `"syntactic-2;fold=greek-nfd-v1"` (while remaining compatible with existing v2 `unicode=` stamps), so prebuilt SQLite syntactic indexes remain `current` across Python 3.10 through 3.14.
+  - Pinned correlated child `EXISTS` subqueries in `_candidate_sentences_sql()` with `INDEXED BY idx_syntactic_sent`, avoiding full-table lemma-index scans on high-frequency words such as `ὁ` and speeding up `@articular_infinitive` queries on the pre-parsed NT database by over 600x.
+- **Streamlined front-door README and wiki organization**:
+  - Rewrote `README.md` in plain English with clearer audience pathways and highlighted `grc-joint-v4`'s UD Ancient Greek (Perseus) benchmark results near the top, moving extended CLI and API walkthroughs into dedicated wiki pages.
+
 ## 0.78.0 (2026-12-05)
 
 ### Added
