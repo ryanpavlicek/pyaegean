@@ -1,8 +1,8 @@
-# Model cards: `grc-joint-v4` and `grc-embed-v1`
+# Model cards: `grc-joint-v4`, `grc-embed-v1`, and `grc-restore-v1`
 
 ## Summary
 
-pyaegean ships two optional Ancient Greek ONNX neural artifacts, both fetched to the
+pyaegean ships three optional Ancient Greek ONNX neural artifacts, all fetched to the
 user's cache and excluded from the Apache-2.0 Python wheel:
 
 - **`grc-joint-v4`** (dataset `grc-joint`): a domain-adapted GreBerta-512 encoder with
@@ -16,6 +16,10 @@ user's cache and excluded from the Apache-2.0 Python wheel:
   hybrid Reciprocal Rank Fusion (RRF) search, and intertextual parallel discovery.
   Quantized weight-only (int8 `MatMulNBits` + int8 word embeddings + fp16 non-MatMul
   weights, fp32 activations).
+- **`grc-restore-v1`** (dataset `grc-restore`, `EXPLORATORY`): a two-graph GreBerta-512 +
+  character-boundary encoder paired with a 4-layer exact-length countdown character decoder
+  for exploratory epigraphic and papyrological lacuna restoration (1 to 20 NFC characters).
+  Quantized weight-only (int8 `MatMulNBits` + int8 BPE embeddings, pure fp32 activations).
 
 For the joint pipeline, the stable runtime label `default` resolves to `grc-joint-v4`.
 `fast`, `compact`, and `balanced` are reserved and unavailable unless a future artifact
@@ -160,16 +164,69 @@ recorded in
 - Embeddings encode surface/contextual text similarity and do not replace critical
   apparatus, lexicography, or syntactic analysis.
 
-The maintained, fuller register for both models is the wiki's
+The maintained, fuller register for all shipped models is the wiki's
 [Limitations](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations) page.
+
+## `grc-restore-v1` (exploratory epigraphic and papyrological lacuna restorer)
+
+### Intended use and architecture
+
+`grc-restore-v1` (`greek.use_restorer()`, dataset `grc-restore`, `[neural]` extra) is a
+torch-free two-graph ONNX encoder-decoder combining a GreBerta-512 context encoder and a
+3-layer 97-character local boundary encoder (48 characters per side with direct
+boundary-edge conditioning) with a 4-layer autoregressive exact-length countdown
+character decoder (`296`-token canonical NFC Greek character vocabulary, `284` output
+tokens). Constrained beam search guarantees 100% exact character-length compliance across
+1 to 20 NFC characters for four domain settings (`unknown`, `papyrus`, `epigraphy`, and
+`diplomatic_upper`).
+
+It powers `greek.restore_leiden()`, `greek.restore_lacuna()`, `aegean greek restore`, and
+the Restore Lacuna drawer in `aegean browse`.
+
+### Training, quantization, and artifact identity
+
+`grc-restore-v1` was trained on 148,252 strictly attested `certain`-only spans across
+51,116 document groups from five open-licensed corpora (I.Sicily, IOSPE, IAph2007, EDH,
+and DDbDP documentary papyri; zero NonCommercial sources and zero editorially restored
+targets), with 5,526 development spans (1,856 groups) and 5,725 locked test spans (1,908
+groups, plus a 1,000-span diplomatic uppercase view) verified document- and
+Trismegistos-ID-disjoint with sentence-hash and 8-gram decontamination against all
+evaluation folds. See the [data card](DATA_CARD.md) for provenance and leakage controls.
+
+The release archive is approximately 134 MB (`tar.gz`, 128.1 MiB; 140.8 MiB uncompressed
+across `encoder.onnx` 131.9 MiB and `decoder.onnx` 8.9 MiB), quantized with weight-only
+8-bit `MatMulNBits` (block 128, symmetric) plus per-row int8 BPE embeddings and pure
+IEEE-754 fp32 activations. Runtime parity checks pass at `100.00%` top-1 (`200/200`) and
+`100.00%` top-5 (`1,000/1,000`) CPU vs. CUDA EP agreement (`0.0000` pp CER drift) and
+`96.0%` top-1 / `96.3%` top-5 overlap vs. fp32 PyTorch (`0.33` pp polytonic / `0.26` pp
+folded CER drift, `100.0%` exact length compliance). Complete locked-test metrics,
+epigraphy/papyrus/diplomatic breakdowns, lexical baseline comparisons, and SHA-256
+digests are recorded in
+[`grc-restore-v1-locked-test-qualification-2026-12-04.json`](../training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json),
+[`docs/benchmarks.md`](../docs/benchmarks.md), and
+[`published-claims.json`](../training/results/published-claims.json).
+
+### Limitations and epistemic boundary
+
+- **Mandatory exploratory register:** every `RestorationResult` and
+  `RestorationCandidate` carries `exploratory=True` and `EXPLORATORY_RESTORATION_NOTE`.
+  Neural proposals are probabilistic hypotheses conditioned on surrounding context and an
+  exact character count, never verified epigraphic or papyrological readings.
+- **Exact length required:** requests require a target count of 1 to 20 NFC characters;
+  uncertain physical break widths require exploring multiple lengths and consulting
+  squeeze/photograph letter traces and stoichedon layouts.
+- **Formulaic vs. non-formulaic accuracy:** character error rates are lowest on formulaic
+  dating, legal, and administrative clauses and substantially higher on unique proper
+  names, local offices, and longer breaks. Verify every proposal against attested
+  parallels and prosopography before citing.
 
 ## License and citation
 
-Both model bundles (`grc-joint-v4` and `grc-embed-v1`) are distributed under CC BY-SA 4.0
-because their training data carries ShareAlike terms. The package code is Apache-2.0.
-Artifact citation and upstream attributions travel in each fetched bundle manifest and
-package notices; consult [`NOTICE`](../NOTICE) and [`training/README.md`](../training/README.md)
-before redistribution.
+All three model bundles (`grc-joint-v4`, `grc-embed-v1`, and `grc-restore-v1`) are
+distributed under CC BY-SA 4.0 because their training data carries ShareAlike terms. The
+package code is Apache-2.0. Artifact citation and upstream attributions travel in each
+fetched bundle manifest and package notices; consult [`NOTICE`](../NOTICE) and
+[`training/README.md`](../training/README.md) before redistribution.
 
 ## Review status
 

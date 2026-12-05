@@ -22,8 +22,8 @@ removing every resource pyaegean supports:
 - **Greek patristic commentaries** (112): NT *Catenae*, Origen, *Patrologia Graeca*
   biblical commentary volumes, and John Chrysostom homilies.
 - **Lexica** (5): LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith.
-- **Models & tables** (5): ``grc-joint``, ``grc-embed``, ``grc-lemma-neural``,
-  ``agdt-derived``, ``grc-paradigms``.
+- **Models & tables** (6): ``grc-joint``, ``grc-embed``, ``grc-restore``,
+  ``grc-lemma-neural``, ``agdt-derived``, ``grc-paradigms``.
 - **Named packs** (10): ``biblical``, ``church-fathers``, ``patristic``,
   ``ancient-greek``, ``byzantine-pack``, ``aegean``, ``epigraphy``, ``literary``,
   ``lexica``, ``neural`` for one-command installation of related assets.

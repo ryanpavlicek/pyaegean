@@ -55,10 +55,14 @@ alongside in-family scores.
 Two controls prevent test leakage: `greek.agdt_ud_overlap()` maps every
 UD-Perseus dev and test sentence back to its AGDT source and removes it from
 training, and models train only on CC BY-SA treebanks while CC BY-NC-SA
-treebanks remain strictly evaluation-only. Dense retrieval (`grc-embed-v1`) is
-qualified under the same one-shot locked-test discipline on 6,531 work-disjoint
-pairs against a 6,483-passage gallery
-(`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`).
+treebanks remain strictly evaluation-only. Dense retrieval (`grc-embed-v1`) and
+exploratory lacuna restoration (`grc-restore-v1`) are qualified under the same
+one-shot locked-test discipline: 6,531 work-disjoint pairs against a
+6,483-passage gallery for retrieval
+(`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`), and
+5,725 document-disjoint `certain`-only epigraphic and papyrological spans (plus
+a 1,000-span diplomatic uppercase slice) for restoration
+(`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`).
 Full details appear on [Methodology](Methodology) and [Benchmarks](Benchmarks).
 
 ### Claims registry

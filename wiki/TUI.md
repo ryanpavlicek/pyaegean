@@ -374,7 +374,7 @@ all **9 Greek NT editions** (`Nestle 1904`, `SBLGNT`, `SRGNT`, `BHP`,
 
 ### Library manager (`l`)
 
-Five-tab manager covering bundled corpora, 48 hosted datasets, Biblical and
+Five-tab manager covering bundled corpora, 49 hosted datasets, Biblical and
 Patristic bundles, 3,844 categorized Greek collection works, ~1,778 Perseus and
 First1KGreek works, 112 commentaries, lexica, and neural models:
 
@@ -461,7 +461,7 @@ Displays two live reports plus cache actions:
 1. **Environment report** (same checks as `aegean doctor`): Python and pyaegean
    versions, installed extras, data store location/size and partial downloads,
    neural model bundles, and analysis cache state.
-2. **Dataset table** (same rows as `aegean data list`): all 48 hosted datasets
+2. **Dataset table** (same rows as `aegean data list`): all 49 hosted datasets
    with downloaded state, on-disk size, and license.
 3. **Actions**: `f` downloads the highlighted dataset on a background worker,
    `x` deletes it from disk, and `r` refreshes both tables.

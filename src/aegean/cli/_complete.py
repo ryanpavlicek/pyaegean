@@ -351,6 +351,13 @@ def _option_value_choices(
                 return _nt_edition_choices(), False
             if opt in ("-b", "--book"):
                 return _nt_book_choices() + _lxx_book_choices(), False
+        if cmd_path == ("greek", "restore") and opt in ("-d", "--domain"):
+            return [
+                ("unknown", "auto / domain-agnostic"),
+                ("papyrus", "documentary papyrus (DDbDP)"),
+                ("epigraphy", "polytonic stone inscription"),
+                ("diplomatic_upper", "uppercase unaccented diplomatic inscription"),
+            ], False
         if cmd_path == ("greek", "constructions") and opt == "--kind":
             return _construction_kind_choices(), True
         if cmd_path == ("greek", "diagram"):

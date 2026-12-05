@@ -8,7 +8,7 @@ evidence receipt plus the shipped model and data cards.
 
 ## Shipped models
 
-Two optional Greek neural release assets ship as SHA-256-pinned GitHub release archives:
+Three optional Greek neural release assets ship as SHA-256-pinned GitHub release archives:
 
 - **`grc-joint-v4`** (dataset `grc-joint`, ~179 MB `tar.gz` / 171.2 MiB; 190 MB uncompressed
   `model.onnx`): a domain-adapted GreBerta-512 encoder with 18 output heads, explicit
@@ -30,6 +30,18 @@ Two optional Greek neural release assets ship as SHA-256-pinned GitHub release a
   MRR@10 (R@5 87.21%, hard-negative win 98.22%) versus 0.2086 for the diacritic-folded TF-IDF
   lexical baseline, with 256d Matryoshka truncation at 0.7868 MRR@10. Locked-test
   qualification record: `results/grc-embed-v1-locked-test-qualification-2026-12-03.json`.
+- **`grc-restore-v1`** (dataset `grc-restore`, ~134 MB `tar.gz` / 128.1 MiB; 140.8 MiB
+  uncompressed across `encoder.onnx` 131.9 MiB and `decoder.onnx` 8.9 MiB, `EXPLORATORY`):
+  a two-graph GreBerta-512 + 3-layer 97-character local boundary encoder paired with a
+  4-layer exact-length countdown character decoder (`1..20` NFC characters, 100.0% length
+  compliance), quantized weight-only with 8-bit `MatMulNBits` + per-row int8 BPE embeddings
+  and pure IEEE-754 fp32 activations (100.00% CPU vs. CUDA EP parity). On the 5,725-span
+  document-disjoint locked test split (42,846 target chars, strictly attested `certain`
+  targets across DDbDP, I.Sicily, IOSPE, IAph2007, and EDH), it scores 55.05% polytonic CER
+  (47.86% Top-5; 51.91% folded CER / 48.59% folded Top-5) versus 70.95% / 29.07% for the
+  exact-length 5-gram lexical baseline, and 56.87% CER / 42.10% Top-5 on the matched
+  1,000-span diplomatic uppercase slice. Locked-test qualification record:
+  `results/grc-restore-v1-locked-test-qualification-2026-12-04.json`.
 
 Historical `grc-joint-v3` (~173 MB, quantized) and fp32 `grc-joint-v2` (~518 MB) remain hosted
 at their immutable release tags for reproducibility. Five historical decoder-v1 training seeds
@@ -39,8 +51,8 @@ training-stability evidence, not `grc-joint-v4` replication.
 ## Pipeline
 
 `results/` holds the shipped-model evidence (locked-test qualification records for
-`grc-joint-v4` and `grc-embed-v1`, historical `grc-joint-v2` seed replicates, the export gate
-report, and bootstrap CIs).
+`grc-joint-v4`, `grc-embed-v1`, and `grc-restore-v1`, historical `grc-joint-v2` seed
+replicates, the export gate report, and bootstrap CIs).
 
 ### Historical `grc-joint-v2` / `grc-joint-v3` stage recipe
 
@@ -68,7 +80,7 @@ directory:
   (UPOS 97→16–32). Keeping activations fp32 and quantizing only the weights ships the size
   win at no accuracy cost.
 
-### `grc-joint-v4` and `grc-embed-v1` additions
+### `grc-joint-v4`, `grc-embed-v1`, and `grc-restore-v1` additions
 
 - **`grc-joint-v4` multi-schema pipeline.** Extends the joint GreBerta-512 recipe with
   continued pretraining on leakage-filtered open CC-licensed Greek corpora, 5-teacher
@@ -83,6 +95,13 @@ directory:
   work-disjoint open-licensed pairs (7,843 dev, 6,531 locked test; zero NC sources). Exported
   to ONNX with weight-only int8 `MatMulNBits` + int8 word embeddings + fp16 non-MatMul
   weights (fp32 activations), verified at 0.9996 mean cosine parity vs. fp32 PyTorch.
+- **`grc-restore-v1` exploratory lacuna restorer.** Pairs GreBerta-512 and a 3-layer
+  97-character local boundary encoder (direct boundary-edge conditioning) with a 4-layer
+  exact-length countdown character decoder (`1..20` NFC chars) trained on 148,252
+  document-disjoint `certain`-only epigraphic and papyrological spans (5,526 dev, 5,725
+  locked test; zero NC sources; zero editorial restorations). Exported as two ONNX graphs
+  with weight-only 8-bit `MatMulNBits` + int8 BPE embeddings and pure fp32 activations
+  (100.00% CPU vs. CUDA EP parity; all outputs marked `exploratory=True`).
 - **Post-hoc calibration and OOV lemma reranking.** `calibrate_temperature.py` fits Scalar
   (Schema-1) and per-task/per-route logit-affine (Schema-2) calibrations strictly on
   development folds. The locked-test qualification record for the bundled `grc-joint-v4`

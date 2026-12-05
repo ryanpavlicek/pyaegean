@@ -127,7 +127,7 @@ def test_json_report_shape_and_measured_values(app, store, monkeypatch) -> None:
     assert rows["grc-joint"]["downloaded"] is False and rows["grc-joint"]["bytes"] is None
 
     models = {m["name"]: m for m in payload["models"]}
-    assert set(models) == {"grc-joint", "grc-embed", "grc-lemma-neural"}
+    assert set(models) == {"grc-joint", "grc-embed", "grc-restore", "grc-lemma-neural"}
     for m in models.values():
         assert set(m) == {"name", "downloaded", "note", "fetch"}
         assert m["downloaded"] is False  # nothing fetched into the isolated store

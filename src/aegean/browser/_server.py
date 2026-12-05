@@ -313,6 +313,29 @@ def _make_handler(
                     self._send_json(200, _service.embed_status_payload())
                     return
 
+                if route == "/api/restore/status":
+                    self._send_json(200, _service.restore_status_payload())
+                    return
+
+                if route == "/api/restore":
+                    raw_len = self._qs_first(qs, "lacuna_length", "")
+                    lac_len_opt = int(raw_len) if raw_len else None
+                    self._send_json(
+                        200,
+                        _service.restore_lacuna_payload(
+                            masked_text=self._qs_first(qs, "text") or self._qs_first(qs, "q") or None,
+                            left_context=self._qs_first(qs, "left") or None,
+                            right_context=self._qs_first(qs, "right") or None,
+                            lacuna_length=lac_len_opt,
+                            domain=self._qs_first(qs, "domain", "unknown"),
+                            diplomatic=self._qs_bool(qs, "diplomatic", False),
+                            beam_size=self._qs_int(qs, "beam_size", 5),
+                            top_k=self._qs_int(qs, "top_k", 5),
+                            offline=self._effective_offline(qs, default=offline),
+                        ),
+                    )
+                    return
+
                 if route == "/api/parallels":
                     raw_min = self._qs_first(qs, "min_similarity", "")
                     min_sim = float(raw_min) if raw_min else 0.25
@@ -436,7 +459,13 @@ def _make_handler(
                 self._send_error_json(400, str(exc), kind=type(exc).__name__)
             except Exception as exc:
                 ename = type(exc).__name__
-                if ename in ("DataNotAvailableError", "EmbedderNotLoadedError", "EmbedBundleError"):
+                if ename in (
+                    "DataNotAvailableError",
+                    "EmbedderNotLoadedError",
+                    "EmbedBundleError",
+                    "RestorerNotLoadedError",
+                    "RestoreBundleError",
+                ):
                     self._send_error_json(503, str(exc), kind=ename)
                 else:
                     self._send_error_json(500, str(exc), kind=ename)
@@ -791,6 +820,45 @@ def _make_handler(
                     )
                     return
 
+                if route == "/api/restore":
+                    raw_text = body.get("text") if "text" in body else body.get("masked_text")
+                    if raw_text is not None and not isinstance(raw_text, str):
+                        raise ValueError("'text' must be a string")
+                    raw_left = body.get("left") if "left" in body else body.get("left_context")
+                    raw_right = body.get("right") if "right" in body else body.get("right_context")
+                    if raw_left is not None and not isinstance(raw_left, str):
+                        raise ValueError("'left' must be a string")
+                    if raw_right is not None and not isinstance(raw_right, str):
+                        raise ValueError("'right' must be a string")
+                    raw_lac_len = body.get("lacuna_length")
+                    lac_len_post: int | None = None
+                    if raw_lac_len is not None and raw_lac_len != "":
+                        if isinstance(raw_lac_len, bool):
+                            raise ValueError("'lacuna_length' must be an integer")
+                        lac_len_post = int(raw_lac_len)
+                    raw_beam = body.get("beam_size", 5)
+                    if isinstance(raw_beam, bool):
+                        raise ValueError("'beam_size' must be an integer")
+                    raw_topk_r = body.get("top_k", 5)
+                    if isinstance(raw_topk_r, bool):
+                        raise ValueError("'top_k' must be an integer")
+                    eff_off_r = offline or bool(body.get("offline", offline))
+                    self._send_json(
+                        200,
+                        _service.restore_lacuna_payload(
+                            masked_text=raw_text,
+                            left_context=raw_left,
+                            right_context=raw_right,
+                            lacuna_length=lac_len_post,
+                            domain=str(body.get("domain") or "unknown"),
+                            diplomatic=bool(body.get("diplomatic", False)),
+                            beam_size=int(raw_beam),
+                            top_k=int(raw_topk_r),
+                            offline=eff_off_r,
+                        ),
+                    )
+                    return
+
                 if route == "/api/export":
                     raw_sentences = body.get("sentences")
                     raw_blocks = body.get("blocks")
@@ -860,7 +928,13 @@ def _make_handler(
                 self._send_error_json(400, str(exc), kind=type(exc).__name__)
             except Exception as exc:
                 ename = type(exc).__name__
-                if ename in ("DataNotAvailableError", "EmbedderNotLoadedError", "EmbedBundleError"):
+                if ename in (
+                    "DataNotAvailableError",
+                    "EmbedderNotLoadedError",
+                    "EmbedBundleError",
+                    "RestorerNotLoadedError",
+                    "RestoreBundleError",
+                ):
                     self._send_error_json(503, str(exc), kind=ename)
                 else:
                     self._send_error_json(500, str(exc), kind=ename)

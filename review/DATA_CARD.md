@@ -2,11 +2,11 @@
 
 ## Scope
 
-This card describes the data roles behind the shipped `grc-joint-v4` joint pipeline and
-`grc-embed-v1` semantic encoder, together with their published Greek NLP measurements.
-It does not describe every corpus loadable through pyaegean. The broader catalogue,
-provenance, and licensing record is the wiki's
-[Data and Provenance](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance)
+This card describes the data roles behind the shipped `grc-joint-v4` joint pipeline,
+`grc-embed-v1` semantic encoder, and `grc-restore-v1` exploratory lacuna restorer,
+together with their published Greek NLP measurements. It does not describe every corpus
+loadable through pyaegean. The broader catalogue, provenance, and licensing record is the
+wiki's [Data and Provenance](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance)
 page.
 
 ## Data roles
@@ -29,9 +29,17 @@ page.
 | Development (7,843 pairs) | Work-disjoint held-out open-licensed pairs | Checkpoint selection and ONNX quantization parity gating |
 | Locked test (6,531 pairs, 6,483-passage gallery) | Work-disjoint held-out open-licensed pairs across biblical, classical/patristic, discourse, lexicon, quotation, variant, and cross-author echo slices | One-shot CPU retrieval report after candidate freeze against a diacritic-folded TF-IDF lexical baseline |
 
-The exact folds, revisions, checksums, token and pair counts, evaluator identity, and
-scoring rules are in [`docs/benchmarks.md`](../docs/benchmarks.md). This summary must not
-be used to substitute one fold for another.
+### `grc-restore-v1` (exploratory epigraphic and papyrological lacuna restoration)
+
+| Role | Sources | Use |
+| --- | --- | --- |
+| Training (148,252 spans across 51,116 document groups) | Open-licensed CC BY / CC BY-SA inscriptions (I.Sicily, IOSPE, IAph2007, EDH) and DDbDP documentary papyri (137,024 papyrus, 11,228 epigraphy); strictly attested `certain` targets only (zero editorial `[restored]` conjectures, zero NC corpora) | Character-level exact-length (`1..20` NFC chars) encoder-decoder training with domain conditioning and diplomatic uppercase augmentation |
+| Development (5,526 spans across 1,856 groups) | Document-disjoint held-out open-licensed epigraphic (991) and papyrological (4,535) spans | Checkpoint selection, temperature calibration, and ONNX quantization/EP parity gating |
+| Locked test (5,725 spans across 1,908 groups + 1,000 diplomatic uppercase view) | Document-disjoint held-out epigraphic (1,127: I.Sicily, IAph2007, IOSPE, EDH) and papyrological (4,598: DDbDP) spans | One-shot CPU restoration report after candidate freeze against an exact-length 5-gram character lexical baseline |
+
+The exact folds, revisions, checksums, token, pair, and span counts, evaluator identity,
+and scoring rules are in [`docs/benchmarks.md`](../docs/benchmarks.md). This summary must
+not be used to substitute one fold for another.
 
 ## Separation and leakage controls
 
@@ -46,11 +54,18 @@ isolation enforce zero split overlap across train (121,078), dev (7,843), and lo
 (6,531), verified by SHA-256 dataset receipt (`zero_split_overlap_verified = true`,
 `cross_split_text_and_ref_isolation = true`).
 
+For `grc-restore-v1`, physical document and Trismegistos (TM) work-ID partitioning plus
+sentence-hash and 8-gram decontamination against all evaluation folds (plus local-window
+deduplication) enforce zero split overlap across train (148,252), dev (5,526), and locked
+test (5,725) across 55,169 accepted documents. NonCommercial inscription corpora (IIP,
+IGCyr, Crete) and editorially restored (`[restored]`) text are excluded from targets and
+training contexts.
+
 Development evidence may guide candidate choices. Locked test evidence may not. A
 future candidate is selected against a predeclared development population and policy,
 then evaluated once on the locked matrix after freeze. Historical `grc-joint-v3`
-evidence remains archived and immutable alongside the shipped `grc-joint-v4` and
-`grc-embed-v1` records.
+evidence remains archived and immutable alongside the shipped `grc-joint-v4`,
+`grc-embed-v1`, and `grc-restore-v1` records.
 
 ## Annotation and representation
 
@@ -68,15 +83,22 @@ For `grc-embed-v1`, queries and passages are encoded into L2-normalized dense ve
 truncated at Matryoshka dimensions (`128`, `256`, `384`, `768`). Dense similarity reflects
 trained cross-lingual and thematic alignment rather than exact lexical identity.
 
+For `grc-restore-v1`, target spans are strictly attested `certain` NFC Greek substrings
+of 1 to 20 characters excised from clean context, evaluated both in polytonic form and in
+uppercase diacritic-folded epigraphic form (`fold_greek_epigraphic`), plus a dedicated
+1,000-span diplomatic uppercase input slice.
+
 ## Licenses and distribution
 
 | Material | Distribution boundary |
 | --- | --- |
 | AGDT, Gorman, Pedalion training sources | ShareAlike-compatible training sources; their attribution and license obligations pass to `grc-joint-v4` |
 | `grc-embed-v1` pair sources | Public Domain, CC0, CC BY, and CC BY-SA open-licensed sources only (zero NC data); ShareAlike obligations pass to `grc-embed-v1` |
+| `grc-restore-v1` epigraphic and papyrological sources | CC BY (I.Sicily, IOSPE, IAph2007, DDbDP) and CC BY-SA (EDH) sources only (zero NC data); ShareAlike obligations pass to `grc-restore-v1` |
 | UD Perseus and PROIEL evaluation folds | CC BY-NC-SA; fetched for research evaluation, never bundled or used for training |
 | `grc-joint-v4` neural bundle | CC BY-SA 4.0; fetched because of size and kept outside the Apache-2.0 wheel |
 | `grc-embed-v1` neural bundle | CC BY-SA 4.0; fetched because of size and kept outside the Apache-2.0 wheel |
+| `grc-restore-v1` neural bundle | CC BY-SA 4.0; fetched because of size and kept outside the Apache-2.0 wheel |
 | Project-authored offline review fixture | Included under the project's Apache-2.0 license; a regression fixture, not neural gold evidence |
 | Other evaluation sources | Governed by their recorded upstream license and task-specific protocol |
 
@@ -97,6 +119,11 @@ registry, and the source records named by the benchmark protocol.
   is recommended for Greek-to-Greek search. Several locked-test retrieval categories
   (`synoptic_parallel` n=6, `lxx_nt_quotation` n=5, `lexicon_idiom_grc_en` n=3) are
   small-sample slices and are reported with their counts.
+- For `grc-restore-v1`, training and locked-test spans come heavily from DDbDP documentary
+  papyri (80.3% of locked test) alongside four open epigraphic corpora (19.7%), and every
+  request requires a known or hypothesized target length of 1 to 20 NFC characters.
+  Non-formulaic proper names, rare local magistracies, and long breaks have high character
+  error rates; all outputs are tagged `exploratory=True`.
 - Historical corpora reproduce editorial choices and annotation errors as well as
   linguistic evidence.
 - Ancient corpora do not provide demographic balance in the sense expected of modern
@@ -106,11 +133,12 @@ registry, and the source records named by the benchmark protocol.
 ## Privacy, sensitive content, and foreseeable harm
 
 The sources are historical texts and scholarly annotations rather than private modern
-records. The main foreseeable harms are epistemic: presenting a model prediction as a
-settled reading, treating a retrieved semantic parallel as proof of literary dependence,
-erasing editorial uncertainty, comparing incompatible schemes as if they were identical,
-or generalizing a prose score to an unsupported register. Users should retain source forms
-and provenance and route consequential readings to expert review.
+records. The main foreseeable harms are epistemic: presenting a model prediction or
+exploratory lacuna restoration as an attested ancient reading, treating a retrieved
+semantic parallel as proof of literary dependence, erasing editorial uncertainty,
+comparing incompatible schemes as if they were identical, or generalizing a prose score
+to an unsupported register. Users should retain source forms and provenance and route
+consequential readings to expert review.
 
 ## Maintenance and correction
 

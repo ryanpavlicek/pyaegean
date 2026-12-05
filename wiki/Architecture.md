@@ -54,7 +54,7 @@ L5  greek (aegean.greek)  Greek NLP pipeline (syntactic_search · constructions 
                           Strong's, 56 LXX books, 112 commentaries)
 L4  io · bundle · geo     aegean.io (text/CSV/EpiDoc/CoNLL-U/interop/scholarly_export) ·
     · viz · data · cache  aegean.bundle (zero-dep portable research bundles) ·
-    · search · db         aegean.geo · aegean.viz · aegean.data (48 pinned remote
+    · search · db         aegean.geo · aegean.viz · aegean.data (49 pinned remote
                           assets) · aegean.cache · aegean.search (FTS5 +
                           semantic/hybrid RRF) · aegean.db (SQLite + lexical/
                           syntactic index-syntax + resumable jobs)

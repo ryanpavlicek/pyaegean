@@ -291,6 +291,7 @@
           <button id="toggle-syntax" class="pill-toggle" type="button" title="Show interactive SVG dependency and clause diagrams for the active sentence">Syntax Arcs</button>
           <button id="toggle-scansion" class="pill-toggle" type="button" title="Run metrical scansion on displayed lines">Scansion</button>
           <button id="toggle-parallels" class="pill-toggle" type="button" title="Find intertextual parallel passages via grc-embed-v1">Parallels</button>
+          <button id="toggle-restore" class="pill-toggle" type="button" title="Restore epigraphic or papyrological lacunae via grc-restore-v1 (EXPLORATORY)">Restore Lacuna</button>
           <button id="btn-custom-trans" class="pill-toggle" type="button" title="Attach or edit a custom parallel translation">+ Custom Translation</button>
           <div class="toolbar-spacer"></div>
           <div id="lemma-filter-pill" class="active-filter hidden">
@@ -370,6 +371,38 @@
         <div id="parallels-query-preview" class="parallels-query-preview hidden"></div>
         <div id="parallels-meta" class="muted-meta"></div>
         <div id="parallels-results" class="parallels-results"></div>
+      </section>
+
+      <!-- Optional Exploratory Epigraphic & Papyrological Lacuna Restoration Drawer -->
+      <section id="restore-drawer" class="feature-drawer hidden" aria-label="Exploratory Greek lacuna restoration">
+        <div class="drawer-header">
+          <span class="drawer-title">
+            Lacuna Restorer (grc-restore-v1)
+            <span class="restore-exp-badge">EXPLORATORY</span>
+          </span>
+          <div class="drawer-actions">
+            <select id="restore-domain-select" class="toolbar-select" aria-label="Restoration domain">
+              <option value="unknown">Auto / Unknown</option>
+              <option value="epigraphy">Epigraphy (Polytonic)</option>
+              <option value="papyrus">Papyrus (DDbDP)</option>
+              <option value="diplomatic_upper">Diplomatic Uppercase Stone</option>
+            </select>
+            <label class="restore-check-label" title="Fold context to uppercase unaccented stone Greek">
+              <input id="restore-diplomatic-check" type="checkbox" />
+              Diplomatic
+            </label>
+            <button id="btn-restore-from-doc" type="button" class="btn-subtle btn-sm">Use Active Text</button>
+            <button id="btn-run-restore" type="button" class="btn-primary btn-sm">Restore</button>
+          </div>
+        </div>
+        <div class="restore-caveat-banner">
+          <strong>EXPLORATORY:</strong> Outputs are probabilistic length-constrained hypotheses (1–20 chars), never attested ancient readings. Mark missing letters with ASCII dots (<code>[.......]</code>) or an explicit count (<code>[..7..]</code>); use <code>[…]</code> for other unspecified context gaps.
+        </div>
+        <form id="restore-form" class="restore-input-row">
+          <input id="restore-text-input" class="sidebar-input greek-inline" type="text" placeholder="ἔδοξεν τῇ βουλῇ [.......] δήμῳ Ἀθηναίων" aria-label="Leiden-bracketed Greek lacuna text" />
+        </form>
+        <div id="restore-meta" class="muted-meta"></div>
+        <div id="restore-results" class="restore-results"></div>
       </section>
 
       <!-- Scrollable Reading Sheet -->

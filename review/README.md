@@ -32,9 +32,9 @@ tamper-evident receipt, not a claim that every number has been independently rer
 
 The offline benchmark is a project-authored regression fixture. Its counts are not
 the published neural accuracy rows. The neural rows require separately downloaded
-models (`grc-joint-v4` and `grc-embed-v1`), pinned evaluation data, ONNX Runtime,
-and the complete protocol in [`docs/benchmarks.md`](../docs/benchmarks.md). No
-passing command can substitute for examining the protocol, data, code, or scholarly
+models (`grc-joint-v4`, `grc-embed-v1`, and `grc-restore-v1`), pinned evaluation data,
+ONNX Runtime, and the complete protocol in [`docs/benchmarks.md`](../docs/benchmarks.md).
+No passing command can substitute for examining the protocol, data, code, or scholarly
 assumptions.
 
 ```mermaid
@@ -55,7 +55,7 @@ flowchart LR
 | --- | --- |
 | Which measured values are published? | [`training/results/published-claims.json`](../training/results/published-claims.json) |
 | How were the neural values measured? | [`docs/benchmarks.md`](../docs/benchmarks.md) |
-| What are the shipped models (`grc-joint-v4` and `grc-embed-v1`) and what should they be used for? | [Model cards](MODEL_CARD.md) |
+| What are the shipped models (`grc-joint-v4`, `grc-embed-v1`, and `grc-restore-v1`) and what should they be used for? | [Model cards](MODEL_CARD.md) |
 | Which data trained and evaluated them? | [Data card](DATA_CARD.md) |
 | Which joint neural artifact does `default` mean? | [`neural-runtime-variants.json`](../src/aegean/data/bundled/greek/neural-runtime-variants.json) |
 | What policy can award future runtime labels? | [`runtime-variant-policy-v1.json`](../training/runtime-variant-policy-v1.json) |
@@ -75,6 +75,7 @@ an orientation aid, not a second manifest.
 | Baseline Greek NLP | The no-download rules are useful floors, not the accuracy tier | [Measured accuracy boundaries](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#measured-accuracy-boundaries) |
 | Neural Greek NLP (`grc-joint-v4`) | Accuracy changes by domain and annotation convention (bare apposition `cc` drift was historical in `v3` and corrected in `v4`) | [`docs/benchmarks.md`](../docs/benchmarks.md) |
 | `grc-embed-v1` semantic retrieval | Dense retrieval trails lexical search on verbatim Greek quotations; use hybrid RRF for Greek-to-Greek queries | [`docs/benchmarks.md`](../docs/benchmarks.md) |
+| `grc-restore-v1` lacuna restoration | Exact-length (1 to 20 NFC character) epigraphic and papyrological proposals are always `exploratory=True` hypotheses, never attested readings | [`docs/benchmarks.md`](../docs/benchmarks.md) |
 | Runtime variants | Only `default` is available; other labels are reserved until earned | [`neural-runtime-variants.json`](../src/aegean/data/bundled/greek/neural-runtime-variants.json) |
 | Generative AI | Output is exploratory and provider-dependent | [By-design limits](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#by-design-documented-trade-offs-not-on-the-roadmap) |
 | Outside review | The project's code and integrated conclusions have not had formal external review | [Validation and review](https://github.com/ryanpavlicek/pyaegean/wiki/Validation-and-Review#what-has-had-outside-review-and-what-has-not) |

@@ -43,6 +43,7 @@ desired backend first (`use_treebank`, `use_tagger`, `use_lemmatizer`,
 | Byzantine verse | `evaluate_on_dbbe` | DBBE book-epigram gold | Medieval verse tagging and lemmatization (no parse trees) |
 | Classical tragedy | `evaluate_on_verse` | UNESP Trees (*Bacchae* 1–169) | Small-sample verse parsing and tagging with wide CIs |
 | Dense retrieval (`grc-embed-v1`) | locked qualification record (`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`) | 6,531 work-disjoint locked pairs / 6,483-passage gallery (open PD/CC0/CC BY/CC BY-SA) | MRR@10, R@1/5/10, nDCG@10, hard-negative win rate vs. TF-IDF, Matryoshka dims, and ONNX cosine parity |
+| Exploratory lacuna restoration (`grc-restore-v1`) | locked qualification record (`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`) | 5,725 document-disjoint locked epigraphic/papyrological spans + 1,000 diplomatic uppercase view (open CC BY / CC BY-SA, `certain` targets only) | Polytonic & folded CER, Top-1 / Top-5 exact match, ECE vs. 5-gram exact-length lexical baseline, 100% length compliance, and ONNX parity |
 | Translation fidelity | `aegean.translate.evaluate_translation_fidelity` | Curated multi-register Greek passages (`DEFAULT_FIDELITY_CASES`) | Grounding-mode and checking-policy comparison across six philological dimensions with corrections vs. regressions and SHA-256 receipts |
 | Error analysis | `proiel_error_analysis`, `ud_error_analysis`, `nt_error_analysis`, `heldout_error_analysis`, `proiel_drift`, `papygreek_convention_report` | Any gold fold | POS confusion matrices, per-POS accuracy, lemma confusions, and convention decompositions (see [When the Tool Is Wrong](When-the-Tool-Is-Wrong)) |
 | Held-out (in-AGDT) | `evaluate_tagger`, `evaluate_lemmatizer`, `evaluate_parser` | 90/10 AGDT sentence split | Leakage-free generalization of each pure-Python backend |
@@ -300,6 +301,7 @@ separately:
 | CoNLL 2018 evaluator (`conll18_ud_eval.py`) | MPL-2.0 | Fetched, SHA-256-pinned, imported from cache |
 | Nestle 1904 NT gold (`nt-corpus`) | CC0 (morphology/lemmas); base text public domain | `evaluate_on_nt` (full 27-book asset required) |
 | `grc-embed-v1` retrieval evaluation pairs | Public Domain / CC0 / CC BY / CC BY-SA (zero NC data) | Work-disjoint locked test (`6,531` pairs, `6,483` gallery); evaluation only |
+| `grc-restore-v1` lacuna restoration evaluation spans | CC BY / CC BY-SA (I.Sicily, IOSPE, IAph2007, EDH, DDbDP; zero NC data) | Document-disjoint locked test (`5,725` `certain`-only spans + `1,000` diplomatic uppercase view); evaluation only |
 
 The UD and PROIEL treebanks carry NonCommercial and ShareAlike terms that apply
 directly to downstream users. Nestle 1904 annotations are CC0, which permits

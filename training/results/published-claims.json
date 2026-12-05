@@ -457,5 +457,136 @@
   },
   "source_evidence": "training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json",
   "protocol": "One-shot CPU locked-test qualification (CPUExecutionProvider, max_length=256, length-bucketed batching) of the frozen grc-embed-v1 int8 ONNX bundle against the diacritic-folded TF-IDF lexical baseline on the work-disjoint held-out test split (6,531 pairs, 6,483-passage gallery, zero train/dev/test overlap). Zero test-set tuning, selection, or re-fitting."
+ },
+ "neural_restore_v1": {
+  "exploratory": true,
+  "asset_sha256": "5b734fbe8109ec84168fb03377ed8ec6e020bf74e21a203faffe2ccae4297be6",
+  "tar_gz_bytes": 134330872,
+  "encoder_onnx_mib": 131.928,
+  "decoder_onnx_mib": 8.917,
+  "total_onnx_mib": 140.845,
+  "cpu_vs_cuda_top1_agreement": 100.0,
+  "cpu_vs_cuda_top5_overlap": 100.0,
+  "cpu_vs_cuda_cer_drift_pp": 0.0,
+  "fp32_vs_onnx_cpu_top1_agreement": 96.0,
+  "fp32_vs_onnx_cpu_top5_overlap": 96.3,
+  "fp32_vs_onnx_cpu_poly_cer_drift_pp": 0.33,
+  "fp32_vs_onnx_cpu_folded_cer_drift_pp": 0.26,
+  "n_test_examples": 5725,
+  "total_target_chars": 42846,
+  "n_diplomatic_examples": 1000,
+  "exact_length_compliance": 100.0,
+  "onnx_quant": {
+   "polytonic": {
+    "cer_micro": 55.05,
+    "cer_macro": 44.29,
+    "top1_acc": 37.4,
+    "top5_acc": 47.86,
+    "top5_oracle_cer_micro": 45.28,
+    "ece_top1": 0.2139
+   },
+   "folded_epigraphic": {
+    "cer_micro": 51.91,
+    "cer_macro": 41.82,
+    "top1_acc": 38.22,
+    "top5_acc": 48.59,
+    "top5_oracle_cer_micro": 42.09
+   },
+   "diplomatic_uppercase_1000": {
+    "cer_micro": 56.87,
+    "top1_acc": 32.5,
+    "top5_acc": 42.1,
+    "top5_oracle_cer_micro": 46.39
+   }
+  },
+  "lexical_baseline": {
+   "polytonic": {
+    "cer_micro": 70.95,
+    "cer_macro": 59.84,
+    "top1_acc": 25.68,
+    "top5_acc": 29.07,
+    "top5_oracle_cer_micro": 63.6,
+    "ece_top1": 0.4992
+   },
+   "folded_epigraphic": {
+    "cer_micro": 67.22,
+    "cer_macro": 56.73,
+    "top1_acc": 26.52,
+    "top5_acc": 30.43,
+    "top5_oracle_cer_micro": 59.06
+   },
+   "diplomatic_uppercase_1000": {
+    "cer_micro": 88.2,
+    "top1_acc": 3.1,
+    "top5_acc": 6.2,
+    "top5_oracle_cer_micro": 79.5
+   }
+  },
+  "by_domain": {
+   "papyrus": {
+    "count": 4598,
+    "onnx_poly_cer": 53.49,
+    "onnx_poly_top1": 39.13,
+    "onnx_poly_top5": 49.15,
+    "onnx_folded_cer": 50.52,
+    "onnx_folded_top5": 49.72,
+    "lexical_poly_cer": 69.32,
+    "lexical_poly_top5": 30.67
+   },
+   "epigraphy": {
+    "count": 1127,
+    "onnx_poly_cer": 62.38,
+    "onnx_poly_top1": 30.35,
+    "onnx_poly_top5": 42.59,
+    "onnx_folded_cer": 58.43,
+    "onnx_folded_top5": 44.01,
+    "lexical_poly_cer": 78.69,
+    "lexical_poly_top5": 22.54
+   }
+  },
+  "by_length_bucket": {
+   "1-3": {
+    "count": 1705,
+    "onnx_poly_cer": 27.39,
+    "onnx_poly_top1": 68.62,
+    "onnx_poly_top5": 84.93,
+    "lexical_poly_cer": 41.67,
+    "lexical_poly_top5": 63.05
+   },
+   "4-6": {
+    "count": 1327,
+    "onnx_poly_cer": 40.42,
+    "onnx_poly_top1": 43.78,
+    "onnx_poly_top5": 57.65,
+    "lexical_poly_cer": 57.95,
+    "lexical_poly_top5": 30.9
+   },
+   "7-10": {
+    "count": 1112,
+    "onnx_poly_cer": 52.8,
+    "onnx_poly_top1": 24.01,
+    "onnx_poly_top5": 32.46,
+    "lexical_poly_cer": 71.05,
+    "lexical_poly_top5": 12.14
+   },
+   "11-15": {
+    "count": 861,
+    "onnx_poly_cer": 59.55,
+    "onnx_poly_top1": 11.03,
+    "onnx_poly_top5": 15.1,
+    "lexical_poly_cer": 76.24,
+    "lexical_poly_top5": 4.06
+   },
+   "16-20": {
+    "count": 720,
+    "onnx_poly_cer": 67.3,
+    "onnx_poly_top1": 3.89,
+    "onnx_poly_top5": 5.0,
+    "lexical_poly_cer": 80.44,
+    "lexical_poly_top5": 1.25
+   }
+  },
+  "source_evidence": "training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json",
+  "protocol": "One-shot canonical CPU locked-test qualification (CPUExecutionProvider, beam_size=5, top_k=5, exact length L=1..20) of the frozen grc-restore-v1 ONNX bundle against the exact-length 5-gram character lexical baseline on the document- and TM-ID-disjoint held-out test split (5,725 strictly attested certain-target spans across DDbDP papyri and I.Sicily, IOSPE, Aphrodisias, EDH + matched 1,000-span diplomatic uppercase slice; zero train/dev/test overlap; zero NC corpora; zero editorial restorations). All outputs carry exploratory=True."
  }
 }

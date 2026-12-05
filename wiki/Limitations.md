@@ -30,7 +30,7 @@ Related pages: [Greek NLP](Greek-NLP) · [Meters](Meters) · [Linear A](Linear-A
 | Full Linear B corpus | NonCommercial (CC BY-NC-SA 4.0); fetched on demand (`load("damos")`), not bundled | [Licensing](#limits-of-licensing-fixable-only-by-permission) |
 | SigLA / UD / PROIEL | NonCommercial; fetched for research or evaluation only | [Licensing](#limits-of-licensing-fixable-only-by-permission) |
 | Offline rule morphology | Misses irregular, third-declension, and contract paradigms | [Engineering](#engineering-status-and-remaining-limits) |
-| Neural model downloads | `grc-joint-v4` (~179 MB) and `grc-embed-v1` (~115 MB) quantized downloads (`[neural]` extra) | [Engineering](#engineering-status-and-remaining-limits) |
+| Neural model downloads | `grc-joint-v4` (~179 MB), `grc-embed-v1` (~115 MB), and `grc-restore-v1` (~134 MB) quantized downloads (`[neural]` extra) | [Engineering](#engineering-status-and-remaining-limits) |
 | Out-of-domain Greek NLP | Accuracy drops on held-out genres and treebanks | [Accuracy](#measured-accuracy-boundaries) |
 | Zero-dependency baselines | Fast offline floors; accuracy claims rest on the neural pipeline | [Accuracy](#measured-accuracy-boundaries) |
 | AI layer | Exploratory hypotheses only, never attested readings | [Trade-offs](#documented-trade-offs-not-on-the-roadmap) |
@@ -196,6 +196,7 @@ Fetched assets and why they stay outside the wheel:
 | UD / PROIEL folds | Evaluation treebanks | CC BY-NC-SA | NonCommercial; evaluation only |
 | Neural model (`grc-joint-v4`) | Joint multi-schema tagger, parser, lemmatizer | CC BY-SA 4.0 | Size (~179 MB); `[neural]` extra |
 | Dense semantic encoder (`grc-embed` / `grc-embed-v1`) | Cross-lingual and intertextual Greek embedding model | CC BY-SA 4.0 | Size (~115 MB); `[neural]` extra |
+| Exploratory lacuna restorer (`grc-restore` / `grc-restore-v1`) | Exact-length epigraphic & papyrological lacuna restorer | CC BY-SA 4.0 | Size (~134 MB); `[neural]` extra; all outputs `exploratory=True` |
 | Facsimile mirror | Linear A photos and drawings | © rightsholders | Redistribution restricted |
 
 Local bring-your-own editions are also supported: point
@@ -221,7 +222,7 @@ Open work is tracked on the [roadmap](Home#roadmap).
 | Dense semantic search and intertextual parallels (`grc-embed-v1`) require `[neural]`, a ~115 MB download, and `float16` vector sidecars under `PYAEGEAN_CACHE/embed/`. Pure dense retrieval trails diacritic-folded lexical search on verbatim Greek quotations and rare n-grams. | Use `mode="hybrid"` (Reciprocal Rank Fusion with FTS5) for Greek-to-Greek search; see [Benchmarks](Benchmarks#dense-semantic-and-intertextual-retrieval-grc-embed-v1). |
 | Syntactic search, grammatical construction recognition (`recognize_constructions`), SVG diagrams, and valency-frame sense narrowing (`narrow_lexicon_senses`) operate over parsed tokens rather than raw unparsed text. | Activate `use_neural_pipeline()` (or load a parsed CoNLL-U / SQLite corpus) first; `narrow_lexicon_senses()` is a reading aid rather than automated word-sense disambiguation and leaves full entries intact. |
 | Cross-sentence pro-drop subject recovery and pronoun anaphora tracking (`greek.track_discourse`) are heuristic analyses over parsed text. | Always tagged `exploratory=True`; treat links and entity chains as hypotheses rather than verified philological ground truth. |
-| Epigraphic and papyrological lacuna restoration is not yet shipped. | Tracked on the [roadmap](Home#roadmap) as an opt-in specialist ONNX model. |
+| Epigraphic and papyrological lacuna restoration (`grc-restore-v1`) requires `[neural]`, a ~134 MB download, and an exact target character length (1 to 20 NFC characters); damaged contexts with ambiguous or unknown span lengths require trying multiple lengths. | Always tagged `exploratory=True`; every proposal is a ranked philological hypothesis requiring specialist verification against parallels, letter traces, and stoichedon spacing. See [Benchmarks](Benchmarks#exploratory-epigraphic-and-papyrological-lacuna-restoration-grc-restore-v1). |
 
 Offline catalog helpers list curated literary works, categorized collections,
 and biblical books without network access:
@@ -299,7 +300,7 @@ These choices are intentional architectural boundaries:
   | Extra | Dependencies | Enables |
   | --- | --- | --- |
   | `cli` | `typer`, `rich`, `prompt_toolkit` | `aegean` CLI and REPL |
-  | `neural` | `onnxruntime`, `tokenizers`, `numpy` | Joint neural Greek pipeline (`grc-joint-v4`), dense semantic encoder (`grc-embed-v1`), and neural lemmatizer (torch-free) |
+  | `neural` | `onnxruntime`, `tokenizers`, `numpy` | Joint neural Greek pipeline (`grc-joint-v4`), dense semantic encoder (`grc-embed-v1`), exploratory lacuna restorer (`grc-restore-v1`), and neural lemmatizer (torch-free) |
   | `data` | `pandas` | DataFrame interop |
   | `parquet` | `pyarrow` | Parquet export |
   | `epidoc` | `lxml` | DAMOS-style Linear B EpiDoc import and schema validation (generic token-carrier EpiDoc I/O is stdlib-only) |

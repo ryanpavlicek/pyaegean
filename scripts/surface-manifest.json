@@ -2448,7 +2448,7 @@
       "id": "library-search",
       "since": "0.67.0",
       "python_api": "aegean.library.search",
-      "summary": "Unified offline discovery across all 48 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, 5 lexica, and neural models.",
+      "summary": "Unified offline discovery across all 49 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, 5 lexica, and neural models.",
       "surfaces": {
         "demo": {
           "status": "excluded",
@@ -2826,6 +2826,34 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Reachable via the TUI command console (aegean find --mode hybrid, aegean greek parallels) and the visual browser launched with v; no dedicated TUI screen."
+        }
+      }
+    },
+    {
+      "id": "greek-lacuna-restoration",
+      "since": "0.78.0",
+      "python_api": "aegean.greek.restore_leiden",
+      "summary": "Exploratory torch-free ONNX exact-length epigraphic and papyrological lacuna restorer (grc-restore-v1, 1..20 NFC Greek characters, polytonic and diplomatic uppercase stone Greek) with 100% exact length compliance and mandatory exploratory provenance.",
+      "surfaces": {
+        "demo": {
+          "status": "excluded",
+          "reason": "needs-neural-model",
+          "note": "Requires the [neural] extra (onnxruntime, tokenizers, numpy) and the ~128 MiB grc-restore-v1 ONNX bundle, which cannot run in Pyodide."
+        },
+        "mcp": {
+          "status": "excluded",
+          "reason": "needs-neural-model",
+          "note": "The local MCP server intentionally loads no ONNX neural models; exploratory lacuna restoration is available in Python (aegean.greek.restore_leiden), CLI (aegean greek restore), and aegean browse."
+        },
+        "notebooks": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Documented with runnable Python and CLI examples in docs/benchmarks.md, wiki/Greek-NLP.md, and wiki/CLI.md, and surfaced interactively in aegean browse."
+        },
+        "tui": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Reachable via the TUI command console (aegean greek restore) and the visual browser launched with v; no dedicated TUI screen."
         }
       }
     }

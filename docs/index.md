@@ -17,9 +17,11 @@ counting choices, and translation evidence.
 
 The core installs with zero third-party dependencies and runs offline. The opt-in neural
 pipeline (`grc-joint-v4`) scores **97.4 UPOS / 96.5 UFeats / 95.0 lemma / 90.9 UAS / 86.5 LAS** end-to-end on
-the UD Ancient Greek (Perseus) test fold, and the opt-in dense semantic encoder (`grc-embed-v1`)
+the UD Ancient Greek (Perseus) test fold, the opt-in dense semantic encoder (`grc-embed-v1`)
 scores **0.796 MRR@10** versus **0.209** lexical on 6,531 work-disjoint locked test pairs,
-powering hybrid Reciprocal Rank Fusion search and `greek.find_parallels()` ([protocol and tables](benchmarks.md)).
+and the opt-in exploratory epigraphic/papyrological lacuna restorer (`grc-restore-v1`,
+`exploratory=True`) scores **55.0% CER / 47.9% Top-5** versus **71.0% CER / 29.1% Top-5**
+lexical on 5,725 document-disjoint locked test spans ([protocol and tables](benchmarks.md)).
 Structural and generative outputs on undeciphered scripts (Linear A, Cypro-Minoan) carry an
 `exploratory` flag.
 
@@ -101,6 +103,10 @@ Key capabilities across the toolkit:
   GreBerta-512 Matryoshka bi-encoder (`greek.use_embedder()`), hybrid Reciprocal Rank Fusion
   search (`mode="semantic"|"hybrid"`), `greek.find_parallels()` with shared-stem highlighting,
   and the Intertextual Parallels drawer in `aegean browse`.
+- **Exploratory epigraphic and papyrological lacuna restoration:** the opt-in `grc-restore-v1`
+  two-graph ONNX encoder + countdown decoder (`greek.use_restorer()`, `greek.restore_leiden()`,
+  `aegean greek restore`, and the Restore Lacuna drawer in `aegean browse`) proposing ranked,
+  exact-length (1 to 20 NFC character) restorations tagged `exploratory=True`.
 
 The [Greek NLP guide](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-NLP#one-call-pipeline)
 shows runnable examples.

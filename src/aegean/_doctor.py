@@ -46,7 +46,7 @@ _EXTRAS: tuple[tuple[str, tuple[str, ...], str], ...] = (
 
 # The fetchable neural model bundles, surfaced in their own section (they are
 # regular datasets; this answers "are the models here?" directly).
-_MODEL_BUNDLES = ("grc-joint", "grc-embed", "grc-lemma-neural")
+_MODEL_BUNDLES = ("grc-joint", "grc-embed", "grc-restore", "grc-lemma-neural")
 
 # Store files that only exist mid-download, mid-extraction, or mid-swap; found at rest
 # they are leftovers from an interrupted fetch (``.old`` is a superseded extraction the

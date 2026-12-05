@@ -171,6 +171,32 @@ for Greek-to-Greek queries. Epistemically, every parallel returned by
 `semantic_search()` or `find_parallels()` is a discovery lead for philological
 inspection, never proof of literary dependence or quotation.
 
+### Exploratory epigraphic and papyrological lacuna restoration (`grc-restore-v1`)
+
+The opt-in `grc-restore-v1` restorer (`greek.use_restorer()`, dataset `grc-restore`)
+combines a GreBerta-512 context encoder and a 3-layer 97-character local boundary encoder
+(48 characters per side with direct boundary-edge conditioning) with a 4-layer
+exact-length countdown autoregressive character decoder (`296`-token canonical NFC Greek
+character vocabulary, `284` output tokens). Constrained beam search enforces 100% exact
+character-length compliance over 1 to 20 NFC characters across four domain settings
+(`unknown`, `papyrus`, `epigraphy`, `diplomatic_upper`).
+
+Its dataset comprises 159,503 strictly attested `certain`-only spans across 55,169
+open-licensed documents (I.Sicily, IOSPE, Aphrodisias IAph2007, EDH, and DDbDP papyri;
+zero NonCommercial corpora and zero editorially restored targets), split document- and
+Trismegistos-ID-disjoint into 148,252 train, 5,526 development, and 5,725 locked test
+spans (plus a 1,000-span diplomatic uppercase input slice) with sentence-hash and 8-gram
+decontamination against all evaluation folds. The two-graph ONNX bundle (`encoder.onnx`
+131.9 MiB + `decoder.onnx` 8.9 MiB; ~134 MB / 128.1 MiB `tar.gz`) uses weight-only 8-bit
+`MatMulNBits` (block 128, symmetric) plus 8-bit BPE embeddings with pure IEEE-754 fp32
+activations, gated on dev for `100.00%` CPU vs. CUDA EP top-1 and top-5 parity (`0.0000`
+pp CER drift, `n=200`) and `96.0%` top-1 / `96.3%` top-5 overlap vs. fp32 PyTorch
+(`0.33` pp polytonic / `0.26` pp folded CER drift) before one-shot CPU locked-test
+qualification (`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`).
+Every output carries `exploratory=True` and `EXPLORATORY_RESTORATION_NOTE`: proposed
+restorations are ranked philological hypotheses conditioned on surrounding context and
+character count, never attested ancient readings.
+
 ### Deterministic constructions versus exploratory discourse
 
 Downstream philological helpers separate rule-derived observations from discourse

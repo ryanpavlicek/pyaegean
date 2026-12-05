@@ -24,7 +24,7 @@ def library_search(
     installed_only: bool = False,
     limit: int = 25,
 ) -> dict[str, Any]:
-    """Search across all 48 hosted datasets, 5 bundled corpora, 3,844 categorized Greek
+    """Search across all 49 hosted datasets, 5 bundled corpora, 3,844 categorized Greek
     collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries,
     5 lexica, and neural models by ID, author, title, or alias. Offline, strictly read-only."""
     from .. import library as lib

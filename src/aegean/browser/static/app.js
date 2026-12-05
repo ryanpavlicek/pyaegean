@@ -25,10 +25,12 @@
     showSyntax: false,
     showScansion: false,
     showParallels: false,
+    showRestore: false,
     diagramMode: "arcs",
     searchMode: "fts",
     retrievalMode: "lexical",
     embedStatus: null,
+    restoreStatus: null,
     reviewerName: "scholar",
     greekFontRem: 1.38,
     worksOffset: 0,
@@ -146,11 +148,15 @@
     $("#toggle-scansion").classList.toggle("active", state.showScansion);
     const parBtn = $("#toggle-parallels");
     if (parBtn) parBtn.classList.toggle("active", state.showParallels);
+    const resBtn = $("#toggle-restore");
+    if (resBtn) resBtn.classList.toggle("active", state.showRestore);
     $("#pos-legend").classList.toggle("hidden", !state.showPosColors);
     $("#syntax-drawer").classList.toggle("hidden", !state.showSyntax);
     $("#scansion-drawer").classList.toggle("hidden", !state.showScansion);
     const parDrawer = $("#parallels-drawer");
     if (parDrawer) parDrawer.classList.toggle("hidden", !state.showParallels);
+    const resDrawer = $("#restore-drawer");
+    if (resDrawer) resDrawer.classList.toggle("hidden", !state.showRestore);
     renderCalibrationBanner();
     renderTranslationVisibility();
   }
@@ -595,6 +601,97 @@
         btn.addEventListener("click", () => {
           const p = data.parallels[Number(btn.dataset.parIdx)];
           if (p && p.open_target) openTarget(p.open_target);
+        });
+      });
+    } catch (err) {
+      meta.textContent = err.message;
+      wrap.innerHTML = "";
+    }
+  }
+
+  async function loadRestoreStatus() {
+    const meta = $("#restore-meta");
+    try {
+      const info = await apiGet("/api/restore/status");
+      state.restoreStatus = info;
+      if (meta && !meta.textContent && !info.ready_offline && info.install_hint) {
+        meta.textContent = `Requires grc-restore-v1: ${info.install_hint}`;
+      }
+    } catch (_) {
+      state.restoreStatus = null;
+    }
+  }
+
+  async function runRestore(e) {
+    if (e) e.preventDefault();
+    const input = $("#restore-text-input");
+    const domSel = $("#restore-domain-select");
+    const dipChk = $("#restore-diplomatic-check");
+    const meta = $("#restore-meta");
+    const wrap = $("#restore-results");
+    if (!input || !meta || !wrap) return;
+
+    const text = (input.value || "").trim();
+    if (!text) {
+      meta.textContent =
+        "Enter Leiden-bracketed Greek text with one exact-length lacuna (e.g. ἔδοξεν τῇ βουλῇ [.......] δήμῳ).";
+      wrap.innerHTML = "";
+      return;
+    }
+    const domain = domSel ? domSel.value : "unknown";
+    const diplomatic = dipChk ? Boolean(dipChk.checked) : false;
+    meta.textContent = "Computing exploratory length-constrained restorations…";
+    try {
+      const data = await apiPost("/api/restore", {
+        text,
+        domain,
+        diplomatic,
+        beam_size: 5,
+        top_k: 5,
+        offline: state.offline,
+      });
+      const cands = Array.isArray(data.candidates) ? data.candidates : [];
+      meta.textContent = `${cands.length} exploratory hypothesis${cands.length === 1 ? "" : "es"} · exact length ${data.lacuna_length} chars · domain=${data.domain} · ${data.model_id}`;
+      if (!cands.length) {
+        wrap.innerHTML = `<div class="muted-meta">No restoration candidates returned.</div>`;
+        return;
+      }
+      wrap.innerHTML = cands
+        .map((c, idx) => {
+          const pct = Math.max(0, Math.min(100, Number(c.confidence || 0) * 100));
+          const leftPrev = esc((data.left_context || "").slice(-40));
+          const rightPrev = esc((data.right_context || "").slice(0, 40));
+          const fullLeiden = `${data.left_context || ""}[${c.text || ""}]${data.right_context || ""}`;
+          return `
+          <div class="restore-card">
+            <div class="restore-card-top">
+              <div>
+                <span class="tag-badge indigo">#${idx + 1}</span>
+                <span class="restore-cand-text">${esc(c.text || "")}</span>
+              </div>
+              <div class="parallel-badges">
+                <span class="tag-badge accent">${pct.toFixed(1)}%</span>
+                <span class="tag-badge">${Number(c.lacuna_length || 0)} chars</span>
+                <span class="restore-exp-badge">EXPLORATORY</span>
+                <button type="button" class="btn-subtle btn-sm" data-copy-leiden="${esc(fullLeiden)}">Copy Leiden</button>
+              </div>
+            </div>
+            <div class="restore-bar-track"><div class="restore-bar-fill" style="width:${pct.toFixed(1)}%"></div></div>
+            <div class="restore-leiden-preview">${leftPrev}<span class="restore-leiden-fill">[${esc(c.text || "")}]</span>${rightPrev}</div>
+          </div>`;
+        })
+        .join("");
+      wrap.querySelectorAll("[data-copy-leiden]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const txt = btn.getAttribute("data-copy-leiden") || "";
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).then(() => {
+              btn.textContent = "Copied";
+              setTimeout(() => {
+                btn.textContent = "Copy Leiden";
+              }, 1200);
+            }).catch(() => {});
+          }
         });
       });
     } catch (err) {
@@ -2899,6 +2996,29 @@
     }
     if ($("#btn-run-parallels")) {
       $("#btn-run-parallels").addEventListener("click", runParallels);
+    }
+    if ($("#toggle-restore")) {
+      $("#toggle-restore").addEventListener("click", () => {
+        state.showRestore = !state.showRestore;
+        syncReadingClasses();
+        if (state.showRestore) loadRestoreStatus();
+      });
+    }
+    if ($("#btn-run-restore")) {
+      $("#btn-run-restore").addEventListener("click", runRestore);
+    }
+    if ($("#restore-form")) {
+      $("#restore-form").addEventListener("submit", runRestore);
+    }
+    if ($("#btn-restore-from-doc")) {
+      $("#btn-restore-from-doc").addEventListener("click", () => {
+        const inp = $("#restore-text-input");
+        const { text } = activePassageForParallels();
+        if (inp && text) {
+          inp.value = text;
+          inp.focus();
+        }
+      });
     }
     $("#btn-clear-lemma-filter").addEventListener("click", clearLemmaHighlight);
 

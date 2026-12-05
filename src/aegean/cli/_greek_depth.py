@@ -1286,6 +1286,135 @@ def index_semantic_cmd(
     table("Semantic vector index", ["target", "status", "rows", "dim", "size", "model"], rows)
 
 
+def restore_cmd(
+    text: str | None = typer.Argument(
+        None,
+        help=(
+            "Leiden-bracketed Greek text with one exact-length lacuna such as "
+            "'ἔδοξεν τῇ βουλῇ [.......] δήμῳ' or '[..7..]', or '-' for stdin."
+        ),
+    ),
+    left: str | None = typer.Option(
+        None, "--left", help="Explicit left Greek context (use together with --right and --length)."
+    ),
+    right: str | None = typer.Option(
+        None, "--right", help="Explicit right Greek context (use together with --left and --length)."
+    ),
+    length: int | None = typer.Option(
+        None, "--length", "-L", help="Exact lacuna length in NFC characters (1..20) when using --left/--right."
+    ),
+    domain: str = typer.Option(
+        "unknown",
+        "--domain",
+        "-d",
+        help="Domain hint: unknown, papyrus, epigraphy, or diplomatic_upper.",
+    ),
+    diplomatic: bool = typer.Option(
+        False,
+        "--diplomatic",
+        help="Fold context to uppercase unaccented stone Greek and set --domain diplomatic_upper.",
+    ),
+    beam: int = typer.Option(5, "--beam", "-b", help="Beam search width (1..20)."),
+    top_k: int = typer.Option(
+        5,
+        "--top",
+        "--limit",
+        "-k",
+        help="Number of ranked hypotheses to return (1..20; 0 = all beam hypotheses).",
+    ),
+    status: bool = typer.Option(
+        False, "--status", help="Inspect offline grc-restore-v1 installation status without loading weights."
+    ),
+    offline: bool = typer.Option(
+        False, "--offline", help="Require locally cached grc-restore model without network fetches."
+    ),
+    output: Path | None = RESULT_OPT,
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Restore an Ancient Greek epigraphic or papyrological lacuna (EXPLORATORY)."""
+    from aegean.greek.restore import (
+        make_diplomatic_uppercase,
+        parse_leiden_lacuna,
+        restore_backend_info,
+        restore_lacuna,
+    )
+
+    if status:
+        info = restore_backend_info()
+        if emit_result(info, json_output=json_out, output=output):
+            return
+        rows = [
+            ["dataset", str(info["dataset"])],
+            ["extras_installed", str(info["extras_installed"])],
+            ["model_downloaded", str(info["model_downloaded"])],
+            ["ready_offline", str(info["ready_offline"])],
+            ["max_lacuna_length", str(info["max_lacuna_length"])],
+            ["domains", ", ".join(info["domains"])],
+            ["install_hint", str(info["install_hint"] or "ready")],
+        ]
+        table("grc-restore-v1 status (EXPLORATORY)", ["field", "value"], rows)
+        return
+
+    try:
+        if left is not None or right is not None or length is not None:
+            if text is not None:
+                raise ValueError("pass either positional Leiden TEXT or --left/--right/--length, not both")
+            if length is None:
+                raise ValueError("--length / -L is required when using --left / --right")
+            left_ctx = left or ""
+            right_ctx = right or ""
+            lac_len = int(length)
+        else:
+            if not text:
+                raise ValueError(
+                    "provide Leiden-bracketed Greek TEXT (e.g. 'ἔδοξεν τῇ βουλῇ [.......] δήμῳ'), "
+                    "--left/--right/--length, or --status"
+                )
+            raw = read_text(text) if text == "-" else text
+            left_ctx, right_ctx, lac_len = parse_leiden_lacuna(raw)
+
+        eff_domain = domain
+        if diplomatic:
+            left_ctx = make_diplomatic_uppercase(left_ctx)
+            right_ctx = make_diplomatic_uppercase(right_ctx)
+            eff_domain = "diplomatic_upper"
+
+        eff_top_k = max(1, min(int(beam), 20)) if int(top_k) == 0 else int(top_k)
+        res = restore_lacuna(
+            left_ctx,
+            right_ctx,
+            lac_len,
+            domain=eff_domain,
+            beam_size=beam,
+            top_k=eff_top_k,
+            offline=offline,
+        )
+    except Exception as exc:
+        raise fail(str(exc)) from None
+
+    payload = res.to_dict()
+    if emit_result(payload, json_output=json_out, output=output):
+        return
+
+    print(f"NOTE: {res.exploratory_note}")
+    rows = [
+        [
+            f"#{idx}",
+            c.text,
+            str(c.lacuna_length),
+            f"{c.confidence * 100:.1f}%",
+            f"{c.per_char_log_prob:.3f}",
+            f"{res.left_context[-28:]}[{c.text}]{res.right_context[:28]}",
+        ]
+        for idx, c in enumerate(res.candidates, 1)
+    ]
+    table(
+        f"Exploratory lacuna restorations (L={res.lacuna_length}, domain={res.domain}, beam={res.beam_size})",
+        ["rank", "restoration", "len", "prob", "logp/ch", "leiden preview"],
+        rows,
+    )
+
+
 def register(greek_app: typer.Typer) -> None:
     """Attach the philology and syntax depth commands to ``greek_app``."""
     greek_app.command("constructions")(constructions_cmd)
@@ -1297,3 +1426,4 @@ def register(greek_app: typer.Typer) -> None:
     greek_app.command("embed")(embed_cmd)
     greek_app.command("parallels")(parallels_cmd)
     greek_app.command("index-semantic")(index_semantic_cmd)
+    greek_app.command("restore")(restore_cmd)

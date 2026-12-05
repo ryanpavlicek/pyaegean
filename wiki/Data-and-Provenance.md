@@ -128,7 +128,7 @@ Pass `fetch(name, force=True)` to re-download over an existing valid cache entry
 
 ## The fetchable datasets
 
-Registered remote datasets (`aegean data list`, 48 entries). All are fetched to
+Registered remote datasets (`aegean data list`, 49 entries). All are fetched to
 the user store on demand and never bundled in the Apache-2.0 wheel. Each pinned
 URL and SHA-256 lives in `aegean.data._REMOTE`; set `PYAEGEAN_<NAME>_URL` to
 point any dataset at a custom mirror or local licensed copy.
@@ -153,6 +153,7 @@ point any dataset at a custom mirror or local licensed copy.
 | `grc-lemma-neural` | GreTa seq2seq lemmatizer (int8 ONNX + tokenizer + gold lookup) | ~232 MB tar.gz | CC BY-SA 4.0: derived from AGDT (3.0) + Pedalion (4.0) + Gorman (4.0) | `[neural]` extra; fine-tuned from `bowphs/GreTa` (Apache-2.0 base) |
 | `grc-joint` | Multi-schema joint tagger-parser-lemmatizer (`grc-joint-v4`: quantized ONNX + tokenizer + label maps + preverb-aware lemma codec/lookup) | ~179 MB tar.gz | CC BY-SA 4.0: derived from AGDT (3.0) + Gorman (4.0) + Pedalion (4.0) + open CC-licensed Greek corpora | `[neural]` extra; GreBerta-based (Apache-2.0 base), eval folds excluded |
 | `grc-embed` | Dense Ancient Greek semantic & intertextual bi-encoder (`grc-embed-v1`: int8 ONNX + tokenizer + manifest; 768d Matryoshka `128/256/384/768`) | ~115 MB tar.gz | CC BY-SA 4.0: derived from GreBerta (Apache-2.0) and open PD/CC0/CC BY/CC BY-SA Greek corpora and lexica | `[neural]` extra; trained leakage-clean on work-disjoint splits; powers `aegean.greek.embed`, `mode="semantic"\|"hybrid"`, and `find_parallels()` |
+| `grc-restore` | Exploratory epigraphic & papyrological lacuna restorer (`grc-restore-v1`: two-graph int8-weight ONNX encoder + countdown decoder + char vocab + manifest) | ~134 MB tar.gz | CC BY-SA 4.0: derived from GreBerta (Apache-2.0) and open CC BY / CC BY-SA inscriptions (I.Sicily, IOSPE, IAph2007, EDH) and DDbDP papyri (zero NC data) | `[neural]` extra; trained document-disjoint; powers `aegean.greek.restore` and `aegean greek restore` (all outputs marked `exploratory=True`) |
 | `sigla-corpus` | SigLA Linear A dataset v4: 802 docs, 1,895 word-division groups (plus standalone single signs as `WORD` tokens) + commodity ideograms | ~1.3 MB JSON | CC BY-NC-SA 4.0 (SigLA: Salgarella & Castellan) | Decoded from SigLA web-app payload; drawings remain at sigla.phis.me |
 | `damos-corpus` | DAMOS Linear B corpus v2: ~5,900 tablets, transliterations + metadata | ~3 MB JSON | CC BY-NC-SA 4.0 (DAMOS: F. Aurora) | Decoded from DAMOS public API; no imagery |
 | `nt-corpus` | Greek NT (Nestle 1904): 260 chapters / ~137,800 tokens, gold lemma + Robinson morph + Strong's + UD UPOS | ~16 MB JSON | CC0-1.0 (morphology/lemmas/Strong's); base text public domain | From `biblicalhumanities/Nestle1904`; redistributable (CC0) |
@@ -334,6 +335,30 @@ The released bundle is CC BY-SA 4.0 and stays outside the wheel. Compact
 `float16` corpus vector sidecars (default `256d`, 512 bytes per passage) are
 cached under `PYAEGEAN_CACHE/embed/` and automatically invalidated whenever the
 source corpus or model hash changes.
+
+#### The exploratory Greek lacuna restorer (`grc-restore`, `use_restorer`, `[neural]`)
+
+`aegean.greek.use_restorer()` (also activated on demand by `restore_leiden()`
+and `restore_lacuna()`) fetches the SHA-256-pinned `grc-restore-v1` bundle
+(~134 MB / 128.1 MiB `tar.gz`; ~140.8 MiB uncompressed two-graph int8-weight
+fp32-activation ONNX) from tag `grc-restore-v1`. It runs torch-free on
+`onnxruntime >= 1.23`, `tokenizers`, and `numpy`, restoring exact-length Ancient
+Greek lacunae (`1` to `20` NFC characters, `100%` exact length compliance) in
+polytonic papyri, polytonic inscriptions, and diplomatic uppercase stone text.
+
+Base encoder: `bowphs/GreBerta` (Apache-2.0, 512-subword window) paired with a
+3-layer 48-character-per-side local boundary encoder and a 4-layer exact-length
+countdown decoder, trained strictly on certain attested targets from five
+open-licensed documentary and epigraphic corpora: DDbDP (CC BY 3.0), I.Sicily
+(CC BY 4.0), IOSPE (CC BY 4.0), Aphrodisias / IAph2007 (CC BY 4.0 / CC BY 2.5),
+and EDH (CC BY-SA 4.0), plus curriculum prose from decontaminated open Greek
+corpora. NonCommercial epigraphic corpora (Crete, IGCyr/GVCyr, IIP) and all
+held-out benchmark evaluation folds are strictly excluded
+(`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`).
+Every output carries `exploratory=True` and a provenance warning: neural
+restorations are probabilistic hypotheses conditioned on character count, never
+attested ancient readings. The released bundle is CC BY-SA 4.0 and stays
+outside the wheel.
 
 #### The PROIEL evaluation set (`evaluate_on_proiel`)
 
@@ -592,6 +617,7 @@ Examples of `PYAEGEAN_<NAME>_URL`:
 | `grc-lemma-neural` | `PYAEGEAN_GRC_LEMMA_NEURAL_URL` |
 | `grc-joint` | `PYAEGEAN_GRC_JOINT_URL` |
 | `grc-embed` | `PYAEGEAN_GRC_EMBED_URL` |
+| `grc-restore` | `PYAEGEAN_GRC_RESTORE_URL` |
 | `sigla-corpus` | `PYAEGEAN_SIGLA_CORPUS_URL` |
 | `damos-corpus` | `PYAEGEAN_DAMOS_CORPUS_URL` |
 | `isicily-corpus` | `PYAEGEAN_ISICILY_CORPUS_URL` |
@@ -803,6 +829,11 @@ its `alt` tuple so variants survive both EpiDoc and JSON round-trips.
   intertextual bi-encoder (Apache-2.0 base) trained on open Public Domain, CC0,
   CC BY, and CC BY-SA Greek corpora, translations, and lexica; released under
   CC BY-SA 4.0 (~115 MB), fetched.
+- **`grc-restore` (`grc-restore-v1`, `[neural]`, `EXPLORATORY`)**: GreBerta-512
+  two-graph exact-length lacuna restorer (Apache-2.0 base) trained on open
+  DDbDP (CC BY 3.0), I.Sicily/IOSPE/Aphrodisias (CC BY), EDH (CC BY-SA 4.0),
+  and decontaminated open Greek curriculum prose (NC epigraphy and eval folds
+  excluded); released under CC BY-SA 4.0 (~128 MiB / 134 MB), fetched.
 - **8 categorized Greek library collections (`chrysostom`, `church-fathers-early`,
   `church-fathers-late`, `classical-greek`, `hellenistic-greek`,
   `imperial-greek`, `late-antique-greek`, `byzantine-lit`)**: 3,844 open Greek

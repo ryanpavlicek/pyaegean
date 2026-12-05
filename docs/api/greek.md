@@ -260,3 +260,33 @@ index dimension), `384`, and `768`.
   shared Greek stems and character spans computed by `highlight_greek_overlap(query_text,
   target_text)`. Retrieved parallels are discovery leads for scholarly inspection, not
   proof of literary dependence.
+
+## Exploratory epigraphic and papyrological lacuna restoration
+
+The opt-in `grc-restore-v1` model (dataset `grc-restore`, `[neural]` extra, ~134 MB
+`tar.gz` / 128.1 MiB; 140.8 MiB uncompressed two-graph int8-weight ONNX encoder +
+autoregressive countdown decoder) proposes ranked, exact-length (1 to 20 NFC characters)
+Ancient Greek character restorations for damaged inscriptions and documentary papyri.
+
+- **Lifecycle and inspection:** `use_restorer(*, path=None, offline=False, force=False,
+  providers=None, verify_sha256=True)` fetches and activates a `GreekRestorer` instance;
+  `get_restorer(offline=False, auto_load=True)` returns the active restorer;
+  `disable_restorer()` clears it; and `restore_backend_info()` reports active model
+  metadata, ONNX SHA-256 digests, and runtime provider without triggering a download.
+- **Restoration entry points:** `restore_leiden(masked_text, *, domain="unknown",
+  beam_size=5, top_k=5, temperature=None, ...)` parses a single Leiden-bracketed lacuna
+  (`[....]`, `[N]`, or `[..N..]`) via `parse_leiden_lacuna()` and returns a
+  `RestorationResult`; `restore_lacuna(left_context, right_context, lacuna_length, *,
+  domain="unknown", beam_size=5, top_k=5, temperature=None, ...)` takes explicit
+  left/right context and an exact character length (`1..20`) with `domain` in
+  `("unknown", "papyrus", "epigraphy", "diplomatic_upper")`.
+- **Epigraphic normalization helpers:** `fold_greek_epigraphic(text)` folds Ancient Greek
+  text to uppercase, diacritic-stripped, sigma-unified stone form (`Σ`), and
+  `make_diplomatic_uppercase(text)` applies that folding while preserving `[…]` context
+  gaps for `domain="diplomatic_upper"`.
+- **Mandatory exploratory provenance:** every `RestorationResult` and
+  `RestorationCandidate` carries `exploratory=True` and `exploratory_note`
+  (`EXPLORATORY_RESTORATION_NOTE`). Neural proposals are ranked philological hypotheses
+  conditioned on surrounding context and an exact character count, never verified
+  epigraphic or papyrological readings.
+

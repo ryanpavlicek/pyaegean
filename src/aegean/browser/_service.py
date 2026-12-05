@@ -85,6 +85,8 @@ __all__ = [
     "library_payload",
     "library_remove_payload",
     "parallels_payload",
+    "restore_lacuna_payload",
+    "restore_status_payload",
     "save_annotations_to_sqlite",
     "scan_lines_payload",
     "search_payload",
@@ -2055,6 +2057,64 @@ def parallels_payload(
         "count": len(parallels_out),
         "parallels": parallels_out,
     }
+
+
+def restore_status_payload() -> dict[str, Any]:
+    """Return offline status of the optional ``grc-restore-v1`` lacuna restorer."""
+    from ..greek.restore import restore_backend_info
+
+    return _json_safe(restore_backend_info())  # type: ignore[no-any-return]
+
+
+def restore_lacuna_payload(
+    *,
+    masked_text: str | None = None,
+    left_context: str | None = None,
+    right_context: str | None = None,
+    lacuna_length: int | None = None,
+    domain: str = "unknown",
+    diplomatic: bool = False,
+    beam_size: int = 5,
+    top_k: int = 5,
+    offline: bool = True,
+) -> dict[str, Any]:
+    """Run exploratory exact-length Greek lacuna restoration for the browser workspace."""
+    from ..greek.restore import (
+        make_diplomatic_uppercase,
+        parse_leiden_lacuna,
+        restore_lacuna,
+    )
+
+    if masked_text is not None and masked_text.strip():
+        left_ctx, right_ctx, lac_len = parse_leiden_lacuna(masked_text)
+    elif lacuna_length is not None:
+        left_ctx = left_context or ""
+        right_ctx = right_context or ""
+        lac_len = int(lacuna_length)
+    else:
+        raise ValueError(
+            "provide 'text' with an exact-length Leiden lacuna (e.g. '[.....]') or "
+            "'left'/'right'/'lacuna_length'"
+        )
+
+    eff_domain = str(domain or "unknown").strip().lower()
+    if diplomatic:
+        left_ctx = make_diplomatic_uppercase(left_ctx)
+        right_ctx = make_diplomatic_uppercase(right_ctx)
+        eff_domain = "diplomatic_upper"
+
+    safe_beam = max(1, min(int(beam_size), 12))
+    safe_k = max(1, min(int(top_k), safe_beam))
+    res = restore_lacuna(
+        left_ctx,
+        right_ctx,
+        lac_len,
+        domain=eff_domain,
+        beam_size=safe_beam,
+        top_k=safe_k,
+        offline=offline,
+    )
+    return _json_safe(res.to_dict())  # type: ignore[no-any-return]
 
 
 def word_study_payload(query: str, *, offline: bool = True) -> dict[str, Any]:

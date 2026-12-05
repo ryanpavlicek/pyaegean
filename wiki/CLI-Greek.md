@@ -408,6 +408,32 @@ aegean greek parallels "Ἐν ἀρχῇ ἦν ὁ λόγος" -t nt -t lxx --to
 Python equivalents: `greek.use_embedder()`, `greek.embed_texts()`,
 `greek.build_semantic_index()`, and `greek.find_parallels()`.
 
+### Exploratory epigraphic and papyrological lacuna restoration (`restore`)
+
+Powered by the `grc-restore-v1` quantized two-graph ONNX encoder + countdown
+decoder (`grc-restore`, ~134 MB tar.gz / 128.1 MiB, `[neural]` extra). Proposes
+ranked, exact-length (1 to 20 NFC characters) Ancient Greek restorations for
+damaged inscriptions and documentary papyri from either Leiden-bracketed text
+(`[....]`, `[4]`, or `[..4..]`) or explicit `--left`, `--right`, and `-L/--length`
+arguments. Every output is tagged `exploratory=True` and is a hypothesis for
+specialist verification, never an attested reading.
+
+- Options: `--left TEXT`, `--right TEXT`, `-L/--length N` (1..20), `-d/--domain
+  {unknown|papyrus|epigraphy|diplomatic_upper}` (default `unknown`),
+  `--diplomatic` (fold context to uppercase unaccented stone Greek and set
+  `--domain diplomatic_upper`), `-b/--beam N` (default `5`), `-k/--top/--limit N`
+  (default `5`; `0` = all beam hypotheses), `--status`, `--offline`, `-o/--output`,
+  and `--json`.
+
+```bash
+aegean greek restore "ἐπὶ ἄρχο[....] Εὐβούλου μηνὸς Ποσιδεῶνος" --domain epigraphy --top 5
+aegean greek restore --left "ἐπὶ ἄρχο" --right " Εὐβούλου" --length 4 --diplomatic
+aegean greek restore --status --json
+```
+
+Python equivalents: `greek.use_restorer()`, `greek.restore_leiden()`,
+`greek.restore_lacuna()`, and `greek.restore_backend_info()`.
+
 ### Backend flags (download/build on first use)
 
 Each flag mirrors a `use_*()` call in Python. First use downloads a model or
@@ -423,6 +449,7 @@ prebuilt index to the local cache (noted on stderr); later runs stay offline.
 | `--neural` | joint neural tagger/parser/lemmatizer (`grc-joint-v4`, `[neural]`) | ~179 MB model |
 | `--neural-variant LABEL` | Runtime artifact for `--neural`: `default`, `fast`, `compact`, `balanced` (only `default` currently exists) | no extra download unless a separate artifact is released |
 | `grc-embed` (auto via `embed` / `parallels` / `index-semantic` / `find --mode semantic\|hybrid`) | dense semantic & cross-lingual bi-encoder (`grc-embed-v1`, `[neural]`, `greek.use_embedder()`) | ~115 MB tar.gz (110.1 MiB) |
+| `grc-restore` (auto via `restore`) | exploratory exact-length lacuna restorer (`grc-restore-v1`, `[neural]`, `greek.use_restorer()`) | ~134 MB tar.gz (128.1 MiB) |
 | `--lsj` | LSJ glossing (implied by `greek gloss`) | ~15 MB prebuilt index; ~270 MB source fallback |
 
 ```bash

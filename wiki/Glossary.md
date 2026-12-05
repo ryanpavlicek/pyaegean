@@ -291,6 +291,15 @@ alignment with a query passage, retrieved via `greek.find_parallels()` or
 `aegean greek parallels` (with Greek stem-overlap diff highlights) and surfaced
 in the `aegean browse` Intertextual Parallels drawer.
 
+### Exploratory lacuna restoration (`grc-restore-v1`)
+Exact-length (1 to 20 NFC characters) Ancient Greek character restoration for
+damaged inscriptions and documentary papyri using a quantized two-graph ONNX
+encoder + countdown decoder (`grc-restore-v1`, `[neural]` extra), exposed via
+`greek.restore_leiden()`, `greek.restore_lacuna()`, `aegean greek restore`, and
+the `aegean browse` Restore Lacuna drawer. All outputs carry `exploratory=True`
+and are ranked philological hypotheses for specialist verification, never
+attested readings.
+
 ### Pipeline
 Single call running normalization, tokenization, POS tagging, lemmatization,
 morphology, and (when enabled) dependency parsing, returning one `TokenRecord`

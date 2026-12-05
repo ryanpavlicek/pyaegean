@@ -96,6 +96,13 @@ The browser renders a three-pane scholarly reader:
      (`POST /api/parallels`), displaying side-by-side passages with shared Greek
      content-stem highlighting, cosine similarity, and verbal vs. thematic
      overlap badges.
+   - **Exploratory Lacuna Restorer drawer (`Restore Lacuna`, `EXPLORATORY`):**
+     restores exact-length (`1` to `20` character) epigraphic and papyrological
+     lacunae marked with Leiden ASCII dots (`[.......]`) or explicit counts
+     (`[..7..]`) using `grc-restore-v1` (`POST /api/restore`), with domain
+     selection (`unknown`, `epigraphy`, `papyrus`, `diplomatic_upper`),
+     diplomatic uppercase stone folding, calibrated confidence bars, inline
+     Leiden previews, and mandatory `EXPLORATORY` warnings.
    - **Parallel translations & NT editions:** align bundled, fetched, or custom
      translations and compare across 9 Greek NT editions (`compare_editions`)
      and 13 early manuscript witnesses (`01`–`05`, `032`, `P45`–`P75`).
@@ -147,8 +154,8 @@ The browser renders a three-pane scholarly reader:
   `/api/annotations/edit`, `/api/annotations/save-sqlite`,
   `/api/annotations/export-bundle`, `/api/analyze-text`, `/api/scan`,
   `/api/word`, `/api/diagram`, `/api/discourse`, `/api/search/syntax`,
-  `/api/parallels`, `/api/export`) verify same-origin loopback `Origin` headers
-  and never delete bundled core data.
+  `/api/parallels`, `/api/restore`, `/api/export`) verify same-origin loopback
+  `Origin` headers and never delete bundled core data.
 - Passing `--offline` disables all remote fetches from the UI and API.
 
 ---

@@ -100,7 +100,11 @@ hashed in `manifest.json` and verifiable with `aegean bundle verify`; see
 For dense semantic retrieval or intertextual parallel studies, also record the
 `grc-embed-v1` asset SHA-256 digest from `aegean data versions`, the search
 mode (`semantic` or `hybrid` RRF), and the Matryoshka embedding dimension
-(for example, `dim=256`).
+(for example, `dim=256`). For epigraphic or papyrological lacuna hypotheses
+generated with `grc-restore-v1`, record the `grc-restore` asset SHA-256 digest,
+the `domain` (`unknown`, `papyrus`, `epigraphy`, or `diplomatic_upper`), and note
+explicitly that neural restorations are exploratory proposals (`exploratory=True`)
+verified against parallels and physical letter traces rather than attested readings.
 
 ## See also
 

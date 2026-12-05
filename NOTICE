@@ -109,6 +109,21 @@ Neural Greek dense semantic encoder (grc-embed-v1; fetched on demand, NOT bundle
   [neural] extra), fetched to the local cache, never bundled in the Apache-2.0 wheel.
   Attribute GreBerta and the upstream open Greek corpora and lexica in academic work.
 
+Neural Greek epigraphic & papyrological lacuna restorer (grc-restore-v1; fetched on demand, NOT bundled)
+  An exploratory two-graph int8-weight ONNX encoder-decoder initialized from bowphs/GreBerta
+  (Riemenschneider & Frank, Apache-2.0; arXiv:2305.13698) and trained strictly on
+  open-licensed documentary papyri and Greek inscriptions: Duke Databank of Documentary
+  Papyri / DDbDP (CC BY 3.0), I.Sicily (CC BY 4.0), IOSPE (CC BY 4.0), Aphrodisias /
+  IAph2007 (CC BY 4.0 / CC BY 2.5), and Epigraphic Database Heidelberg / EDH (CC BY-SA 4.0),
+  with curriculum prose from open CC/Public Domain Greek corpora, zero NonCommercial
+  training sources (Crete, IGCyr/GVCyr, IIP excluded), and held-out benchmark evaluation
+  folds excluded. All outputs are flagged EXPLORATORY (probabilistic hypotheses conditioned
+  on character length, never attested ancient readings). The resulting model bundle (ONNX +
+  tokenizer + char vocab + manifest) is licensed CC BY-SA 4.0; downloaded by the user on
+  demand via aegean.greek.use_restorer() / aegean library install grc-restore (the [neural]
+  extra), fetched to the local cache, never bundled in the Apache-2.0 wheel. Attribute
+  GreBerta and the upstream epigraphic and papyrological editions in academic work.
+
 Greek literary works — Perseus canonical-greekLit / First1KGreek (fetched on demand, NOT redistributed)
   TEI editions of Ancient Greek works from PerseusDL/canonical-greekLit (Perseus Digital
   Library) and OpenGreekAndLatin/First1KGreek (Open Greek and Latin), both CC BY-SA.

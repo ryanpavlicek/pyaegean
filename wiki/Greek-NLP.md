@@ -65,6 +65,7 @@ upgrade accuracy behind the same function calls.
 | Dependency & clause diagrams | `diagram_sentence` / `render_dependency_svg` | `aegean greek diagram` | no (parsed input) |
 | Exploratory discourse tracking | `track_discourse` / `render_discourse_report` | `aegean greek discourse` | no (parsed input) |
 | Semantic search & parallels | `embed_texts` / `semantic_search` / `find_parallels` | `aegean find --mode` / `aegean greek embed` / `parallels` / `index-semantic` | yes (`grc-embed`, `[neural]`) |
+| Exploratory lacuna restoration | `restore_leiden` / `restore_lacuna` | `aegean greek restore` | yes (`grc-restore`, `[neural]`) |
 | Scholarly handout export | `io.export_scholarly_handout` / `export_latex` / `export_docx` | `aegean greek handout` | no |
 | LSJ gloss | `gloss` / `lookup` | `aegean greek gloss` | yes (first use) |
 | Dialect / register | `usage` | `aegean greek usage` | yes (LSJ) |
@@ -1857,6 +1858,55 @@ See
 for locked-test MRR@10, Matryoshka truncation, and per-source lexical vs. dense
 metrics.
 
+## Exploratory epigraphic and papyrological lacuna restoration
+
+With the `[neural]` extra installed (`pip install "pyaegean[neural]"`),
+`grc-restore-v1` (~134 MB / 128.1 MiB `tar.gz`; 140.8 MiB uncompressed two-graph
+int8-weight ONNX encoder + autoregressive countdown decoder, torch-free, fetched
+on demand via `aegean library install grc-restore` or `greek.use_restorer()`)
+proposes ranked, exact-length Ancient Greek character restorations for damaged
+inscriptions and documentary papyri:
+
+```python
+from aegean import greek
+
+# Restore a Leiden-bracketed lacuna ([....], [4], or [..4..] = 4 missing characters)
+res = greek.restore_leiden(
+    "ἐπὶ ἄρχο[....] Εὐβούλου μηνὸς Ποσιδεῶνος",
+    domain="epigraphy",
+    top_k=5,
+)
+res.exploratory                                    # True
+res.exploratory_note                               # explicit exploratory caveat
+[(c.text, round(c.confidence, 3), c.lacuna_length) for c in res.candidates]
+# [('ντος', 0.98, 4), ...]
+
+# Or supply left/right context and target length explicitly (1..20 characters),
+# folding to uppercase diplomatic stone Greek with domain="diplomatic_upper"
+res_dip = greek.restore_lacuna(
+    greek.make_diplomatic_uppercase("ἐπὶ ἄρχο"),
+    greek.make_diplomatic_uppercase(" Εὐβούλου"),
+    4,
+    domain="diplomatic_upper",
+)
+```
+
+```bash
+aegean greek restore "ἐπὶ ἄρχο[....] Εὐβούλου μηνὸς Ποσιδεῶνος" --domain epigraphy --top 5
+aegean greek restore --left "ἐπὶ ἄρχο" --right " Εὐβούλου" --length 4 --diplomatic
+aegean greek restore --status --json
+```
+
+All outputs carry `exploratory=True` and `EXPLORATORY_RESTORATION_NOTE`:
+restorations are ranked philological hypotheses conditioned on surrounding
+context and an exact character count (1 to 20 NFC characters), never verified
+epigraphic or papyrological readings. Verify every proposal against parallels,
+prosopography, squeeze/photograph letter traces, and stoichedon spacing before
+citing. See
+[Benchmarks → Exploratory lacuna restoration](Benchmarks#exploratory-epigraphic-and-papyrological-lacuna-restoration-grc-restore-v1)
+for locked-test character error rate, top-1/top-5 exact match, diplomatic
+uppercase, and lexical baseline comparisons.
+
 ## The Greek New Testament and Biblical Greek (`aegean.greek.bible`)
 
 All Biblical and Koine Greek corpus, witness, Strong's, Septuagint, and
@@ -2294,6 +2344,9 @@ aid rather than automated word-sense disambiguation and leaves full entries
 intact; `track_discourse()` is heuristic and always carries `exploratory=True`;
 and `grc-embed-v1` requires `[neural]` plus a ~115 MB download (use
 `mode="hybrid"` for Greek-to-Greek search so FTS5 lexical matching covers
-verbatim quotations and rare n-grams). See [Limitations](Limitations) for
-complete scope notes and [Data & Provenance](Data-and-Provenance) for dataset
-licenses and provenance.
+verbatim quotations and rare n-grams). Exploratory epigraphic and papyrological
+lacuna restoration (`grc-restore-v1`) requires `[neural]` plus a ~134 MB
+download and always marks every candidate `exploratory=True`; verify proposed
+readings against parallels, letter traces, and stoichedon spacing before citing.
+See [Limitations](Limitations) for complete scope notes and
+[Data & Provenance](Data-and-Provenance) for dataset licenses and provenance.

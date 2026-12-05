@@ -92,6 +92,13 @@ dense cosine and SQLite FTS5) so both conceptual parallels and verbatim quotatio
 rare-n-gram echoes are surfaced. Treat every returned parallel as a discovery lead for
 philological verification, never as proof of literary dependence or quotation.
 
+For damaged inscriptions and documentary papyri with known or bounded lacuna lengths
+(1 to 20 NFC characters), `greek.use_restorer()` / `greek.restore_leiden()` (also surfaced in
+the `aegean browse` Restore Lacuna drawer) proposes ranked, exact-length Greek hypotheses
+with `grc-restore-v1`. Every restoration carries `exploratory=True` and a mandatory caveat:
+verify any candidate against attested parallels, prosopography, letter traces, and
+stoichedon spacing before treating it as an editorial supplement.
+
 ## Review the evidence needed for the claim
 
 Search, vocabulary exploration, provisional translation, and exploratory statistics

@@ -394,6 +394,35 @@ versus `0.2086` / `26.17%` for diacritic-folded TF-IDF. For Greek-to-Greek
 search, hybrid Reciprocal Rank Fusion (`mode="hybrid"`) pairs dense conceptual
 recall with FTS5 lexical exactness on verbatim quotations and rare n-grams.
 
+### Exploratory epigraphic and papyrological lacuna restorer (`grc-restore-v1`)
+
+`grc-restore-v1` (activated via `greek.use_restorer()`, `[neural]` extra) pairs
+a GreBerta-512 context encoder and a 3-layer 97-character local boundary encoder
+(48 characters per side with direct boundary-edge conditioning) with a 4-layer
+exact-length countdown character decoder (`296`-token canonical NFC Greek
+character vocabulary, `284` output tokens; exact length 1 to 20 NFC characters
+enforced via constrained beam search). It was trained on **148,252 strictly
+attested `certain`-only spans** across 51,116 document groups from five
+open-licensed corpora (DDbDP papyri, I.Sicily, IOSPE, Aphrodisias IAph2007, and
+EDH; zero NonCommercial data and zero editorially restored targets).
+
+The shipped two-graph ONNX archive (**~134 MB** / 128.1 MiB `tar.gz`; **140.8
+MiB** uncompressed across `encoder.onnx` 131.9 MiB and `decoder.onnx` 8.9 MiB)
+uses weight-only 8-bit `MatMulNBits` (block 128, symmetric) plus per-row int8
+BPE embeddings with pure IEEE-754 fp32 activations, verified on dev at **100.00%
+CPU vs. CUDA EP** top-1 and top-5 parity (`0.00 pp` CER drift, `n=200`) and
+96.0% top-1 / 96.3% top-5 overlap vs. fp32 PyTorch (`0.33 pp` poly / `0.26 pp`
+folded CER drift). Evaluated once on the document- and Trismegistos-ID-disjoint
+locked test split (`5,725` spans / `42,846` target chars + matched `1,000`-span
+diplomatic uppercase view; evidence:
+`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`),
+`grc-restore-v1` reaches **55.05% polytonic CER / 47.86% Top-5** (**51.91%
+folded CER / 48.59% folded Top-5**) versus `70.95%` / `29.07%` for the
+exact-length 5-gram lexical baseline, and **56.87% CER / 42.10% Top-5** on the
+diplomatic uppercase slice (`n=1,000`). Every returned result carries
+`exploratory=True` and `EXPLORATORY_RESTORATION_NOTE`: neural restorations are
+ranked philological hypotheses, never verified ancient readings.
+
 ### Annotation and domain profile records
 
 The annotation registry records output provenance without altering model
@@ -440,13 +469,13 @@ import speed. Cached downloads persist until deleted explicitly.
   `evaluate_on_proiel()`, with NonCommercial and ShareAlike terms passing
   through to the user.
 
-The base encoder `bowphs/GreBerta` is Apache-2.0; the derived `grc-joint` and
-`grc-embed` release archives are CC BY-SA 4.0; the pyaegean wheel remains
-Apache-2.0. Bundled Aegean sign data derives from the Unicode Character
-Database (Unicode-3.0), and the Linear A corpus JSON derives from GORILA via
-`mwenge/lineara.xyz` (Apache-2.0) without redistributing facsimile plates.
-NonCommercial corpora (DAMOS, SigLA, IIP, IGCyr, Crete, Homer Multitext) and
-CC0 Nestle 1904 NT are catalogued on [Data & Provenance](Data-and-Provenance).
+The base encoder `bowphs/GreBerta` is Apache-2.0; the derived `grc-joint`,
+`grc-embed`, and `grc-restore` release archives are CC BY-SA 4.0; the pyaegean
+wheel remains Apache-2.0. Bundled Aegean sign data derives from the Unicode
+Character Database (Unicode-3.0), and the Linear A corpus JSON derives from
+GORILA via `mwenge/lineara.xyz` (Apache-2.0) without redistributing facsimile
+plates. NonCommercial corpora (DAMOS, SigLA, IIP, IGCyr, Crete, Homer Multitext)
+and CC0 Nestle 1904 NT are catalogued on [Data & Provenance](Data-and-Provenance).
 
 ### Pinning an analysis
 
@@ -483,9 +512,11 @@ specification (Python, CUDA/cuDNN, PyTorch, and ONNX Runtime versions) used for
 model builds. Completed locked-test qualification records, artifact SHA-256
 digests, quantization parity checks, and dataset receipts for the shipped models
 are archived in `training/results/v4-locked-test-qualification-2026-11-30.json`
-(`grc-joint-v4`) and
+(`grc-joint-v4`),
 `training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`
-(`grc-embed-v1`).
+(`grc-embed-v1`), and
+`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`
+(`grc-restore-v1`).
 
 ### Bounded public review receipt
 

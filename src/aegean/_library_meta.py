@@ -264,6 +264,14 @@ _DATASET_META: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...], str |
         None,
         "~115 MB",
     ),
+    "grc-restore": (
+        "Exploratory Neural Greek Epigraphic & Papyrological Lacuna Restorer (grc-restore-v1)",
+        "model",
+        ("model",),
+        ("restore", "lacuna", "epigraphy-restore"),
+        None,
+        "~128 MB",
+    ),
     "grc-lemma-neural": (
         "Neural Greek Seq2Seq Lemmatizer (GreTa ONNX)",
         "model",

@@ -107,8 +107,8 @@ aegean --version          # pyaegean 0.77.0
 | Group | Commands |
 |---|---|
 | **(top level)** | `quickstart` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` (`doctor corpus`) `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
-| **`aegean library …`** | `status` `packs` `list` `search` `info` `install` `remove` (all 30 corpora, 48 datasets, 3,844 Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 10 named packs) |
-| **`aegean greek …`** | `normalize` `betacode` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse`, plus `constructions`, `diagram`, `discourse`, `syntax-search`, `valency`, `handout`, `embed`, `parallels`, `index-semantic`, `pipeline`, `explain`, `stream`, `annotation-profiles list`/`show`, `interop export`/`import`/`report`, `gloss`/`usage`/`lexica`/`lexicon-link`, `rarity`, `missing-forms`, `conllu inspect`/`export`, `collections`/`work`/`works`/`catalog`, and `eval` |
+| **`aegean library …`** | `status` `packs` `list` `search` `info` `install` `remove` (all 30 corpora, 49 datasets, 3,844 Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 10 named packs) |
+| **`aegean greek …`** | `normalize` `betacode` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse`, plus `constructions`, `diagram`, `discourse`, `syntax-search`, `valency`, `handout`, `embed`, `parallels`, `index-semantic`, `restore`, `pipeline`, `explain`, `stream`, `annotation-profiles list`/`show`, `interop export`/`import`/`report`, `gloss`/`usage`/`lexica`/`lexicon-link`, `rarity`, `missing-forms`, `conllu inspect`/`export`, `collections`/`work`/`works`/`catalog`, and `eval` |
 | **`aegean bible …`** | `read` `compare` `witnesses` `strongs` `word-study` `search` `commentary` `books` `psalm` `status` `install` (9 Greek NT editions, 13 early 2nd–5th c. CE manuscripts, Extended Strong's + roots, 56 LXX books with Masoretic numbering & auto-interlinear, 112 patristic commentaries) |
 | **`aegean analyze …`** | `distance` `align` `compare` `nearest` `assoc` `cooccur` `clusters` `structure` `hands` `hand` `dossiers` `syllabary` `bridge` |
 | **`aegean bundle …`** | `create` `inspect` `verify` `extract` `hydrate` (deterministic, SHA-256-verified, NC-safe research bundles `.zip`) |
@@ -492,7 +492,7 @@ Full-screen Textual interface with nine screens:
 - `c` Corpus browser (inline downloads, reader with word cursor and line analysis)
 - `g` Greek workbench (Beta Code toggle, 10 meters, live pipeline/lexicon/IPA)
 - `b` Biblical Greek (6 tabs: Interlinear, Editions, Manuscripts, Word Study, Septuagint, Patristics)
-- `l` Library manager (10 packs, 48 datasets, 3,844 collection works, installed resources, filterable catalogue)
+- `l` Library manager (10 packs, 49 datasets, 3,844 collection works, installed resources, filterable catalogue)
 - `r` Annotation review (`ReviewScreen`: single CSVs, multi-reviewer conflict adjudication with `a`/`e`/`1`/`2`/`3`/`d`/`x`/`n`/`p`/`f`/`s`, or live corpus risk queues)
 - `w` Works library (~1,778 Perseus/First1KGreek works)
 - `d` Data store (`aegean doctor` + dataset fetch/remove)
@@ -512,7 +512,7 @@ Each command group has a dedicated reference page:
 |---|---|
 | [CLI Cheatsheet](CLI-Cheatsheet) | One-page index of every command and flag |
 | [CLI: Corpora, Library, Analysis & Data](CLI-Corpora) | `aegean library`, top-level corpus commands (`info`, `load`, `show`, `find`, `search`, `query`, `stats`, `balance`, `export`, `import`, `geo`, `plot`, `workbench`), `aegean bundle`, `aegean analyze`, `aegean data`, and `aegean db` |
-| [CLI: Greek NLP & Review](CLI-Greek) | `aegean greek` (normalization, scansion, tagging, lemmatization, parsing, morpho-syntactic search, verb valency, constructions, SVG diagrams, discourse, scholarly handouts, dense embeddings, intertextual parallels, dictionaries, Perseus/First1KGreek works, CoNLL-U, interop, eval) and `aegean review` |
+| [CLI: Greek NLP & Review](CLI-Greek) | `aegean greek` (normalization, scansion, tagging, lemmatization, parsing, morpho-syntactic search, verb valency, constructions, SVG diagrams, discourse, scholarly handouts, dense embeddings, intertextual parallels, exploratory lacuna restoration, dictionaries, Perseus/First1KGreek works, CoNLL-U, interop, eval) and `aegean review` |
 | [CLI: Biblical & Koine Greek](CLI-Bible) | `aegean bible` (`read`, `compare`, `witnesses`, `strongs`, `word-study`, `search`, `commentary`, `books`, `psalm`, `status`, `install`) |
-| [Greek Visual Browser](Greek-Browser) | `aegean browse` zero-dependency loopback Greek visual corpus reader and scholarly workspace (SVG arcs/clauses, Smyth/BDF constructions, inline proofing, semantic/hybrid search, Intertextual Parallels drawer; also launched from `aegean tui` with `v`) |
+| [Greek Visual Browser](Greek-Browser) | `aegean browse` zero-dependency loopback Greek visual corpus reader and scholarly workspace (SVG arcs/clauses, Smyth/BDF constructions, inline proofing, semantic/hybrid search, Intertextual Parallels drawer, Restore Lacuna drawer; also launched from `aegean tui` with `v`) |
 | [CLI: AI & MCP](CLI-AI) | `aegean ai`, `aegean-mcp`, troubleshooting, and recipes |

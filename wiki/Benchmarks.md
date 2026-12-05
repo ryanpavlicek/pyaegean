@@ -499,6 +499,32 @@ diacritic-folded lexical retrieval stays stronger on verbatim Greek quotations
 `patristic_paraphrase` 0.8039 vs. 0.5588). Full per-source metrics appear in
 `docs/benchmarks.md`.
 
+## Exploratory epigraphic and papyrological lacuna restoration (`grc-restore-v1`)
+
+Trained on 148,252 strictly attested `certain`-only spans across 51,116 document
+groups from five open-licensed corpora (DDbDP papyri, I.Sicily, IOSPE,
+Aphrodisias IAph2007, and EDH; zero NonCommercial corpora and zero editorial
+restorations), then evaluated once on the document- and Trismegistos-ID-disjoint
+locked test split (`5,725` spans / `42,846` target chars + matched `1,000`-span
+diplomatic uppercase view; evidence:
+`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`):
+
+| System | Poly CER (%) | Poly Top-1 (%) | Poly Top-5 (%) | Top-1 ECE | Folded CER (%) | Folded Top-5 (%) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`grc-restore-v1` (ONNX int8, beam 5)** | **55.05** | **37.40** | **47.86** | **0.2139** | **51.91** | **48.59** |
+| Exact-length 5-gram lexical baseline | 70.95 | 25.68 | 29.07 | 0.4992 | 67.22 | 30.43 |
+
+*(All `grc-restore-v1` outputs carry `exploratory=True` and enforce 100.0% exact length compliance over 1 to 20 NFC characters. Release archive: **134 MB** / 128.1 MiB `tar.gz`; **140.8 MiB** uncompressed two-graph ONNX with 100.00% CPU vs. CUDA EP parity.)*
+
+By domain, length bucket, and diplomatic uppercase view on the locked test split:
+
+- **Papyrus (`ddbdp-corpus`, `n = 4,598`):** **53.49%** poly CER (**50.52%** folded), **39.13%** Top-1, **49.15%** poly Top-5 (**49.72%** folded) vs. 69.32% CER / 30.67% Top-5 lexical.
+- **Epigraphy (I.Sicily, IAph2007, IOSPE, EDH, `n = 1,127`):** **62.38%** poly CER (**58.43%** folded), **30.35%** Top-1, **42.59%** poly Top-5 (**44.01%** folded) vs. 78.69% CER / 22.54% Top-5 lexical.
+- **Length scaling (polytonic CER / Top-5):** `1–3` chars (`n = 1,705`) **27.39%** / **84.93%**; `4–6` (`1,327`) **40.42%** / **57.65%**; `7–10` (`1,112`) **52.80%** / **32.46%**; `11–15` (`861`) **59.55%** / **15.10%**; `16–20` (`720`) **67.30%** / **5.00%**.
+- **Diplomatic uppercase stone view (matched `n = 1,000`, folded epigraphic):** **56.87%** CER / **32.50%** Top-1 / **42.10%** Top-5 (**46.39%** Top-5 oracle CER) vs. 88.20% CER / 6.20% Top-5 for the polytonic-trained 5-gram baseline.
+
+Full per-corpus and span-boundary breakdowns appear in `docs/benchmarks.md`.
+
 ## Reproduce the numbers
 
 Score the shipped neural pipeline with gold tokenization on the UD, NT,
@@ -528,9 +554,12 @@ aegean greek eval dbbe --neural
 aegean greek eval verse --neural
 ```
 
-The locked-test `grc-embed-v1` retrieval protocol, hashes, and per-source
-results are recorded in
-`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`.
+The locked-test retrieval and restoration protocols, hashes, and slice breakdowns
+are recorded in
+`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`
+(`grc-embed-v1`) and
+`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`
+(`grc-restore-v1`).
 Offline-baseline and held-out AGDT numbers reproduce with the pure-Python
 backends and `greek.evaluate_tagger()`, `greek.evaluate_lemmatizer()`, and
 `greek.evaluate_parser()`. See

@@ -133,7 +133,7 @@ corpora by ID:
   (`byzantine`, `homer-scholia`).
 
 Inspect local status and install named packs with `aegean library` (the primary
-resource manager) or inspect the 48 raw remote pins with `aegean data`:
+resource manager) or inspect the 49 raw remote pins with `aegean data`:
 
 ```bash
 aegean library status     # installed vs available assets and disk usage
@@ -149,7 +149,7 @@ aegean.registered_scripts()
 # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
-See [Data & Provenance](Data-and-Provenance) for all 48 hosted datasets with
+See [Data & Provenance](Data-and-Provenance) for all 49 hosted datasets with
 sizes and licenses.
 
 ### How do I find which Greek works and books I can load?
@@ -481,9 +481,11 @@ local cache and work offline thereafter:
   upstream source if unreachable.
 - Neural models under `[neural]`: `greek.use_neural_lemmatizer()` (~232 MB),
   `greek.use_neural_pipeline()` (`grc-joint-v4`, ~179 MB, quantized, requiring
-  `onnxruntime>=1.23`), and `greek.use_embedder()` (`grc-embed-v1`, ~115 MB
-  tar.gz / 110.1 MiB, quantized bi-encoder for dense semantic and intertextual
-  retrieval).
+  `onnxruntime>=1.23`), `greek.use_embedder()` (`grc-embed-v1`, ~115 MB tar.gz
+  / 110.1 MiB, quantized bi-encoder for dense semantic and intertextual
+  retrieval), and `greek.use_restorer()` (`grc-restore-v1`, ~134 MB tar.gz /
+  128.1 MiB, quantized two-graph encoder + countdown decoder for exploratory
+  exact-length epigraphic and papyrological lacuna restoration).
 - Optional assets: Linear A facsimile imagery (`data.fetch`) and the local
   multi-script browser workbench (`workbench-app-v2.1.0`).
 
@@ -516,7 +518,7 @@ aegean library status       # installed packs, corpora, works, models, disk usag
 aegean library install PACK # download a themed pack (or individual target)
 aegean library remove NAME  # delete cached datasets, works, or packs
 aegean data store           # cache path and per-entry sizes
-aegean data list            # all 48 remote datasets with download state and sizes
+aegean data list            # all 49 remote datasets with download state and sizes
 aegean data remove NAME     # delete one raw dataset (--all clears all datasets)
 aegean data versions        # reproducibility manifest (version + sha256 per dataset)
 ```
@@ -571,6 +573,15 @@ Opt-in backends raise accuracy above that baseline:
   near-exact orthographic echoes, hybrid Reciprocal Rank Fusion
   (`aegean find --mode hybrid`) is recommended for general Greek search (see
   [Benchmarks](Benchmarks)).
+- **Exploratory lacuna restoration (`greek.use_restorer()`, `grc-restore-v1`,
+  `[neural]` extra):** quantized two-graph ONNX encoder + exact-length countdown
+  decoder (1 to 20 NFC characters, 100.0% length compliance), measured at
+  55.05% polytonic CER / 47.86% Top-5 (51.91% folded CER / 48.59% folded Top-5)
+  versus 70.95% CER / 29.07% Top-5 for the 5-gram lexical baseline on 5,725
+  document-disjoint locked-test spans (and 56.87% CER / 42.10% Top-5 on a
+  matched 1,000-span diplomatic uppercase slice). Every output carries
+  `exploratory=True` and must be verified against parallels, letter traces, and
+  stoichedon spacing before citing (see [Benchmarks](Benchmarks)).
 - **Lighter tiers:** `greek.use_treebank()` returns attested, accented lemmas,
   morphology, and gold POS for forms present in AGDT; `greek.use_tagger()`
   reaches ~84% POS accuracy on unseen forms; `greek.use_neural_lemmatizer()`

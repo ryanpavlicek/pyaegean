@@ -201,12 +201,14 @@ claiming deciphered readings.*
 - **Data.** Universal Dependencies Ancient Greek folds (UD-Perseus, UD-PROIEL),
   Nestle 1904 NT gold, documentary and verse folds (PapyGreek `reg`/`orig`,
   DBBE Byzantine epigrams, UNESP Trees tragedy), work-disjoint `grc-embed-v1`
-  retrieval pairs, and curated multi-register translation fidelity cases.
-  Evaluation folds are leakage-checked and never used in training; see
-  [Methodology → leakage control](Methodology#3-leakage-control).
+  retrieval pairs, document-disjoint `grc-restore-v1` epigraphic and
+  papyrological lacuna test spans, and curated multi-register translation
+  fidelity cases. Evaluation folds are leakage-checked and never used in
+  training; see [Methodology → leakage control](Methodology#3-leakage-control).
 - **Pipeline.** Use `use_neural_pipeline()` for published parsing/tagging
-  scores and `use_embedder()` for dense retrieval (`grc-embed-v1`). The offline
-  stack establishes a floor (noting in-training overlap caveats where
+  scores, `use_embedder()` for dense retrieval (`grc-embed-v1`), and
+  `use_restorer()` for exploratory lacuna restoration (`grc-restore-v1`). The
+  offline stack establishes a floor (noting in-training overlap caveats where
   applicable on Perseus).
 - **Execution.** Run `greek.evaluate_on_ud("perseus", "test")`,
   `greek.evaluate_on_ud("proiel", "test", schema="koine_proiel")`,
@@ -215,8 +217,10 @@ claiming deciphered readings.*
   `greek.bootstrap_ud`; inspect per-category errors with
   `aegean greek eval … --drift`; slice by genre with `greek.evaluate_by_genre`
   (`aegean greek eval ud --by-genre --neural`); verify dense retrieval against
-  the locked `grc-embed-v1` qualification record; and screen parse-grounded
-  translations with `aegean.translate.evaluate_translation_fidelity`.
+  the locked `grc-embed-v1` qualification record and exploratory restoration
+  against the locked `grc-restore-v1` qualification record; and screen
+  parse-grounded translations with
+  `aegean.translate.evaluate_translation_fidelity`.
 - **Reproducibility.** Pin datasets with `data.versions()` (`aegean data versions`)
   and record `aegean.__version__`. Published figures live in
   `training/results/published-claims.json` and are checked against documentation

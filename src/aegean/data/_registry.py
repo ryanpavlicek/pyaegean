@@ -110,6 +110,25 @@ _REMOTE: dict[str, DataSpec] = {
         note="Ancient Greek dense semantic & intertextual bi-encoder (int8-weight + int8-embedding ONNX, 768d Matryoshka 128/256/384/768), ~115 MB tar.gz; the [neural] extra (onnxruntime>=1.23).",
         extract=True,
     ),
+    # The opt-in [neural] exploratory epigraphic & papyrological lacuna restorer:
+    # a two-graph GreBerta-512 + 3L 48-char boundary + 4L exact-length countdown decoder
+    # (1..20 NFC Greek characters, 100% exact length compliance, polytonic + diplomatic
+    # uppercase stone Greek). Trained strictly on open-licensed DDbDP + 4 epigraphic
+    # corpora (I.Sicily, IOSPE, Aphrodisias, EDH) plus decontaminated non-documentary
+    # Greek curriculum prose; NC epigraphy and all eval folds excluded. Measured locked-test
+    # results and protocol are in docs/benchmarks.md. URL is pinned to the grc-restore-v1
+    # release asset; set PYAEGEAN_GRC_RESTORE_URL to fetch from your own mirror instead.
+    "grc-restore": DataSpec(
+        name="grc-restore",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "grc-restore-v1/grc-restore-v1.tar.gz"
+        ),
+        sha256="5b734fbe8109ec84168fb03377ed8ec6e020bf74e21a203faffe2ccae4297be6",
+        license="CC BY-SA 4.0 — derived from GreBerta (Apache-2.0), DDbDP (CC BY 3.0), I.Sicily/IOSPE/Aphrodisias (CC BY 4.0), EDH (CC BY-SA 4.0), and open CC/PD Greek corpora",
+        note="EXPLORATORY Ancient Greek epigraphic & papyrological exact-length lacuna restorer (two-graph int8-weight fp32-act ONNX, L=1..20), ~128 MB tar.gz; the [neural] extra (onnxruntime>=1.23).",
+        extract=True,
+    ),
     # Prebuilt Perseus LSJ lemma index (built by greek.lexicon.build_index from
     # PerseusDL/lexica). Hosting the ~15 MB built index lets use_lsj() skip the
     # ~270 MB TEI download + local build. CC BY-SA 4.0 (Perseus); never bundled.

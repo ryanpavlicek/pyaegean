@@ -13,8 +13,8 @@ metrical scansion, context, and corpus stats, alongside inline annotation editin
 persisted transactionally to SQLite or `aegean.bundle` archives. Built-in search
 supports FTS5 lexical, structural syntactic, dense semantic (`grc-embed-v1`), and
 hybrid Reciprocal Rank Fusion queries, paired with an Intertextual Parallels
-drawer with shared-stem highlighting, live NLP engine toggles, a visual Library
-Manager, and CoNLL-U, CSV, JSON, LaTeX, Markdown, DOCX, BibTeX, HTML, and SVG
-exports.
+drawer with shared-stem highlighting, an exploratory Restore Lacuna drawer
+(`grc-restore-v1`), live NLP engine toggles, a visual Library Manager, and
+CoNLL-U, CSV, JSON, LaTeX, Markdown, DOCX, BibTeX, HTML, and SVG exports.
 
 ::: aegean.browser

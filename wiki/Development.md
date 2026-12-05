@@ -292,7 +292,8 @@ user-visible changes recorded in `CHANGELOG.md` and synced across the manifest,
 docs, and tests. Compatibility remains mandatory for currently hosted assets,
 models, and published evidence. Fetched artifacts version forward under new
 content-addressed names; a successor candidate must never overwrite or mutate an
-already-published asset (`grc-joint-v3`, `grc-joint-v4`, `grc-embed-v1`).
+already-published asset (`grc-joint-v3`, `grc-joint-v4`, `grc-embed-v1`,
+`grc-restore-v1`).
 
 ---
 

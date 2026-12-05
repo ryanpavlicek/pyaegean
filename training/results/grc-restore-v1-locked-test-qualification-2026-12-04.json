@@ -1,0 +1,930 @@
+{
+  "dataset_receipt": {
+    "accepted_docs": 55169,
+    "certain_targets_only": true,
+    "corpora": [
+      "ddbdp-corpus",
+      "isicily-corpus",
+      "iospe-corpus",
+      "aphrodisias-corpus",
+      "edh-corpus"
+    ],
+    "dev_examples": 5526,
+    "receipt_sha256": "916ea8f8a80708b3ff64de09ef7266f74ec827c73d0ae6cf23b35a8f43a4690e",
+    "test_examples": 5725,
+    "total_examples": 159503,
+    "train_examples": 148252,
+    "zero_editorial_restorations_in_context": true,
+    "zero_split_overlap_verified": true,
+    "zero_window_overlap_verified": true
+  },
+  "date": "2026-12-04",
+  "exploratory": true,
+  "exploratory_note": "EXPLORATORY: grc-restore-v1 outputs are probabilistic lacuna restoration hypotheses conditioned on character length, never attested epigraphic or papyrological readings.",
+  "locked_test_results": {
+    "delta_onnx_vs_lexical": {
+      "diplomatic_upper_cer_pp": -31.33,
+      "diplomatic_upper_top5_pp": 35.9,
+      "epigraphy_poly_cer_pp": -16.3,
+      "epigraphy_poly_top5_pp": 20.05,
+      "folded_cer_micro_pp": -15.31,
+      "folded_top1_acc_pp": 11.7,
+      "folded_top5_acc_pp": 18.17,
+      "papyrus_poly_cer_pp": -15.82,
+      "papyrus_poly_top5_pp": 18.49,
+      "poly_cer_micro_pp": -15.91,
+      "poly_ece_top1_delta": -0.2853,
+      "poly_top1_acc_pp": 11.72,
+      "poly_top5_acc_pp": 18.79
+    },
+    "lexical_baseline": {
+      "by_corpus": {
+        "aphrodisias-corpus": {
+          "count": 347,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.667408,
+            "cer_micro": 0.747765,
+            "top1_acc": 0.146974,
+            "top20_acc": 0.190202,
+            "top5_acc": 0.190202,
+            "top5_oracle_cer_micro": 0.657987
+          },
+          "polytonic": {
+            "cer_macro": 0.703681,
+            "cer_micro": 0.788185,
+            "ece_top1": 0.570961,
+            "top1_acc": 0.14121,
+            "top20_acc": 0.178674,
+            "top5_acc": 0.178674,
+            "top5_oracle_cer_micro": 0.710843
+          },
+          "total_target_chars": 2573
+        },
+        "ddbdp-corpus": {
+          "count": 4598,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.548283,
+            "cer_micro": 0.656758,
+            "top1_acc": 0.281427,
+            "top20_acc": 0.318834,
+            "top5_acc": 0.318834,
+            "top5_oracle_cer_micro": 0.576406
+          },
+          "polytonic": {
+            "cer_macro": 0.57782,
+            "cer_micro": 0.693158,
+            "ece_top1": 0.486816,
+            "top1_acc": 0.274685,
+            "top20_acc": 0.306655,
+            "top5_acc": 0.306655,
+            "top5_oracle_cer_micro": 0.619679
+          },
+          "total_target_chars": 35357
+        },
+        "edh-corpus": {
+          "count": 145,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.639018,
+            "cer_micro": 0.742297,
+            "top1_acc": 0.193103,
+            "top20_acc": 0.262069,
+            "top5_acc": 0.262069,
+            "top5_oracle_cer_micro": 0.669468
+          },
+          "polytonic": {
+            "cer_macro": 0.672299,
+            "cer_micro": 0.787115,
+            "ece_top1": 0.572074,
+            "top1_acc": 0.17931,
+            "top20_acc": 0.234483,
+            "top5_acc": 0.234483,
+            "top5_oracle_cer_micro": 0.727358
+          },
+          "total_target_chars": 1071
+        },
+        "iospe-corpus": {
+          "count": 159,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.623827,
+            "cer_micro": 0.740741,
+            "top1_acc": 0.226415,
+            "top20_acc": 0.257862,
+            "top5_acc": 0.257862,
+            "top5_oracle_cer_micro": 0.647587
+          },
+          "polytonic": {
+            "cer_macro": 0.665141,
+            "cer_micro": 0.786756,
+            "ece_top1": 0.506658,
+            "top1_acc": 0.213836,
+            "top20_acc": 0.232704,
+            "top5_acc": 0.232704,
+            "top5_oracle_cer_micro": 0.704826
+          },
+          "total_target_chars": 891
+        },
+        "isicily-corpus": {
+          "count": 476,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.637002,
+            "cer_micro": 0.744753,
+            "top1_acc": 0.228992,
+            "top20_acc": 0.27521,
+            "top5_acc": 0.27521,
+            "top5_oracle_cer_micro": 0.656398
+          },
+          "polytonic": {
+            "cer_macro": 0.675627,
+            "cer_micro": 0.785714,
+            "ece_top1": 0.541519,
+            "top1_acc": 0.205882,
+            "top20_acc": 0.254202,
+            "top5_acc": 0.254202,
+            "top5_oracle_cer_micro": 0.712593
+          },
+          "total_target_chars": 2954
+        }
+      },
+      "by_domain": {
+        "epigraphy": {
+          "count": 1127,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.644764,
+            "cer_micro": 0.744959,
+            "top1_acc": 0.198758,
+            "top20_acc": 0.244898,
+            "top5_acc": 0.244898,
+            "top5_oracle_cer_micro": 0.657765
+          },
+          "polytonic": {
+            "cer_macro": 0.682357,
+            "cer_micro": 0.786887,
+            "ece_top1": 0.549597,
+            "top1_acc": 0.183673,
+            "top20_acc": 0.225377,
+            "top5_acc": 0.225377,
+            "top5_oracle_cer_micro": 0.713179
+          },
+          "total_target_chars": 7489
+        },
+        "papyrus": {
+          "count": 4598,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.548283,
+            "cer_micro": 0.656758,
+            "top1_acc": 0.281427,
+            "top20_acc": 0.318834,
+            "top5_acc": 0.318834,
+            "top5_oracle_cer_micro": 0.576406
+          },
+          "polytonic": {
+            "cer_macro": 0.57782,
+            "cer_micro": 0.693158,
+            "ece_top1": 0.486816,
+            "top1_acc": 0.274685,
+            "top20_acc": 0.306655,
+            "top5_acc": 0.306655,
+            "top5_oracle_cer_micro": 0.619679
+          },
+          "total_target_chars": 35357
+        }
+      },
+      "by_length_bucket": {
+        "1-3": {
+          "count": 1705,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.359824,
+            "cer_micro": 0.394914,
+            "top1_acc": 0.582405,
+            "top20_acc": 0.662757,
+            "top5_acc": 0.662757,
+            "top5_oracle_cer_micro": 0.287377
+          },
+          "polytonic": {
+            "cer_macro": 0.380743,
+            "cer_micro": 0.416667,
+            "ece_top1": 0.272304,
+            "top1_acc": 0.562463,
+            "top20_acc": 0.630499,
+            "top5_acc": 0.630499,
+            "top5_oracle_cer_micro": 0.32598
+          },
+          "total_target_chars": 3264
+        },
+        "11-15": {
+          "count": 861,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.718702,
+            "cer_micro": 0.719985,
+            "top1_acc": 0.038328,
+            "top20_acc": 0.041812,
+            "top5_acc": 0.041812,
+            "top5_oracle_cer_micro": 0.646566
+          },
+          "polytonic": {
+            "cer_macro": 0.760973,
+            "cer_micro": 0.762434,
+            "ece_top1": 0.656003,
+            "top1_acc": 0.037166,
+            "top20_acc": 0.04065,
+            "top5_acc": 0.04065,
+            "top5_oracle_cer_micro": 0.693296
+          },
+          "total_target_chars": 10978
+        },
+        "16-20": {
+          "count": 720,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.758468,
+            "cer_micro": 0.759466,
+            "top1_acc": 0.011111,
+            "top20_acc": 0.0125,
+            "top5_acc": 0.0125,
+            "top5_oracle_cer_micro": 0.697869
+          },
+          "polytonic": {
+            "cer_macro": 0.803296,
+            "cer_micro": 0.804356,
+            "ece_top1": 0.687896,
+            "top1_acc": 0.011111,
+            "top20_acc": 0.0125,
+            "top5_acc": 0.0125,
+            "top5_oracle_cer_micro": 0.746038
+          },
+          "total_target_chars": 12809
+        },
+        "4-6": {
+          "count": 1327,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.54269,
+            "cer_micro": 0.550836,
+            "top1_acc": 0.274303,
+            "top20_acc": 0.321778,
+            "top5_acc": 0.321778,
+            "top5_oracle_cer_micro": 0.44349
+          },
+          "polytonic": {
+            "cer_macro": 0.571427,
+            "cer_micro": 0.579512,
+            "ece_top1": 0.49191,
+            "top1_acc": 0.267521,
+            "top20_acc": 0.308968,
+            "top5_acc": 0.308968,
+            "top5_oracle_cer_micro": 0.486735
+          },
+          "total_target_chars": 6521
+        },
+        "7-10": {
+          "count": 1112,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.673658,
+            "cer_micro": 0.677917,
+            "top1_acc": 0.107914,
+            "top20_acc": 0.125899,
+            "top5_acc": 0.125899,
+            "top5_oracle_cer_micro": 0.586478
+          },
+          "polytonic": {
+            "cer_macro": 0.705767,
+            "cer_micro": 0.710481,
+            "ece_top1": 0.612079,
+            "top1_acc": 0.104317,
+            "top20_acc": 0.121403,
+            "top5_acc": 0.121403,
+            "top5_oracle_cer_micro": 0.630364
+          },
+          "total_target_chars": 9274
+        }
+      },
+      "by_span_kind": {
+        "cross_word": {
+          "count": 2803,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.677282,
+            "cer_micro": 0.710248,
+            "top1_acc": 0.06493,
+            "top20_acc": 0.079201,
+            "top5_acc": 0.079201,
+            "top5_oracle_cer_micro": 0.632756
+          },
+          "polytonic": {
+            "cer_macro": 0.714414,
+            "cer_micro": 0.750429,
+            "ece_top1": 0.645397,
+            "top1_acc": 0.062433,
+            "top20_acc": 0.073493,
+            "top5_acc": 0.073493,
+            "top5_oracle_cer_micro": 0.678428
+          },
+          "total_target_chars": 32055
+        },
+        "whole_word": {
+          "count": 503,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.704924,
+            "cer_micro": 0.722181,
+            "top1_acc": 0.194831,
+            "top20_acc": 0.262425,
+            "top5_acc": 0.262425,
+            "top5_oracle_cer_micro": 0.623434
+          },
+          "polytonic": {
+            "cer_macro": 0.737333,
+            "cer_micro": 0.759764,
+            "ece_top1": 0.533245,
+            "top1_acc": 0.186879,
+            "top20_acc": 0.244533,
+            "top5_acc": 0.244533,
+            "top5_oracle_cer_micro": 0.676124
+          },
+          "total_target_chars": 2714
+        },
+        "within_word": {
+          "count": 2419,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.411186,
+            "cer_micro": 0.504271,
+            "top1_acc": 0.511782,
+            "top20_acc": 0.573791,
+            "top5_acc": 0.573791,
+            "top5_oracle_cer_micro": 0.412406
+          },
+          "polytonic": {
+            "cer_macro": 0.435077,
+            "cer_micro": 0.530395,
+            "ece_top1": 0.322658,
+            "top1_acc": 0.496486,
+            "top20_acc": 0.551881,
+            "top5_acc": 0.551881,
+            "top5_oracle_cer_micro": 0.454253
+          },
+          "total_target_chars": 8077
+        }
+      },
+      "dataset_receipt_sha256": "916ea8f8a80708b3ff64de09ef7266f74ec827c73d0ae6cf23b35a8f43a4690e",
+      "diplomatic_uppercase_view": {
+        "count": 5725,
+        "exact_length_compliance": 1.0,
+        "folded_epigraphic": {
+          "cer_macro": 0.875466,
+          "cer_micro": 0.875508,
+          "top1_acc": 0.02655,
+          "top20_acc": 0.055197,
+          "top5_acc": 0.055197,
+          "top5_oracle_cer_micro": 0.794333
+        },
+        "polytonic": {
+          "cer_macro": 0.90187,
+          "cer_micro": 0.906502,
+          "ece_top1": 0.73763,
+          "top1_acc": 0.021485,
+          "top20_acc": 0.036157,
+          "top5_acc": 0.036157,
+          "top5_oracle_cer_micro": 0.853825
+        },
+        "total_target_chars": 42846
+      },
+      "diplomatic_uppercase_view_matched_1000": {
+        "count": 1000,
+        "exact_length_compliance": 1.0,
+        "folded_epigraphic": {
+          "cer_macro": 0.878656,
+          "cer_micro": 0.882022,
+          "top1_acc": 0.031,
+          "top20_acc": 0.062,
+          "top5_acc": 0.062,
+          "top5_oracle_cer_micro": 0.795013
+        },
+        "polytonic": {
+          "cer_macro": 0.903765,
+          "cer_micro": 0.912589,
+          "ece_top1": 0.734756,
+          "top1_acc": 0.028,
+          "top20_acc": 0.045,
+          "top5_acc": 0.045,
+          "top5_oracle_cer_micro": 0.856281
+        },
+        "total_target_chars": 7459
+      },
+      "elapsed_s": 92.33,
+      "exploratory_note": "EXPLORATORY: grc-restore-v1 outputs are probabilistic lacuna restoration hypotheses conditioned on character length, never attested epigraphic or papyrological readings.",
+      "format": "pyaegean-d2-restore-eval/1",
+      "locked_test_touched": true,
+      "model_name": "char_ngram_5_lexical_baseline",
+      "overall": {
+        "count": 5725,
+        "exact_length_compliance": 1.0,
+        "folded_epigraphic": {
+          "cer_macro": 0.567276,
+          "cer_micro": 0.672175,
+          "top1_acc": 0.265153,
+          "top20_acc": 0.304279,
+          "top5_acc": 0.304279,
+          "top5_oracle_cer_micro": 0.590627
+        },
+        "polytonic": {
+          "cer_macro": 0.598399,
+          "cer_micro": 0.709541,
+          "ece_top1": 0.499175,
+          "top1_acc": 0.256769,
+          "top20_acc": 0.290655,
+          "top5_acc": 0.290655,
+          "top5_oracle_cer_micro": 0.636022
+        },
+        "total_target_chars": 42846
+      },
+      "split": "test"
+    },
+    "onnx_quant": {
+      "by_corpus": {
+        "aphrodisias-corpus": {
+          "count": 347,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.448258,
+            "cer_micro": 0.556937,
+            "top1_acc": 0.319885,
+            "top20_acc": 0.426513,
+            "top5_acc": 0.426513,
+            "top5_oracle_cer_micro": 0.460941
+          },
+          "polytonic": {
+            "cer_macro": 0.485119,
+            "cer_micro": 0.599689,
+            "ece_top1": 0.242869,
+            "top1_acc": 0.308357,
+            "top20_acc": 0.423631,
+            "top5_acc": 0.423631,
+            "top5_oracle_cer_micro": 0.503304
+          },
+          "total_target_chars": 2573
+        },
+        "ddbdp-corpus": {
+          "count": 4598,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.404335,
+            "cer_micro": 0.505246,
+            "top1_acc": 0.397999,
+            "top20_acc": 0.497173,
+            "top5_acc": 0.497173,
+            "top5_oracle_cer_micro": 0.408604
+          },
+          "polytonic": {
+            "cer_macro": 0.426857,
+            "cer_micro": 0.534915,
+            "ece_top1": 0.205745,
+            "top1_acc": 0.391257,
+            "top20_acc": 0.491518,
+            "top5_acc": 0.491518,
+            "top5_oracle_cer_micro": 0.438188
+          },
+          "total_target_chars": 35357
+        },
+        "edh-corpus": {
+          "count": 145,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.465136,
+            "cer_micro": 0.595705,
+            "top1_acc": 0.324138,
+            "top20_acc": 0.393103,
+            "top5_acc": 0.393103,
+            "top5_oracle_cer_micro": 0.49113
+          },
+          "polytonic": {
+            "cer_macro": 0.499498,
+            "cer_micro": 0.636788,
+            "ece_top1": 0.233186,
+            "top1_acc": 0.310345,
+            "top20_acc": 0.386207,
+            "top5_acc": 0.386207,
+            "top5_oracle_cer_micro": 0.539683
+          },
+          "total_target_chars": 1071
+        },
+        "iospe-corpus": {
+          "count": 159,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.503724,
+            "cer_micro": 0.606061,
+            "top1_acc": 0.27673,
+            "top20_acc": 0.446541,
+            "top5_acc": 0.446541,
+            "top5_oracle_cer_micro": 0.482604
+          },
+          "polytonic": {
+            "cer_macro": 0.534348,
+            "cer_micro": 0.64422,
+            "ece_top1": 0.272433,
+            "top1_acc": 0.264151,
+            "top20_acc": 0.402516,
+            "top5_acc": 0.402516,
+            "top5_oracle_cer_micro": 0.52413
+          },
+          "total_target_chars": 891
+        },
+        "isicily-corpus": {
+          "count": 476,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.4873,
+            "cer_micro": 0.597495,
+            "top1_acc": 0.327731,
+            "top20_acc": 0.462185,
+            "top5_acc": 0.462185,
+            "top5_oracle_cer_micro": 0.489167
+          },
+          "polytonic": {
+            "cer_macro": 0.518926,
+            "cer_micro": 0.634056,
+            "ece_top1": 0.25064,
+            "top1_acc": 0.310924,
+            "top20_acc": 0.447479,
+            "top5_acc": 0.447479,
+            "top5_oracle_cer_micro": 0.530806
+          },
+          "total_target_chars": 2954
+        }
+      },
+      "by_domain": {
+        "epigraphy": {
+          "count": 1127,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.474744,
+            "cer_micro": 0.584324,
+            "top1_acc": 0.317657,
+            "top20_acc": 0.440106,
+            "top5_acc": 0.440106,
+            "top5_oracle_cer_micro": 0.478969
+          },
+          "polytonic": {
+            "cer_macro": 0.508193,
+            "cer_micro": 0.623848,
+            "ece_top1": 0.247149,
+            "top1_acc": 0.303461,
+            "top20_acc": 0.425909,
+            "top5_acc": 0.425909,
+            "top5_oracle_cer_micro": 0.521832
+          },
+          "total_target_chars": 7489
+        },
+        "papyrus": {
+          "count": 4598,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.404335,
+            "cer_micro": 0.505246,
+            "top1_acc": 0.397999,
+            "top20_acc": 0.497173,
+            "top5_acc": 0.497173,
+            "top5_oracle_cer_micro": 0.408604
+          },
+          "polytonic": {
+            "cer_macro": 0.426857,
+            "cer_micro": 0.534915,
+            "ece_top1": 0.205745,
+            "top1_acc": 0.391257,
+            "top20_acc": 0.491518,
+            "top5_acc": 0.491518,
+            "top5_oracle_cer_micro": 0.438188
+          },
+          "total_target_chars": 35357
+        }
+      },
+      "by_length_bucket": {
+        "1-3": {
+          "count": 1705,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.242326,
+            "cer_micro": 0.259498,
+            "top1_acc": 0.701466,
+            "top20_acc": 0.858651,
+            "top5_acc": 0.858651,
+            "top5_oracle_cer_micro": 0.11826
+          },
+          "polytonic": {
+            "cer_macro": 0.255425,
+            "cer_micro": 0.273897,
+            "ece_top1": 0.075883,
+            "top1_acc": 0.686217,
+            "top20_acc": 0.849267,
+            "top5_acc": 0.849267,
+            "top5_oracle_cer_micro": 0.130208
+          },
+          "total_target_chars": 3264
+        },
+        "11-15": {
+          "count": 861,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.561284,
+            "cer_micro": 0.563491,
+            "top1_acc": 0.110337,
+            "top20_acc": 0.15331,
+            "top5_acc": 0.15331,
+            "top5_oracle_cer_micro": 0.479869
+          },
+          "polytonic": {
+            "cer_macro": 0.593075,
+            "cer_micro": 0.595464,
+            "ece_top1": 0.338549,
+            "top1_acc": 0.110337,
+            "top20_acc": 0.150987,
+            "top5_acc": 0.150987,
+            "top5_oracle_cer_micro": 0.515577
+          },
+          "total_target_chars": 10978
+        },
+        "16-20": {
+          "count": 720,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.629043,
+            "cer_micro": 0.631275,
+            "top1_acc": 0.038889,
+            "top20_acc": 0.05,
+            "top5_acc": 0.05,
+            "top5_oracle_cer_micro": 0.562651
+          },
+          "polytonic": {
+            "cer_macro": 0.670694,
+            "cer_micro": 0.673042,
+            "ece_top1": 0.380612,
+            "top1_acc": 0.038889,
+            "top20_acc": 0.05,
+            "top5_acc": 0.05,
+            "top5_oracle_cer_micro": 0.604497
+          },
+          "total_target_chars": 12809
+        },
+        "4-6": {
+          "count": 1327,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.373487,
+            "cer_micro": 0.380003,
+            "top1_acc": 0.449887,
+            "top20_acc": 0.590053,
+            "top5_acc": 0.590053,
+            "top5_oracle_cer_micro": 0.245821
+          },
+          "polytonic": {
+            "cer_macro": 0.397413,
+            "cer_micro": 0.404232,
+            "ece_top1": 0.177795,
+            "top1_acc": 0.43783,
+            "top20_acc": 0.576488,
+            "top5_acc": 0.576488,
+            "top5_oracle_cer_micro": 0.268977
+          },
+          "total_target_chars": 6521
+        },
+        "7-10": {
+          "count": 1112,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.493894,
+            "cer_micro": 0.500647,
+            "top1_acc": 0.244604,
+            "top20_acc": 0.330036,
+            "top5_acc": 0.330036,
+            "top5_oracle_cer_micro": 0.384947
+          },
+          "polytonic": {
+            "cer_macro": 0.520699,
+            "cer_micro": 0.528035,
+            "ece_top1": 0.271707,
+            "top1_acc": 0.240108,
+            "top20_acc": 0.32464,
+            "top5_acc": 0.32464,
+            "top5_oracle_cer_micro": 0.411796
+          },
+          "total_target_chars": 9274
+        }
+      },
+      "by_span_kind": {
+        "cross_word": {
+          "count": 2803,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.495522,
+            "cer_micro": 0.547029,
+            "top1_acc": 0.191937,
+            "top20_acc": 0.265787,
+            "top5_acc": 0.265787,
+            "top5_oracle_cer_micro": 0.460022
+          },
+          "polytonic": {
+            "cer_macro": 0.525955,
+            "cer_micro": 0.580845,
+            "ece_top1": 0.300273,
+            "top1_acc": 0.188013,
+            "top20_acc": 0.261149,
+            "top5_acc": 0.261149,
+            "top5_oracle_cer_micro": 0.4944
+          },
+          "total_target_chars": 32055
+        },
+        "whole_word": {
+          "count": 503,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.566318,
+            "cer_micro": 0.611275,
+            "top1_acc": 0.316103,
+            "top20_acc": 0.459245,
+            "top5_acc": 0.459245,
+            "top5_oracle_cer_micro": 0.459101
+          },
+          "polytonic": {
+            "cer_macro": 0.596358,
+            "cer_micro": 0.646279,
+            "ece_top1": 0.241643,
+            "top1_acc": 0.308151,
+            "top20_acc": 0.449304,
+            "top5_acc": 0.449304,
+            "top5_oracle_cer_micro": 0.502211
+          },
+          "total_target_chars": 2714
+        },
+        "within_word": {
+          "count": 2419,
+          "exact_length_compliance": 1.0,
+          "folded_epigraphic": {
+            "cer_macro": 0.297794,
+            "cer_micro": 0.37712,
+            "top1_acc": 0.61637,
+            "top20_acc": 0.746589,
+            "top5_acc": 0.746589,
+            "top5_oracle_cer_micro": 0.252817
+          },
+          "polytonic": {
+            "cer_macro": 0.314675,
+            "cer_micro": 0.397672,
+            "ece_top1": 0.110501,
+            "top1_acc": 0.603142,
+            "top20_acc": 0.736668,
+            "top5_acc": 0.736668,
+            "top5_oracle_cer_micro": 0.27114
+          },
+          "total_target_chars": 8077
+        }
+      },
+      "diplomatic_uppercase_view": {
+        "count": 1000,
+        "exact_length_compliance": 1.0,
+        "folded_epigraphic": {
+          "cer_macro": 0.478264,
+          "cer_micro": 0.568709,
+          "top1_acc": 0.325,
+          "top20_acc": 0.421,
+          "top5_acc": 0.421,
+          "top5_oracle_cer_micro": 0.463869
+        },
+        "polytonic": {
+          "cer_macro": 0.478264,
+          "cer_micro": 0.568709,
+          "ece_top1": 0.234539,
+          "top1_acc": 0.325,
+          "top20_acc": 0.421,
+          "top5_acc": 0.421,
+          "top5_oracle_cer_micro": 0.463869
+        },
+        "total_target_chars": 7459
+      },
+      "exploratory_note": "EXPLORATORY: grc-restore-v1 outputs are probabilistic lacuna restoration hypotheses conditioned on character length, never attested epigraphic or papyrological readings.",
+      "format": "pyaegean-d2-restore-eval/1",
+      "locked_test_touched": true,
+      "model_name": "grc-restore-v1",
+      "overall": {
+        "count": 5725,
+        "exact_length_compliance": 1.0,
+        "folded_epigraphic": {
+          "cer_macro": 0.418196,
+          "cer_micro": 0.519068,
+          "top1_acc": 0.382183,
+          "top20_acc": 0.485939,
+          "top5_acc": 0.485939,
+          "top5_oracle_cer_micro": 0.420903
+        },
+        "polytonic": {
+          "cer_macro": 0.442868,
+          "cer_micro": 0.55046,
+          "ece_top1": 0.213896,
+          "top1_acc": 0.373974,
+          "top20_acc": 0.478603,
+          "top5_acc": 0.478603,
+          "top5_oracle_cer_micro": 0.452808
+        },
+        "total_target_chars": 42846
+      },
+      "split": "test"
+    }
+  },
+  "locked_test_touched": true,
+  "model": {
+    "architecture": "greberta512_char_boundary_v2_edge_countdown_decoder",
+    "asset_name": "grc-restore-v1.tar.gz",
+    "asset_sha256": "5b734fbe8109ec84168fb03377ed8ec6e020bf74e21a203faffe2ccae4297be6",
+    "boundary_side_chars": 48,
+    "bundle_manifest_sha256": "b67adab35b540bf43c8fddc1dfcb1f8a0bfa0cbc97b4251b27c284509397d19b",
+    "char_vocab_sha256": "006f0e6a5ec5ff1091a7267e4706aaed09aff4417379d8e4743136bd23a1396d",
+    "char_vocab_size": 296,
+    "dataset": "grc-restore",
+    "decoder_onnx_mib": 8.917,
+    "decoder_onnx_sha256": "4aa9bfbd21a66228d9d297da84099ff21754a1018e4eeecf20f279b55b7942e4",
+    "encoder_onnx_mib": 131.928,
+    "encoder_onnx_sha256": "6465f0c1de76b3b774d05a03453dd3a0f8c3b2a892906368be849781209e555e",
+    "max_bpe_length": 256,
+    "max_lacuna_length": 20,
+    "model_id": "grc-restore-v1",
+    "output_vocab_size": 284,
+    "quantization": {
+      "activation_dtype": "fp32",
+      "decoder": "int8_matmul_fp32",
+      "decoder_mib": 8.917,
+      "encoder": "int8_matmul_int8_emb_fp32",
+      "encoder_mib": 131.928,
+      "total_onnx_mib": 140.845
+    },
+    "release_tag": "grc-restore-v1",
+    "tar_gz_bytes": 134330872,
+    "tar_gz_mib": 128.108,
+    "temperature": 0.988195,
+    "tokenizer_sha256": "70422fd4ca527605824d72d220ed7dd9b119e8c99dbac50b5857ea2d268ae468",
+    "total_onnx_mib": 140.845
+  },
+  "protocol": "One-shot canonical CPU locked-test qualification (CPUExecutionProvider, beam_size=5, top_k=5, exact length L=1..20) of the frozen grc-restore-v1 ONNX bundle against the exact-length 5-gram character lexical baseline on the physical TM-ID-disjoint held-out test split (5,725 certain-target lacunae across DDbDP papyri and 4 open-licensed epigraphic corpora: I.Sicily, IOSPE, Aphrodisias, EDH; zero train/dev/test overlap; NC epigraphy and all eval folds excluded). Zero test-set tuning, selection, or re-fitting.",
+  "quantization_parity": {
+    "cpu_latency_beam5_colab_12vcpu": {
+      "beam_size": 5,
+      "cpu_count": 12,
+      "effective_max_p50_ms": 80.0,
+      "mean_lacuna_length": 6.43,
+      "mean_ms": 148.754,
+      "p50_ms": 131.407,
+      "p95_ms": 241.055,
+      "runs": 30,
+      "target_p50_ms_8vcpu": 80.0,
+      "under_target_80ms": false
+    },
+    "cpu_vs_cuda_ep": {
+      "cand_folded_cer": 0.520159,
+      "cand_poly_cer": 0.561798,
+      "count": 200,
+      "exact_length_compliance": 1.0,
+      "folded_cer_drift_pp": 0.0,
+      "gates": {
+        "exact_length_required": 1.0,
+        "max_cer_drift_pp": 0.1,
+        "min_top_k_overlap": 0.95
+      },
+      "passed": true,
+      "poly_cer_drift_pp": 0.0,
+      "ref_folded_cer": 0.520159,
+      "ref_poly_cer": 0.561798,
+      "top1_agreement": 1.0,
+      "top_k": 5,
+      "top_k_overlap": 1.0
+    },
+    "fp32_vs_onnx_cpu": {
+      "cand_folded_cer": 0.520159,
+      "cand_poly_cer": 0.561798,
+      "count": 200,
+      "exact_length_compliance": 1.0,
+      "folded_cer_drift_pp": 0.2644,
+      "gates": {
+        "exact_length_required": 1.0,
+        "max_cer_drift_pp": 0.15,
+        "min_top_k_overlap": 0.9
+      },
+      "passed": false,
+      "poly_cer_drift_pp": 0.3305,
+      "ref_folded_cer": 0.517515,
+      "ref_poly_cer": 0.558493,
+      "top1_agreement": 0.96,
+      "top_k": 5,
+      "top_k_overlap": 0.963
+    },
+    "quantization": "MatMulNBits 8-bit weight-only (block 128, symmetric) + per-row INT8 BPE word embeddings + IEEE-754 FP32 activations"
+  }
+}

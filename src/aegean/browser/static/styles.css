@@ -1896,6 +1896,107 @@ button {
   }
 }
 
+/* ── Exploratory Lacuna Restoration Drawer (grc-restore-v1) ─────────────── */
+
+.restore-exp-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  background: var(--ochre-soft);
+  color: var(--ochre);
+  border: 1px solid var(--ochre);
+  vertical-align: middle;
+}
+
+.restore-caveat-banner {
+  margin: 6px 0 8px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: var(--ochre-soft);
+  border-left: 3px solid var(--ochre);
+  color: var(--ink-primary);
+  font-size: 0.77rem;
+  line-height: 1.45;
+}
+
+.restore-check-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.restore-input-row {
+  margin-bottom: 8px;
+}
+
+.restore-results {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 320px;
+  overflow-y: auto;
+  margin-top: 6px;
+}
+
+.restore-card {
+  padding: 8px 11px;
+  border-radius: 7px;
+  background: var(--bg-sheet);
+  border: 1px solid var(--border);
+}
+
+.restore-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+
+.restore-cand-text {
+  font-family: var(--font-greek);
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink-primary);
+}
+
+.restore-bar-track {
+  height: 4px;
+  border-radius: 99px;
+  background: var(--bg-hover);
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.restore-bar-fill {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 99px;
+}
+
+.restore-leiden-preview {
+  font-family: var(--font-greek);
+  font-size: 0.94rem;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.restore-leiden-fill {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+  padding: 0 3px;
+  border-radius: 3px;
+}
+
 /* ── Responsive Breakpoints ─────────────────────────────────────────────── */
 
 @media (max-width: 1160px) {

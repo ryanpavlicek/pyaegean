@@ -562,3 +562,105 @@ def test_grc_embed_v1_claims_match_evidence_and_docs() -> None:
         for tok in ("grc-embed-v1", headline_mrr, headline_r5, headline_hn, headline_lex):
             assert tok in text, f"grc-embed-v1 echo {tok} missing from {rel}"
 
+
+def test_grc_restore_v1_claims_match_evidence_and_docs() -> None:
+    """The grc-restore-v1 locked-test exploratory restoration benchmarks stay pinned across
+    published-claims.json, the evidence JSON, _REMOTE['grc-restore'], and docs."""
+    from aegean.data import _REMOTE
+
+    reg = _claims()["neural_restore_v1"]
+    ev = json.loads(_read(reg["source_evidence"]))
+    assert ev["locked_test_touched"] is True
+    assert ev["exploratory"] is True
+    assert reg["exploratory"] is True
+    assert reg["asset_sha256"] == ev["model"]["asset_sha256"] == _REMOTE["grc-restore"].sha256
+    assert reg["tar_gz_bytes"] == ev["model"]["tar_gz_bytes"]
+    assert reg["encoder_onnx_mib"] == ev["model"]["encoder_onnx_mib"]
+    assert reg["decoder_onnx_mib"] == ev["model"]["decoder_onnx_mib"]
+    assert reg["total_onnx_mib"] == ev["model"]["total_onnx_mib"]
+    assert reg["n_test_examples"] == ev["dataset_receipt"]["test_examples"] == 5725
+    assert reg["total_target_chars"] == ev["locked_test_results"]["onnx_quant"]["overall"]["total_target_chars"] == 42846
+    assert reg["n_diplomatic_examples"] == ev["locked_test_results"]["onnx_quant"]["diplomatic_uppercase_view"]["count"] == 1000
+    assert reg["exact_length_compliance"] == round(
+        ev["locked_test_results"]["onnx_quant"]["overall"]["exact_length_compliance"] * 100, 1
+    ) == 100.0
+
+    qp = ev["quantization_parity"]
+    assert reg["cpu_vs_cuda_top1_agreement"] == round(qp["cpu_vs_cuda_ep"]["top1_agreement"] * 100, 2)
+    assert reg["cpu_vs_cuda_top5_overlap"] == round(qp["cpu_vs_cuda_ep"]["top_k_overlap"] * 100, 2)
+    assert reg["cpu_vs_cuda_cer_drift_pp"] == round(qp["cpu_vs_cuda_ep"]["poly_cer_drift_pp"], 2)
+    assert reg["fp32_vs_onnx_cpu_top1_agreement"] == round(qp["fp32_vs_onnx_cpu"]["top1_agreement"] * 100, 1)
+    assert reg["fp32_vs_onnx_cpu_top5_overlap"] == round(qp["fp32_vs_onnx_cpu"]["top_k_overlap"] * 100, 1)
+    assert reg["fp32_vs_onnx_cpu_poly_cer_drift_pp"] == round(qp["fp32_vs_onnx_cpu"]["poly_cer_drift_pp"], 2)
+    assert reg["fp32_vs_onnx_cpu_folded_cer_drift_pp"] == round(qp["fp32_vs_onnx_cpu"]["folded_cer_drift_pp"], 2)
+
+    for key in ("onnx_quant", "lexical_baseline"):
+        ev_ov = ev["locked_test_results"][key]["overall"]
+        reg_ov = reg[key]
+        for metric_k in ("cer_micro", "cer_macro", "top1_acc", "top5_acc", "top5_oracle_cer_micro"):
+            assert reg_ov["polytonic"][metric_k] == round(ev_ov["polytonic"][metric_k] * 100, 2), f"{key}.poly.{metric_k}"
+            assert reg_ov["folded_epigraphic"][metric_k] == round(
+                ev_ov["folded_epigraphic"][metric_k] * 100, 2
+            ), f"{key}.folded.{metric_k}"
+        assert reg_ov["polytonic"]["ece_top1"] == round(ev_ov["polytonic"]["ece_top1"], 4), f"{key}.ece"
+
+        dip_key = "diplomatic_uppercase_view" if key == "onnx_quant" else "diplomatic_uppercase_view_matched_1000"
+        ev_dip = ev["locked_test_results"][key][dip_key]["folded_epigraphic"]
+        reg_dip = reg_ov["diplomatic_uppercase_1000"]
+        for metric_k in ("cer_micro", "top1_acc", "top5_acc", "top5_oracle_cer_micro"):
+            assert reg_dip[metric_k] == round(ev_dip[metric_k] * 100, 2), f"{key}.dip.{metric_k}"
+
+    for dom, reg_d in reg["by_domain"].items():
+        ev_onx = ev["locked_test_results"]["onnx_quant"]["by_domain"][dom]
+        ev_lex = ev["locked_test_results"]["lexical_baseline"]["by_domain"][dom]
+        assert reg_d["count"] == ev_onx["count"] == ev_lex["count"], dom
+        assert reg_d["onnx_poly_cer"] == round(ev_onx["polytonic"]["cer_micro"] * 100, 2), dom
+        assert reg_d["onnx_poly_top1"] == round(ev_onx["polytonic"]["top1_acc"] * 100, 2), dom
+        assert reg_d["onnx_poly_top5"] == round(ev_onx["polytonic"]["top5_acc"] * 100, 2), dom
+        assert reg_d["onnx_folded_cer"] == round(ev_onx["folded_epigraphic"]["cer_micro"] * 100, 2), dom
+        assert reg_d["onnx_folded_top5"] == round(ev_onx["folded_epigraphic"]["top5_acc"] * 100, 2), dom
+        assert reg_d["lexical_poly_cer"] == round(ev_lex["polytonic"]["cer_micro"] * 100, 2), dom
+        assert reg_d["lexical_poly_top5"] == round(ev_lex["polytonic"]["top5_acc"] * 100, 2), dom
+
+    for bucket, reg_b in reg["by_length_bucket"].items():
+        ev_onx = ev["locked_test_results"]["onnx_quant"]["by_length_bucket"][bucket]
+        ev_lex = ev["locked_test_results"]["lexical_baseline"]["by_length_bucket"][bucket]
+        assert reg_b["count"] == ev_onx["count"] == ev_lex["count"], bucket
+        assert reg_b["onnx_poly_cer"] == round(ev_onx["polytonic"]["cer_micro"] * 100, 2), bucket
+        assert reg_b["onnx_poly_top1"] == round(ev_onx["polytonic"]["top1_acc"] * 100, 2), bucket
+        assert reg_b["onnx_poly_top5"] == round(ev_onx["polytonic"]["top5_acc"] * 100, 2), bucket
+        assert reg_b["lexical_poly_cer"] == round(ev_lex["polytonic"]["cer_micro"] * 100, 2), bucket
+        assert reg_b["lexical_poly_top5"] == round(ev_lex["polytonic"]["top5_acc"] * 100, 2), bucket
+
+    for rel in ("docs/benchmarks.md", "wiki/Benchmarks.md"):
+        text = _read(rel)
+        assert reg["source_evidence"] in text, rel
+        for tok in (
+            f"{reg['onnx_quant']['polytonic']['cer_micro']:.2f}",
+            f"{reg['onnx_quant']['polytonic']['top1_acc']:.2f}",
+            f"{reg['onnx_quant']['polytonic']['top5_acc']:.2f}",
+            f"{reg['onnx_quant']['polytonic']['ece_top1']:.4f}",
+            f"{reg['onnx_quant']['folded_epigraphic']['cer_micro']:.2f}",
+            f"{reg['onnx_quant']['folded_epigraphic']['top5_acc']:.2f}",
+            f"{reg['lexical_baseline']['polytonic']['cer_micro']:.2f}",
+            f"{reg['lexical_baseline']['polytonic']['top5_acc']:.2f}",
+            f"{reg['onnx_quant']['diplomatic_uppercase_1000']['cer_micro']:.2f}",
+            f"{reg['onnx_quant']['diplomatic_uppercase_1000']['top5_acc']:.2f}",
+            "134 MB",
+            "140.8 MiB",
+            "exploratory=True",
+        ):
+            assert tok in text, f"grc-restore-v1 metric {tok} missing from {rel}"
+
+    # 1-decimal percentage headline echoes (rounded directly from full precision) in README and wiki/Home
+    ev_onx_poly = ev["locked_test_results"]["onnx_quant"]["overall"]["polytonic"]
+    ev_lex_poly = ev["locked_test_results"]["lexical_baseline"]["overall"]["polytonic"]
+    headline_cer = f"{ev_onx_poly['cer_micro'] * 100:.1f}%"
+    headline_top5 = f"{ev_onx_poly['top5_acc'] * 100:.1f}%"
+    headline_lex_cer = f"{ev_lex_poly['cer_micro'] * 100:.1f}%"
+    for rel in ("README.md", "wiki/Home.md"):
+        text = _read(rel)
+        for tok in ("grc-restore-v1", headline_cer, headline_top5, headline_lex_cer):
+            assert tok in text, f"grc-restore-v1 echo {tok} missing from {rel}"
+
+

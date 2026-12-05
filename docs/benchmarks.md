@@ -698,6 +698,89 @@ CPU ONNX matches fp32 PyTorch at **0.9996 mean cosine** (98.5% top-10 overlap, `
 batch-1 vs. batch-8 at **1.0000 mean cosine** (`n=64`), CPU vs. CUDA at **1.0000 mean cosine**
 (`n=128`), and dev MRR@10 drift of 0.0003 (0.7807 fp32 vs. 0.7804 quantized ONNX).
 
+## Exploratory epigraphic and papyrological lacuna restoration (`grc-restore-v1`)
+
+The opt-in lacuna restorer (`grc-restore-v1`, dataset `grc-restore`, activated by
+`greek.use_restorer()`, `[neural]` extra) is a two-graph ONNX encoder-decoder combining a
+GreBerta-512 context encoder and a 3-layer 97-character local boundary encoder (48
+characters per side with direct boundary-edge conditioning) with a 4-layer exact-length
+countdown autoregressive character decoder (`296`-token canonical NFC Greek character
+vocabulary, `284` output tokens). Constrained beam search enforces 100% exact character
+length over 1 to 20 NFC characters across four domain settings (`unknown`, `papyrus`,
+`epigraphy`, `diplomatic_upper`). It powers `greek.restore_leiden()`,
+`greek.restore_lacuna()`, `aegean greek restore`, and the Restore Lacuna drawer in
+`aegean browse`.
+
+**Mandatory exploratory boundary.** Every `RestorationResult` and `RestorationCandidate`
+carries `exploratory=True` and `EXPLORATORY_RESTORATION_NOTE`. Neural restorations are
+probabilistic hypotheses conditioned on surrounding context and an exact character count,
+never attested ancient readings. Verify every candidate against attested parallels,
+prosopography, squeeze/photograph letter traces, and stoichedon spacing before citing.
+
+**Training and leakage protocol.** Trained on 148,252 strictly attested `certain`-only
+spans across 51,116 document groups drawn exclusively from five open-licensed corpora
+(DDbDP documentary papyri CC BY 3.0, I.Sicily CC BY 4.0, IOSPE CC BY 4.0, Aphrodisias
+IAph2007 CC BY 2.5, and EDH CC BY-SA 4.0; zero NonCommercial corpora and zero editorially
+restored `[restored]` targets or contexts). Physical document and Trismegistos (TM)
+work-ID partitioning, sentence-hash and 8-gram decontamination against all evaluation
+folds, and local-window deduplication enforced zero overlap across train (148,252), dev
+(5,526), and locked test (5,725 spans / 42,846 target characters across 1,908 document
+groups). All checkpoint selection, temperature scaling, and quantization checks ran on dev
+only; the locked test split was evaluated once on the frozen quantized ONNX bundle on CPU
+(`CPUExecutionProvider`, `beam_size=5`, `top_k=5`) against an exact-length 5-gram
+character lexical baseline (evidence:
+`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`).
+
+**Locked-test restoration (`n = 5,725` spans / `42,846` target chars; `100.0%` exact length compliance):**
+
+| System | Poly CER (%) | Poly Top-1 (%) | Poly Top-5 (%) | Poly Top-5 Oracle CER (%) | Top-1 ECE | Folded CER (%) | Folded Top-1 (%) | Folded Top-5 (%) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| **`grc-restore-v1` (ONNX int8, beam 5)** | **55.05** | **37.40** | **47.86** | **45.28** | **0.2139** | **51.91** | **38.22** | **48.59** |
+| Exact-length 5-gram lexical baseline | 70.95 | 25.68 | 29.07 | 63.60 | 0.4992 | 67.22 | 26.52 | 30.43 |
+
+*(Lower CER and ECE are better; higher Top-1 and Top-5 exact-match accuracy are better. Macro polytonic CER: **44.29%** vs. 59.84% lexical; macro folded epigraphic CER: **41.82%** vs. 56.73% lexical; folded Top-5 oracle CER: **42.09%** vs. 59.06% lexical.)*
+
+**By domain and corpus (`n = 5,725` locked test; `grc-restore-v1` vs. 5-gram lexical baseline):**
+
+| Slice | Spans | Poly CER (%) | Lexical Poly CER (%) | Poly Top-1 (%) | Poly Top-5 (%) | Folded CER (%) | Folded Top-5 (%) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| **Papyrus (`ddbdp-corpus`)** | 4,598 | **53.49** | 69.32 | **39.13** | **49.15** | **50.52** | **49.72** |
+| **Epigraphy (4 open corpora)** | 1,127 | **62.38** | 78.69 | **30.35** | **42.59** | **58.43** | **44.01** |
+| I.Sicily (`isicily-corpus`) | 476 | 63.41 | 78.57 | 31.09 | 44.75 | 59.75 | 46.22 |
+| Aphrodisias (`aphrodisias-corpus`) | 347 | 59.97 | 78.82 | 30.84 | 42.36 | 55.69 | 42.65 |
+| IOSPE (`iospe-corpus`) | 159 | 64.42 | 78.68 | 26.42 | 40.25 | 60.61 | 44.65 |
+| EDH (`edh-corpus`) | 145 | 63.68 | 78.71 | 31.03 | 38.62 | 59.57 | 39.31 |
+
+**By lacuna length bucket (`n = 5,725` locked test; polytonic CER and exact match):**
+
+| Length (NFC chars) | Spans | `grc-restore-v1` CER (%) | Lexical CER (%) | `grc-restore-v1` Top-1 (%) | `grc-restore-v1` Top-5 (%) | Lexical Top-5 (%) |
+|---|---:|---:|---:|---:|---:|---:|
+| 1 to 3 | 1,705 | **27.39** | 41.67 | **68.62** | **84.93** | 63.05 |
+| 4 to 6 | 1,327 | **40.42** | 57.95 | **43.78** | **57.65** | 30.90 |
+| 7 to 10 | 1,112 | **52.80** | 71.05 | **24.01** | **32.46** | 12.14 |
+| 11 to 15 | 861 | **59.55** | 76.24 | **11.03** | **15.10** | 4.06 |
+| 16 to 20 | 720 | **67.30** | 80.44 | **3.89** | **5.00** | 1.25 |
+
+*(By span boundary kind on locked test: within-word `n = 2,419` reaches **39.77%** poly CER / **73.67%** Top-5 vs. 53.04% / 55.19% lexical; whole-word `n = 503` reaches **64.63%** / **44.93%** vs. 75.98% / 24.45%; cross-word `n = 2,803` reaches **58.08%** / **26.11%** vs. 75.04% / 7.35%. Short formulaic and within-word breaks are the strongest regime; long 11 to 20 character breaks and unique proper names remain high-CER exploratory leads.)*
+
+**Diplomatic uppercase stone view (matched `n = 1,000` strided locked-test spans / `7,459` target chars, folded epigraphic scoring):**
+With uppercase diacritic-stripped input and `domain="diplomatic_upper"`, `grc-restore-v1`
+scores **56.87% CER**, **32.50% Top-1**, **42.10% Top-5**, and **46.39% Top-5 oracle CER**
+against 88.20% CER / 3.10% Top-1 / 6.20% Top-5 for the polytonic-trained 5-gram lexical
+baseline on the exact same 1,000 spans (note that the 5-gram baseline has no uppercase
+augmentation, so its diplomatic degradation reflects format shift as well as modeling
+limits).
+
+**Size and quantization parity.** The release bundle ships as a **134 MB** `tar.gz`
+(128.1 MiB; **140.8 MiB** uncompressed across `encoder.onnx` 131.9 MiB and `decoder.onnx`
+8.9 MiB, down from 534.9 MiB combined fp32 ONNX) using weight-only 8-bit `MatMulNBits`
+(block 128, symmetric) plus per-row int8 BPE embeddings and pure IEEE-754 fp32
+activations. On the 200-span strided dev parity slice, quantized CPU ONNX matches CUDA EP
+at **100.00% top-1 agreement** (200/200), **100.00% top-5 overlap** (1,000/1,000), and
+**0.00 pp CER drift**; against fp32 PyTorch it achieves **96.0% top-1 agreement**,
+**96.3% top-5 overlap**, and **0.33 pp** polytonic (**0.26 pp** folded) CER drift with
+**100.0% exact length compliance**.
+
 ## pyaegean — the pure-Python baseline
 
 The zero-dependency stack (`use_treebank() + use_tagger() + use_lemmatizer() +
