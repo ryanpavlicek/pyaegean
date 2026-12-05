@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+import types
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -204,16 +205,30 @@ def _install_mock_restorer(
         def encode(self, text: str, add_special_tokens: bool = False) -> _FakeEncoding:
             return _FakeEncoding([10 + (ord(ch) % 20) for ch in text[:16]])
 
-    import onnxruntime as ort
-    import tokenizers
+    class _FakeSessionOptions:
+        log_severity_level: int = 3
+        intra_op_num_threads: int = 0
 
     def _fake_session(path: str, _opts: Any, providers: Any = None) -> Any:
         if path.endswith("encoder.onnx"):
             return _FakeEncSession()
         return _FakeDecSession()
 
-    monkeypatch.setattr(ort, "InferenceSession", _fake_session)
-    monkeypatch.setattr(tokenizers.Tokenizer, "from_file", staticmethod(lambda _p: _FakeTokenizer()))
+    class _FakeTokenizerClass:
+        @staticmethod
+        def from_file(_p: str) -> _FakeTokenizer:
+            return _FakeTokenizer()
+
+    fake_ort = types.ModuleType("onnxruntime")
+    fake_ort.SessionOptions = _FakeSessionOptions  # type: ignore[attr-defined]
+    fake_ort.InferenceSession = _fake_session  # type: ignore[attr-defined]
+    fake_ort.get_available_providers = lambda: ["CPUExecutionProvider"]  # type: ignore[attr-defined]
+
+    fake_tok = types.ModuleType("tokenizers")
+    fake_tok.Tokenizer = _FakeTokenizerClass  # type: ignore[attr-defined]
+
+    monkeypatch.setitem(sys.modules, "onnxruntime", fake_ort)
+    monkeypatch.setitem(sys.modules, "tokenizers", fake_tok)
 
     restorer = use_restorer(path=bundle_dir, verify_sha256=True)
     return restorer, captured

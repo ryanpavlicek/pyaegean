@@ -264,6 +264,14 @@ def _run(coro: Any) -> None:
         loop.close()
 
 
+async def _settle(pilot: Any, app: Any) -> None:
+    """Drain multi-hop Textual messages (e.g. Input.Changed -> Screen) and threaded workers."""
+    await pilot.pause()
+    await pilot.pause()
+    await app.workers.wait_for_complete()
+    await pilot.pause()
+
+
 def test_tui_bible_inline_download_for_byzantine_edition(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -294,7 +302,7 @@ def test_tui_bible_inline_download_for_byzantine_edition(
         async with app.run_test(size=(120, 45)) as pilot:
             await pilot.pause()
             app.goto("bible")
-            await pilot.pause()
+            await _settle(pilot, app)
             assert isinstance(app.screen, BiblicalScreen)
 
             # Default John 1.1-5 in Nestle 1904 is bundled -> fetch bar stays hidden
@@ -304,14 +312,14 @@ def test_tui_bible_inline_download_for_byzantine_edition(
             # Switching to Byzantine Majority reveals inline download bar for nt-editions
             sel = app.screen.query_one("#bible-edition", Select)
             sel.value = "byz"
-            await pilot.pause()
+            await _settle(pilot, app)
             assert not bar.has_class("hidden")
             btn = app.screen.query_one("#bible-fetch-one", Button)
             assert "nt-editions" in str(btn.label)
 
             # Clicking the inline Download button installs nt-editions and hides the bar
             await pilot.click("#bible-fetch-one")
-            await pilot.pause(0.3)
+            await _settle(pilot, app)
             assert "nt-editions" in installed_targets
             assert bar.has_class("hidden")
 
@@ -334,7 +342,7 @@ def test_tui_corpus_inline_download_for_uninstalled_corpus(
         async with app.run_test(size=(120, 45)) as pilot:
             await pilot.pause()
             app.open_corpus("damos")
-            await pilot.pause()
+            await _settle(pilot, app)
             assert isinstance(app.screen, CorpusBrowserScreen)
             bar = app.screen.query_one("#corpus-download-bar", Horizontal)
             assert not bar.has_class("hidden")
@@ -358,7 +366,7 @@ def test_tui_library_screen_mounts_and_filters(
         async with app.run_test(size=(120, 45)) as pilot:
             await pilot.pause()
             await pilot.press("l")
-            await pilot.pause()
+            await _settle(pilot, app)
             assert isinstance(app.screen, LibraryScreen)
 
             packs_tbl = app.screen.query_one("#lib-packs-table", DataTable)
@@ -370,11 +378,11 @@ def test_tui_library_screen_mounts_and_filters(
             # Filter narrows packs table to matching packs
             search_box = app.screen.query_one("#lib-search", Input)
             search_box.value = "biblical"
-            await pilot.pause()
+            await _settle(pilot, app)
             assert packs_tbl.row_count == 2  # biblical + patristic (mentions biblical commentaries)
 
             search_box.value = "aegean"
-            await pilot.pause()
+            await _settle(pilot, app)
             assert packs_tbl.row_count == 1
 
     _run(body())
