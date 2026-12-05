@@ -359,7 +359,7 @@
     {
       "fact": "corpora.nt.documents",
       "file": "src/aegean/data/_registry.py",
-      "pattern": "(\\d[\\d,]*) chapters"
+      "pattern": "Greek New Testament \\(Nestle 1904\\): (\\d[\\d,]*) chapters"
     },
     {
       "fact": "corpora.damos.documents",

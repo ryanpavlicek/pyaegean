@@ -283,7 +283,7 @@ aegean doctor                                  # verify extras, cache store, and
 aegean                                         # interactive shell with live tab prediction
 aegean tui                                     # 9-screen terminal UI (needs [tui])
 aegean browse "John 1:1-18"                    # local visual Greek reader and workbench
-aegean library packs                           # view all 10 curated downloadable packs
+aegean library packs                           # view all 11 curated downloadable packs
 aegean library install biblical church-fathers # install Biblical + Church Fathers packs
 aegean greek collections chrysostom            # list all 155 John Chrysostom works offline
 aegean show lineara HT13                       # print one Linear A tablet line by line

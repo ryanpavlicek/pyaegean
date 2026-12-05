@@ -1115,6 +1115,13 @@ def test_prebuilt_syntactic_corpora_offline_cached_cli_and_browser(
         "lxx-syntax",
         "classical-core-syntax",
     }
+    for meta in greek.PREBUILT_SYNTACTIC_CORPORA.values():
+        ds = str(meta["dataset"])
+        assert ds in data._REMOTE
+        spec = data._REMOTE[ds]
+        assert spec.extract is True
+        assert len(spec.sha256) == 64
+        assert "/syntax-db-v1/" in spec.url
     st_empty = greek.syntax_db_status()
     assert all(not entry["installed"] for entry in st_empty.values())
     with pytest.raises(FileNotFoundError, match="offline=True"):

@@ -97,7 +97,7 @@ Greek.
 
 | Tool | Arguments | Purpose |
 | --- | --- | --- |
-| `library_status` | (none) | Read-only summary of all 5 bundled corpora, 49 hosted datasets, 10 themed packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`), 3,844 Greek collection works, cached works, and disk footprint. |
+| `library_status` | (none) | Read-only summary of all 5 bundled corpora, 52 hosted datasets, 11 themed packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`, `syntax`), 3,844 Greek collection works, cached works, and disk footprint. |
 | `library_search` | `query`, `category=None`, `installed_only=False`, `limit=25` | Offline read-only search across all corpora, Biblical bundles, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, and neural models. |
 
 `query_corpus` accepts a list of `where` rows. Each row is

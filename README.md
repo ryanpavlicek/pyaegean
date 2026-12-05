@@ -92,11 +92,11 @@ editions, not from this baseline.
 - **Literary library:** offline catalog of 1,778 Perseus/First1KGreek works (`greek.catalog`), plus 8 open-licensed Greek collections spanning the 8th c. BCE to 1453 CE (3,844 works, 64.35M tokens, from Homer and Plato to John Chrysostom, Church Fathers, and Byzantine historians).
 - **Biblical & Patristic suite (`aegean.greek.bible` / `aegean bible`):** 9 Greek New Testament editions with word-level collation, 13 early 2nd–5th c. CE manuscripts, Extended Strong's (11,142 entries + root trees), the complete 56-book Septuagint (LXX), and 112 Greek patristic commentary series.
 - **Inscriptions, papyri & lexica:** on-demand epigraphic archives (I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias, Crete, EDH), DDbDP documentary papyri (SQLite FTS), *Patrologia Graeca*, Apostolic Fathers, Pseudepigrapha, Byzantine vernacular texts, Homer Multitext *Iliad* & *Scholia*, and 6 lexica (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith, Dodson).
-- **Unified Library Manager (`aegean library`):** inspect, search, install 10 curated packs or individual works, and remove cached datasets from Python, CLI, TUI, or browser. See [Corpus Catalog](https://github.com/ryanpavlicek/pyaegean/wiki/Catalog) and [Data & Provenance](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance).
+- **Unified Library Manager (`aegean library`):** inspect, search, install 11 curated packs or individual works, and remove cached datasets from Python, CLI, TUI, or browser. See [Corpus Catalog](https://github.com/ryanpavlicek/pyaegean/wiki/Catalog) and [Data & Provenance](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance).
 
 ### Greek NLP and philology workbench
 - **Text, phonology & metre:** Beta Code ↔ Unicode, source-preserving tokenization and sentence policies, syllabification, accentuation, reconstructed Attic/Koine IPA, and quantitative metrical scansion (including hexameter with ambiguity reporting).
-- **Syntax, constructions & diagrams:** morpho-syntactic corpus search, cross-register verb valency profiling, 23 Smyth/BDF grammatical constructions, frame-based LSJ/Abbott-Smith sense narrowing, pure-Python interactive SVG dependency and clause-indentation diagrams, and exploratory cross-sentence pro-drop/anaphora tracking.
+- **Syntax, constructions & diagrams:** morpho-syntactic corpus search (including opt-in pre-parsed SQLite syntax databases for NT, LXX, and 37 core Classical Greek works), cross-register verb valency profiling, 23 Smyth/BDF grammatical constructions, frame-based LSJ/Abbott-Smith sense narrowing, pure-Python interactive SVG dependency and clause-indentation diagrams, and exploratory cross-sentence pro-drop/anaphora tracking.
 - **Bring your own text, proof & export:** import plain text, folders, CSV, or EpiDoc (`aegean import`), review annotations in spreadsheets, TUI, or `aegean browse`, save edits to SQLite or verified `.zip` research bundles (`aegean.bundle`), and export to EpiDoc, CoNLL-U, CSV, Parquet, RDF, or zero-dependency **LaTeX, Markdown, Word (`.docx`), and BibTeX** handouts. See [Greek NLP](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-NLP) and [Greek Visual Browser](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-Browser).
 
 ### Optional neural models (torch-free ONNX)
@@ -139,9 +139,6 @@ follow-on tracks; their order reflects dependencies rather than release dates.
 
 ### Current priorities
 
-- [ ] **Optional pre-parsed syntactic indexes:** host SHA-256-pinned, pre-parsed SQLite syntactic
-  indexes for core canonical corpora (NT, LXX, and core classical works) so structural and
-  valency searches run immediately without local batch parsing.
 - [ ] **Expand adjudicated Greek gold:** adjudicate passages from the two archived full
   tragedy treebanks (*Philoctetes* and *Iphigenia in Tauris*) to broaden held-out verse
   evaluation beyond Euripides' *Bacchae*.

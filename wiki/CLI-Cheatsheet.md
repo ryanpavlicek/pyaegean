@@ -55,7 +55,7 @@ For multi-million-word archives, use `aegean db search ddbdp "βασιλέως"`
 | Group | Commands |
 |---|---|
 | **(top level)** | `quickstart` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
-| **`library`** | `status` `packs` `list` `search` `info` `install` `remove` (10 packs, 30 corpora, 49 datasets, 3,844 collection works, ~1,778 Perseus/First1KGreek works, 112 commentaries, lexica, models) |
+| **`library`** | `status` `packs` `list` `search` `info` `install` `remove` (11 packs, 30 corpora, 52 datasets, 3,844 collection works, ~1,778 Perseus/First1KGreek works, 112 commentaries, lexica, models) |
 | **`bundle`** | `create` `inspect` `verify` `extract` `hydrate` (deterministic, SHA-256-verified, NC-safe `.zip` research bundles) |
 | **`greek`** | `normalize` `betacode` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse` `constructions` `diagram` `discourse` `syntax-search` `valency` `handout` `embed` `parallels` `index-semantic` `restore` `gloss` `usage` `lexica` `lexicon-link` `rarity` `missing-forms` `pipeline` `stream` `explain` `annotation-profiles list` `annotation-profiles show` `interop export` `interop import` `interop report` `conllu inspect` `conllu export` `collections` `work` `works` `catalog` `eval` |
 | **`bible`** | `read` `compare` `witnesses` `strongs` `word-study` `search` `commentary` `books` `psalm` `status` `install` |
@@ -82,7 +82,7 @@ also take `-o/--output` (`.json`, `.csv`, or `.txt` by extension), printing
 | `repl` | Interactive shell (also launched by bare `aegean` on a TTY): live inline ghost-text + dropdown prediction, persistent history, session corpus cache. Directives: `use CORPUS` (`use off`), `:examples`, `:help`, `:exit` | — | `aegean` (or `aegean repl`) |
 | `tui` | Full-screen Textual UI (`[tui]` extra) with 9 screens: Home (`h`), Corpus browser (`c`), Greek workbench (`g`), Biblical Greek (`b`), Library manager (`l`), Annotation review (`r`), Works (`w`), Data store (`d`), Command console (`:`), plus `v` to launch the visual Greek browser. See [TUI](TUI) | `-r/--review` `-c/--corpus` | `aegean tui --review a.csv --review b.csv --corpus nt` |
 | `browse` | Local zero-dependency Greek visual corpus browser (interlinear, parallel translations, scholarly workspace with SVG arcs/clauses, Smyth/BDF constructions, inline proofing, semantic/hybrid search, Intertextual Parallels drawer, Restore Lacuna drawer, grammar/lexicon/Strong's/commentaries inspector, Library Manager). See [Greek Visual Browser](Greek-Browser) | `-p/--port --auto-port --no-browser --neural --offline -e/--edition -d/--doc --host` | `aegean browse "John 1:1-18"` |
-| `library` | Manage 49 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 10 packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`) | `status` `packs` `list` `search` `info` `install` `remove` `--installed` `--available` `--all` `--json` | `aegean library install church-fathers` |
+| `library` | Manage 52 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 11 packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`, `syntax`) | `status` `packs` `list` `search` `info` `install` `remove` `--installed` `--available` `--all` `--json` | `aegean library install church-fathers` |
 | `doctor` | Offline environment check (versions, extras, data store, model bundles, analysis cache; exits `1` on issues) or `doctor corpus CORPUS` corpus-health report | `--deep` (`corpus`), `--json -o/--output` | `aegean doctor` · `aegean doctor corpus lineara --deep` |
 | `info` | Corpus counts, provenance, license, citation | `--json` | `aegean info lineara` |
 | `load` | Filter by metadata; list matches or export | `--site --period --scribe --support -o/--output --limit` | `aegean load lineara --site "Haghia Triada"` |
@@ -761,10 +761,10 @@ reused without expiry; a changed pin or `--force` fetches a replacement, and
 | `versions` | Reproducibility manifest (version + SHA-256) | `--json` | `aegean data versions --json > data-versions.json` |
 | `store` | Store location and contents | `--json` | `aegean data store` |
 
-`aegean data list` shows the live registry (currently 49 entries). Use
+`aegean data list` shows the live registry (currently 52 entries). Use
 `aegean library packs` to install themed packs (`biblical`, `church-fathers`,
 `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`,
-`literary`, `lexica`, `neural`), and see
+`literary`, `lexica`, `neural`, `syntax`), and see
 [Data & Provenance](Data-and-Provenance) for sizes, SHA-256 pins, and licenses.
 
 ```bash

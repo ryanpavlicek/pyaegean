@@ -206,6 +206,31 @@ _DATASET_META: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...], str |
         None,
         "~1.5 MB",
     ),
+    # Pre-parsed canonical Greek syntactic SQLite databases
+    "nt-syntax-db": (
+        "Pre-parsed Greek NT Syntactic SQLite Database (Nestle 1904, grc-joint-v4)",
+        "bible",
+        ("bible", "syntax"),
+        ("nt-syntax",),
+        None,
+        "~27.5 MB",
+    ),
+    "lxx-syntax-db": (
+        "Pre-parsed Septuagint (Swete LXX, 56 books) Syntactic SQLite Database (grc-joint-v4)",
+        "bible",
+        ("bible", "syntax"),
+        ("lxx-syntax",),
+        None,
+        "~99.6 MB",
+    ),
+    "classical-core-syntax-db": (
+        "Pre-parsed Core Classical Greek Canon (37 works) Syntactic SQLite Database (grc-joint-v4)",
+        "classical",
+        ("classical", "syntax"),
+        ("classical-core-syntax", "classical-syntax"),
+        None,
+        "~205.1 MB",
+    ),
     # Lexica
     "lsj-index": (
         "Liddell-Scott-Jones (LSJ) Greek Lexicon",
@@ -466,6 +491,18 @@ PACKS: tuple[LibraryPack, ...] = (
         items=("grc-joint", "grc-paradigms"),
         size_hint="~179 MB",
         aliases=("models", "nlp"),
+    ),
+    LibraryPack(
+        id="syntax",
+        title="Pre-parsed Greek Syntactic Databases Pack",
+        description=(
+            "Pre-parsed grc-joint-v4 SQLite syntactic indexes (2.17M indexed tokens): "
+            "complete Greek New Testament (koine_proiel), 56-book Swete Septuagint "
+            "(koine_proiel), and 37 core Classical Greek works (agdt_perseus)."
+        ),
+        items=("nt-syntax-db", "lxx-syntax-db", "classical-core-syntax-db"),
+        size_hint="~332 MB",
+        aliases=("syntax-db", "syntactic"),
     ),
 )
 

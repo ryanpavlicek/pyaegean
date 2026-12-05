@@ -14,15 +14,15 @@ Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [CLI: Greek N
 ## Library manager (`aegean library …`)
 
 `aegean library` manages all local and downloadable resources in one command
-group: 5 bundled corpora, 49 hosted datasets across Aegean scripts, Greek
+group: 5 bundled corpora, 52 hosted datasets across Aegean scripts, Greek
 epigraphy, Biblical, Patristic, Classical, Hellenistic, Imperial, Late Antique,
-and Byzantine corpora, 3,844 categorized Greek collection works, ~1,778 Perseus
-and First1KGreek works, 112 Greek patristic commentaries, hosted lexica, and
-neural models.
+and Byzantine corpora, pre-parsed Greek syntactic databases, 3,844 categorized
+Greek collection works, ~1,778 Perseus and First1KGreek works, 112 Greek
+patristic commentaries, hosted lexica, and neural models.
 
 ```bash
 aegean library                              # status overview: installed counts, disk usage, packs
-aegean library packs                        # list all 10 packs
+aegean library packs                        # list all 11 packs
 aegean library list --installed             # everything currently cached on disk
 aegean library list patristics              # filter by category (corpus, bible, patristics, classical, byzantine, work, commentary, lexicon, model, other)
 aegean library search Chrysostom            # search across corpora, 3,844 collection works, Perseus works, commentaries, lexica, models
@@ -915,21 +915,21 @@ aegean data list        # downloaded again with on-disk size:
 # │ nt-corpus         │ yes (15.8 MB)  │ Greek New          │ CC0-1.0           │
 ```
 
-`aegean data list` shows the full live registry (currently 49 entries), with
+`aegean data list` shows the full live registry (currently 52 entries), with
 on-disk sizes for cached datasets. Datasets download on demand and are never
 bundled in the Apache-2.0 wheel.
 
 To install groups by research area, use `aegean library`:
 
 ```bash
-aegean library packs                  # 10 packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, aegean, epigraphy, literary, lexica, neural
+aegean library packs                  # 11 packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, aegean, epigraphy, literary, lexica, neural, syntax
 aegean library install epigraphy      # all 7 Greek inscription corpora
 aegean library install patristic      # Apostolic Fathers, OT Pseudepigrapha, Patrologia Graeca
 ```
 
 `aegean data versions --json` writes a SHA-256 reproducibility manifest covering
 bundled and fetched datasets. See [Data & Provenance](Data-and-Provenance) for
-the full 49-dataset table of sizes, build scripts, and licenses.
+the full 52-dataset table of sizes, build scripts, and licenses.
 
 ---
 

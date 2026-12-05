@@ -25,14 +25,14 @@ def test_library_lazy_export_and_summary(monkeypatch: pytest.MonkeyPatch, tmp_pa
     assert snap["downloaded_count"] == 0
     assert snap["installed_bytes"] == 0
     assert snap["categories"]["corpus"]["bundled"] == 5
-    assert snap["categories"]["bible"]["total"] == 6
+    assert snap["categories"]["bible"]["total"] == 8
     assert snap["categories"]["patristics"]["total"] == 5
-    assert snap["categories"]["classical"]["total"] == 5
+    assert snap["categories"]["classical"]["total"] == 6
     assert snap["categories"]["byzantine"]["total"] == 2
     assert snap["categories"]["commentary"]["total"] == 112
     assert snap["categories"]["work"]["total"] > 1500
     assert snap["greek_collection_works"] == 3844
-    assert len(snap["packs"]) == 10
+    assert len(snap["packs"]) == 11
 
 
 def test_list_items_categories_and_statuses(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -50,6 +50,8 @@ def test_list_items_categories_and_statuses(monkeypatch: pytest.MonkeyPatch, tmp
         "nt-witnesses",
         "strongs-greek",
         "lxx-corpus",
+        "nt-syntax-db",
+        "lxx-syntax-db",
         "apostolic-fathers-corpus",
         "pseudepigrapha-corpus",
     } <= bible_ids
@@ -94,6 +96,13 @@ def test_search_and_resolve_targets(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         "lxx-corpus",
     ]
     assert [it.id for it in library.resolve_targets("bible")] == [it.id for it in bib_pack]
+    syn_pack = library.resolve_targets("syntax")
+    assert [it.id for it in syn_pack] == [
+        "nt-syntax-db",
+        "lxx-syntax-db",
+        "classical-core-syntax-db",
+    ]
+    assert [it.id for it in library.resolve_targets("syntax-db")] == [it.id for it in syn_pack]
 
     # Friendly dataset & corpus aliases
     assert [it.id for it in library.resolve_targets("byz")] == ["nt-editions"]
@@ -101,6 +110,11 @@ def test_search_and_resolve_targets(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     assert [it.id for it in library.resolve_targets("lxx")] == ["lxx-corpus"]
     assert [it.id for it in library.resolve_targets("strongs")] == ["strongs-greek"]
     assert [it.id for it in library.resolve_targets("witnesses")] == ["nt-witnesses"]
+    assert [it.id for it in library.resolve_targets("nt-syntax")] == ["nt-syntax-db"]
+    assert [it.id for it in library.resolve_targets("lxx-syntax")] == ["lxx-syntax-db"]
+    assert [it.id for it in library.resolve_targets("classical-syntax")] == [
+        "classical-core-syntax-db"
+    ]
     assert [it.id for it in library.resolve_targets("damos")] == ["damos-corpus"]
     assert [it.id for it in library.resolve_targets("lsj")] == ["lsj-index"]
 
@@ -203,7 +217,7 @@ def test_cli_library_and_bible_status(monkeypatch: pytest.MonkeyPatch, tmp_path:
     assert r_status.exit_code == 0, r_status.output
     data = json.loads(r_status.output)
     assert data["bundled_count"] == 5
-    assert len(data["packs"]) == 10
+    assert len(data["packs"]) == 11
 
     r_packs = runner.invoke(app, ["library", "packs", "--json"])
     assert r_packs.exit_code == 0, r_packs.output
@@ -219,6 +233,7 @@ def test_cli_library_and_bible_status(monkeypatch: pytest.MonkeyPatch, tmp_path:
         "literary",
         "lexica",
         "neural",
+        "syntax",
     }
 
     r_search = runner.invoke(app, ["library", "search", "Iliad", "--json"])
@@ -370,7 +385,7 @@ def test_tui_library_screen_mounts_and_filters(
             assert isinstance(app.screen, LibraryScreen)
 
             packs_tbl = app.screen.query_one("#lib-packs-table", DataTable)
-            assert packs_tbl.row_count == 10
+            assert packs_tbl.row_count == 11
 
             installed_tbl = app.screen.query_one("#lib-installed-table", DataTable)
             assert installed_tbl.row_count == 5  # the 5 bundled corpora

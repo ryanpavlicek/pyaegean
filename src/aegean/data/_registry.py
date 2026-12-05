@@ -609,6 +609,69 @@ _REMOTE: dict[str, DataSpec] = {
         extract=False,
         on_disk=("lxx-corpus.json.gz",),
     ),
+    # ── Pre-parsed Canonical Greek Syntactic SQLite Databases (2,169,511 tokens) ──
+    # Built reproducibly by scripts/build_syntax_indexes.py with grc-joint-v4 +
+    # weighted OOV lemma reranker + Schema-2 literary calibration, SQLite FTS5,
+    # and portable materialized syntactic_tokens indexes. Fetched + extracted to
+    # cache on demand, never bundled.
+    "nt-syntax-db": DataSpec(
+        name="nt-syntax-db",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "syntax-db-v1/nt-syntax-db.tar.gz"
+        ),
+        sha256="4b04851696ad4e3bc0a2c4b87f1a08e4fd575956456f3a4977e4eb9eef3208e2",
+        license=(
+            "CC BY-SA 4.0 (derived grc-joint-v4 parses); Nestle 1904 base text and "
+            "gold morphology CC0-1.0 / Public Domain; fetched, never bundled"
+        ),
+        note=(
+            "Pre-parsed Greek New Testament SQLite syntax database (~27.5 MB tar.gz, "
+            "~181.5 MB unpacked): 260 chapters / 6,707 sentences / 157,608 indexed tokens "
+            "(grc-joint-v4 koine_proiel + Nestle 1904 Strong's and glosses). Query via "
+            "greek.search_syntax('nt-syntax', ...) or greek.profile_valency('nt-syntax', ...)."
+        ),
+        extract=True,
+    ),
+    "lxx-syntax-db": DataSpec(
+        name="lxx-syntax-db",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "syntax-db-v1/lxx-syntax-db.tar.gz"
+        ),
+        sha256="61e684bf98156a2a22a48df0f1e7fcfbfad77459be56b715c16cae1721a56c61",
+        license=(
+            "CC BY-SA 4.0 (derived grc-joint-v4 parses & Open Greek and Latin / "
+            "First1KGreek + Wikisource digitization; Swete 1887-1894 base text Public Domain); "
+            "fetched, never bundled"
+        ),
+        note=(
+            "Pre-parsed Septuagint (Swete LXX) SQLite syntax database (~99.6 MB tar.gz, "
+            "~677.4 MB unpacked): all 56 books / 1,149 chapters / 25,910 sentences / 675,003 "
+            "indexed tokens (grc-joint-v4 koine_proiel). Query via "
+            "greek.search_syntax('lxx-syntax', ...) or greek.profile_valency('lxx-syntax', ...)."
+        ),
+        extract=True,
+    ),
+    "classical-core-syntax-db": DataSpec(
+        name="classical-core-syntax-db",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "syntax-db-v1/classical-core-syntax-db.tar.gz"
+        ),
+        sha256="daf0fddb8e53ff4a3ff9e669410a40adf7cfa87b2861a3d270f64f3cfbeffb63",
+        license=(
+            "CC BY-SA 4.0 (derived grc-joint-v4 parses & Perseus / First1KGreek editions "
+            "via Open Greek Corpus; zero NonCommercial texts); fetched, never bundled"
+        ),
+        note=(
+            "Pre-parsed Core Classical Greek Canon SQLite syntax database (~205.1 MB tar.gz, "
+            "~1.33 GB unpacked): 37 canonical works from Homer to Aristotle and the Attic Orators "
+            "(51,308 sentences / 1,336,900 indexed tokens; grc-joint-v4 agdt_perseus). Query via "
+            "greek.search_syntax('classical-core-syntax', ...) or greek.compare_valency(...)."
+        ),
+        extract=True,
+    ),
     # ── Categorized Ancient, Classical, Patristic & Byzantine Greek Library (3,844 works) ──
     # Built reproducibly by scripts/build_greek_collections.py from commit-pinned
     # open-greek/open-greek-corpus (corpus-2026-11-26, commit ea39ee6024e1a68b4dfd285f06c5863523fcb686).

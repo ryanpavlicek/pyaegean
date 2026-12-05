@@ -128,7 +128,7 @@ Pass `fetch(name, force=True)` to re-download over an existing valid cache entry
 
 ## The fetchable datasets
 
-Registered remote datasets (`aegean data list`, 49 entries). All are fetched to
+Registered remote datasets (`aegean data list`, 52 entries). All are fetched to
 the user store on demand and never bundled in the Apache-2.0 wheel. Each pinned
 URL and SHA-256 lives in `aegean.data._REMOTE`; set `PYAEGEAN_<NAME>_URL` to
 point any dataset at a custom mirror or local licensed copy.
@@ -161,6 +161,9 @@ point any dataset at a custom mirror or local licensed copy.
 | `nt-editions` | Eight Greek New Testament critical & traditional editions (`sblgnt`, `srgnt`, `bhp`, `tisch`, `wh`, `byz`, `antoniades`, `tr`; 27 books each) for word-level variant collation | ~3.3 MB JSON.gz | CC BY-SA 3.0 / CC BY 4.0 / Public Domain (SBLGNT/MorphGNT; CNTR SR, BHP & KJTR; Tischendorf 8th, Westcott–Hort, Robinson–Pierpont BYZ, Antoniades 1904) | Project-hosted derivative; rebuild: `scripts/build_nt_editions.py` |
 | `nt-witnesses` | Thirteen 2nd–5th c. CE Greek NT manuscript transcriptions (`01`/ℵ, `02`/A, `03`/B, `04`/C, `05`/D, `032`/W, `P45`–`P75`) with original and corrector hands | ~2.0 MB JSON.gz | CC BY-SA 4.0 (Center for New Testament Restoration Class 1 transcriptions) | Project-hosted derivative; rebuild: `scripts/build_nt_witnesses.py` |
 | `lxx-corpus` | Septuagint (LXX) v2: all 56 Greek Old Testament & Deuterocanonical books (`tlg0527.*`, incl. Ecclesiastes; 29,470 verses, 592,436 tokens) | ~1.7 MB JSON.gz | CC BY-SA 4.0 (OpenGreekAndLatin / First1KGreek Swete 1887–1894 + Greek Wikisource Ecclesiastes) | Project-hosted derivative (`lxx-corpus-v2`; `v1` kept in `_REMOTE_HISTORY`); rebuild: `scripts/build_lxx_corpus.py` |
+| `nt-syntax-db` | Pre-parsed Greek New Testament SQLite syntactic database (260 chapters, 6,707 sentences, 157,608 indexed tokens, `koine_proiel` + Nestle 1904 Strong's and glosses) | ~27.5 MB tar.gz, ~181.5 MB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses); Nestle 1904 base text & gold morph CC0-1.0 / Public Domain | Project-hosted derivative (`syntax-db-v1`); query via `greek.search_syntax("nt-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
+| `lxx-syntax-db` | Pre-parsed Swete Septuagint SQLite syntactic database (all 56 books, 1,149 chapters, 25,910 sentences, 675,003 indexed tokens, `koine_proiel`) | ~99.6 MB tar.gz, ~677.4 MB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses & First1KGreek / Wikisource digitization; Swete 1887–1894 Public Domain) | Project-hosted derivative (`syntax-db-v1`); query via `greek.search_syntax("lxx-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
+| `classical-core-syntax-db` | Pre-parsed Core Classical Greek Canon SQLite syntactic database (37 canonical works from Homer to Aristotle & Attic Orators, 51,308 sentences, 1,336,900 indexed tokens, `agdt_perseus`) | ~205.1 MB tar.gz, ~1.33 GB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses & Perseus / First1KGreek editions via Open Greek Corpus; zero NC texts) | Project-hosted derivative (`syntax-db-v1`); query via `greek.search_syntax("classical-core-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
 | `chrysostom-corpus` | John Chrysostom Complete Open Greek Corpus: 155 works across 3 authors (3,738,372 tokens: homilies, sermons, biblical commentaries, treatises, letters) | ~12.3 MB JSON.gz | Public Domain / CC BY 4.0 / CC BY-SA 4.0 (Open Greek Corpus, Calfa PG, First1KGreek, PTA) | Project-hosted collection; `aegean.load("chrysostom")` or `aegean.open("ogc002060")`; rebuild: `scripts/build_greek_collections.py` |
 | `church-fathers-early-corpus` | Early & Nicene Church Fathers (2nd–4th c. CE): 432 works across 58 authors (6,216,570 tokens: Athanasius, Basil, Gregory of Nazianzus, Gregory of Nyssa, Origen, Eusebius, Clement, Irenaeus, Justin) | ~21.0 MB JSON.gz | Public Domain / CC BY 4.0 / CC BY-SA 4.0 (Open Greek Corpus, First1KGreek, PTA, Calfa PG) | Project-hosted collection; `aegean.load("church-fathers-early")`; rebuild: `scripts/build_greek_collections.py` |
 | `church-fathers-late-corpus` | Post-Nicene, Eastern & Byzantine Church Fathers & Saints (5th–15th c. CE): 280 works across 38 authors (7,962,722 tokens: Cyril of Alexandria, Theodoret, Maximus, John of Damascus, Photius, Symeon, Palamas) | ~26.7 MB JSON.gz | Public Domain / CC BY 4.0 / CC BY-SA 4.0 (Open Greek Corpus, Calfa PG, First1KGreek, PTA) | Project-hosted collection; `aegean.load("church-fathers-late")`; rebuild: `scripts/build_greek_collections.py` |
@@ -627,6 +630,9 @@ Examples of `PYAEGEAN_<NAME>_URL`:
 | `edh-corpus` | `PYAEGEAN_EDH_CORPUS_URL` |
 | `ddbdp-corpus` | `PYAEGEAN_DDBDP_CORPUS_URL` |
 | `nt-corpus` | `PYAEGEAN_NT_CORPUS_URL` |
+| `nt-syntax-db` | `PYAEGEAN_NT_SYNTAX_DB_URL` |
+| `lxx-syntax-db` | `PYAEGEAN_LXX_SYNTAX_DB_URL` |
+| `classical-core-syntax-db` | `PYAEGEAN_CLASSICAL_CORE_SYNTAX_DB_URL` |
 | `workbench-app` | `PYAEGEAN_WORKBENCH_APP_URL` |
 | `linearb-corpus` | `PYAEGEAN_LINEARB_CORPUS_URL` |
 

@@ -24,9 +24,9 @@ removing every resource pyaegean supports:
 - **Lexica** (5): LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith.
 - **Models & tables** (6): ``grc-joint``, ``grc-embed``, ``grc-restore``,
   ``grc-lemma-neural``, ``agdt-derived``, ``grc-paradigms``.
-- **Named packs** (10): ``biblical``, ``church-fathers``, ``patristic``,
+- **Named packs** (11): ``biblical``, ``church-fathers``, ``patristic``,
   ``ancient-greek``, ``byzantine-pack``, ``aegean``, ``epigraphy``, ``literary``,
-  ``lexica``, ``neural`` for one-command installation of related assets.
+  ``lexica``, ``neural``, ``syntax`` for one-command installation of related assets.
 
 No non-stdlib dependencies; lazily exported as ``aegean.library``.
 """

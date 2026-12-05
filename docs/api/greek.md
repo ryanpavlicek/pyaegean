@@ -154,7 +154,8 @@ receipts remain verifiable.
 `search_syntax(source, pattern, *, limit=100, offset=0, period=None, site=None, doc_id=None, use_index=True, offline=False)`
 matches structural dependency patterns against a SQLite corpus database, a
 canonical pre-parsed syntax corpus key (`"nt-syntax"`, `"lxx-syntax"`, or
-`"classical-core-syntax"` when cached locally), a CoNLL-U file, a `Corpus`, a
+`"classical-core-syntax"`, fetched on demand into the local cache or resolved
+strictly offline with `offline=True`), a CoNLL-U file, a `Corpus`, a
 `Document`, a `UDDocument`, or a sequence of `UDSentence` or `SentenceAnalysis`
 records, returning `list[SyntacticMatch]`.
 
@@ -174,8 +175,10 @@ For SQLite databases, building the optional materialized index via
 `syntactic_index_status()`) accelerates candidate pre-filtering across Python
 versions while keeping read-only fallback scans when no current index is present.
 `PREBUILT_SYNTACTIC_CORPORA`, `syntax_db_path(name, *, offline=False, force=False)`,
-and `syntax_db_status()` inspect and resolve canonical pre-parsed SQLite syntax
-databases built with `scripts/build_syntax_indexes.py`.
+and `syntax_db_status()` inspect and resolve the SHA-256-pinned canonical
+pre-parsed SQLite syntax databases (`nt-syntax-db`, `lxx-syntax-db`,
+`classical-core-syntax-db`, installable together via `aegean library install syntax`
+and built reproducibly with `scripts/build_syntax_indexes.py`).
 
 `profile_valency(source, lemma, *, max_examples=3, label="", offline=False)`
 returns a `ValencyProfile` of `ValencyFrame` counts, case/preposition/voice

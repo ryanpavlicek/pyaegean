@@ -1698,21 +1698,25 @@ profile = greek.profile_valency([sent], "λέγω")
 For SQLite databases, run `aegean.db.build_syntactic_index("corpus.db")` (CLI:
 `aegean db index-syntax corpus.db`) to build the optional materialized syntactic
 index; `search_syntax()` uses it automatically when current (portably across
-Python versions) and falls back read-only otherwise. When canonical pre-parsed
-SQLite databases (`nt-syntax`, `lxx-syntax`, `classical-core-syntax`; built
-reproducibly with `scripts/build_syntax_indexes.py`) are present in the local
-cache, inspect them with `greek.syntax_db_status()`, resolve paths via
-`greek.syntax_db_path(name, offline=True)`, or pass their names directly to
+Python versions) and falls back read-only otherwise. Three SHA-256-pinned
+canonical pre-parsed SQLite databases (`nt-syntax`, `lxx-syntax`,
+`classical-core-syntax`; 2.17M indexed tokens total, built reproducibly with
+`scripts/build_syntax_indexes.py`) are available on demand via
+`aegean library install syntax` (or fetched automatically on first query, with
+`offline=True` / `--offline` for strict zero-network resolution). Inspect local
+availability with `greek.syntax_db_status()`, resolve paths via
+`greek.syntax_db_path(name)`, or pass their names directly to
 `search_syntax()`, `profile_valency()`, `compare_valency()`, the CLI, or
 `aegean browse`. When comparing valency across annotation schemas
 (`agdt_perseus` vs. `koine_proiel`), bear in mind that bare dative and genitive
 complements are labeled `obj` in `agdt_perseus` and `obl` in `koine_proiel`.
 
 ```bash
+aegean library install syntax                 # fetch NT, LXX, and Classical Core syntax DBs
 aegean greek syntax-search --list-patterns
 aegean greek syntax-search --list-corpora
-aegean greek syntax-search "@genitive_absolute" --source corpus.db
-aegean greek valency λέγω --source classical=plato.db --source koine=nt.db --compare
+aegean greek syntax-search "@genitive_absolute" --source classical-core-syntax
+aegean greek valency πιστεύω -s classical=classical-core-syntax -s lxx=lxx-syntax -s nt=nt-syntax --compare
 ```
 
 ## Grammatical construction recognition and lexicon sense narrowing
