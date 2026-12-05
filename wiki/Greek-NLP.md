@@ -1697,11 +1697,20 @@ profile = greek.profile_valency([sent], "λέγω")
 
 For SQLite databases, run `aegean.db.build_syntactic_index("corpus.db")` (CLI:
 `aegean db index-syntax corpus.db`) to build the optional materialized syntactic
-index; `search_syntax()` uses it automatically when current and falls back
-read-only otherwise.
+index; `search_syntax()` uses it automatically when current (portably across
+Python versions) and falls back read-only otherwise. When canonical pre-parsed
+SQLite databases (`nt-syntax`, `lxx-syntax`, `classical-core-syntax`; built
+reproducibly with `scripts/build_syntax_indexes.py`) are present in the local
+cache, inspect them with `greek.syntax_db_status()`, resolve paths via
+`greek.syntax_db_path(name, offline=True)`, or pass their names directly to
+`search_syntax()`, `profile_valency()`, `compare_valency()`, the CLI, or
+`aegean browse`. When comparing valency across annotation schemas
+(`agdt_perseus` vs. `koine_proiel`), bear in mind that bare dative and genitive
+complements are labeled `obj` in `agdt_perseus` and `obl` in `koine_proiel`.
 
 ```bash
 aegean greek syntax-search --list-patterns
+aegean greek syntax-search --list-corpora
 aegean greek syntax-search "@genitive_absolute" --source corpus.db
 aegean greek valency λέγω --source classical=plato.db --source koine=nt.db --compare
 ```

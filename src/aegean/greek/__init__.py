@@ -116,6 +116,7 @@ if TYPE_CHECKING:
     )
     from .syntactic_search import (
         NAMED_SYNTACTIC_PATTERNS,
+        PREBUILT_SYNTACTIC_CORPORA,
         SyntacticMatch,
         SyntacticNode,
         ValencyComparison,
@@ -128,6 +129,8 @@ if TYPE_CHECKING:
         parse_syntax_query,
         profile_valency,
         search_syntax,
+        syntax_db_path,
+        syntax_db_status,
         syntactic_index_status,
     )
     from .embed import (
@@ -530,6 +533,7 @@ def __getattr__(name: str) -> Any:
         "render_discourse_report": ".discourse",
         "track_discourse": ".discourse",
         "NAMED_SYNTACTIC_PATTERNS": ".syntactic_search",
+        "PREBUILT_SYNTACTIC_CORPORA": ".syntactic_search",
         "SyntacticMatch": ".syntactic_search",
         "SyntacticNode": ".syntactic_search",
         "ValencyComparison": ".syntactic_search",
@@ -542,6 +546,8 @@ def __getattr__(name: str) -> Any:
         "parse_syntax_query": ".syntactic_search",
         "profile_valency": ".syntactic_search",
         "search_syntax": ".syntactic_search",
+        "syntax_db_path": ".syntactic_search",
+        "syntax_db_status": ".syntactic_search",
         "syntactic_index_status": ".syntactic_search",
         "DEFAULT_EMBED_DIM": ".embed",
         "DEFAULT_INDEX_DIM": ".embed",
@@ -902,6 +908,7 @@ __all__ = [
     "render_discourse_report",
     "track_discourse",
     "NAMED_SYNTACTIC_PATTERNS",
+    "PREBUILT_SYNTACTIC_CORPORA",
     "SyntacticMatch",
     "SyntacticNode",
     "ValencyComparison",
@@ -914,6 +921,8 @@ __all__ = [
     "parse_syntax_query",
     "profile_valency",
     "search_syntax",
+    "syntax_db_path",
+    "syntax_db_status",
     "syntactic_index_status",
     "DEFAULT_EMBED_DIM",
     "DEFAULT_INDEX_DIM",

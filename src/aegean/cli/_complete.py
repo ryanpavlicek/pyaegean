@@ -250,6 +250,14 @@ def _handout_template_choices() -> list[tuple[str, str]]:
     return [(tpl, descs.get(tpl, tpl)) for tpl in SCHOLARLY_TEMPLATES]
 
 
+def _prebuilt_syntax_choices() -> list[tuple[str, str]]:
+    from aegean.greek.syntactic_search import PREBUILT_SYNTACTIC_CORPORA
+
+    return [
+        (key, str(meta["title"])) for key, meta in PREBUILT_SYNTACTIC_CORPORA.items()
+    ]
+
+
 _GREEK_DEPTH_SOURCE_CMDS: frozenset[tuple[str, ...]] = frozenset(
     {
         ("greek", "constructions"),
@@ -380,6 +388,8 @@ def _option_value_choices(
             if opt in ("-t", "--template"):
                 return _handout_template_choices(), False
         if cmd_path in _GREEK_DEPTH_SOURCE_CMDS and opt in ("-s", "--source"):
+            if cmd_path in (("greek", "syntax-search"), ("greek", "valency")):
+                return _prebuilt_syntax_choices() + _corpus_choices(), False
             return _corpus_choices(), False
         if opt in ("-m", "--meter"):
             return _meter_choices(), False

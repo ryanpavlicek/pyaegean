@@ -151,10 +151,12 @@ receipts remain verifiable.
 
 ## Morpho-syntactic search and verb valency profiling
 
-`search_syntax(source, pattern, *, limit=100, offset=0, period=None, site=None, doc_id=None, use_index=True)`
-matches structural dependency patterns against a SQLite corpus database, a CoNLL-U
-file, a `Corpus`, a `Document`, a `UDDocument`, or a sequence of `UDSentence` or
-`SentenceAnalysis` records, returning `list[SyntacticMatch]`.
+`search_syntax(source, pattern, *, limit=100, offset=0, period=None, site=None, doc_id=None, use_index=True, offline=False)`
+matches structural dependency patterns against a SQLite corpus database, a
+canonical pre-parsed syntax corpus key (`"nt-syntax"`, `"lxx-syntax"`, or
+`"classical-core-syntax"` when cached locally), a CoNLL-U file, a `Corpus`, a
+`Document`, a `UDDocument`, or a sequence of `UDSentence` or `SentenceAnalysis`
+records, returning `list[SyntacticMatch]`.
 
 Pass a `SyntacticNode` directly or a compact query string parsed by
 `parse_syntax_query(query)`. Queries support node predicates (`lemma`, `form`,
@@ -169,14 +171,21 @@ constraints (`< [...]`), and nine built-in named patterns prefixed with `@`
 
 For SQLite databases, building the optional materialized index via
 `build_syntactic_index()` (also exported on `aegean.db`; inspect with
-`syntactic_index_status()`) accelerates candidate pre-filtering while keeping
-read-only fallback scans when no current index is present.
+`syntactic_index_status()`) accelerates candidate pre-filtering across Python
+versions while keeping read-only fallback scans when no current index is present.
+`PREBUILT_SYNTACTIC_CORPORA`, `syntax_db_path(name, *, offline=False, force=False)`,
+and `syntax_db_status()` inspect and resolve canonical pre-parsed SQLite syntax
+databases built with `scripts/build_syntax_indexes.py`.
 
-`profile_valency(source, lemma, *, max_examples=3, label="")` returns a
-`ValencyProfile` of `ValencyFrame` counts, case/preposition/voice distributions,
-and example snippets for a verb lemma. `compare_valency(lemma, sources, ...)`
-returns a `ValencyComparison` contrasting complementation frames across multiple
-corpora or registers.
+`profile_valency(source, lemma, *, max_examples=3, label="", offline=False)`
+returns a `ValencyProfile` of `ValencyFrame` counts, case/preposition/voice
+distributions, and example snippets for a verb lemma.
+`compare_valency(lemma, sources, *, max_examples=2, offline=False)` returns a
+`ValencyComparison` contrasting complementation frames across multiple corpora
+or registers. When comparing corpora parsed under different schemas
+(`agdt_perseus` vs. `koine_proiel`), note that bare dative and genitive verbal
+complements are labeled `obj` under `agdt_perseus` and `obl` under
+`koine_proiel`.
 
 ## Grammatical construction recognition and lexicon sense narrowing
 

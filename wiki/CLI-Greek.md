@@ -314,11 +314,14 @@ scarcity, not translation accuracy. Python equivalent:
 
 ### Morpho-syntactic search and verb valency (`syntax-search`, `valency`)
 
-`syntax-search` queries parsed Greek corpora (`.db`, `.conllu`, `.json`, or a
-registered corpus ID) for structural dependency patterns or any of the 9 named
-`@...` scholarly patterns (`--list-patterns`, including `@genitive_absolute`,
-`@articular_infinitive`, and `@purpose_clause`). For fast repeated searches on
-SQLite corpora, build a materialized syntactic index once with
+`syntax-search` queries parsed Greek corpora (`.db`, `.conllu`, `.json`, a
+cached prebuilt syntax database key such as `nt-syntax`, `lxx-syntax`, or
+`classical-core-syntax`, or a registered corpus ID) for structural dependency
+patterns or any of the 9 named `@...` scholarly patterns (`--list-patterns`,
+including `@genitive_absolute`, `@articular_infinitive`, and
+`@purpose_clause`). Pass `--list-corpora` to inspect local cache status for the
+canonical pre-parsed syntactic databases. For fast repeated searches on SQLite
+corpora, build a materialized syntactic index once with
 `aegean db index-syntax corpus.db` (see
 [CLI: Corpora](CLI-Corpora#db-index-syntax--materialized-morpho-syntactic-indexes));
 pass `--no-index` to scan tokens directly.
@@ -330,17 +333,19 @@ automatic when 2+ sources are supplied).
 
 ```bash
 aegean greek syntax-search --list-patterns
+aegean greek syntax-search --list-corpora
 aegean greek syntax-search @genitive_absolute -s annotated.db --limit 25 --json
 aegean greek valency λέγω -s attic=attic.db -s koine=nt.db --max-examples 3 -o valency.json
 ```
 
 Options: `syntax-search` accepts `-s/--source`, `--limit/--top` (`50` default;
 `0` = all), `--offset`, `--period`, `--site`, `--doc-id`, `--no-index`,
-`--list-patterns`, `-o/--output`, and `--json`. `valency` accepts repeatable
-`-s/--source PATH|LABEL=PATH` (or trailing positional `MORE_SOURCES`),
-`--compare`, `--max-examples` (`3` default), `-o/--output`, and `--json`.
-Python equivalents: `greek.search_syntax()`, `greek.profile_valency()`, and
-`greek.compare_valency()`.
+`--offline`, `--list-patterns`, `--list-corpora`, `-o/--output`, and `--json`.
+`valency` accepts repeatable `-s/--source PATH|LABEL=PATH` (or trailing
+positional `MORE_SOURCES`), `--compare`, `--max-examples` (`3` default),
+`--offline`, `-o/--output`, and `--json`. Python equivalents:
+`greek.search_syntax()`, `greek.profile_valency()`, `greek.compare_valency()`,
+`greek.syntax_db_path()`, and `greek.syntax_db_status()`.
 
 ### Constructions, SVG diagrams, discourse, and handouts (`constructions`, `diagram`, `discourse`, `handout`)
 

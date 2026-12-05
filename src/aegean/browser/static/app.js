@@ -735,7 +735,7 @@
           blocks: state.doc.blocks,
           limit: 50,
         });
-      } else {
+      } else if (targetMode === "local") {
         const localPath = ($("#syntax-search-path").value || "").trim();
         if (!localPath) {
           meta.textContent = "Enter a local .db or .conllu file path.";
@@ -744,6 +744,11 @@
         const offlineFlag = state.offline ? "1" : "0";
         data = await apiGet(
           `/api/search/syntax?q=${encodeURIComponent(q)}&target=${encodeURIComponent(localPath)}&limit=50&offline=${offlineFlag}`
+        );
+      } else {
+        const offlineFlag = state.offline ? "1" : "0";
+        data = await apiGet(
+          `/api/search/syntax?q=${encodeURIComponent(q)}&target=${encodeURIComponent(targetMode)}&limit=50&offline=${offlineFlag}`
         );
       }
 

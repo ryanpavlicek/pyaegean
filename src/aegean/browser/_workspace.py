@@ -1569,11 +1569,15 @@ def scholarly_export_payload(
 
 
 def syntax_patterns_payload() -> dict[str, Any]:
-    """Return built-in named Ancient Greek syntactic search patterns."""
-    from ..greek.syntactic_search import list_named_patterns
+    """Return built-in named Ancient Greek syntactic search patterns and prebuilt DB status."""
+    from ..greek.syntactic_search import list_named_patterns, syntax_db_status
 
     patterns = list_named_patterns()
-    return {"count": len(patterns), "patterns": patterns}
+    return {
+        "count": len(patterns),
+        "patterns": patterns,
+        "prebuilt_corpora": syntax_db_status(),
+    }
 
 
 def _sentences_to_ud(
@@ -1691,6 +1695,11 @@ def syntax_search_payload(
     path = Path(raw_target).expanduser()
     doc_index_by_id: dict[str, int] = {}
     source_obj: Any
+    from ..greek.syntactic_search import _resolve_prebuilt_syntax_key, syntax_db_path
+
+    prebuilt_key = None if path.is_file() else _resolve_prebuilt_syntax_key(raw_target)
+    if prebuilt_key is not None:
+        path = syntax_db_path(prebuilt_key, offline=offline)
     if path.is_file() and path.suffix.lower() in (_SQLITE_SUFFIXES | _CONLLU_SUFFIXES):
         source_obj = path
         if path.suffix.lower() in _SQLITE_SUFFIXES:
@@ -1712,18 +1721,18 @@ def syntax_search_payload(
         source_obj = corpus
         doc_index_by_id = {d.id: i for i, d in enumerate(corpus.documents)}
 
-    matches = search_syntax(source_obj, node, limit=safe_limit)
+    matches = search_syntax(source_obj, node, limit=safe_limit, offline=offline)
     out_hits: list[dict[str, Any]] = []
     for m in matches:
         d = m.to_dict()
-        d["open_target"] = raw_target
+        d["open_target"] = str(path) if prebuilt_key is not None else raw_target
         d["doc_index"] = doc_index_by_id.get(m.doc_id)
-        d["source"] = path.name if path.is_file() else raw_target
+        d["source"] = prebuilt_key or (path.name if path.is_file() else raw_target)
         out_hits.append(d)
 
     return {
         "query": q,
-        "target": raw_target,
+        "target": prebuilt_key or raw_target,
         "count": len(out_hits),
         "hits": out_hits,
     }

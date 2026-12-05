@@ -31,6 +31,7 @@ from collections import Counter, defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
 from ..analysis.collocation import chi_squared_p_value, log_likelihood_ratio_2x2
@@ -50,6 +51,7 @@ from .udfeats import feats_from_xpos
 
 __all__ = [
     "NAMED_SYNTACTIC_PATTERNS",
+    "PREBUILT_SYNTACTIC_CORPORA",
     "SyntacticMatch",
     "SyntacticNode",
     "ValencyComparison",
@@ -62,6 +64,8 @@ __all__ = [
     "parse_syntax_query",
     "profile_valency",
     "search_syntax",
+    "syntax_db_path",
+    "syntax_db_status",
     "syntactic_index_status",
 ]
 
@@ -169,8 +173,31 @@ _MAX_QUERY_CHARS = 10_000
 _MAX_QUERY_DEPTH = 32
 
 
+_PORTABLE_SEMANTICS_VERSION = f"syntactic-{_SYNTACTIC_STORAGE_VERSION};fold=greek-nfd-v1"
+_LEGACY_UNICODE_SEMANTICS_RE = re.compile(
+    rf"^syntactic-{_SYNTACTIC_STORAGE_VERSION};unicode=\d+\.\d+\.\d+$"
+)
+
+
 def _syntactic_semantics_version() -> str:
-    return f"syntactic-{_SYNTACTIC_STORAGE_VERSION};unicode={unicodedata.unidata_version}"
+    """Return the cross-Python portable syntactic index semantics identifier.
+
+    ``syntactic_tokens`` folds Greek and Latin text with Unicode NFD decomposition,
+    combining-mark stripping, lowercasing, and final-sigma folding, which is invariant
+    across Unicode 13.0–16.0+ under the Unicode Normalization Stability Policy.
+    """
+    return _PORTABLE_SEMANTICS_VERSION
+
+
+def _syntactic_semantics_compatible(stored: str | None, expected: str) -> bool:
+    """Return True when ``stored`` matches ``expected`` or a compatible legacy v2 unicode stamp."""
+    if not isinstance(stored, str):
+        return False
+    if stored == expected:
+        return True
+    return expected == _PORTABLE_SEMANTICS_VERSION and bool(
+        _LEGACY_UNICODE_SEMANTICS_RE.fullmatch(stored)
+    )
 
 
 def _same_schema(actual: str, expected: str) -> bool:
@@ -829,7 +856,7 @@ def _syntactic_index_status_conn(conn: sqlite3.Connection) -> tuple[dict[str, An
             state="stale",
             reason="missing syntactic index schema objects: " + ", ".join(sorted(missing)),
         )
-    elif result["semantics_version"] != expected_sem:
+    elif not _syntactic_semantics_compatible(result["semantics_version"], expected_sem):
         result.update(
             state="stale",
             reason="syntactic index semantics version has changed",
@@ -2125,6 +2152,7 @@ def _candidate_sentences_sql(
         if c_clauses:
             exists_sql = (
                 f"EXISTS (SELECT 1 FROM syntactic_tokens AS {alias} "
+                f"INDEXED BY idx_syntactic_sent "
                 f"WHERE {alias}.doc_id = t.doc_id AND {alias}.sentence_id = t.sentence_id "
                 f"AND {alias}.head = t.sent_idx AND "
                 + " AND ".join(c_clauses)
@@ -2371,6 +2399,196 @@ def _document_to_syn_sentences(doc: Document) -> list[_SynSentence]:
     return _group_document_sentences(doc.id, raw_tokens, meta)
 
 
+# ── Pre-parsed Canonical Syntactic Databases ──────────────────────────────
+
+PREBUILT_SYNTACTIC_CORPORA: Mapping[str, Mapping[str, Any]] = MappingProxyType(
+    {
+        "nt-syntax": MappingProxyType(
+            {
+                "dataset": "nt-syntax-db",
+                "db_filename": "nt-syntax.db",
+                "schema": "koine_proiel",
+                "title": "Greek New Testament (Nestle 1904, pre-parsed)",
+                "aliases": ("nt-syntax", "nt-syntax-db"),
+                "description": (
+                    "Complete 27-book Greek New Testament (260 chapters, 157,608 tokens) "
+                    "pre-parsed with grc-joint-v4 (koine_proiel), OOV lemma reranker, and "
+                    "Schema-2 calibration, with FTS5 and materialized syntactic index."
+                ),
+            }
+        ),
+        "lxx-syntax": MappingProxyType(
+            {
+                "dataset": "lxx-syntax-db",
+                "db_filename": "lxx-syntax.db",
+                "schema": "koine_proiel",
+                "title": "Septuagint (Swete LXX, 56 books, pre-parsed)",
+                "aliases": ("lxx-syntax", "lxx-syntax-db"),
+                "description": (
+                    "Complete 56-book Swete Septuagint (1,149 chapters, 675,003 tokens) "
+                    "pre-parsed with grc-joint-v4 (koine_proiel), OOV lemma reranker, and "
+                    "Schema-2 calibration, with FTS5 and materialized syntactic index."
+                ),
+            }
+        ),
+        "classical-core-syntax": MappingProxyType(
+            {
+                "dataset": "classical-core-syntax-db",
+                "db_filename": "classical-core-syntax.db",
+                "schema": "agdt_perseus",
+                "title": "Core Classical Greek Canon (37 works, Homer to Aristotle & Orators, pre-parsed)",
+                "aliases": (
+                    "classical-core-syntax",
+                    "classical-core-syntax-db",
+                    "classical-syntax",
+                ),
+                "description": (
+                    "37 canonical CC BY-SA 4.0 Classical Greek works (Homer, Hesiod, Herodotus, "
+                    "Thucydides, Xenophon, Plato, Aristotle, Aeschylus, Sophocles, Euripides, "
+                    "Aristophanes, Lysias, Demosthenes) pre-parsed with grc-joint-v4 "
+                    "(agdt_perseus), OOV lemma reranker, and Schema-2 calibration."
+                ),
+            }
+        ),
+    }
+)
+
+_PREBUILT_SYNTAX_ALIASES: dict[str, str] = {
+    alias: key
+    for key, spec in PREBUILT_SYNTACTIC_CORPORA.items()
+    for alias in spec["aliases"]
+}
+
+
+def _resolve_prebuilt_syntax_key(name: str) -> str | None:
+    """Return the canonical pre-parsed syntax corpus key for ``name``, or ``None``."""
+    return _PREBUILT_SYNTAX_ALIASES.get(name.strip().lower())
+
+
+def _locate_cached_syntax_db(dataset_name: str, db_filename: str) -> Path | None:
+    """Locate an already-cached pre-parsed SQLite syntax DB without performing network I/O."""
+    from .. import data
+
+    cache_root = data.cache_dir()
+    spec = data._REMOTE.get(dataset_name)
+    candidates: list[Path] = []
+    if spec is not None:
+        for present in data.present_paths(spec, cache_root):
+            if present.is_dir():
+                candidates.append(present / db_filename)
+            elif present.is_file() and present.name == db_filename:
+                candidates.append(present)
+    candidates.append(cache_root / dataset_name / db_filename)
+    seen: set[Path] = set()
+    for cand in candidates:
+        if cand in seen:
+            continue
+        seen.add(cand)
+        if cand.is_file() and _is_sqlite_file(cand):
+            return cand
+    return None
+
+
+def syntax_db_path(
+    name: str,
+    *,
+    offline: bool = False,
+    force: bool = False,
+) -> Path:
+    """Return the local SQLite path for a canonical pre-parsed syntactic corpus.
+
+    Accepts ``"nt-syntax"``, ``"lxx-syntax"``, or ``"classical-core-syntax"`` (plus their
+    ``-db`` dataset IDs and ``"classical-syntax"``). When ``offline=True``, resolves strictly
+    from the local pyaegean cache without contacting the network and raises
+    ``FileNotFoundError`` if not installed.
+    """
+    if not isinstance(name, str) or not name.strip():
+        valid = ", ".join(PREBUILT_SYNTACTIC_CORPORA)
+        raise ValueError(f"prebuilt syntactic corpus name must be non-empty; choose one of: {valid}")
+    key = _resolve_prebuilt_syntax_key(name)
+    if key is None:
+        valid = ", ".join(PREBUILT_SYNTACTIC_CORPORA)
+        raise ValueError(
+            f"unknown prebuilt syntactic corpus {name!r}; expected one of: {valid}"
+        )
+    meta = PREBUILT_SYNTACTIC_CORPORA[key]
+    dataset_name = str(meta["dataset"])
+    db_filename = str(meta["db_filename"])
+
+    if offline:
+        cached = _locate_cached_syntax_db(dataset_name, db_filename)
+        if cached is None:
+            raise FileNotFoundError(
+                f"pre-parsed syntactic database {key!r} ({dataset_name}) is not installed in the "
+                f"local cache (offline=True). Install it with `aegean library install "
+                f"{dataset_name}` or call `syntax_db_path({key!r}, offline=False)`."
+            )
+        return cached
+
+    from .. import data
+
+    if not force:
+        cached = _locate_cached_syntax_db(dataset_name, db_filename)
+        if cached is not None:
+            return cached
+
+    if dataset_name not in data._REMOTE:
+        raise FileNotFoundError(
+            f"pre-parsed syntactic database {key!r} ({dataset_name}) is not present in the local "
+            "cache and has no registered remote asset pin in this build."
+        )
+    root = data.fetch(dataset_name, force=force)
+    db_path = root / db_filename if root.is_dir() else root
+    if not db_path.is_file() or not _is_sqlite_file(db_path):
+        raise FileNotFoundError(
+            f"fetched {dataset_name!r} at {root}, but expected SQLite database {db_filename!r} "
+            "was missing or unreadable"
+        )
+    return db_path
+
+
+def syntax_db_status() -> dict[str, dict[str, Any]]:
+    """Inspect zero-network local availability and index metadata for pre-parsed syntax corpora."""
+    out: dict[str, dict[str, Any]] = {}
+    for key, meta in PREBUILT_SYNTACTIC_CORPORA.items():
+        dataset_name = str(meta["dataset"])
+        db_filename = str(meta["db_filename"])
+        cached = _locate_cached_syntax_db(dataset_name, db_filename)
+        entry: dict[str, Any] = {
+            "key": key,
+            "dataset": dataset_name,
+            "title": str(meta["title"]),
+            "schema": str(meta["schema"]),
+            "description": str(meta["description"]),
+            "installed": cached is not None,
+            "path": str(cached) if cached is not None else None,
+            "bytes": cached.stat().st_size if cached is not None else None,
+            "index_state": None,
+            "indexed_tokens": None,
+            "documents": None,
+            "sentences": None,
+        }
+        if cached is not None:
+            manifest_path = cached.parent / "manifest.json"
+            if manifest_path.is_file():
+                try:
+                    mdata = json.loads(manifest_path.read_text(encoding="utf-8"))
+                    if isinstance(mdata, dict):
+                        entry["documents"] = mdata.get("documents")
+                        entry["sentences"] = mdata.get("sentences")
+                        entry["model_id"] = mdata.get("model_id")
+                except (OSError, UnicodeError, json.JSONDecodeError):
+                    pass
+            try:
+                st = syntactic_index_status(cached)
+                entry["index_state"] = st.get("state")
+                entry["indexed_tokens"] = st.get("indexed_tokens")
+            except (OSError, ValueError, sqlite3.Error):
+                entry["index_state"] = "error"
+        out[key] = entry
+    return out
+
+
 def _iter_source_sentences(
     source: Any,
     *,
@@ -2379,10 +2597,15 @@ def _iter_source_sentences(
     site: str | None = None,
     doc_id: str | None = None,
     use_index: bool = True,
+    offline: bool = False,
 ) -> Iterator[_SynSentence]:
     """Stream normalized sentences from any supported source, using SQLite indexes when current."""
     if isinstance(source, (str, Path)):
         path = Path(source)
+        if isinstance(source, str) and not path.exists():
+            prebuilt_key = _resolve_prebuilt_syntax_key(source)
+            if prebuilt_key is not None:
+                path = syntax_db_path(prebuilt_key, offline=offline)
         if not path.exists():
             raise FileNotFoundError(f"syntactic search source not found: {source}")
         suffix = path.suffix.lower()
@@ -2538,15 +2761,17 @@ def search_syntax(
     site: str | None = None,
     doc_id: str | None = None,
     use_index: bool = True,
+    offline: bool = False,
 ) -> list[SyntacticMatch]:
     """Search a parsed Greek source for matches of a structural `SyntacticNode` or query string.
 
-    Accepts a SQLite corpus database path, a CoNLL-U file path, a `Corpus`, a `Document`,
-    a `UDDocument`, or a sequence of `UDSentence` / `SentenceAnalysis` objects. For SQLite
-    databases, uses indexed SQL candidate pre-filtering when `syntactic_index_status` is
-    ``"current"`` and ``use_index=True``, and falls back cleanly to a read-only scan of
-    ``tokens`` otherwise (never writing an index on read). ``limit=0`` returns all matches
-    after ``offset``.
+    Accepts a SQLite corpus database path, a prebuilt syntactic corpus name
+    (``"nt-syntax"``, ``"lxx-syntax"``, ``"classical-core-syntax"``), a CoNLL-U file path,
+    a `Corpus`, a `Document`, a `UDDocument`, or a sequence of `UDSentence` /
+    `SentenceAnalysis` objects. For SQLite databases, uses indexed SQL candidate
+    pre-filtering when `syntactic_index_status` is ``"current"`` and ``use_index=True``,
+    and falls back cleanly to a read-only scan of ``tokens`` otherwise (never writing an
+    index on read). ``limit=0`` returns all matches after ``offset``.
     """
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
         raise ValueError(f"limit must be an integer >= 0 (0 for unlimited), got {limit!r}")
@@ -2568,6 +2793,7 @@ def search_syntax(
         site=site,
         doc_id=doc_id,
         use_index=use_index,
+        offline=offline,
     ):
         for hit in _match_sentence(sent, node):
             if skipped < offset:
@@ -2764,12 +2990,14 @@ def profile_valency(
     *,
     max_examples: int = 3,
     label: str = "",
+    offline: bool = False,
 ) -> ValencyProfile:
     """Profile verbal complementation frames, voices, cases, and prepositions for ``lemma``.
 
     Matches verbal occurrences (``upos`` in ``("VERB", "AUX")``) by diacritic- and
     final-sigma-folded lemma matching across any supported syntactic source (SQLite DB,
-    CoNLL-U, `Corpus`, `Document`, `UDSentence` sequence, or `SentenceAnalysis` sequence).
+    prebuilt syntax corpus name such as ``"nt-syntax"``, CoNLL-U, `Corpus`, `Document`,
+    `UDSentence` sequence, or `SentenceAnalysis` sequence).
     """
     if not isinstance(lemma, str) or not lemma.strip():
         raise ValueError("lemma must be a non-empty string")
@@ -2786,7 +3014,9 @@ def profile_valency(
     prep_counts: Counter[str] = Counter()
     voice_counts: Counter[str] = Counter()
 
-    for sent in _iter_source_sentences(source, pattern=prefilter_node, use_index=True):
+    for sent in _iter_source_sentences(
+        source, pattern=prefilter_node, use_index=True, offline=offline
+    ):
         for tok in sent.tokens:
             if tok.upos not in ("VERB", "AUX") or tok.lemma_folded != target_folded:
                 continue
@@ -2897,6 +3127,7 @@ def compare_valency(
     sources: Mapping[str, Any],
     *,
     max_examples: int = 2,
+    offline: bool = False,
 ) -> ValencyComparison:
     """Compare valency frame distributions for ``lemma`` across labeled corpora or registers.
 
@@ -2913,7 +3144,9 @@ def compare_valency(
     for label, src in sources.items():
         if not isinstance(label, str) or not label.strip():
             raise ValueError("every source label must be a non-empty string")
-        profiles[label] = profile_valency(src, lemma, max_examples=max_examples, label=label)
+        profiles[label] = profile_valency(
+            src, lemma, max_examples=max_examples, label=label, offline=offline
+        )
 
     labels = list(profiles.keys())
     by_label_frames: dict[str, dict[str, ValencyFrame]] = {

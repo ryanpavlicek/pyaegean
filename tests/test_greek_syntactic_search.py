@@ -971,3 +971,323 @@ def test_sqlite_index_scan_parity_duplicate_keys_comma_whitespace_and_case(
         )
         assert "idx_syntactic_morph" in plan
 
+
+def test_syntactic_index_portable_semantics_version_across_unicode(tmp_path: Path) -> None:
+    """Prebuilt syntactic indexes stay current across Python Unicode database versions."""
+    doc = Document(
+        id="portable_1",
+        script_id="greek",
+        tokens=[
+            Token(
+                "τοῦ",
+                TokenKind.WORD,
+                position=0,
+                annotations={
+                    "lemma": "ὁ",
+                    "upos": "DET",
+                    "feats": "Case=Gen|Gender=Neut|Number=Sing",
+                    "head": 2,
+                    "deprel": "det",
+                },
+            ),
+            Token(
+                "ἀπολέσαι",
+                TokenKind.WORD,
+                position=1,
+                annotations={
+                    "lemma": "ἀπόλλυμι",
+                    "upos": "VERB",
+                    "feats": "Tense=Past|VerbForm=Inf|Voice=Act",
+                    "head": 0,
+                    "deprel": "root",
+                },
+            ),
+        ],
+        lines=[[0, 1]],
+    )
+    db_path = tmp_path / "portable.sqlite"
+    db.to_sqlite(Corpus([doc], script_id="greek"), db_path)
+    st = build_syntactic_index(db_path)
+    assert st["state"] == "current"
+    assert st["semantics_version"] == "syntactic-2;fold=greek-nfd-v1"
+
+    # Legacy Python-version-stamped v2 databases remain current across Python 3.10-3.14.
+    for legacy_stamp in (
+        "syntactic-2;unicode=13.0.0",
+        "syntactic-2;unicode=15.0.0",
+        "syntactic-2;unicode=15.1.0",
+        "syntactic-2;unicode=16.0.0",
+    ):
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                "UPDATE syntactic_index_state SET semantics_version = ? WHERE id = 1",
+                (legacy_stamp,),
+            )
+        st_leg = syntactic_index_status(db_path)
+        assert st_leg["state"] == "current", f"expected current for {legacy_stamp}: {st_leg}"
+
+    # Future or mismatched storage semantics versions still invalidate cleanly.
+    for stale_stamp in ("syntactic-1;unicode=15.1.0", "syntactic-3;fold=greek-nfd-v1", "bogus"):
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                "UPDATE syntactic_index_state SET semantics_version = ? WHERE id = 1",
+                (stale_stamp,),
+            )
+        st_stale = syntactic_index_status(db_path)
+        assert st_stale["state"] == "stale", f"expected stale for {stale_stamp}: {st_stale}"
+
+
+def test_correlated_exists_uses_sentence_index(tmp_path: Path) -> None:
+    """Correlated child EXISTS subqueries must probe idx_syntactic_sent, never a global lemma index."""
+    from aegean.greek.syntactic_search import _node_sql_predicates, parse_syntax_query
+
+    doc = Document(
+        id="plan_1",
+        script_id="greek",
+        tokens=[
+            Token(
+                "τοῦ",
+                TokenKind.WORD,
+                position=0,
+                annotations={
+                    "lemma": "ὁ",
+                    "upos": "DET",
+                    "feats": "Case=Gen|Gender=Neut|Number=Sing",
+                    "head": 2,
+                    "deprel": "det",
+                },
+            ),
+            Token(
+                "ἀπολέσαι",
+                TokenKind.WORD,
+                position=1,
+                annotations={
+                    "lemma": "ἀπόλλυμι",
+                    "upos": "VERB",
+                    "feats": "Tense=Past|VerbForm=Inf|Voice=Act",
+                    "head": 0,
+                    "deprel": "root",
+                },
+            ),
+        ],
+        lines=[[0, 1]],
+    )
+    db_path = tmp_path / "plan.sqlite"
+    db.to_sqlite(Corpus([doc], script_id="greek"), db_path)
+    assert build_syntactic_index(db_path)["state"] == "current"
+
+    node = parse_syntax_query("@articular_infinitive")
+    rc, rp = _node_sql_predicates("t", node, multival_cols=frozenset())
+    cc, cp = _node_sql_predicates("c0", node.children[0], multival_cols=frozenset())
+    sql = (
+        "EXPLAIN QUERY PLAN SELECT t.doc_id, t.sentence_id FROM syntactic_tokens AS t "
+        "WHERE "
+        + " AND ".join(rc)
+        + " AND EXISTS (SELECT 1 FROM syntactic_tokens AS c0 INDEXED BY idx_syntactic_sent "
+        "WHERE c0.doc_id = t.doc_id AND c0.sentence_id = t.sentence_id "
+        "AND c0.head = t.sent_idx AND "
+        + " AND ".join(cc)
+        + ")"
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute("ANALYZE")
+        plan_rows = [r[3] for r in conn.execute(sql, [*rp, *cp]).fetchall()]
+    plan_text = " | ".join(plan_rows)
+    assert "idx_syntactic_sent" in plan_text
+    assert "idx_syntactic_lemma_upos" not in plan_text
+    assert len(search_syntax(db_path, "@articular_infinitive", use_index=True)) == 1
+
+
+def test_prebuilt_syntactic_corpora_offline_cached_cli_and_browser(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Pre-parsed syntax DB helpers enforce strict offline mode and integrate with CLI & browser."""
+    import json
+
+    from aegean import data, greek
+    from aegean.browser._workspace import syntax_patterns_payload, syntax_search_payload
+
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+
+    # Empty cache: zero network, clean status and strict offline errors.
+    assert set(greek.PREBUILT_SYNTACTIC_CORPORA) == {
+        "nt-syntax",
+        "lxx-syntax",
+        "classical-core-syntax",
+    }
+    st_empty = greek.syntax_db_status()
+    assert all(not entry["installed"] for entry in st_empty.values())
+    with pytest.raises(FileNotFoundError, match="offline=True"):
+        greek.syntax_db_path("nt-syntax", offline=True)
+    for bad in ("", "   ", "unknown-syntax-db", "../etc/passwd"):
+        with pytest.raises(ValueError):
+            greek.syntax_db_path(bad, offline=True)
+
+    # Hostile corrupt non-SQLite stub in cache must not be treated as installed.
+    nt_dir = data.cache_dir() / "nt-syntax-db"
+    nt_dir.mkdir(parents=True)
+    corrupt_stub = nt_dir / "nt-syntax.db"
+    corrupt_stub.write_bytes(b"not a real sqlite file")
+    assert greek.syntax_db_status()["nt-syntax"]["installed"] is False
+    with pytest.raises(FileNotFoundError):
+        greek.syntax_db_path("nt-syntax", offline=True)
+    corrupt_stub.unlink()
+
+    # Stage real indexed SQLite DBs for nt-syntax and lxx-syntax in cache.
+    def _make_prebuilt(dest_dir: Path, db_name: str, doc_id: str, prep: str) -> Path:
+        dest_dir.mkdir(parents=True, exist_ok=True)
+        doc = Document(
+            id=doc_id,
+            script_id="greek",
+            tokens=[
+                Token(
+                    "πιστεύω",
+                    TokenKind.WORD,
+                    position=0,
+                    annotations={
+                        "lemma": "πιστεύω",
+                        "upos": "VERB",
+                        "feats": "Mood=Ind|Number=Sing|Person=1|Tense=Pres|VerbForm=Fin|Voice=Act",
+                        "head": 0,
+                        "deprel": "root",
+                        "dependency_sentence_id": "s1",
+                        "dependency_index": "1",
+                    },
+                ),
+                Token(
+                    prep,
+                    TokenKind.WORD,
+                    position=1,
+                    annotations={
+                        "lemma": prep,
+                        "upos": "ADP",
+                        "feats": "",
+                        "head": 3,
+                        "deprel": "case",
+                        "dependency_sentence_id": "s1",
+                        "dependency_index": "2",
+                    },
+                ),
+                Token(
+                    "αὐτόν",
+                    TokenKind.WORD,
+                    position=2,
+                    annotations={
+                        "lemma": "αὐτός",
+                        "upos": "PRON",
+                        "feats": "Case=Acc|Gender=Masc|Number=Sing",
+                        "head": 1,
+                        "deprel": "obl",
+                        "dependency_sentence_id": "s1",
+                        "dependency_index": "3",
+                    },
+                ),
+                Token(
+                    "τοῦ",
+                    TokenKind.WORD,
+                    position=3,
+                    annotations={
+                        "lemma": "ὁ",
+                        "upos": "DET",
+                        "feats": "Case=Gen|Gender=Neut|Number=Sing",
+                        "head": 5,
+                        "deprel": "det",
+                        "dependency_sentence_id": "s1",
+                        "dependency_index": "4",
+                    },
+                ),
+                Token(
+                    "ἀπολέσαι",
+                    TokenKind.WORD,
+                    position=4,
+                    annotations={
+                        "lemma": "ἀπόλλυμι",
+                        "upos": "VERB",
+                        "feats": "Tense=Past|VerbForm=Inf|Voice=Act",
+                        "head": 1,
+                        "deprel": "advcl",
+                        "dependency_sentence_id": "s1",
+                        "dependency_index": "5",
+                    },
+                ),
+            ],
+            lines=[[0, 1, 2, 3, 4]],
+        )
+        p = dest_dir / db_name
+        db.to_sqlite(Corpus([doc], script_id="greek"), p)
+        assert build_syntactic_index(p)["state"] == "current"
+        (dest_dir / "manifest.json").write_text(
+            json.dumps({"documents": 1, "sentences": 1, "model_id": "grc-joint-v4"}),
+            encoding="utf-8",
+        )
+        return p
+
+    nt_db = _make_prebuilt(nt_dir, "nt-syntax.db", "John 1", "εἰς")
+    lxx_db = _make_prebuilt(data.cache_dir() / "lxx-syntax-db", "lxx-syntax.db", "Gen 15", "ἐν")
+
+    # Alias resolution + status inspection.
+    assert greek.syntax_db_path("nt-syntax", offline=True) == nt_db
+    assert greek.syntax_db_path("NT-SYNTAX-DB", offline=True) == nt_db
+    assert greek.syntax_db_path("lxx-syntax", offline=True) == lxx_db
+    st_ready = greek.syntax_db_status()
+    assert st_ready["nt-syntax"]["installed"] is True
+    assert st_ready["nt-syntax"]["index_state"] == "current"
+    assert st_ready["nt-syntax"]["indexed_tokens"] == 5
+    assert st_ready["nt-syntax"]["documents"] == 1
+    assert st_ready["classical-core-syntax"]["installed"] is False
+
+    # Direct Python API transparent resolution.
+    hits = greek.search_syntax("nt-syntax", "@articular_infinitive", offline=True)
+    assert len(hits) == 1 and hits[0].doc_id == "John 1"
+    comp = greek.compare_valency(
+        "πιστεύω", {"NT": "nt-syntax", "LXX": "lxx-syntax"}, offline=True
+    )
+    assert comp.profiles["NT"].total_occurrences == 1
+    assert comp.profiles["LXX"].total_occurrences == 1
+    assert comp.profiles["NT"].frames[0].signature == "Act: obl[εἰς+Acc]"
+    assert comp.profiles["LXX"].frames[0].signature == "Act: obl[ἐν+Acc]"
+
+    # Browser workspace integration.
+    pat_payload = syntax_patterns_payload()
+    assert pat_payload["prebuilt_corpora"]["nt-syntax"]["installed"] is True
+    web_hits = syntax_search_payload("@articular_infinitive", target="nt-syntax", offline=True)
+    assert web_hits["count"] == 1
+    assert web_hits["target"] == "nt-syntax"
+    assert web_hits["hits"][0]["doc_index"] == 0
+
+    # CLI integration (--list-corpora, --offline syntax-search, --offline valency).
+    pytest.importorskip("typer")
+    from typer.testing import CliRunner
+
+    from aegean.cli import _build_app
+
+    app = _build_app()
+    runner = CliRunner()
+    res_list = runner.invoke(app, ["greek", "syntax-search", "--list-corpora", "--json"])
+    assert res_list.exit_code == 0, res_list.output
+    listed = json.loads(res_list.output)
+    by_key = {row["key"]: row for row in listed}
+    assert by_key["nt-syntax"]["installed"] is True
+    assert by_key["classical-core-syntax"]["installed"] is False
+
+    res_search = runner.invoke(
+        app,
+        ["greek", "syntax-search", "@articular_infinitive", "--source", "nt-syntax", "--offline", "--json"],
+    )
+    assert res_search.exit_code == 0, res_search.output
+    assert json.loads(res_search.output)["count"] == 1
+
+    res_val = runner.invoke(
+        app,
+        ["greek", "valency", "πιστεύω", "--source", "NT=nt-syntax", "--source", "LXX=lxx-syntax", "--offline", "--json"],
+    )
+    assert res_val.exit_code == 0, res_val.output
+    val_json = json.loads(res_val.output)
+    assert val_json["profiles"]["NT"]["total_occurrences"] == 1
+    assert val_json["profiles"]["LXX"]["total_occurrences"] == 1
+
+    res_missing = runner.invoke(
+        app,
+        ["greek", "syntax-search", "@articular_infinitive", "--source", "classical-core-syntax", "--offline"],
+    )
+    assert res_missing.exit_code != 0

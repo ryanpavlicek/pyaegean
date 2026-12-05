@@ -297,8 +297,10 @@ def _load_parsed_sentences(
     return sents
 
 
-def _resolve_syntax_source(spec: str) -> Any:
+def _resolve_syntax_source(spec: str, *, offline: bool = False) -> Any:
     """Resolve a syntactic search or valency source to a Path (SQLite/CoNLL-U) or Corpus."""
+    from aegean.greek.syntactic_search import _resolve_prebuilt_syntax_key, syntax_db_path
+
     path = Path(spec)
     suffix = path.suffix.lower()
     if suffix in _CONLLU_SUFFIXES:
@@ -317,6 +319,12 @@ def _resolve_syntax_source(spec: str) -> Any:
             raise fail(f"could not open source {spec!r}: {exc}") from None
         if magic == _SQLITE_MAGIC:
             return path
+    prebuilt_key = _resolve_prebuilt_syntax_key(spec)
+    if prebuilt_key is not None:
+        try:
+            return syntax_db_path(prebuilt_key, offline=offline)
+        except (FileNotFoundError, OSError, ValueError) as exc:
+            raise fail(str(exc)) from None
     if spec == "ddbdp":
         from ._db import _resolve_db
 
@@ -612,13 +620,13 @@ def discourse_cmd(
 def syntax_search_cmd(
     query: str | None = typer.Argument(
         None,
-        help="Structural syntactic query or @named_pattern (optional with --list-patterns).",
+        help="Structural syntactic query or @named_pattern (optional with --list-patterns / --list-corpora).",
     ),
     source: str | None = typer.Option(
         None,
         "--source",
         "-s",
-        help="Parsed source: .db/.sqlite, .conllu, .json corpus, or registered corpus ID.",
+        help="Parsed source: .db/.sqlite, .conllu, .json corpus, prebuilt syntax corpus (nt-syntax, lxx-syntax, classical-core-syntax), or corpus ID.",
     ),
     limit: int = typer.Option(
         50,
@@ -651,16 +659,30 @@ def syntax_search_cmd(
         "--no-index",
         help="Bypass any materialized SQLite syntactic index and scan tokens directly.",
     ),
+    offline: bool = typer.Option(
+        False,
+        "--offline",
+        help="Require locally cached prebuilt syntax databases without contacting the network.",
+    ),
     list_patterns: bool = typer.Option(
         False,
         "--list-patterns",
         help="List all 9 named scholarly syntactic patterns and exit.",
     ),
+    list_corpora: bool = typer.Option(
+        False,
+        "--list-corpora",
+        help="List canonical pre-parsed syntactic databases and their local cache status.",
+    ),
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
     """Search parsed Greek corpora for morpho-syntactic dependency tree patterns."""
-    from aegean.greek.syntactic_search import list_named_patterns, search_syntax
+    from aegean.greek.syntactic_search import (
+        list_named_patterns,
+        search_syntax,
+        syntax_db_status,
+    )
 
     if list_patterns:
         patterns = list_named_patterns()
@@ -677,16 +699,37 @@ def syntax_search_cmd(
         )
         return
 
+    if list_corpora:
+        status_map = syntax_db_status()
+        rows_list = list(status_map.values())
+        if emit_result(rows_list, json_output=json_out, output=output):
+            return
+        table(
+            f"Pre-parsed Syntactic Databases ({len(rows_list)})",
+            ["Corpus", "Dataset", "Schema", "Status", "Index"],
+            [
+                [
+                    str(r["key"]),
+                    str(r["dataset"]),
+                    str(r["schema"]),
+                    "installed" if r["installed"] else "not installed",
+                    str(r["index_state"] or "-"),
+                ]
+                for r in rows_list
+            ],
+        )
+        return
+
     if not query or not query.strip():
-        raise fail("provide a syntax QUERY (or pass --list-patterns)")
+        raise fail("provide a syntax QUERY (or pass --list-patterns / --list-corpora)")
     if not source:
-        raise fail("--source is required (pass a .db, .conllu, .json file, or corpus ID)")
+        raise fail("--source is required (pass a .db, .conllu, prebuilt name like nt-syntax, or corpus ID)")
     if limit < 0:
         raise fail("--limit must be >= 0")
     if offset < 0:
         raise fail("--offset must be >= 0")
 
-    resolved = _resolve_syntax_source(source)
+    resolved = _resolve_syntax_source(source, offline=offline)
     try:
         matches = search_syntax(
             resolved,
@@ -697,6 +740,7 @@ def syntax_search_cmd(
             site=site,
             doc_id=doc_id,
             use_index=not no_index,
+            offline=offline,
         )
     except (FileNotFoundError, OSError, ValueError, TypeError, sqlite3.Error) as exc:
         raise fail(str(exc)) from None
@@ -738,7 +782,7 @@ def valency_cmd(
         None,
         "--source",
         "-s",
-        help="Parsed source as PATH or LABEL=PATH (repeat for cross-corpus comparison).",
+        help="Parsed source as PATH, prebuilt name (nt-syntax, lxx-syntax, classical-core-syntax), or LABEL=SOURCE (repeat to compare).",
     ),
     compare: bool = typer.Option(
         False,
@@ -749,6 +793,11 @@ def valency_cmd(
         3,
         "--max-examples",
         help="Maximum example snippets to retain per valency frame.",
+    ),
+    offline: bool = typer.Option(
+        False,
+        "--offline",
+        help="Require locally cached prebuilt syntax databases without contacting the network.",
     ),
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
@@ -767,7 +816,9 @@ def valency_cmd(
 
     used_labels: set[str] = set()
     labeled_specs = [_parse_labeled_source(spec, used_labels) for spec in all_specs]
-    resolved_sources = {label: _resolve_syntax_source(target) for label, target in labeled_specs}
+    resolved_sources = {
+        label: _resolve_syntax_source(target, offline=offline) for label, target in labeled_specs
+    }
 
     if len(labeled_specs) >= 2:
         try:
