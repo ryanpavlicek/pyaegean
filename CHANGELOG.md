@@ -4,6 +4,25 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.78.0 (2026-12-05)
+
+### Added
+
+- **Exploratory Ancient Greek epigraphic and papyrological lacuna restorer (`grc-restore-v1`, `aegean.greek.restore`, dataset `grc-restore`, `[neural]` extra)**:
+  - Shipped the opt-in torch-free two-graph ONNX encoder-decoder (`grc-restore-v1`, `~134 MB` / `128.1 MiB` `tar.gz`, `140.8 MiB` uncompressed across `encoder.onnx` `131.9 MiB` and `decoder.onnx` `8.9 MiB`, quantized weight-only with 8-bit `MatMulNBits` plus per-row int8 BPE embeddings and pure IEEE-754 fp32 activations, SHA-256 pinned in `aegean.data._REMOTE["grc-restore"]` and tracked in `aegean.library` and `aegean doctor`).
+  - Pairs a GreBerta-512 context encoder and a 3-layer 97-character local boundary encoder (48 characters per side with direct boundary-edge conditioning) with a 4-layer exact-length countdown autoregressive character decoder (`296`-token canonical NFC Greek character vocabulary, `284` output tokens), guaranteeing 100.0% exact character-length compliance over 1 to 20 NFC characters across four domains (`unknown`, `papyrus`, `epigraphy`, `diplomatic_upper`).
+  - Serialized safely with a per-model `RLock` and sharing `aegean.greek._ort`, with strict SHA-256 and canonical `manifest_sha256` verification, strict `offline=True` cache resolution, and mandatory `exploratory=True` / `EXPLORATORY_RESTORATION_NOTE` provenance on every `RestorationResult` and `RestorationCandidate`.
+  - Recorded one-shot canonical CPU locked-test qualification (`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`, `5,725` document- and Trismegistos-ID-disjoint strictly attested `certain`-only spans / `42,846` target characters across DDbDP papyri and I.Sicily, IOSPE, Aphrodisias IAph2007, and EDH, plus a matched `1,000`-span diplomatic uppercase view; zero NC corpora and zero editorial restorations): **55.05% polytonic CER / 37.40% Top-1 / 47.86% Top-5 / 45.28% Top-5 oracle CER / 0.2139 ECE** (**51.91% folded CER / 48.59% folded Top-5**) vs. 70.95% CER / 25.68% Top-1 / 29.07% Top-5 for the exact-length 5-gram lexical baseline (`100.00%` CPU vs. CUDA EP top-1 and top-5 parity, `0.00 pp` CER drift; diplomatic uppercase `56.87%` CER / `42.10%` Top-5 vs. `88.20%` / `6.20%` lexical).
+  - Added public APIs re-exported lazily from `aegean.greek`: `GreekRestorer`, `RestoreManifest`, `GreekRestoreVocab`, `RestorationCandidate`, `RestorationResult`, `RestorerNotLoadedError`, `RestoreBundleError`, `RESTORE_DATASET`, `RESTORE_DOMAINS`, `MAX_LACUNA_LENGTH`, `DEFAULT_BEAM_SIZE`, `DEFAULT_TOP_K`, `CONTEXT_GAP_TOKEN`, `EXPLORATORY_RESTORATION_NOTE`, `fold_greek_epigraphic`, `make_diplomatic_uppercase`, `parse_leiden_lacuna`, `length_constrained_beam_search`, `use_restorer`, `get_restorer`, `disable_restorer`, `restore_backend_info`, `restore_lacuna`, and `restore_leiden`.
+- **CLI and visual browser lacuna restoration workspace (`aegean.cli`, `aegean.browser`)**:
+  - Added `aegean greek restore` supporting Leiden-bracketed lacunae (`[....]`, `[4]`, `[..4..]`), explicit `--left`/`--right`/`-L/--length`, `-d/--domain`, `--diplomatic`, `-b/--beam`, `-k/--top/--limit` (`0 = all beam hypotheses`), `--status`, `--offline`, `-o/--output`, and `--json`, with REPL and shell tab completion.
+  - Added `GET /api/restore/status` and `GET`/`POST /api/restore` to `aegean browse`, with an interactive **Restore Lacuna** drawer carrying a prominent `EXPLORATORY` warning banner, domain and diplomatic controls, active-passage loading, calibrated confidence bars, inline Leiden previews, and one-click Leiden copy.
+
+### Changed
+
+- **Registry, documentation, and review kit updates**:
+  - Expanded the hosted dataset catalogue to 49 SHA-256-pinned remote assets (6 neural model bundles) across `aegean.library`, `aegean doctor`, MCP `library_status`, `scripts/surface-manifest.json`, `review/MODEL_CARD.md`, `review/DATA_CARD.md`, `review/README.md`, `review/review-manifest-v1.json`, `docs/`, `wiki/`, and `training/README.md`.
+
 ## 0.77.0 (2026-12-04)
 
 ### Added

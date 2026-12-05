@@ -80,9 +80,10 @@ upgrade accuracy behind the same function calls.
 
 ## One call: `pipeline()`
 
-> **Available in v0.77.0.** Isolated pipeline instances, multi-schema neural
+> **Available in v0.78.0.** Isolated pipeline instances, multi-schema neural
 > conditioning (`grc-joint-v4`), dense semantic and intertextual retrieval
-> (`grc-embed-v1`), philology workbench tools (syntactic search, valency
+> (`grc-embed-v1`), exploratory epigraphic and papyrological lacuna restoration
+> (`grc-restore-v1`), philology workbench tools (syntactic search, valency
 > profiling, constructions, SVG diagrams, handouts, and `aegean browse`),
 > explicit long-input and runtime-variant selection, analysis receipts, source
 > alignment, typed editorial form states, and lossless CoNLL-U representation
