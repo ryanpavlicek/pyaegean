@@ -393,8 +393,8 @@
     },
     {
       "fact": "corpora.isicily.documents",
-      "file": "README.md",
-      "pattern": "I\\.Sicily\\*\\* \\((\\d[\\d,]*) Greek inscriptions"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "I\\.Sicily Greek inscriptions: (\\d[\\d,]*) primary-Greek texts"
     },
     {
       "fact": "corpora.isicily.documents",
@@ -408,8 +408,8 @@
     },
     {
       "fact": "corpora.iip.documents",
-      "file": "README.md",
-      "pattern": "IIP\\*\\* \\((\\d[\\d,]*),"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "IIP Greek inscriptions: (\\d[\\d,]*) primary-Greek texts"
     },
     {
       "fact": "corpora.iospe.documents",
@@ -418,8 +418,8 @@
     },
     {
       "fact": "corpora.iospe.documents",
-      "file": "README.md",
-      "pattern": "IOSPE\\*\\* \\((\\d[\\d,]*),"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "IOSPE Greek inscriptions: (\\d[\\d,]*) Greek texts"
     },
     {
       "fact": "corpora.igcyr.documents",
@@ -428,8 +428,8 @@
     },
     {
       "fact": "corpora.igcyr.documents",
-      "file": "README.md",
-      "pattern": "IGCyr/GVCyr\\*\\* \\((\\d[\\d,]*),"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "IGCyr/GVCyr Greek inscriptions of Cyrenaica: (\\d[\\d,]*) texts"
     },
     {
       "fact": "corpora.edh.documents",
@@ -438,17 +438,12 @@
     },
     {
       "fact": "corpora.edh.documents",
-      "file": "README.md",
-      "pattern": "EDH\\*\\* \\((\\d[\\d,]*),"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "EDH Greek inscriptions: (\\d[\\d,]*) pure-Greek texts"
     },
     {
       "fact": "corpora.ddbdp.documents",
       "file": "src/aegean/data/_registry.py",
-      "pattern": "(\\d[\\d,]*) texts / ~4\\.4M tokens"
-    },
-    {
-      "fact": "corpora.ddbdp.documents",
-      "file": "README.md",
       "pattern": "(\\d[\\d,]*) texts / ~4\\.4M tokens"
     },
     {
@@ -458,38 +453,38 @@
     },
     {
       "fact": "corpora.aphrodisias.documents",
-      "file": "README.md",
-      "pattern": "Aphrodisias / IAph2007\\*\\* \\((\\d[\\d,]*),"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "Inscriptions of Aphrodisias \\(IAph2007\\): (\\d[\\d,]*) Greek EpiDoc"
     },
     {
       "fact": "corpora.crete.documents",
-      "file": "README.md",
-      "pattern": "Cretan Institutional Inscriptions\\*\\* \\((\\d[\\d,]*) Archaic"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "Cretan Institutional Inscriptions: (\\d[\\d,]*) Archaic"
     },
     {
       "fact": "corpora.apostolic-fathers.documents",
-      "file": "README.md",
-      "pattern": "Open Apostolic Fathers\\*\\* \\((\\d[\\d,]*) works,"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "Open Apostolic Fathers: (\\d[\\d,]*) twice-hand-corrected Greek works"
     },
     {
       "fact": "corpora.pseudepigrapha.documents",
-      "file": "README.md",
-      "pattern": "Online Critical Pseudepigrapha\\*\\* \\((\\d[\\d,]*) Second Temple"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "Online Critical Pseudepigrapha \\(Greek\\): (\\d[\\d,]*) Second Temple"
     },
     {
       "fact": "corpora.byzantine.documents",
-      "file": "README.md",
-      "pattern": "Byzantine & Early Modern Vernacular Greek\\*\\* \\((\\d[\\d,]*) texts,"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "Byzantine & Early Modern Vernacular Greek: (\\d[\\d,]*) literary texts"
     },
     {
       "fact": "corpora.homer-scholia.documents",
-      "file": "README.md",
-      "pattern": "Homer Multitext Venetus A \\*Iliad\\* & \\*Scholia\\*\\*\\* \\((\\d[\\d,]*) docs,"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "Escorial Upsilon 1\\.1; (\\d[\\d,]*) documents"
     },
     {
       "fact": "corpora.patrologia.documents",
-      "file": "README.md",
-      "pattern": "Patrologia Graeca\\*\\* \\((\\d[\\d,]*) CGPG volumes"
+      "file": "wiki/Data-and-Provenance.md",
+      "pattern": "Patrologia Graeca: (\\d[\\d,]*) digitized Migne PG volumes"
     },
     {
       "fact": "sign_inventories.lineara.signs",

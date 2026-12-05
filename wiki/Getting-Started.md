@@ -112,8 +112,9 @@ pip install pyaegean
 This installs the core library and the full Linear A corpus with zero
 third-party dependencies, ready for offline use. Optional Greek NLP backends
 (treebank lookup, dictionaries, the neural pipeline via
-`greek.use_neural_pipeline()`, and the semantic embedder via
-`greek.use_embedder()`) and downloadable corpora fetch on demand into a
+`greek.use_neural_pipeline()`, the semantic embedder via
+`greek.use_embedder()`, and the exploratory lacuna restorer via
+`greek.use_restorer()`) and downloadable corpora fetch on demand into a
 local cache. Manage them with `aegean library` (or `aegean data`) after
 installing the CLI extra (`pip install "pyaegean[cli]"`), or see
 [Greek NLP](Greek-NLP) and [Data & Provenance](Data-and-Provenance).
@@ -192,6 +193,14 @@ greek.accentuation("λόγος").classification    # 'paroxytone'
 # Scan the opening line of the Odyssey:
 greek.scan_hexameter("ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ").pattern
 # '—⏑⏑|—⏑⏑|—⏑⏑|—⏑⏑|—⏑⏑|—×'
+
+# Analyze a Greek sentence in one call (default offline baseline; use --neural or use_neural_pipeline() for higher accuracy):
+[(r.text, r.upos, r.lemma) for r in greek.pipeline("ἐν ἀρχῇ ἦν ὁ λόγος.")]
+# [('ἐν', 'ADP', 'ἐν'), ('ἀρχῇ', 'NOUN', 'ἀρχή'), ('ἦν', 'VERB', 'εἰμί'), …]
+
+# Segment text with a named editorial sentence policy:
+segmented = greek.segment_text("[λόγος.] καί.", policy="papyrus")
+segmented.boundaries[0].to_dict(segmented.source)
 ```
 
 If that scansion pattern prints, the core library is working.
@@ -261,6 +270,34 @@ aegean stats myplato.json --top 5
 
 `aegean.load(...)` and CLI corpus arguments expect a `.json` or `.db` corpus, so
 import raw `.txt` or `.csv` files first.
+
+## Step 9 — Try the CLI and local visual browser
+
+If you prefer shell commands over Python, install the CLI extra
+(`pip install "pyaegean[cli]"`) and try a few everyday commands (every
+data-producing command supports `--json` and `-` for stdin):
+
+```bash
+aegean quickstart                              # guided 8-step offline tour
+aegean doctor                                  # verify extras, cache store, and models
+aegean                                         # interactive shell with live tab prediction
+aegean tui                                     # 9-screen terminal UI (needs [tui])
+aegean browse "John 1:1-18"                    # local visual Greek reader and workbench
+aegean library packs                           # view all 10 curated downloadable packs
+aegean library install biblical church-fathers # install Biblical + Church Fathers packs
+aegean greek collections chrysostom            # list all 155 John Chrysostom works offline
+aegean show lineara HT13                       # print one Linear A tablet line by line
+aegean balance lineara --strict                # check every stated KU-RO total
+aegean greek scan "ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ"
+aegean greek pipeline "ἐν ἀρχῇ ἦν ὁ λόγος." --neural --json
+aegean bible read John 1.1-5 --interlinear     # interlinear Greek NT (or `Gen 1:1-5 --interlinear` / `Ps 23 --mt` for LXX)
+aegean bible compare John 1.18 -e sblgnt,tisch,wh,byz,antoniades,tr
+aegean bible witnesses John 18.37 --sigla P52,01,03
+aegean bible commentary search ogc002060 ἀγάπη
+```
+
+See the [CLI Cheatsheet](CLI-Cheatsheet) for the full command index, or
+[Greek Visual Browser](Greek-Browser) for the browser workspace guide.
 
 ## Seeing Greek correctly
 
