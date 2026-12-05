@@ -92,7 +92,7 @@ jobs:
                   if not re.fullmatch(r"[A-Za-z0-9_-]{10,128}", drive_id):
                       raise SystemExit(f"Invalid drive_id for {name!r}")
                   subprocess.run(
-                      ["gdown", "--id", drive_id, "-O", str(dest)],
+                      ["gdown", drive_id, "-O", str(dest)],
                       check=True,
                   )
               else:
@@ -122,6 +122,7 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
           TAG: ${{ inputs.tag }}
           TITLE: ${{ inputs.title }}
           NOTES: ${{ inputs.notes }}
@@ -146,14 +147,15 @@ jobs:
             cat dist-verified/VERIFIED_ASSETS.md
           } > "$notes_file"
 
-          if gh release view "$TAG" >/dev/null 2>&1; then
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
             if [ "${ALLOW_CLOBBER:-false}" != "true" ]; then
               echo "::error::Refusing to overwrite existing immutable release tag '${TAG}'. Bump the release tag or re-run with allow_clobber=true." >&2
               exit 1
             fi
-            gh release upload "$TAG" "${files[@]}" --clobber
+            gh release upload "$TAG" "${files[@]}" -R "$REPO" --clobber
           else
             gh release create "$TAG" "${files[@]}" \
+              -R "$REPO" \
               --latest=false \
               --title "$TITLE" \
               --notes-file "$notes_file"
