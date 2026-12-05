@@ -1,0 +1,160 @@
+name: Publish verified release assets
+
+# Manual-dispatch helper for publishing prebuilt, SHA-256-verified release
+# assets (such as GPU-built ONNX models or pre-parsed SQLite syntactic
+# databases) under a non-`v` asset tag with `--latest=false`, so release.yml
+# never triggers a PyPI publication or displaces the latest release badge.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Non-`v` release tag (e.g. syntax-db-v1)"
+        type: string
+        required: true
+      title:
+        description: "GitHub Release title"
+        type: string
+        required: true
+      notes:
+        description: "GitHub Release notes"
+        type: string
+        required: true
+      assets_json:
+        description: 'JSON array of {"name","sha256","drive_id"|"url"} entries'
+        type: string
+        required: true
+      allow_clobber:
+        description: "Allow overwriting assets on an existing release tag (breaks immutability)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install gdown for Google Drive staging sources
+        run: python -m pip install --quiet gdown
+      - name: Download and SHA-256-verify staged assets
+        env:
+          TAG: ${{ inputs.tag }}
+          ASSETS_JSON: ${{ inputs.assets_json }}
+        run: |
+          python - <<'PY'
+          import hashlib
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tag = os.environ["TAG"].strip()
+          if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,63}", tag) or tag.startswith("v"):
+              raise SystemExit(
+                  f"Refusing invalid or v-prefixed tag {tag!r}. Asset tags must not start with 'v'."
+              )
+
+          assets = json.loads(os.environ["ASSETS_JSON"])
+          if not isinstance(assets, list) or not assets:
+              raise SystemExit("assets_json must be a non-empty JSON array.")
+
+          out_dir = Path("dist-verified")
+          out_dir.mkdir(parents=True, exist_ok=True)
+          seen: set[str] = set()
+          lines: list[str] = []
+
+          for item in assets:
+              if not isinstance(item, dict):
+                  raise SystemExit("Every assets_json entry must be an object.")
+              name = str(item.get("name", "")).strip()
+              expected_sha = str(item.get("sha256", "")).strip().lower()
+              drive_id = str(item.get("drive_id", "")).strip()
+              url = str(item.get("url", "")).strip()
+
+              if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{1,127}", name):
+                  raise SystemExit(f"Invalid asset filename: {name!r}")
+              if name in seen:
+                  raise SystemExit(f"Duplicate asset filename: {name!r}")
+              seen.add(name)
+              if not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
+                  raise SystemExit(f"Invalid SHA-256 for {name!r}: {expected_sha!r}")
+              if bool(drive_id) == bool(url):
+                  raise SystemExit(f"Entry {name!r} must specify exactly one of drive_id or url.")
+
+              dest = out_dir / name
+              if drive_id:
+                  if not re.fullmatch(r"[A-Za-z0-9_-]{10,128}", drive_id):
+                      raise SystemExit(f"Invalid drive_id for {name!r}")
+                  subprocess.run(
+                      ["gdown", "--id", drive_id, "-O", str(dest)],
+                      check=True,
+                  )
+              else:
+                  if not url.startswith("https://"):
+                      raise SystemExit(f"URL for {name!r} must use https://")
+                  subprocess.run(
+                      ["curl", "-fsSL", "--retry", "3", "-o", str(dest), url],
+                      check=True,
+                  )
+
+              h = hashlib.sha256()
+              size = 0
+              with dest.open("rb") as fh:
+                  for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                      h.update(chunk)
+                      size += len(chunk)
+              actual_sha = h.hexdigest()
+              if actual_sha != expected_sha:
+                  raise SystemExit(
+                      f"SHA-256 mismatch for {name}: expected {expected_sha}, got {actual_sha} ({size} bytes)"
+                  )
+              print(f"OK {name}: {size:,} bytes, sha256={actual_sha}")
+              lines.append(f"- `{name}` ({size:,} bytes): `sha256:{actual_sha}`")
+
+          (out_dir / "VERIFIED_ASSETS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+          NOTES: ${{ inputs.notes }}
+          ALLOW_CLOBBER: ${{ inputs.allow_clobber }}
+        run: |
+          shopt -s nullglob
+          files=()
+          for f in dist-verified/*; do
+            base="$(basename "$f")"
+            if [ "$base" != "VERIFIED_ASSETS.md" ]; then
+              files+=("$f")
+            fi
+          done
+          if [ "${#files[@]}" -eq 0 ]; then
+            echo "::error::No verified files to upload." >&2
+            exit 1
+          fi
+
+          notes_file="dist-verified/RELEASE_NOTES.md"
+          {
+            printf '%s\n\n### Verified SHA-256 checksums\n\n' "$NOTES"
+            cat dist-verified/VERIFIED_ASSETS.md
+          } > "$notes_file"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            if [ "${ALLOW_CLOBBER:-false}" != "true" ]; then
+              echo "::error::Refusing to overwrite existing immutable release tag '${TAG}'. Bump the release tag or re-run with allow_clobber=true." >&2
+              exit 1
+            fi
+            gh release upload "$TAG" "${files[@]}" --clobber
+          else
+            gh release create "$TAG" "${files[@]}" \
+              --latest=false \
+              --title "$TITLE" \
+              --notes-file "$notes_file"
+          fi
