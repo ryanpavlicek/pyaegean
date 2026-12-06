@@ -133,13 +133,14 @@ def concise(text: str, limit: int = 160) -> str:
 
 
 def write_index(path: Path, index: dict[str, dict[str, str]]) -> None:
-    """Write a gzipped lemma→entry index."""
+    """Write a gzipped lemma→entry index with a deterministic gzip header."""
     from .._atomic import atomic_path
 
     path.parent.mkdir(parents=True, exist_ok=True)
     with atomic_path(path) as tmp:
-        with gzip.open(tmp, "wt", encoding="utf-8") as f:
-            json.dump(index, f, ensure_ascii=False)
+        with open(tmp, "wb") as raw_f:
+            with gzip.GzipFile(filename="", mode="wb", fileobj=raw_f, mtime=0) as gz:
+                gz.write(json.dumps(index, ensure_ascii=False).encode("utf-8"))
 
 
 def load_index(path: Path) -> dict[str, dict[str, str]]:

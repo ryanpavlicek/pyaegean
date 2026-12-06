@@ -169,24 +169,27 @@ def greek_work(work_id: str, ref: str | None = None, preview_lines: int = 10) ->
 
 def greek_gloss(word: str, dictionary: str = "lsj", full: bool = False) -> dict[str, Any]:
     """Gloss a Greek word from a registry dictionary: lsj (classical, the default),
-    middle-liddell, cunliffe (Homeric), autenrieth (Homeric), abbott-smith, or
-    dodson (Koine NT).
+    middle-liddell, cunliffe (Homeric), autenrieth (Homeric), betant (Thucydides),
+    mather (Xenophon's Anabasis), thayer (NT), abbott-smith (NT), or dodson
+    (Koine NT).
 
     The word is looked up as given and lemmatized on a miss, so inflected forms resolve.
     ``full`` adds the complete entry body, not just the concise gloss.
 
     Dodson is bundled and answers immediately. Every other dictionary is fetched into
     the local data store on first use, and the call blocks for the whole fetch: the
-    compressed index runs from 0.13 MB (abbott-smith) through 0.6 MB (autenrieth),
-    1.3 MB (cunliffe), and 2.3 MB (middle-liddell) to 15.4 MB (lsj), plus whatever the
-    network costs. Should the prebuilt lsj index be unreachable, the fallback is the
-    27-file Perseus LSJ TEI source, a far larger download built into an index locally.
+    compressed index runs from 0.13 MB (abbott-smith) and 0.14 MB (mather) through
+    0.39 MB (betant), 0.6 MB (autenrieth), 1.3 MB (cunliffe), 2.0 MB (thayer), and
+    2.3 MB (middle-liddell) to 15.4 MB (lsj), plus whatever the network costs. Should
+    the prebuilt lsj index be unreachable, the fallback is the 27-file Perseus LSJ TEI
+    source, a far larger download built into an index locally.
 
     Later calls are offline but not free: the index is loaded and parsed on the first
     call of a session, and lsj expands to a 60 MB, 116,414-entry table. With the index
-    already in the store, that first call costs roughly 0.2 s for abbott-smith, 0.5 s
-    for autenrieth and cunliffe, 0.8 s for middle-liddell, and about 6 s for lsj;
-    lookups after it are immediate. Times are machine-dependent."""
+    already in the store, that first call costs roughly 0.2 s for abbott-smith and
+    mather, 0.3 s for betant, 0.5 s for autenrieth, cunliffe, and thayer, 0.8 s for
+    middle-liddell, and about 6 s for lsj; lookups after it are immediate. Times are
+    machine-dependent."""
     from .. import greek
 
     # This surface answers with a structured result, so a wrong argument type is reported

@@ -1,0 +1,100 @@
+name: Publish reproducible lexicon indexes
+
+# Manual-dispatch workflow that builds prebuilt Greek lexicon indexes directly
+# from pinned public-domain / permissive upstream commits, verifies exact SHA-256
+# checksums, and publishes them under a non-`v` release tag with `--latest=false`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Non-`v` release tag (e.g. grc-lexica-v2)"
+        type: string
+        required: true
+      title:
+        description: "GitHub Release title"
+        type: string
+        required: true
+      notes:
+        description: "GitHub Release notes"
+        type: string
+        required: true
+      lexica:
+        description: "Space-separated lexicon IDs (e.g. thayer betant mather)"
+        type: string
+        required: true
+      expected_sha256_json:
+        description: 'JSON object mapping filename -> expected 64-hex sha256'
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build and verify deterministic lexicon indexes
+        env:
+          TAG: ${{ inputs.tag }}
+          LEXICA: ${{ inputs.lexica }}
+          EXPECTED_JSON: ${{ inputs.expected_sha256_json }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tag = os.environ["TAG"].strip()
+          if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,63}", tag) or tag.startswith("v"):
+              raise SystemExit(f"Refusing invalid or v-prefixed tag {tag!r}.")
+
+          lexica = os.environ["LEXICA"].split()
+          expected = json.loads(os.environ["EXPECTED_JSON"])
+          out_dir = Path("dist-lexica")
+          subprocess.run(
+              ["python", "scripts/build_lexicon_indexes.py", "--out", str(out_dir), "--lexica", *lexica],
+              check=True,
+          )
+          manifest = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
+          lines = []
+          for fname, exp_sha in sorted(expected.items()):
+              if fname not in manifest:
+                  raise SystemExit(f"Missing built artifact {fname!r}")
+              got_sha = manifest[fname]["sha256"]
+              if got_sha != exp_sha.lower():
+                  raise SystemExit(f"SHA-256 mismatch for {fname}: expected {exp_sha}, got {got_sha}")
+              lines.append(
+                  f"- `{fname}` ({manifest[fname]['entries']:,} entries, {manifest[fname]['bytes']:,} bytes): `sha256:{got_sha}`"
+              )
+          (out_dir / "VERIFIED_ASSETS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          PY
+      - name: Publish immutable non-v GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          notes_file="dist-lexica/RELEASE_NOTES.md"
+          {
+            printf '%s\n\n### Verified SHA-256 checksums\n\n' "$NOTES"
+            cat dist-lexica/VERIFIED_ASSETS.md
+          } > "$notes_file"
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            echo "::error::Release tag '${TAG}' already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          gh release create "$TAG" dist-lexica/*.json.gz \
+            -R "$REPO" \
+            --latest=false \
+            --title "$TITLE" \
+            --notes-file "$notes_file"

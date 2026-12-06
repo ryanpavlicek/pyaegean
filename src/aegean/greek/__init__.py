@@ -394,7 +394,7 @@ from .lexicons import (
     lexicon_link,
     use_lexicon,
 )
-from . import abbott_smith, scaife_lex  # noqa: F401  -- register the new lexica
+from . import abbott_smith, scaife_lex, thayer  # noqa: F401  -- register the new lexica
 from .nt_eval import evaluate_on_nt
 from .pipeline import TokenRecord, pipeline, pipeline_tokens
 from ..scripts.greek.perseus import (

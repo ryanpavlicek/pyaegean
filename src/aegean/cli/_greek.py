@@ -797,15 +797,15 @@ def gloss(
     lemma: str = typer.Argument(..., help="A lemma (or a form — it is lemmatized first)."),
     dictionary: str = typer.Option(
         "lsj", "--dict", "-d",
-        help="Which dictionary: lsj, middle-liddell, cunliffe, abbott-smith, dodson "
-        "(see `aegean greek lexica`).",
+        help="Which dictionary: lsj, middle-liddell, cunliffe, autenrieth, betant, "
+        "mather, thayer, abbott-smith, dodson (see `aegean greek lexica`).",
     ),
     full: bool = typer.Option(False, "--full", help="Show the full entry, not just the concise gloss."),
     json_out: bool = JSON_OPT,
 ) -> None:
     """Gloss a word from a registry dictionary (activates it; may fetch on first use).
 
-    Defaults to LSJ. For dictionaries pyaegean does not host (Autenrieth, Slater, …),
+    Defaults to LSJ. For dictionaries pyaegean does not host (Slater, Montanari, DGE, …),
     use `aegean greek lexicon-link`.
     """
     from aegean import greek

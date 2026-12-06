@@ -379,6 +379,20 @@ def _line_text(el: Any) -> str:
     return " ".join("".join(parts).split())
 
 
+_LINE_KEY_RE = re.compile(r"^\s*(\d+)([A-Za-z]*)\s*$")
+
+
+def _line_key(raw: str | None) -> tuple[int, str] | None:
+    """Structured sort/match key for a verse line ``n`` (``"50"`` → ``(50, "")``,
+    ``"50a"`` → ``(50, "a")``). Returns ``None`` when ``raw`` is not a line label."""
+    if not raw:
+        return None
+    m = _LINE_KEY_RE.match(raw)
+    if m is None:
+        return None
+    return int(m.group(1)), m.group(2).lower()
+
+
 def _line_num(el: Any) -> int | None:
     """The leading integer of a line/div ``n`` (``"1"`` → 1, ``"1a"`` → 1)."""
     n = el.get("n") or ""
@@ -391,17 +405,41 @@ def _line_num(el: Any) -> int | None:
     return int(digits) if digits else None
 
 
-def _block_elements(part: Any, line_lo: int | None = None, line_hi: int | None = None) -> list[Any]:
+def _el_line_key(el: Any) -> tuple[int, str] | None:
+    """Structured ``(number, suffix)`` key for a verse ``<l>`` element."""
+    key = _line_key(el.get("n"))
+    if key is not None:
+        return key
+    num = _line_num(el)
+    return (num, "") if num is not None else None
+
+
+def _block_elements(
+    part: Any,
+    line_lo: int | tuple[int, str] | None = None,
+    line_hi: int | tuple[int, str] | None = None,
+) -> list[Any]:
     """The physical lines of a textpart: verse ``<l>`` lines, else ``<p>`` blocks,
     else the part's own flattened text. ``line_lo``/``line_hi`` (inclusive) filter
-    verse ``<l>`` by their numeric ``n`` (the line-range selector)."""
+    verse ``<l>`` by their integer or structured ``(number, suffix)`` ``n``."""
     lines_el = list(part.iter(f"{_TEI}l"))
     if line_lo is not None or line_hi is not None:
+        use_structured = isinstance(line_lo, tuple) or isinstance(line_hi, tuple)
+        lo_key = (line_lo, "") if isinstance(line_lo, int) else line_lo
+        hi_key = (line_hi, "") if isinstance(line_hi, int) else line_hi
+
         def in_range(el: Any) -> bool:
+            if use_structured:
+                key = _el_line_key(el)
+                if key is None:
+                    return False
+                return (lo_key is None or key >= lo_key) and (hi_key is None or key <= hi_key)
             num = _line_num(el)
             if num is None:
                 return False
+            assert not isinstance(line_lo, tuple) and not isinstance(line_hi, tuple)
             return (line_lo is None or num >= line_lo) and (line_hi is None or num <= line_hi)
+
         lines_el = [el for el in lines_el if in_range(el)]
     lines_el = [el for el in lines_el if _line_text(el)]
     if lines_el:
@@ -415,7 +453,11 @@ def _block_elements(part: Any, line_lo: int | None = None, line_hi: int | None =
     return []
 
 
-def _blocks(part: Any, line_lo: int | None = None, line_hi: int | None = None) -> list[str]:
+def _blocks(
+    part: Any,
+    line_lo: int | tuple[int, str] | None = None,
+    line_hi: int | tuple[int, str] | None = None,
+) -> list[str]:
     return [_line_text(el) for el in _block_elements(part, line_lo, line_hi)]
 
 
@@ -588,12 +630,19 @@ def _collect_notes(part: Any) -> tuple[str, ...]:
     return tuple(out)
 
 
+_STEPHANUS_SHORT_RE = re.compile(r"^(\d+)([A-Za-z])$")
+_BEKKER_SHORT_RE = re.compile(r"^(\d+[A-Za-z])(\d+)$")
+
+
 def _parse_ref(ref: str) -> tuple[list[str], list[str]]:
     """``"1.1-1.50"`` → ``(['1','1'], ['1','50'])``; ``"1"`` → ``(['1'], ['1'])``;
     ``"1.1-50"`` → ``(['1','1'], ['1','50'])`` (the hi inherits the lo's prefix).
+    Shorthand Stephanus (``"17a-c"`` → ``17a``..``17c``) and Bekker
+    (``"1447a8-15"`` → ``1447a8``..``1447a15``) range ends also inherit their prefix.
 
     Malformed refs (empty components like ``"1..2"`` or ``".1"``, a stray ``"-"``)
-    and descending verse ranges (``"1.50-1.1"``) raise `ValueError` with the reason."""
+    and descending ranges (``"1.50-1.1"``, ``"1.50b-1.50a"``, ``"17c-17a"``) raise
+    `ValueError` with the reason."""
     if not ref.strip():
         raise ValueError("empty work ref")
     if "--" in ref or ref.startswith("-") or ref.endswith("-"):
@@ -615,15 +664,22 @@ def _parse_ref(ref: str) -> tuple[list[str], list[str]]:
     end = components(hi, "range end")
     if len(end) < len(start):
         end = start[: len(start) - len(end)] + end
-    if (
-        start[-1].isdigit()
-        and end[-1].isdigit()
-        and start[:-1] == end[:-1]
-        and int(end[-1]) < int(start[-1])
-    ):
-        raise ValueError(
-            f"descending work ref {ref!r}: end {end[-1]} is before start {start[-1]}"
-        )
+    if start[:-1] == end[:-1]:
+        # Expand classicist shorthand range ends:
+        #   "17a-c" / "1.50a-c" -> "17c" / "1.50c"
+        #   "1447a8-15"         -> "1447a15"
+        m_steph = _STEPHANUS_SHORT_RE.match(start[-1])
+        m_bekk = _BEKKER_SHORT_RE.match(start[-1])
+        if m_steph is not None and len(end[-1]) == 1 and end[-1].isalpha():
+            end = [*end[:-1], f"{m_steph.group(1)}{end[-1]}"]
+        elif m_bekk is not None and end[-1].isdigit():
+            end = [*end[:-1], f"{m_bekk.group(1)}{end[-1]}"]
+        start_key = _line_key(start[-1])
+        end_key = _line_key(end[-1])
+        if start_key is not None and end_key is not None and end_key < start_key:
+            raise ValueError(
+                f"descending work ref {ref!r}: end {end[-1]} is before start {start[-1]}"
+            )
     return start, end
 
 
@@ -709,7 +765,8 @@ def _tokens_for(blocks: list[str]) -> tuple[list[Token], list[list[int]]]:
 
 def _make_doc(
     work: str, title: str, part: Any, id_suffix: str, name_suffix: str,
-    lo: int | None, hi: int | None, contexts: dict[Any, dict[str, str]],
+    lo: int | tuple[int, str] | None, hi: int | tuple[int, str] | None,
+    contexts: dict[Any, dict[str, str]],
 ) -> Document | None:
     """One `Document` from a textpart (optionally a verse line-range ``lo``–``hi``);
     ``None`` when the selection contains no text."""
@@ -751,48 +808,26 @@ def _milestone_events(el: Any, contexts: dict[Any, dict[str, str]]) -> list[tupl
     return events
 
 
-def _select_milestone(
-    part: Any, work: str, title: str, ref: str, marker: str,
-    contexts: dict[Any, dict[str, str]],
-) -> Document | None:
-    """Resolve a ref that names a ``<milestone>`` marker rather than a ``<div>``, such as a
-    Stephanus sub-page (Plato ``"17a"``) or a Bekker line (Aristotle ``"1447a10"``) the
-    edition prints in the margin, outside the CTS ``<div>`` citation scheme.
+def _locate_milestone(
+    events: list[tuple[str, Any]],
+    markers: list[tuple[int, Any]],
+    marker: str,
+) -> tuple[int, int] | None:
+    """Locate ``marker`` inside ``events`` and return its inclusive ``(start_i, end_i)``
+    event slice indices (starting immediately after the marker and stopping before the
+    next same-unit marker), or ``None`` when unmatched."""
 
-    The span is the text between the matching marker and the next marker of the same
-    ``unit``, matching what the markup delimits. Two shapes are read, both generic (no
-    author or unit-name hardcoding; only the declared ``unit``/``n`` attributes):
-
-    * a marker whose ``n`` equals ``marker`` (a Stephanus ``n="17a"``, a Bekker page
-      ``n="1447a"``): the span runs to the next same-``unit`` marker;
-    * a ``page+line`` composite (``"1447a10"``, where the line milestone carries the
-      page-relative ``n="10"``): the longest marker ``n`` that is a proper prefix (the
-      Bekker page ``"1447a"``) anchors a coarse span, and within it the marker whose
-      ``n`` is the remainder (the line ``"10"``) delimits the span.
-
-    Returns ``None`` when no marker matches (the caller then raises the scheme-naming
-    error), so a work with no such markers behaves exactly as before."""
-    events = _milestone_events(part, contexts)
-    markers = [(i, ev[1]) for i, ev in enumerate(events) if ev[0] == "ms"]
-    if not markers:
-        return None
-
-    def span_to(start_i: int, boundary_unit: str | None, hi: int) -> list[tuple[str, Any]]:
-        """Text from just after ``start_i`` to the next same-``boundary_unit`` marker
-        before ``hi`` (else ``hi``)."""
-        end = hi
+    def span_end(start_i: int, boundary_unit: str | None, hi: int) -> int:
         for j in range(start_i + 1, hi):
             if events[j][0] == "ms" and events[j][1].get("unit") == boundary_unit:
-                end = j
-                break
-        return events[start_i + 1:end]
+                return j
+        return hi
 
-    selected: list[tuple[str, Any]] | None = None
     exact = [(i, m) for i, m in markers if (m.get("n") or "") == marker]
     if len(exact) == 1:
         i0, m0 = exact[0]
-        selected = span_to(i0, m0.get("unit"), len(events))
-    elif not exact:
+        return i0, span_end(i0, m0.get("unit"), len(events))
+    if not exact:
         # page+line composite: the longest marker n that is a *proper* prefix of the ref
         prefixes = [
             (i, m)
@@ -802,13 +837,7 @@ def _select_milestone(
         if prefixes:
             i0, coarse = max(prefixes, key=lambda im: len(im[1].get("n") or ""))
             remainder = marker[len(coarse.get("n") or "") :]
-            # the coarse (page) span bounds the finer (line) search, so a page-relative
-            # line n like "10" resolves to the "10" of *this* page, not any other
-            coarse_end = len(events)
-            for j in range(i0 + 1, len(events)):
-                if events[j][0] == "ms" and events[j][1].get("unit") == coarse.get("unit"):
-                    coarse_end = j
-                    break
+            coarse_end = span_end(i0, coarse.get("unit"), len(events))
             fine = [
                 (j, m)
                 for j, m in markers
@@ -816,7 +845,42 @@ def _select_milestone(
             ]
             if len(fine) == 1:
                 j0, f0 = fine[0]
-                selected = span_to(j0, f0.get("unit"), coarse_end)
+                return j0, span_end(j0, f0.get("unit"), coarse_end)
+    return None
+
+
+def _select_milestone(
+    part: Any, work: str, title: str, ref: str, lo_marker: str,
+    contexts: dict[Any, dict[str, str]],
+    *,
+    hi_marker: str | None = None,
+) -> Document | None:
+    """Resolve a single ``<milestone>`` marker (Stephanus ``"17a"``, Bekker ``"1447a10"``)
+    or an inclusive milestone range (``"17a-18a"``, ``"17a-c"``, ``"1447a8-15"``,
+    ``"1447a10-1447b10"``) printed in the margin outside the CTS ``<div>`` citation scheme.
+
+    Returns ``None`` when either endpoint fails to match a milestone marker (allowing the
+    caller to fall through cleanly to verse-line resolution or the scheme-naming error).
+    Raises `ValueError` when both endpoints resolve but the range is descending."""
+    events = _milestone_events(part, contexts)
+    markers = [(i, ev[1]) for i, ev in enumerate(events) if ev[0] == "ms"]
+    if not markers:
+        return None
+    lo_span = _locate_milestone(events, markers, lo_marker)
+    if lo_span is None:
+        return None
+    lo_i, end_i = lo_span
+    if hi_marker is not None and hi_marker != lo_marker:
+        hi_span = _locate_milestone(events, markers, hi_marker)
+        if hi_span is None:
+            return None
+        hi_i, hi_end = hi_span
+        if hi_i < lo_i:
+            raise ValueError(
+                f"descending work ref {ref!r}: end {hi_marker} is before start {lo_marker}"
+            )
+        end_i = hi_end
+    selected = events[lo_i + 1 : end_i]
     if not selected:
         return None
     tokens, lines, source = _tokens_for_events([selected], f"{work}:{ref}")
@@ -838,8 +902,10 @@ def _select_ref(
     *,
     part_contexts_cache: dict[int, dict[Any, dict[str, str]]] | None = None,
 ) -> Document:
-    """Resolve one citation ref (a textpart ``"1"``, a nested div ``"1.2"``, or a
-    verse line-range within one book ``"1.1-1.50"``, with no comma) to a `Document`.
+    """Resolve one citation ref (a textpart ``"1"``, a nested div ``"1.2"``, a
+    verse line or alphanumeric line range ``"1.1-1.50"`` / ``"1.50a-1.50b"``, or
+    a Stephanus/Bekker milestone or milestone range ``"17a-18a"`` / ``"1447a8-15"``,
+    with no comma) to a `Document`.
 
     ``scheme`` is the work's declared citation levels (from `_citation_scheme`); when
     present it makes the error messages name how the work is addressed (``"cited by
@@ -870,7 +936,7 @@ def _select_ref(
             "each part separately and merge the corpora."
         )
 
-    def selected_no_text(lo: "int | None") -> ValueError:
+    def selected_no_text(lo: "int | tuple[int, str] | None") -> ValueError:
         matched = len(start) - len(rest)  # how deep navigation reached before failing
         avail = [d.get("n") for d in part.iterfind(f"{_TEI}div") if d.get("n")]
         if avail:
@@ -904,36 +970,65 @@ def _select_ref(
             part_contexts_cache[id(part)] = part_ctx
         return part_ctx
 
-    # A single non-numeric leftover may name a <milestone> the edition prints in the
-    # margin (a Stephanus sub-page "17a", a Bekker line "1447a10") rather than a <div>.
-    # These live outside the CTS <div> scheme but are addressable by extracting the span
-    # between the marker and the next. Only a single ref (no hyphen range) is milestone-
-    # addressable; a range or multi-part path falls through to the scheme-naming error.
-    if start == end and len(rest) == 1 and not rest[-1].isdigit():
+    # A single non-numeric leftover (or non-numeric range endpoints) may name a <milestone>
+    # printed in the margin (Stephanus sub-page "17a" / "17a-18a" / "17a-c", or Bekker
+    # page/line "1447a10" / "1447a8-15" / "1447a10-1447b10") outside the CTS <div> scheme.
+    if (
+        len(rest) == 1
+        and len(end_rest) == 1
+        and (not rest[-1].isdigit() or not end_rest[-1].isdigit())
+    ):
         milestone_doc = _select_milestone(
-            part, work, title, ref, rest[-1], resolve_part_contexts()
+            part,
+            work,
+            title,
+            ref,
+            rest[-1],
+            resolve_part_contexts(),
+            hi_marker=end_rest[-1] if start != end else None,
         )
         if milestone_doc is not None:
             return milestone_doc
 
-    # After navigation, the only legitimate leftover is a single numeric verse-line
-    # selector. Anything else (a non-numeric component like "abc", or several unmatched
-    # components) means the ref did not resolve: refuse, instead of silently falling back
-    # to the whole part mislabeled with the ref.
-    for leftover in (rest, end_rest):
-        if leftover and (not leftover[-1].isdigit() or len(leftover) > 1):
+    # After navigation and milestone resolution, the only legitimate leftover is a single
+    # numeric or alphanumeric verse-line selector (e.g. "50", "50a"). Anything else means
+    # the ref did not resolve: refuse instead of silently falling back to the whole part.
+    lo_key = _line_key(rest[-1]) if len(rest) == 1 else None
+    hi_key = _line_key(end_rest[-1]) if len(end_rest) == 1 else lo_key
+    for leftover, key in ((rest, lo_key), (end_rest, hi_key)):
+        if leftover and (key is None or len(leftover) > 1):
             raise selected_no_text(None)
-    lo = int(rest[-1]) if rest and rest[-1].isdigit() else None
-    hi = int(end_rest[-1]) if end_rest and end_rest[-1].isdigit() else lo
-    if lo is not None:
-        present = {_line_num(el) for el in part.iter(f"{_TEI}l")}
-        for endpoint in (lo, hi):
-            if endpoint not in present:
-                error = selected_no_text(lo)
-                raise ValueError(f"{error}; range endpoint {endpoint} is unavailable in this edition")
-    doc = _make_doc(work, title, part, ref, ref, lo, hi, resolve_part_contexts())
+    if lo_key is not None:
+        has_suffix = bool(lo_key[1] or (hi_key is not None and hi_key[1]))
+        if has_suffix:
+            lo_arg: int | tuple[int, str] | None = lo_key
+            hi_arg: int | tuple[int, str] | None = hi_key if hi_key is not None else lo_key
+            present_keys = {_el_line_key(el) for el in part.iter(f"{_TEI}l")}
+            for ep_key, ep_label in (
+                (lo_key, rest[-1]),
+                (hi_key if hi_key is not None else lo_key, end_rest[-1] if end_rest else rest[-1]),
+            ):
+                if ep_key not in present_keys:
+                    error = selected_no_text(lo_key)
+                    raise ValueError(
+                        f"{error}; range endpoint {ep_label} is unavailable in this edition"
+                    )
+        else:
+            lo_arg = lo_key[0]
+            hi_arg = hi_key[0] if hi_key is not None else lo_key[0]
+            present = {_line_num(el) for el in part.iter(f"{_TEI}l")}
+            for endpoint in (lo_arg, hi_arg):
+                if endpoint not in present:
+                    error = selected_no_text(lo_arg)
+                    raise ValueError(
+                        f"{error}; range endpoint {endpoint} is unavailable in this edition"
+                    )
+    else:
+        lo_arg = None
+        hi_arg = None
+    doc = _make_doc(work, title, part, ref, ref, lo_arg, hi_arg, resolve_part_contexts())
     if doc is None:
-        raise selected_no_text(lo)
+        raise selected_no_text(lo_arg)
     return doc
 
 

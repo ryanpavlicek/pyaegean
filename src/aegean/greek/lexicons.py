@@ -82,8 +82,18 @@ class _Spec:
 _SPECS: dict[str, _Spec] = {}
 _ACTIVE: dict[str, Lexicon] = {}
 
-# Priority for an unspecified ``dictionary=`` (classical first, then Homeric, then NT).
-_DEFAULT_ORDER = ("lsj", "middle-liddell", "cunliffe", "autenrieth", "abbott-smith", "dodson")
+# Priority for an unspecified ``dictionary=`` (classical, Homeric, author-specific, then NT).
+_DEFAULT_ORDER = (
+    "lsj",
+    "middle-liddell",
+    "cunliffe",
+    "autenrieth",
+    "betant",
+    "mather",
+    "thayer",
+    "abbott-smith",
+    "dodson",
+)
 
 
 def register_lexicon(info: LexiconInfo, loader: Callable[..., Lexicon]) -> None:

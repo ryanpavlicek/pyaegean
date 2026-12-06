@@ -205,6 +205,9 @@ def _dictionary_choices() -> list[tuple[str, str]]:
         ("middle-liddell", "Middle Liddell (~2.3 MB)"),
         ("cunliffe", "Cunliffe Homeric (~1.3 MB)"),
         ("autenrieth", "Autenrieth Homeric (~0.6 MB)"),
+        ("betant", "Bétant Lexicon Thucydideum (~394 KB)"),
+        ("mather", "Mather & Hewitt Xenophon Anabasis (~141 KB)"),
+        ("thayer", "Thayer NT Greek-English (~2.0 MB)"),
         ("abbott-smith", "Abbott-Smith NT (~130 KB)"),
         ("dodson", "Dodson Koine NT (bundled offline)"),
     ]

@@ -15,7 +15,9 @@ bundled; the *data* is open (Perseus / public domain) and the wheel stays Apache
 from __future__ import annotations
 
 import ast
+import html as _html
 import json
+import re
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -30,6 +32,11 @@ _COMMIT = "584ffe1269b65fe632df731d2883f49b1db4af8f"
 _DICT_PATH = "test-data/dictionaries"
 _CACHE_SUBDIR = "scaife-lex"
 
+_HTML_TAG_RE = re.compile(r"<[^>]+>")
+_GLOSS_PAIR_RE = re.compile(r'</span>\s*<span\s+class="gloss"[^>]*>')
+_SPACE_BEFORE_PUNCT_RE = re.compile(r"\s+([,.;:?!\)\]])")
+_SPACE_AFTER_OPEN_RE = re.compile(r"([\(\[])\s+")
+
 
 @dataclass(frozen=True, slots=True)
 class _Source:
@@ -37,6 +44,8 @@ class _Source:
     files: tuple[str, ...]   # paths under .../dictionaries/
     index_name: str          # cache filename for the built index
     prebuilt: str            # data-registry asset name for the hosted index
+    merge_duplicates: bool = False
+    max_def_chars: int = 0
 
 
 _SOURCES: dict[str, _Source] = {
@@ -66,16 +75,60 @@ _SOURCES: dict[str, _Source] = {
         index_name="cunliffe-index.json.gz",
         prebuilt="cunliffe-index",
     ),
+    "betant": _Source(
+        info=LexiconInfo(
+            id="betant",
+            name="Bétant, Lexicon Thucydideum",
+            scope="Thucydides",
+            license="public domain (1843-1847); structured data & English glosses MIT (Perseus / Scaife)",
+            source="scaife-viewer/atlas-data-prep",
+            hosted=True,
+        ),
+        files=("lexicon-thucydideum/entries-001.jsonl",),
+        index_name="betant-index.json.gz",
+        prebuilt="betant-index",
+        merge_duplicates=True,
+        max_def_chars=2000,
+    ),
+    "mather": _Source(
+        info=LexiconInfo(
+            id="mather",
+            name="Mather & Hewitt, Vocabulary to Xenophon's Anabasis",
+            scope="Xenophon",
+            license="public domain (1910); structured data MIT (Scaife)",
+            source="scaife-viewer/atlas-data-prep",
+            hosted=True,
+        ),
+        files=("anabasis-mather/entries_001.jsonl",),
+        index_name="mather-index.json.gz",
+        prebuilt="mather-index",
+    ),
 }
 
 
+def _strip_html(text: str) -> str:
+    """Convert Scaife HTML entry markup (used by Bétant) into clean plain text."""
+    text = _GLOSS_PAIR_RE.sub(" / ", text)
+    text = _html.unescape(_HTML_TAG_RE.sub(" ", text))
+    text = " ".join(text.split())
+    text = _SPACE_BEFORE_PUNCT_RE.sub(r"\1", text)
+    text = _SPACE_AFTER_OPEN_RE.sub(r"\1", text)
+    return text.strip(" ,")
+
+
 def _definition(rec: dict[str, Any], headword: str) -> str:
-    """The definition text of a Scaife entry. Cunliffe stores ``definition``
-    directly; Middle Liddell nests it as ``data`` → ``content`` (a dict, or a
-    Python-repr string) whose first line repeats the Greek headword."""
+    """The definition text of a Scaife entry. Cunliffe and Mather store ``definition``
+    directly; Middle Liddell and Bétant nest it as ``data`` → ``content`` (a dict, or a
+    Python-repr string) whose first line may repeat the Greek headword."""
     direct = rec.get("definition")
     if direct:
-        return " ".join(str(direct).split())
+        raw_direct = str(direct)
+        if "\n" in raw_direct:
+            lines = [ln.strip() for ln in raw_direct.split("\n") if ln.strip()]
+            if lines and norm(lines[0]) == norm(headword):
+                lines = lines[1:]
+            return " ".join(lines)
+        return " ".join(raw_direct.split())
     obj = rec.get("data")
     if isinstance(obj, str) and obj:
         try:
@@ -84,6 +137,8 @@ def _definition(rec: dict[str, Any], headword: str) -> str:
             obj = None
     content = obj.get("content") if isinstance(obj, dict) else None
     if isinstance(content, str) and content:
+        if "<div" in content or "<p" in content or "<span" in content:
+            return _strip_html(content)
         lines = [ln.strip() for ln in content.split("\n") if ln.strip()]
         if lines and norm(lines[0]) == norm(headword):
             lines = lines[1:]
@@ -91,8 +146,13 @@ def _definition(rec: dict[str, Any], headword: str) -> str:
     return ""
 
 
-def index_from_files(files: Iterable[Path]) -> dict[str, dict[str, str]]:
-    """Parse Scaife JSONL files into a normalized lemma→entry index (first sense wins)."""
+def index_from_files(
+    files: Iterable[Path],
+    *,
+    merge_duplicates: bool = False,
+    max_def_chars: int = 0,
+) -> dict[str, dict[str, str]]:
+    """Parse Scaife JSONL files into a normalized lemma→entry index."""
     index: dict[str, dict[str, str]] = {}
     for fp in files:
         if not Path(fp).exists():
@@ -105,9 +165,22 @@ def index_from_files(files: Iterable[Path]) -> dict[str, dict[str, str]]:
                 rec: dict[str, Any] = json.loads(line)
                 headword = (rec.get("headword") or "").strip()
                 definition = _definition(rec, headword)
+                if max_def_chars > 0 and len(definition) > max_def_chars:
+                    definition = definition[:max_def_chars].rstrip(" ,;:")
                 key = norm(headword)
-                if key and definition and key not in index:  # first sense wins
+                if not key or not definition:
+                    continue
+                if key not in index:
                     index[key] = {"hw": headword, "def": definition}
+                elif merge_duplicates:
+                    existing = index[key]["def"]
+                    if definition not in existing and (
+                        max_def_chars <= 0 or len(existing) + 3 < max_def_chars
+                    ):
+                        merged = f"{existing} | {definition}"
+                        if max_def_chars > 0 and len(merged) > max_def_chars:
+                            merged = merged[:max_def_chars].rstrip(" ,;:")
+                        index[key]["def"] = merged
     return index
 
 
@@ -137,7 +210,14 @@ def build_index(source_id: str, *, source_dir: Path | str | None = None, force: 
         files = [_fetch_source(name) for name in src.files]
     else:
         files = sorted(Path(source_dir).glob("*.jsonl"))
-    write_index(out, index_from_files(files))
+    write_index(
+        out,
+        index_from_files(
+            files,
+            merge_duplicates=src.merge_duplicates,
+            max_def_chars=src.max_def_chars,
+        ),
+    )
     return out
 
 
