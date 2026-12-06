@@ -530,8 +530,8 @@ ai.as_item("plain string").source   # 'custom'
 ### Evidence builders
 
 These helpers assemble `GroundingItem` lists from corpora, lexica, and existing
-token annotations. Missing optional corpora or dictionaries return empty lists;
-evidence status marks provenance, not verified accuracy.
+token annotations. Missing optional corpora or dictionaries return empty lists,
+and each item's status field records its source provenance.
 
 | Builder | Source tag | Output |
 | --- | --- | --- |

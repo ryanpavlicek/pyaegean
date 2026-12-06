@@ -141,4 +141,4 @@ Further research validation requires independent material and specialist labor:
   dossiers, Cypriot analyses, allograph assumptions, and phonetic-comparison bias
   need specialists and independent edition-linked annotations.
 
-These are feasible study designs, not completed expert audits or new gold scores.
+These study designs describe possible future evaluations and remain unexecuted.

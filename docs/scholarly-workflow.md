@@ -39,25 +39,26 @@ records = pipeline.analyze("ὁ παῖς ἀκούει.")
 print(pipeline.config.to_dict())
 ```
 
-The no-extra baseline provides limited rule/lookup analysis. Neural output remains
-model prediction, including when a dependency tree is structurally valid. Preserve
-configuration and analysis receipts with exported results. Use explicit long-input
-policies and inspect coverage; a partial annotation is not a complete analysis.
+The no-extra baseline provides lightweight rule and lookup analysis. Neural
+outputs are still model predictions even when a dependency tree is well-formed,
+so keep the pipeline configuration and analysis receipts alongside exported
+results. Choose a long-input policy explicitly and check token coverage on long
+passages.
 Two opt-in neural refinements are bundled without changing the default `grc-joint-v4`
 weights: `greek.use_oov_lemma_reranker(config="weighted")` recovers unfamiliar, poetic,
 and documentary spellings using the model's top-10 edit candidates plus train-only
 indices, and `greek.use_calibration_registry()` enables domain-scoped probability
 calibration across literary prose (`literary`) and documentary papyri
-(`documentary_native`). Even calibrated probabilities remain model estimates rather
-than scholarly certainty, and register differences still matter: regularized and
-diplomatic papyrus readings can produce different analyses. For large SQLite corpora,
+(`documentary_native`). Calibrated probabilities are estimated error rates for
+prioritizing review, and regularized versus diplomatic papyrus spellings can
+produce different parses. For large SQLite corpora,
 `aegean.db.annotate_sqlite_job()` (`aegean db annotate`) checkpoints progress one
 document at a time so long runs can pause and resume without losing work.
 
 ## Query syntax, constructions, diagrams, and handouts
 
-Once passages are parsed, downstream philological helpers stay transparent about what
-is deterministic rule output versus exploratory inference:
+Once passages are parsed, downstream philological helpers distinguish
+deterministic rule output from exploratory inference:
 
 - **Morpho-syntactic search and valency:** `greek.search_syntax()` (accelerated by
   `aegean.db.build_syntactic_index()` on SQLite corpora) matches structural dependency
@@ -66,8 +67,8 @@ is deterministic rule output versus exploratory inference:
   registers.
 - **Grammatical constructions and sense narrowing:** `greek.recognize_constructions()`
   identifies 23 canonical Smyth/BDF constructions deterministically from a dependency
-  parse, and `greek.narrow_lexicon_senses()` highlights LSJ or Abbott-Smith senses that
-  match a verb's local valency frame without asserting the author's intended meaning.
+  parse, and `greek.narrow_lexicon_senses()` highlights LSJ or Abbott-Smith senses
+  matching a verb's local valency frame as candidate readings.
 - **Diagrams and exploratory discourse:** `greek.diagram_sentence()` renders
   zero-dependency SVG dependency arc and clause-indentation diagrams (`light`, `dark`,
   and `print` themes), while `greek.track_discourse()` proposes cross-sentence pro-drop
@@ -75,11 +76,11 @@ is deterministic rule output versus exploratory inference:
   `exploratory=True`.
 - **Scholarly exports and interactive workspace:** `aegean.io.export_scholarly_handout()`
   (`export_latex`, `export_markdown`, `export_docx`, `export_bibtex`; CLI:
-  `aegean greek handout`) produces publication-ready interlinear or commentary drafts
-  with zero third-party dependencies. For interactive reading and inline proofing,
+  `aegean greek handout`) writes interlinear or commentary drafts with zero
+  third-party dependencies. For interactive reading and inline proofing,
   `aegean browse` (`aegean.browser`) brings uncertainty highlighting, SVG diagrams,
   construction chips, frame-narrowed senses, and transactional SQLite or `aegean.bundle`
-  persistence into a local loopback workspace.
+  persistence into a local browser workspace.
 
 ## Search semantically and inspect intertextual parallels
 
@@ -87,17 +88,16 @@ With the `[neural]` extra, `greek.use_embedder()` activates the opt-in `grc-embe
 Matryoshka bi-encoder for dense semantic retrieval (`aegean.search.search_text(...,
 mode="semantic" | "hybrid")`) and cross-passage parallel discovery
 (`greek.find_parallels()`, also available in the `aegean browse` Intertextual Parallels
-drawer). For Greek-to-Greek queries, prefer `mode="hybrid"` (Reciprocal Rank Fusion over
-dense cosine and SQLite FTS5) so both conceptual parallels and verbatim quotations or
-rare-n-gram echoes are surfaced. Treat every returned parallel as a discovery lead for
-philological verification, never as proof of literary dependence or quotation.
+drawer). For Greek-to-Greek queries, `mode="hybrid"` (Reciprocal Rank Fusion over
+dense cosine and SQLite FTS5) surfaces both conceptual parallels and verbatim
+quotations. Returned parallels are discovery leads to inspect against the editions.
 
 For damaged inscriptions and documentary papyri with known or bounded lacuna lengths
 (1 to 20 NFC characters), `greek.use_restorer()` / `greek.restore_leiden()` (also surfaced in
 the `aegean browse` Restore Lacuna drawer) proposes ranked, exact-length Greek hypotheses
-with `grc-restore-v1`. Every restoration carries `exploratory=True` and a mandatory caveat:
-verify any candidate against attested parallels, prosopography, letter traces, and
-stoichedon spacing before treating it as an editorial supplement.
+with `grc-restore-v1`. Every restoration carries `exploratory=True`: verify
+candidates against attested parallels, prosopography, letter traces, and
+stoichedon spacing before using them as editorial supplements.
 
 ## Review the evidence needed for the claim
 

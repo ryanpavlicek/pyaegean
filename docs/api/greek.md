@@ -237,7 +237,7 @@ text report.
 
 Pro-drop subject recovery, pronoun anaphora linking, and Centering-salience
 entity chains are exploratory rule-based hypotheses derived from morphological
-agreement and syntactic roles, not verified philological ground truth.
+agreement and syntactic roles.
 
 ## Dense semantic embeddings and intertextual parallels
 
@@ -267,11 +267,10 @@ index dimension), `384`, and `768`.
   dense semantic hits via Reciprocal Rank Fusion (also exposed through
   `aegean.search.search_text(..., mode="hybrid")`), which is recommended for
   Greek-to-Greek queries because dense retrieval alone trails lexical matching on
-  verbatim quotations and rare-n-gram echoes. `find_parallels(passage, target="nt", *,
+  verbatim quotations and rare n-grams. `find_parallels(passage, target="nt", *,
   top_k=10, dim=256, min_similarity=0.25, ...)` returns `list[ParallelHit]` enriched with
   shared Greek stems and character spans computed by `highlight_greek_overlap(query_text,
-  target_text)`. Retrieved parallels are discovery leads for scholarly inspection, not
-  proof of literary dependence.
+  target_text)`. Retrieved parallels are discovery leads to inspect against the editions.
 
 ## Exploratory epigraphic and papyrological lacuna restoration
 
@@ -298,7 +297,6 @@ Ancient Greek character restorations for damaged inscriptions and documentary pa
   gaps for `domain="diplomatic_upper"`.
 - **Mandatory exploratory provenance:** every `RestorationResult` and
   `RestorationCandidate` carries `exploratory=True` and `exploratory_note`
-  (`EXPLORATORY_RESTORATION_NOTE`). Neural proposals are ranked philological hypotheses
-  conditioned on surrounding context and an exact character count, never verified
-  epigraphic or papyrological readings.
+  (`EXPLORATORY_RESTORATION_NOTE`) to mark neural proposals as ranked hypotheses
+  conditioned on surrounding context and an exact character count.
 

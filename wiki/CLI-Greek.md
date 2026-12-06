@@ -705,8 +705,8 @@ saves results.
   orthography over the same sentences and gold).
 - `--documentary` (`ud`, `nt`, `papygreek`, `verse` score runs): applies opt-in
   documentary-Koine post-processing over the neural pipeline (closed-class
-  coordinator reconciliation and offline lemma OOV rescue). Off by default; a
-  separate opt-in variant, not the published baseline number.
+  coordinator reconciliation and offline lemma OOV rescue). Off by default
+  (reported separately from the default neural baseline).
 - `--bootstrap` (`ud` only): reports percentile confidence intervals as
   `estimate [low, high]`.
 - `--drift` (`ud`, `proiel`, `nt`, `papygreek`): prints a gold→predicted POS

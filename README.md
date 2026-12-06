@@ -36,9 +36,9 @@ Greek scripts), plus Linear A and Cypro-Minoan (still undeciphered).
   64 million tokens of open-licensed Greek literature, Biblical editions, papyri,
   inscriptions, pre-parsed syntactic databases, lexica, and neural models) fetch to
   a permanent local cache only when you ask for them.
-- **Clear scholarly boundaries:** established corpus readings and attested reference
-  data stay separate from probabilistic or AI-assisted outputs, which are always
-  labeled **exploratory** with their provenance.
+- **Clear provenance:** source-edition text stays separate from probabilistic or
+  AI-generated outputs, which always carry an `exploratory` flag and their model
+  or provider metadata.
 
 ## Quick start
 
@@ -61,10 +61,10 @@ ht13 = aegean.load("lineara").get("HT13")      # a tablet from the bundled 1,721
 # [('a-ke-se-to-ro','CERTAIN'), …, ('e-mi','RESTORED')]   editorial apparatus on every word
 ```
 
-The Greek example above uses the default heuristic baseline, which can make errors
-even on short sentences. Enable the opt-in neural pipeline (`[neural]`) when accuracy
-matters, and review its output; existing corpus annotations come from their source
-editions, not from this baseline.
+The Greek snippet above runs the fast rule-based baseline, which is approximate
+and can mistag common words. For accurate tagging and parsing, install `[neural]`
+and enable `grc-joint-v4`. Corpora loaded from the library keep the annotations
+from their source editions.
 
 **Prefer to try it without writing local Python first?**
 
@@ -131,18 +131,19 @@ Browse the full **[project wiki](https://github.com/ryanpavlicek/pyaegean/wiki)*
 
 ## Independent review
 
-From a clean source checkout, `python scripts/reproduce_review.py` verifies the
-canonical public evidence records by SHA-256 and reproduces one small,
-zero-dependency result without network access, model execution, bytecode, or cache
-writes. It is a bounded integrity receipt, not a replacement for the neural benchmark
-protocol or external scholarly review. The [review kit](review/README.md) includes the
-model card, data card, receipt map, limitations, and discrepancy form.
+From a clean checkout, `python scripts/reproduce_review.py` verifies the
+SHA-256 digests of the public evidence files and reproduces a small offline
+fixture with no network calls or model downloads. To reproduce the neural
+benchmarks, follow the protocol in
+[docs/benchmarks.md](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/benchmarks.md).
+The [review kit](review/README.md) collects the model card, data card, receipt
+map, limitations, and discrepancy form.
 
 ## Roadmap
 
 The [changelog](https://github.com/ryanpavlicek/pyaegean/blob/main/CHANGELOG.md) records released
-changes and completed work awaiting release. The priorities below distinguish current work from
-follow-on tracks; their order reflects dependencies rather than release dates.
+changes and completed work awaiting release. Current priorities come first, followed by
+later tracks in dependency order.
 
 ### Current priorities
 

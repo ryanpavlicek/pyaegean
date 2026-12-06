@@ -108,8 +108,8 @@ See [Installation](Installation) for the full extras matrix, and
 ## Roadmap
 
 The [changelog](https://github.com/ryanpavlicek/pyaegean/blob/main/CHANGELOG.md) records released
-changes and completed work awaiting release. The priorities below distinguish current work from
-follow-on tracks; their order reflects dependencies rather than release dates.
+changes and completed work awaiting release. Current priorities come first, followed by
+later tracks in dependency order.
 
 ### Current priorities
 
@@ -144,6 +144,6 @@ sourced fact.
 
 Apache-2.0 (code and the bundled Linear A corpus JSON). The Linear A corpus data
 is GORILA (Godart & Olivier 1976–1985) via mwenge/lineara.xyz; facsimile imagery
-© École Française d'Athènes (referenced, not redistributed). Other corpora and
-datasets, bundled and fetch-on-demand alike, each carry their own license. See
-[Data & Provenance](Data-and-Provenance).
+remains © École Française d'Athènes and is fetched from upstream on demand. Other
+corpora and datasets, bundled and fetch-on-demand alike, each carry their own
+license. See [Data & Provenance](Data-and-Provenance).

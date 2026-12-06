@@ -61,8 +61,8 @@ Structured responses separate the final reading from uncertainty and change
 reports. `result.data["raw_response"]` preserves the exact provider text.
 `result.draft` preserves the initial result, including provider/model, prompt
 version and notes. JSON export/reload keeps both stages; `result.trace()` shows
-the draft, notes, changes and supplied evidence. A change reason is a model's
-explanation, not a recorded human review decision or verified citation.
+the draft, notes, changes and supplied evidence. Change reasons record the
+model's own explanation alongside the draft.
 
 Checking an already checked result also supplies the earlier drafts' notes and
 raw responses as historical material. The current draft remains the wording to
@@ -203,10 +203,10 @@ Dependency evidence describes the supplied parse, including subordinate clauses
 and coordinated subjects. It does not silently correct a wrong parse. Review
 the source and the relationships relevant to your reading.
 
-UD `Tense=Past` is a morphological tag, not a sufficient claim that a subjunctive,
-infinitive or participle describes past time. Grounding preserves raw features
-and separates morphological labels from temporal interpretation. Missing aspect
-information is not silently filled in as an aorist analysis.
+UD `Tense=Past` is purely a morphological tag; on subjunctives, infinitives, or
+participles it does not by itself imply past time. Grounding preserves raw
+features and keeps morphological labels separate from temporal interpretation.
+Missing aspect information is left unspecified instead of assuming aorist.
 
 ## Translation fidelity evaluation
 

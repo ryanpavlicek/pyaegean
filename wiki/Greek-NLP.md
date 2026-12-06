@@ -117,7 +117,8 @@ aegean greek pipeline "ἐν ἀρχῇ ἦν ὁ λόγος."
 ```
 
 The `src` column flags identity fall-throughs and unresolved misses; a blank
-cell indicates a resolved lemma, not a verified one. `head`, `rel`, and `feats`
+cell means a lemma rule or model matched (human verification is tracked
+separately by `lemma_verified`). `head`, `rel`, and `feats`
 populate when a parsing or neural backend is active.
 
 Each `TokenRecord` exposes these fields:
@@ -252,8 +253,8 @@ tuples. `segment_text(..., segmenter=plugin)` validates every boundary,
 rejecting unknown keys, out-of-range or overlapping spans, uncovered
 non-whitespace text, policy mismatches, and (during tokenization) boundaries
 that split a token. Plugin results are tagged `provenance="plugin"` and cannot
-claim a reserved built-in policy ID; optional plugin confidence is metadata in
-`[0, 1]`, not a measured accuracy claim.
+claim a reserved built-in policy ID; optional plugin confidence values in
+`[0, 1]` are passed through as uncalibrated metadata.
 
 For `pipeline_tokens()`, complete contiguous runs of
 `Token.alignment.sentence_id` take precedence over punctuation,
@@ -465,7 +466,7 @@ the bundle's subword limit, `analyze_sentence()` raises
 possible, or select an explicit long-input mode:
 
 - `long_input="partial"` analyzes the fitting prefix and marks uncovered tail
-  tokens as placeholders. Use this for inspection only, not as a complete parse.
+  tokens as placeholders (intended for quick inspection of prefixes).
 - `long_input="windowed"` runs overlapping whole-word windows across the
   sentence. Each token's tags, lemma edit script, and typed confidence come
   from the window in which it sits farthest from a window edge; candidate arcs
@@ -751,10 +752,10 @@ greek.canonical_analysis_profile()
 ```
 
 `AnnotationProfile` describes output labels, dependency scheme, normalization,
-segmentation, mappings, reversibility, and evidence. `DomainProfile` describes
-corpus scope and source layer (it is metadata, not an automatic domain
-detector), distinct from `TextProfile` / `profile_text` (observable input
-features) and caller confidence domains. The CLI mirrors this via
+segmentation, mappings, reversibility, and evidence. `DomainProfile` records
+explicit corpus-scope metadata supplied by the caller, separate from
+`TextProfile` / `profile_text` (observable input features) and caller confidence
+domains. The CLI mirrors this via
 `aegean greek annotation-profiles list|show`; there is no automatic
 `--output-profile` converter for lossy cross-treebank mappings.
 
@@ -964,7 +965,8 @@ aegean greek accentuate λογος --persistent --lemma λόγος
 # λόγος	paroxytone
 ```
 
-This is a rule engine over regular accent laws, not a dictionary lookup.
+`accentuate()` applies regular Ancient Greek accent rules algorithmically
+without consulting a dictionary.
 
 ## Resolving crasis, elision, and movable nu
 
@@ -1826,9 +1828,8 @@ print(greek.render_discourse_report(disc))
 aegean greek discourse --source treebank.conllu --max-distance 5 --json
 ```
 
-All outputs carry `exploratory=True` and a provenance note: pro-drop recovery,
-anaphora links, and entity chains are heuristic hypotheses, not verified
-philological ground truth.
+All outputs carry `exploratory=True` and a provenance note marking pro-drop
+recovery, anaphora links, and entity chains as heuristic hypotheses.
 
 ## Dense semantic embeddings, hybrid search, and intertextual parallels
 
@@ -1911,12 +1912,11 @@ aegean greek restore --left "ἐπὶ ἄρχο" --right " Εὐβούλου" --
 aegean greek restore --status --json
 ```
 
-All outputs carry `exploratory=True` and `EXPLORATORY_RESTORATION_NOTE`:
-restorations are ranked philological hypotheses conditioned on surrounding
-context and an exact character count (1 to 20 NFC characters), never verified
-epigraphic or papyrological readings. Verify every proposal against parallels,
-prosopography, squeeze/photograph letter traces, and stoichedon spacing before
-citing. See
+All outputs carry `exploratory=True` and `EXPLORATORY_RESTORATION_NOTE` to mark
+restorations as ranked hypotheses conditioned on surrounding context and an
+exact character count (1 to 20 NFC characters). Verify every proposal against
+parallels, prosopography, squeeze/photograph letter traces, and stoichedon
+spacing before citing. See
 [Benchmarks → Exploratory lacuna restoration](Benchmarks#exploratory-epigraphic-and-papyrological-lacuna-restoration-grc-restore-v1)
 for locked-test character error rate, top-1/top-5 exact match, diplomatic
 uppercase, and lexical baseline comparisons.

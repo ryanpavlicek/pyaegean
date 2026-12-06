@@ -332,8 +332,8 @@ sample size, and measured ECE/Brier score) or unavailable with a reason code
 `unsupported_domain`, or `confidence_unavailable`). An unavailable entry means
 no calibrated estimate exists, not a probability of zero.
 
-`confidence_domain=` is an explicit caller-supplied label, not an automatic
-domain classifier. `greek.use_calibration_registry()` activates the bundled
+`confidence_domain=` is supplied explicitly by the caller (pyaegean never
+infers a domain automatically). `greek.use_calibration_registry()` activates the bundled
 Schema-2 `CalibrationRegistry` covering all six tasks across `literary` and
 `documentary_native` domains; lookup prefers exact source/domain entries and
 uses a broader entry only if explicitly marked as a fallback. Passing a

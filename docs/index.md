@@ -52,11 +52,12 @@ from aegean import greek
 #  ('ὁ', 'DET', 'ὁ'), ('λόγος', 'NOUN', 'λόγος'), ('.', 'PUNCT', '.')]
 ```
 
-This default is a deterministic baseline for a first pass. Its tables and ending
-rules can return a wrong POS or lemma even when `review_recommended` is False.
-That flag selects identity/unresolved lemma fallbacks, not every error; for higher
-accuracy and calibrated risk-ranked review queues, activate the opt-in neural pipeline
-with `greek.use_calibration_registry()` (and optionally `greek.use_oov_lemma_reranker(config="weighted")`).
+This default is a fast rule-based baseline for a first pass. Its lookup tables
+and ending rules can mistag words even when `review_recommended` is False
+(that flag only catches unresolved fallback lemmas). For higher accuracy and
+calibrated risk-ranked review queues, activate the opt-in neural pipeline with
+`greek.use_calibration_registry()` (and optionally
+`greek.use_oov_lemma_reranker(config="weighted")`).
 
 Read an inscription's editorial apparatus: the bundled Cypriot-syllabary corpus
 (*Inscriptiones Graecae* XV 1) carries a reading status on every word:

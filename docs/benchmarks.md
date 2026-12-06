@@ -32,7 +32,7 @@ against the human-annotated gold standard.
 Two supporting terms: the scorer reports **F1** (the balance of precision and recall) per
 metric, and a **bootstrap confidence interval** (e.g. `[89.6, 90.9]`) is the range a score
 would plausibly fall in on similar data, estimated by re-sampling the fold's sentences: a
-narrow interval means the number is stable, not a lucky fold.
+narrow interval indicates a stable score across sentence resamples.
 
 ## Protocol
 
@@ -169,12 +169,11 @@ reference rather than rows in the single-protocol table above:
   self-reported Perseus lemma (87.86) is 0.28 above the 87.58 measured in the table above;
   pyaegean's row is 95.02, an arithmetic difference of +7.2 from Stanza's value (95.44 with
   the opt-in OOV reranker).
-- **DILEMMA** (<https://github.com/ciscoriordan/dilemma>) is an *architectural* peer: a
-  Greek tagger/lemmatizer on the same torch-free ONNX inference path pyaegean uses. But it is
-  lemmatizer-first and publishes accuracy only on its own multi-period benchmarks (93.7%
-  equiv-adjusted on its DiGreC treebank, 99.7% on Classical Greek), not UD Ancient Greek Perseus
-  UAS/LAS, so there is no same-fold parsing number to compare. It is a design peer here, not a
-  measured row.
+- **DILEMMA** (<https://github.com/ciscoriordan/dilemma>) is an architectural peer: a
+  Greek tagger and lemmatizer on the same torch-free ONNX inference path. It is
+  lemmatizer-first and publishes accuracy on its own multi-period benchmarks (93.7%
+  equiv-adjusted on its DiGreC treebank, 99.7% on Classical Greek) without UD Ancient
+  Greek Perseus UAS/LAS scores, so there is no same-fold parsing figure to compare.
 
 ## pyaegean — the neural pipeline (shipped)
 
@@ -241,8 +240,8 @@ Three qualifications apply to these figures:
   (sentence-length dependent; faster on multi-core server CPUs), whereas the historical fp32
   `grc-joint-v2` bundle reached roughly 300 words/s on the same development machine (see the
   quantization trade-off below). Unlike the accuracy figures above (measured under the recorded
-  model-and-data protocol), throughput is **hardware-dependent and illustrative, not a pinned
-  benchmark**: it scales with the CPU, core count, and workload, so read it as an
+  model-and-data protocol), throughput is **hardware-dependent and illustrative**:
+  it scales with CPU, core count, and workload, so treat it as an
   order-of-magnitude guide.
 
 The model ships **quantized at about 179 MB** (`tar.gz`, 171.2 MiB; **190 MB** uncompressed
@@ -274,10 +273,9 @@ releases remain hosted for reproducibility.
 ### Legacy aggregate calibration (temperature scaling + ECE)
 
 The published schema-1 calibration remains readable through `greek.use_calibration()`
-and the compatibility `upos_confidence`/`lemma_confidence` fields. It is a legacy aggregate
-for the shipped `grc-joint-v4` UPOS and composed-lemma proxy, not source-, domain-, or
-task-complete evidence. The number is an estimate of prediction correctness produced by
-temperature scaling (never raw softmax), with one temperature per head fitted on the UD
+and the compatibility `upos_confidence`/`lemma_confidence` fields as a legacy
+aggregate for the shipped `grc-joint-v4` UPOS and composed-lemma heads. The
+number is an estimate of prediction correctness produced by temperature scaling (never raw softmax), with one temperature per head fitted on the UD
 Perseus **dev** fold only (the test fold is report-only):
 
 | Head | Temperature | Dev ECE (raw → calibrated) | Test ECE (calibrated) |
@@ -391,8 +389,8 @@ What is and isn't reported, and why:
   convention gap.
 - **Not reported:** finer UD features and UAS/LAS. The Robinson morph tagset and pyaegean's
   UD FEATS do not align feature-for-feature, and the Nestle 1904 word list carries no UD
-  dependency trees: a UFeats or LAS number here would be a convention artefact, not an
-  accuracy (the same reasoning as the PROIEL UFeats note above).
+  dependency trees, so UFeats and LAS cannot be scored cleanly on this fold (the same
+  reasoning as the PROIEL UFeats note above).
 
 ### Genre and register: what the folds support (and what they don't)
 
@@ -421,9 +419,9 @@ returns a single `prose` bucket equal to the overall Perseus score.
 On register (Classical literary vs Koine), the closest available signal is the contrast between
 the Perseus rows (literary, and as shown here prose) and the Nestle 1904 NT row (Koine): lemma
 95.02 on Perseus against 90.20 on the NT. That gap is real but is **not** a clean register
-effect, because register co-varies with the annotation project: the NT row is a different
-treebank's conventions and a genuinely out-of-domain fold, so the difference mixes register,
-convention, and domain. It is reported as orientation, not as a measured "Koine penalty."
+effect, because register co-varies with the annotation project: the NT row mixes
+register, annotation conventions, and domain together, so treat it as an
+orientation figure.
 
 ### Documentary Koine: the PapyGreek fold
 
@@ -713,9 +711,9 @@ length over 1 to 20 NFC characters across four domain settings (`unknown`, `papy
 
 **Mandatory exploratory boundary.** Every `RestorationResult` and `RestorationCandidate`
 carries `exploratory=True` and `EXPLORATORY_RESTORATION_NOTE`. Neural restorations are
-probabilistic hypotheses conditioned on surrounding context and an exact character count,
-never attested ancient readings. Verify every candidate against attested parallels,
-prosopography, squeeze/photograph letter traces, and stoichedon spacing before citing.
+probabilistic hypotheses conditioned on surrounding context and an exact character count;
+verify every candidate against attested parallels, prosopography, squeeze/photograph
+letter traces, and stoichedon spacing before citing.
 
 **Training and leakage protocol.** Trained on 148,252 strictly attested `certain`-only
 spans across 51,116 document groups drawn exclusively from five open-licensed corpora

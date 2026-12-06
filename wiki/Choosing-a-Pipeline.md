@@ -116,8 +116,8 @@ punctuation. For custom rules, pass a `SentenceSegmenter`-compatible object or
 callable via `segmenter=`. pyaegean checks that plugin spans are ordered,
 non-overlapping, in range, and gap-free across non-whitespace characters, and
 rejects boundaries that bisect a token. Built-in policies emit no confidence
-score; plugin confidence values in `[0, 1]` are metadata only, not calibrated
-probabilities.
+score; plugin confidence values in `[0, 1]` are passed through as uncalibrated
+metadata.
 
 In `pipeline_tokens()`, complete contiguous `SourceAlignment.sentence_id` runs
 take precedence over punctuation, `sentence_policy`, and plugins. Partial or

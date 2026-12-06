@@ -55,9 +55,9 @@ assets are still legacy aggregate-status data and do not yet provide
 `TokenFormState`.
 
 Small, redistributable datasets may be bundled. Larger corpora, dictionaries,
-and models are registered assets. Each one is fetched on demand, checked against
-a recorded SHA-256 digest, and stored in the user cache. A new asset is a new
-versioned object, never a mutation of a published one. `aegean.data.versions()`
+and models are registered assets fetched on demand, checked against a recorded
+SHA-256 digest, and stored in the user cache. Published assets stay immutable;
+rebuilds ship under a new versioned tag. `aegean.data.versions()`
 shows the selected source, version, licence, URL, and digest. The full source
 and licence inventory is in the
 [Data and Provenance guide](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance)
@@ -101,8 +101,8 @@ records what produced an analysis: the model, dataset, runtime-variant registry
 and evidence identities, model-manifest digest, tokenizer revision, runtime
 provider, and analyzed token count. An `EvalReceipt` records the data manifest,
 model id, evaluation fold, declared protocol, and scores, plus an extension field
-for extra metadata. A receipt identifies what ran and makes a mismatched artifact
-visible. It does not by itself certify that a protocol or conclusion is sound.
+for extra metadata. A receipt records exactly what ran and makes mismatched
+artifacts easy to spot.
 
 ## Greek analysis methods
 
@@ -117,19 +117,18 @@ decision was returned; its `lemma_verified` property is true for the `user`
 source. Corpus annotations can also record an explicit human acceptance
 of an unchanged prediction: `lemma_verified=true` then retains the original
 prediction source and accompanies a field-level review record. A correction
-uses the `user` source. `review_recommended` flags identity/unresolved lemmas
-only. It applies no confidence threshold and cannot certify the lemma or other
-predicted fields when false.
+uses the `user` source. `review_recommended` flags identity and unresolved
+lemmas only; it applies no confidence threshold.
 
-The default baseline is useful for transparent demonstrations but can mistag
-ordinary words. Prefer the neural backend when prediction accuracy matters and
-review its output. Existing annotations loaded from a corpus describe its source;
-they are not fresh predictions. `annotate_corpus()` returns a copy and overwrites
-lemma/POS and clears prior lemma evidence and neural coverage metadata before
-writing fresh evidence when enabled; opt-in `with_dependencies=True` also writes
-syntactic heads and relations, and `with_confidence=True` persists calibrated
-per-token confidence for risk-prioritized review queues. Keep the source corpus
-separately when comparing gold annotations with model output.
+The default baseline is fast and inspectable but can mistag ordinary words.
+Use the neural backend when accuracy matters and review its output. Existing
+annotations loaded from a corpus come from its source edition.
+`annotate_corpus()` returns a copy and overwrites lemma/POS and clears prior
+lemma evidence and neural coverage metadata before writing fresh evidence when
+enabled; opt-in `with_dependencies=True` also writes syntactic heads and
+relations, and `with_confidence=True` persists calibrated per-token confidence
+for risk-prioritized review queues. Keep the source corpus separately when
+comparing gold annotations with model output.
 
 The `grc-joint` data entry currently resolves to the published `grc-joint-v4`
 neural artifact. It uses a domain-adapted GreBerta-512 encoder with multi-schema
@@ -142,11 +141,11 @@ maximum spanning tree, so it supports non-projective trees. Historical
 archived releases as reproducibility references.
 
 The v4 export uses weight-only int8 MatMulNBits for matrix weights, fp16
-elsewhere, and fp32 activations. Quantization is accepted by comparing decoded
-predictions and evaluation metrics against the fp32 artifact (99.92% minimum
-18-head parity on Perseus dev; 100.00% dynamic batch-4 and GPU-vs-CPU parity),
-not by assuming that a smaller file is equivalent. CPU throughput depends on the
-hardware and is reported only as an illustration, not as a portable benchmark.
+elsewhere, and fp32 activations. Quantization is accepted only after checking
+decoded predictions and evaluation metrics against the fp32 model (99.92%
+minimum 18-head parity on Perseus dev; 100.00% dynamic batch-4 and GPU-vs-CPU
+parity). CPU throughput depends on the local machine and is reported as an
+illustrative timing sample.
 
 ### Dense semantic and intertextual retrieval (`grc-embed-v1`)
 
@@ -165,11 +164,10 @@ against fp32 PyTorch (`0.9996` mean cosine parity, `98.5%` top-10 overlap, `n=40
 `1.0000` CPU batch-1 vs. batch-8; `1.0000` CPU vs. CUDA; `0.0003` dev MRR@10 drift)
 before one-shot CPU locked-test evaluation (`training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`).
 Because dense embeddings lead lexical search on cross-lingual and thematic queries
-but trail diacritic-folded lexical search on verbatim Greek quotations and
-rare-n-gram echoes, `mode="hybrid"` Reciprocal Rank Fusion (`k=60`) is recommended
-for Greek-to-Greek queries. Epistemically, every parallel returned by
-`semantic_search()` or `find_parallels()` is a discovery lead for philological
-inspection, never proof of literary dependence or quotation.
+while diacritic-folded lexical search stays stronger on verbatim Greek quotations
+and rare n-grams, `mode="hybrid"` Reciprocal Rank Fusion (`k=60`) is recommended
+for Greek-to-Greek queries. Parallels returned by `semantic_search()` or
+`find_parallels()` are discovery leads to inspect against the editions.
 
 ### Exploratory epigraphic and papyrological lacuna restoration (`grc-restore-v1`)
 
@@ -193,9 +191,9 @@ activations, gated on dev for `100.00%` CPU vs. CUDA EP top-1 and top-5 parity (
 pp CER drift, `n=200`) and `96.0%` top-1 / `96.3%` top-5 overlap vs. fp32 PyTorch
 (`0.33` pp polytonic / `0.26` pp folded CER drift) before one-shot CPU locked-test
 qualification (`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`).
-Every output carries `exploratory=True` and `EXPLORATORY_RESTORATION_NOTE`: proposed
-restorations are ranked philological hypotheses conditioned on surrounding context and
-character count, never attested ancient readings.
+Every output carries `exploratory=True` and `EXPLORATORY_RESTORATION_NOTE` to
+mark proposed restorations as ranked hypotheses conditioned on surrounding
+context and character count.
 
 ### Deterministic constructions versus exploratory discourse
 
@@ -203,16 +201,15 @@ Downstream philological helpers separate rule-derived observations from discours
 hypotheses. `recognize_constructions()` matches 23 canonical Smyth/BDF grammatical
 constructions deterministically from a dependency parse, and
 `narrow_lexicon_senses()` scores LSJ or Abbott-Smith entries against the local
-valency frame to surface compatible candidate senses without asserting authorial
-intent. By contrast, `track_discourse()` proposes cross-sentence pro-drop subjects,
-pronoun anaphora links, and Centering-salience entity chains from agreement and
-syntactic roles; every `DiscourseAnalysis` carries `exploratory=True` and a
-provenance note so those hypotheses are not mistaken for established annotations.
+valency frame to surface compatible candidate senses. By contrast,
+`track_discourse()` proposes cross-sentence pro-drop subjects, pronoun anaphora
+links, and Centering-salience entity chains from agreement and syntactic roles;
+every `DiscourseAnalysis` carries `exploratory=True` and a provenance note.
 
 ### Evaluation protocol
 
-Published Greek NLP accuracy is measured through the installed package, not read
-from a training framework. The canonical protocol is:
+Published Greek NLP accuracy is measured directly through the installed package
+under this canonical protocol:
 
 1. Fetch a pinned evaluation fold and verify its digest.
 2. Run the selected artifact with ONNX Runtime's CPU execution provider, one
@@ -250,25 +247,26 @@ confidence intervals, and citations are in [Benchmarks](benchmarks.md).
 | UAS | Correct syntactic parent, without the relation label |
 | LAS | Correct syntactic parent and dependency relation |
 
-XPOS values do not compare directly between treebanks. LAS and UFeats also
-reflect annotation conventions, not only linguistic competence. For that reason
-pyaegean reports each out-of-domain row in its native scheme and measures known
-convention differences separately, rather than rewriting the gold.
+XPOS values do not compare directly between treebanks, and LAS and UFeats depend
+on each treebank's annotation conventions as well as model accuracy. For that
+reason pyaegean scores each out-of-domain fold in its native scheme and measures
+known convention differences separately instead of rewriting the gold.
 
 ### Train, development, and test separation
 
 The joint model trains on the permitted AGDT, Gorman, and Pedalion material
 (plus leakage-filtered open CC-licensed Greek corpora for continued pretraining
-and teacher-ensemble silver distillation). UD Perseus evaluation material is
-excluded by normalized form-sequence identity, not by filename or corpus label,
-because an aggregator can hold the same sentence under a different provenance
-path. PROIEL is not a training source. The additional folds are leakage-checked
-sentence by sentence. PapyGreek adds a stronger source-native work-identity guard
-before the sentence check: any PapyGreek document whose Trismegistos identity
-appears in Pedalion's documentary training source is excluded whole, and the
-retained sentences are then checked by full and punctuation-stripped NFC form
-tuples against all training sources. This catches both cross-repository work
-copies and sentence copies filed under a different provenance path.
+and teacher-ensemble silver distillation). UD Perseus evaluation sentences are
+excluded by normalized form-sequence identity (rather than filename or corpus
+label), because an aggregator can store the same sentence under a different
+provenance path. PROIEL is excluded from training entirely. The additional folds
+are leakage-checked sentence by sentence. PapyGreek adds a source-native
+work-identity guard before the sentence check: any PapyGreek document whose
+Trismegistos identity appears in Pedalion's documentary training source is
+excluded whole, and the retained sentences are checked by full and
+punctuation-stripped NFC form tuples against all training sources. This catches
+both cross-repository work copies and sentence copies filed under a different
+provenance path.
 
 Development material drives early stopping, checkpoint selection, schedule
 decisions, calibration, and the export or quantization gates. A locked test fold
@@ -295,14 +293,12 @@ exact decoded parity. Optimization checks every protected metric and every
 decoded field, and must reduce the total artifact size. The gate also measures
 the whole development population on CPU in sequential windowed mode, and records
 latency, resident memory, artifact bytes, runtime versions, and provider
-activation, probing CUDA when it is available. These are private development
-qualification records, not published benchmark rows. They do not read a locked
-test fold, and they do not imply that a smaller artifact is faster.
+activation, probing CUDA when it is available. These outputs stay private
+development records; they never touch a locked test fold.
 
-The pure-Python treebank baseline has a different epistemic status. Its AGDT
-lookup data includes the source of the UD Perseus test material, so its Perseus
-lookup score is an in-training upper bound, not a held-out generalization result.
-Its PROIEL row is the more informative baseline comparison.
+The pure-Python treebank baseline has a different status. Its AGDT lookup data
+includes the source of the UD Perseus test material, so its Perseus score is an
+in-training upper bound; its PROIEL row provides the held-out comparison.
 
 ### Calibration and scope
 
@@ -311,63 +307,58 @@ Accuracy and confidence answer different questions. The typed confidence contrac
 task, model, source path, optional domain, calibration hash, sample count, and
 measured ECE and Brier support. It returns either a value in `[0, 1]` or an
 explicit reason for being unavailable. The compatibility `upos_confidence` and
-`lemma_confidence` fields do not become scoped just because typed output is
-available. A high confidence value is still a model estimate, not scholarly
-certainty, and it does not override editorial status.
+`lemma_confidence` fields remain unscoped. Even calibrated confidence values are
+model estimates and leave editorial reading status unchanged.
 
 Scope is resolved by the schema-2 `CalibrationRegistry`. An exact model, task,
 source, and domain entry takes precedence, and only an entry marked broad can be
-used as a fallback. `confidence_domain=` is a caller-supplied label, not a genre
-detector. An `AbstentionPolicy` is likewise caller-owned: its thresholds produce
-accept, review, or unavailable decisions and carry a canonical policy hash. No
-threshold is bundled, and no out-of-domain claim is implied. A locked-test-qualified
-Schema-2 calibration registry (`calibration_registry_v2.json`, loaded via
-`greek.use_calibration_registry()`) is bundled for `grc-joint-v4` (preserving
-entries for historical `grc-joint-v3`): its logit-affine parameters were fitted
-strictly on development folds (`literary` on UD Perseus dev and
-`documentary_native` on PapyGreek dev) across all six tasks and all lemma routes,
-then verified one-shot on the five locked test folds
-(`training/results/v4-locked-test-qualification-2026-11-30.json`). The legacy
-Schema-1 scalar calibration (`use_calibration()`) stays available for backward
-compatibility and is never generalized across domains by label.
+used as a fallback. `confidence_domain=` is an explicit caller-supplied label
+(never inferred from the text). An `AbstentionPolicy` is likewise caller-owned:
+its thresholds produce accept, review, or unavailable decisions and carry a
+canonical policy hash. No threshold is bundled, and no out-of-domain claim is
+implied. A locked-test-qualified Schema-2 calibration registry
+(`calibration_registry_v2.json`, loaded via `greek.use_calibration_registry()`)
+is bundled for `grc-joint-v4` (preserving entries for historical `grc-joint-v3`):
+its logit-affine parameters were fitted strictly on development folds
+(`literary` on UD Perseus dev and `documentary_native` on PapyGreek dev) across
+all six tasks and all lemma routes, then verified one-shot on the five locked
+test folds (`training/results/v4-locked-test-qualification-2026-11-30.json`).
+The legacy Schema-1 scalar calibration (`use_calibration()`) stays available for
+backward compatibility and is never generalized across domains by label.
 
-The evaluation suite exposes its scope limits on purpose:
+The evaluation suite documents its scope limits explicitly:
 
 - The Perseus development and test material is prose, so it cannot establish
   equal performance on verse.
 - The tragedy fold is small and travels with its sample size and wide confidence
   intervals.
 - PapyGreek separates editorially regularized forms from diplomatic forms.
-- The Byzantine DBBE material supplies tagging and lemma gold, not dependency
-  trees.
+- The Byzantine DBBE material supplies tagging and lemma gold only (no
+  dependency trees).
 - PROIEL uses features and dependency conventions that the default `agdt_perseus`
   scheme does not express; `grc-joint-v4` exposes explicit `schema="koine_proiel"`
   conditioning (with five auxiliary PROIEL feature heads) while keeping PROIEL
   strictly out of training.
 
-pyaegean reports these properties of the evidence rather than smoothing them
-over.
-
 ### Annotation and domain profile methodology
 
-Annotation and domain profiles record conventions and provenance. They do not
-retrain the model, change the decoder, or add a score. `AnnotationProfile`
+Annotation and domain profiles record conventions and provenance without
+retraining the model or altering the decoder. `AnnotationProfile`
 describes the output labels, relation scheme, segmentation, normalization,
 mappings, reversibility or loss, and evidence. `DomainProfile` describes the
-declared source scope and layer. It is not a genre detector and is never inferred
+declared source scope and layer; it is supplied explicitly and never inferred
 from `TextProfile` or `profile_text`. The caller-supplied confidence `domain` is
 a separate calibration scope label.
 
 Registry values are typed, immutable, canonically serialized, and identified by
-SHA-256. A mapping that collapses labels, depends on lexical or contextual
-information, omits source rows, or restructures dependencies is disclosed as
-non-invertible rather than guessed. The canonical output convention stays the
-supported inference path. The UD-PROIEL and Perseus/AGDT convention differences
-are diagnostic, not a source-compatible output mode. The separate native-PROIEL
-XML evaluation projection strips `#N` homograph suffixes and omits empty tokens;
-exact UD-fold scoring does neither. PapyGreek's `orig` variant changes the
-diplomatic `FORM` surface while keeping the regularized-layer gold analyses and
-its documented fallbacks.
+SHA-256. Lossy mappings (such as collapsed labels, context-dependent shifts, or
+restructured dependencies) are marked non-invertible. The canonical output
+convention stays the supported inference path; the UD-PROIEL and Perseus/AGDT
+comparison descriptors serve as diagnostics for cross-treebank differences. The
+separate native-PROIEL XML evaluation projection strips `#N` homograph suffixes
+and omits empty tokens; exact UD-fold scoring does neither. PapyGreek's `orig`
+variant changes the diplomatic `FORM` surface while keeping the
+regularized-layer gold analyses and its documented fallbacks.
 
 When documentary reconciliation, lemma rescue, the opt-in OOV lemma reranker
 (`use_oov_lemma_reranker(config="weighted")`, which combines top-10 neural
@@ -377,8 +368,8 @@ to production neural output, receipt schema 4 binds the composed output profile
 ID and SHA-256, the ordered post-processing identity, the runtime label, and the
 registry and evidence digests. Receipt schemas 1 through 3 stay readable for the
 historical hosted evidence; the current pipeline configuration is schema 2.
-Historical `grc-joint-v3` receipts and archived evidence remain readable. This
-binding is provenance, not a model or accuracy claim.
+Historical `grc-joint-v3` receipts and archived evidence remain readable. These
+bindings record exact runtime provenance.
 
 ### Training reproducibility environment
 
@@ -395,8 +386,7 @@ precision. Preflight re-observed the environment before promotion. Immutable
 GreBerta resolution used repository metadata at the frozen commit and downloaded
 no weights. The completed deterministic fixture receipt also binds the config,
 input, output, hardware, and artifact digests without running the model. These
-records validate the reproduction environment and the receipt path. They make no
-model-quality, training, or performance claim.
+records validate the reproduction environment and receipt format.
 
 A candidate joint-model checkpoint records one executable preprocessing contract:
 the annotation profile, NFC normalization, pretokenized segmentation, tokenizer
@@ -409,30 +399,27 @@ The shipped `grc-joint-v4` archive carries a native schema-1 manifest, while the
 historical `grc-joint-v3` artifact keeps its legacy manifest and measurements.
 
 A completed successor-model training receipt also binds the exact declarative
-selection-gate file and its canonical digest. This keeps the policy that selected
-a checkpoint attached to the run, instead of leaving it as an editable score in a
-training script.
+selection-gate file and its canonical digest so the selection policy stays tied
+to the run.
 
 Artifact qualification binds each operational record back to the report's model
 identity and complete bundle digest. An optimization source must match its
 reference operational record exactly. A passing candidate receives a
 deterministic archive; a rejected one stays private staging material. Runtime
-labels such as `fast` or `compact` are separate decisions, earned from the
-measured record rather than inferred from an ONNX numeric format.
+labels such as `fast` or `compact` are awarded only from measured operational
+records.
 
 The runtime-label registry freezes four names independently of any successor
-artifact. `default` means the release-selected artifact and makes no operational
-claim; it currently resolves to the `grc-joint-v4` asset. `fast`, `compact`, and
-the optional `balanced` stay unavailable until a qualified optimization earns a
-runtime-variant award. `compact` requires artifact bytes no greater than 90% of
-the reference. `fast` requires five same-environment complete CPU runs, a median
-latency no greater than 90% of the reference, and at least four candidate runs
-below the reference median. `balanced` combines the compact bound with five runs
-whose median latency and median peak resident memory are each no greater than
-105% of the reference. These thresholds define the labels; they are not
-task-accuracy claims. A public award receipt contains identities, operational
-summaries, checks, and hashes. Development scores, predictions, rejected
-candidates, and raw timing series stay private.
+artifact. `default` means the release-selected artifact and currently resolves
+to `grc-joint-v4`. `fast`, `compact`, and `balanced` stay reserved until a
+qualified optimization meets their thresholds: `compact` requires artifact bytes
+no greater than 90% of the reference; `fast` requires five same-environment CPU
+runs with median latency no greater than 90% of the reference and at least four
+runs below the reference median; `balanced` combines the compact bound with five
+runs whose median latency and peak RSS are each no greater than 105% of the
+reference. A public award receipt contains identities, operational summaries,
+checks, and hashes. Development scores, predictions, rejected candidates, and
+raw timing series stay private.
 
 ## Aegean-script analysis
 
@@ -450,20 +437,20 @@ metrological profiles, and accounting reconciliation.
 
 Methods ported from the Linear A Research Workbench are tested against shared
 golden fixtures derived from the original implementation. The statistical helpers
-also have known-answer or property tests. This establishes what the code
-computes. It does not establish a linguistic interpretation of the result.
+also have known-answer or property tests. These tests verify the numerical
+calculations; any linguistic interpretation remains separate.
 
 Association measures are reported with their counts and assumptions. When a null
 model is used, its randomization preserves the declared structural feature, such
 as word length or within-word sign membership, and records the seed and the
-number of samples. A small or sparse observation is not promoted to a reading.
+number of samples. Sparse observations are kept as exploratory leads.
 Accounting reconciliation checks whether written quantities satisfy an explicit
-arithmetic convention; it does not infer the language of an account.
+arithmetic convention without inferring the language of an account.
 
-Cross-script phonetic distance is configurable because a Linear A sound value
-inherited from a shared Linear B sign is a convention, not a settled Linear A
-reading. A result built on that convention stays exploratory and should be tested
-under alternative schemes.
+Cross-script phonetic distance is configurable because Linear A sound values
+inherited from shared Linear B signs are scholarly conventions. Results built on
+those conventions remain exploratory and should be tested under alternative
+schemes.
 
 ## Grounded translation and generative AI
 

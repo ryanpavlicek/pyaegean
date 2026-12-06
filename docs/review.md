@@ -82,8 +82,8 @@ analysis identity, including model/configuration evidence when present.
 Renumbering tokens or changing document context requires a fresh export.
 Reannotation gives the replaced analysis a new generation and invalidates old
 snapshots even when the displayed values agree. Source/custom annotations without
-model identity remain explicitly unknown. Preserve the snapshot columns; they
-record identity, not an accuracy guarantee. Older CSVs without these bindings
+model identity remain explicitly unknown. Keep the snapshot columns to preserve
+analysis provenance. Older CSVs without these bindings
 retain their existing source/value checks and cannot prove model identity.
 
 For dependency review, select `--field head --field deprel`. With `--annotate --neural`,

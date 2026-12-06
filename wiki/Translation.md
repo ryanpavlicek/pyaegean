@@ -442,10 +442,9 @@ Shared CLI conventions (`-` for stdin, `--json`, `--output/-o`) are documented o
 
 ## Notes & limitations
 
-- **Outputs are hypotheses, not verified translations.** The exploratory label,
-  provenance trace, and [grounded-generation eval](AI-Layer#grounded-generation-eval)
-  enforce this boundary. For undeciphered scripts, outputs are never attested
-  readings.
+- **Outputs are exploratory drafts.** The `exploratory` flag, provenance trace,
+  and [grounded-generation eval](AI-Layer#grounded-generation-eval) keep
+  generated translations separate from attested readings.
 - **Grounding quality bounds the aid.** Stronger lemmatizers and neural parsing
   increase token and clause coverage in the grounding prompt; erroneous parses can
   mislead either a grounded translation or a verification pass.

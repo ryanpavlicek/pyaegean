@@ -420,8 +420,8 @@ diplomatic uppercase view; evidence:
 folded CER / 48.59% folded Top-5**) versus `70.95%` / `29.07%` for the
 exact-length 5-gram lexical baseline, and **56.87% CER / 42.10% Top-5** on the
 diplomatic uppercase slice (`n=1,000`). Every returned result carries
-`exploratory=True` and `EXPLORATORY_RESTORATION_NOTE`: neural restorations are
-ranked philological hypotheses, never verified ancient readings.
+`exploratory=True` and `EXPLORATORY_RESTORATION_NOTE` to flag neural
+restorations as ranked hypotheses.
 
 ### Annotation and domain profile records
 

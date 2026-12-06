@@ -515,9 +515,8 @@ aegean greek interop import treebank.spacy.json -o treebank-restored.conllu
 ```
 
 `report` verifies the bundle and prints target/version, round-trip losslessness,
-and per-field transport status. `import` reconstructs the CoNLL-U file. The
-output is pyaegean's JSON bundle format, not a spaCy, Stanza, or CLTK binary
-serializer.
+and per-field transport status. `import` reconstructs the CoNLL-U file from
+pyaegean's portable JSON bundle format.
 
 ### `combine` — merge corpora
 
