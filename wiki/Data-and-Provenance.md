@@ -128,7 +128,7 @@ Pass `fetch(name, force=True)` to re-download over an existing valid cache entry
 
 ## The fetchable datasets
 
-Registered remote datasets (`aegean data list`, 52 entries). All are fetched to
+Registered remote datasets (`aegean data list`, 55 entries). All are fetched to
 the user store on demand and never bundled in the Apache-2.0 wheel. Each pinned
 URL and SHA-256 lives in `aegean.data._REMOTE`; set `PYAEGEAN_<NAME>_URL` to
 point any dataset at a custom mirror or local licensed copy.
@@ -142,6 +142,9 @@ point any dataset at a custom mirror or local licensed copy.
 | `cunliffe-index` | Prebuilt Cunliffe (Homeric) lemma→entry index | ~1.3 MB | public domain (1924); Scaife data MIT | Project-hosted; `use_lexicon("cunliffe")` |
 | `abbott-smith-index` | Prebuilt Abbott-Smith (NT) lemma→entry index | ~130 KB | public domain (1922) | Project-hosted; `use_lexicon("abbott-smith")` |
 | `autenrieth-index` | Prebuilt Autenrieth (Homeric) lemma→entry index | ~0.6 MB | public domain (1891); Perseus digitization CC BY-SA | Project-hosted; `use_lexicon("autenrieth")` |
+| `thayer-index` | Prebuilt Thayer (NT) lemma→entry index (5,461 entries) | ~2.0 MB | public domain (1889); CC0 digitization (`Every-Promise-Thayers`) | Project-hosted (`grc-lexica-v2`); `use_lexicon("thayer")` |
+| `betant-index` | Prebuilt Bétant *Lexicon Thucydideum* lemma→entry index (4,695 entries) | ~0.4 MB | public domain (1843–1847); Perseus / Scaife MIT data | Project-hosted (`grc-lexica-v2`); `use_lexicon("betant")` |
+| `mather-index` | Prebuilt Mather & Hewitt *Xenophon's Anabasis* vocabulary index (2,544 entries) | ~140 KB | public domain (1910); Perseus / Scaife MIT data | Project-hosted (`grc-lexica-v2`); `use_lexicon("mather")` |
 | `papygreek-fold` | Work-disjoint documentary-Koine dependency eval fold (1,551 sentences / 22,227 tokens) | ~306 KB | CC BY-SA 4.0 (PapyGreek Treebanks) | Project-hosted derivative; evaluation only; Trismegistos work exclusion + sentence-form guards; rebuild: `scripts/build_papygreek_fold.py` |
 | `papygreek-fold-orig` | ORIG diplomatic surface layer of `papygreek-fold` (same 1,551 sentences and gold; raw scribal spellings, 1,453 forms differ) | ~309 KB | CC BY-SA 4.0 (PapyGreek Treebanks) | Project-hosted derivative; evaluation only; rebuild: `scripts/build_papygreek_fold.py --layer orig` |
 | `verse-fold` | Ancient Greek verse dependency eval fold, tragedy-only (36 sentences / 735 tokens: Euripides *Bacchae* 1–169); small-sample, never a headline figure | ~12 KB | CC BY-SA 4.0 (unesp-trees, Perseids/Arethusa, UNESP) | Project-hosted derivative; evaluation only; rebuild: `scripts/build_verse_fold.py` |
@@ -247,20 +250,26 @@ terms and stays outside the wheel. Attribute Perseus per `NOTICE`. See
 
 #### More dictionaries (the lexicon registry)
 
-Beyond LSJ and bundled Dodson, `greek.use_lexicon(id)` activates four hosted
+Beyond LSJ and bundled Dodson, `greek.use_lexicon(id)` activates seven hosted
 dictionaries (`middle-liddell-index`, `cunliffe-index`, `autenrieth-index`,
-`abbott-smith-index`), each fetching a prebuilt lemma index on first use. Middle
-Liddell, Cunliffe, and Abbott-Smith fall back to building from commit-pinned
-upstream sources if the prebuilt index is unreachable; Autenrieth uses its
-prebuilt index. None is bundled in the wheel:
+`abbott-smith-index`, `thayer-index`, `betant-index`, `mather-index`), each
+fetching a prebuilt lemma index on first use. Middle Liddell, Cunliffe,
+Abbott-Smith, Thayer, Bétant, and Mather fall back to building from
+commit-pinned upstream sources if the prebuilt index is unreachable; Autenrieth
+uses its prebuilt index. None is bundled in the wheel:
 
-- **Middle Liddell** (*An Intermediate Greek-English Lexicon*, 1889) and
-  **Cunliffe** (*A Lexicon of the Homeric Dialect*, 1924): built from
-  `scaife-viewer/atlas-data-prep` (commit-pinned, MIT). Underlying texts are
-  public domain, digitized by Perseus and Scaife Viewer; attribute both.
+- **Middle Liddell** (*An Intermediate Greek-English Lexicon*, 1889),
+  **Cunliffe** (*A Lexicon of the Homeric Dialect*, 1924), **Bétant**
+  (*Lexicon Thucydideum*, 1843–1847), and **Mather & Hewitt** (*Xenophon's
+  Anabasis* vocabulary, 1910): built from `scaife-viewer/atlas-data-prep`
+  (commit-pinned, MIT). Underlying texts are public domain, digitized by Perseus
+  and Scaife Viewer; attribute both.
 - **Abbott-Smith** (*A Manual Greek Lexicon of the New Testament*, 1922): built
   from TEI in `translatable-exegetical-tools/Abbott-Smith` (commit-pinned,
   public domain).
+- **Thayer** (*A Greek-English Lexicon of the New Testament*, 1889): built from
+  `imbennyhim/Every-Promise-Thayers` (commit-pinned, CC0). The 1889 text is
+  public domain worldwide.
 - **Autenrieth** (*A Homeric Dictionary*, 1891): public-domain text with Perseus
   CC BY-SA digitization.
 
@@ -617,6 +626,9 @@ Examples of `PYAEGEAN_<NAME>_URL`:
 | `middle-liddell-index` | `PYAEGEAN_MIDDLE_LIDDELL_INDEX_URL` |
 | `cunliffe-index` | `PYAEGEAN_CUNLIFFE_INDEX_URL` |
 | `abbott-smith-index` | `PYAEGEAN_ABBOTT_SMITH_INDEX_URL` |
+| `thayer-index` | `PYAEGEAN_THAYER_INDEX_URL` |
+| `betant-index` | `PYAEGEAN_BETANT_INDEX_URL` |
+| `mather-index` | `PYAEGEAN_MATHER_INDEX_URL` |
 | `grc-lemma-neural` | `PYAEGEAN_GRC_LEMMA_NEURAL_URL` |
 | `grc-joint` | `PYAEGEAN_GRC_JOINT_URL` |
 | `grc-embed` | `PYAEGEAN_GRC_EMBED_URL` |

@@ -272,6 +272,30 @@ _DATASET_META: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...], str |
         None,
         "~130 KB",
     ),
+    "thayer-index": (
+        "Thayer Greek-English Lexicon of the NT (5,461 entries)",
+        "lexicon",
+        ("lexicon", "bible"),
+        ("thayer",),
+        None,
+        "~2.0 MB",
+    ),
+    "betant-index": (
+        "Bétant Lexicon Thucydideum (4,695 entries)",
+        "lexicon",
+        ("lexicon", "classical"),
+        ("betant", "thucydides-lexicon"),
+        None,
+        "~394 KB",
+    ),
+    "mather-index": (
+        "Mather & Hewitt Xenophon Anabasis Vocabulary (2,544 entries)",
+        "lexicon",
+        ("lexicon", "classical"),
+        ("mather", "anabasis-lexicon"),
+        None,
+        "~141 KB",
+    ),
     # Models & linguistic tables
     "grc-joint": (
         "Joint Neural Greek Tagger/Parser/Lemmatizer (grc-joint-v4)",
@@ -473,15 +497,21 @@ PACKS: tuple[LibraryPack, ...] = (
     LibraryPack(
         id="lexica",
         title="Greek Dictionaries Pack",
-        description="All 5 hosted Greek lexica: LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith.",
+        description=(
+            "All 8 hosted Greek lexica: LSJ, Middle Liddell, Cunliffe, Autenrieth, "
+            "Bétant (Thucydides), Mather & Hewitt (Xenophon), Thayer (NT), and Abbott-Smith (NT)."
+        ),
         items=(
             "lsj-index",
             "middle-liddell-index",
             "cunliffe-index",
             "autenrieth-index",
+            "betant-index",
+            "mather-index",
+            "thayer-index",
             "abbott-smith-index",
         ),
-        size_hint="~19.3 MB",
+        size_hint="~21.9 MB",
         aliases=("dictionaries", "lexicons"),
     ),
     LibraryPack(

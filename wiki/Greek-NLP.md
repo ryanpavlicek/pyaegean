@@ -1601,6 +1601,9 @@ Hosted dictionaries:
 | `cunliffe` | A Lexicon of the Homeric Dialect | Homeric |
 | `autenrieth` | A Homeric Dictionary (Autenrieth) | Homeric |
 | `abbott-smith` | A Manual Greek Lexicon of the New Testament | Koine / NT |
+| `thayer` | Thayer's Greek-English Lexicon of the New Testament | Koine / NT |
+| `betant` | Lexicon Thucydideum (Bétant) | Thucydides / Attic prose |
+| `mather` | Vocabulary to Xenophon's Anabasis (Mather & Hewitt) | Attic prose / Xenophon |
 | `dodson` | Dodson Greek Lexicon | Koine / NT (bundled) |
 
 Except for the bundled Dodson lexicon, each dictionary is fetched to cache on

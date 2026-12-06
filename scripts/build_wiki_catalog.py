@@ -322,7 +322,7 @@ def _build_aegean_and_epigraphy(
             "",
             "## Greek lexica & dictionaries",
             "",
-            "Install all five hosted dictionary indexes at once with `aegean library install lexica` (~19.3 MB):",
+            "Install all eight hosted dictionary indexes at once with `aegean library install lexica` (~21.9 MB):",
             "",
             "| Key / Asset | Dictionary | Scope | Delivery | License |",
             "| --- | --- | --- | --- | --- |",
@@ -332,6 +332,9 @@ def _build_aegean_and_epigraphy(
             f"| `middle-liddell-index` | Middle Liddell (Intermediate Greek-English Lexicon) | General Ancient Greek | Hosted (~2.4 MB) | {_esc(_short_license(_REMOTE['middle-liddell-index'].license))} |",
             f"| `cunliffe-index` | Cunliffe Lexicon of the Homeric Dialect | Homeric Greek (*Iliad* & *Odyssey*) | Hosted (~1.3 MB) | {_esc(_short_license(_REMOTE['cunliffe-index'].license))} |",
             f"| `autenrieth-index` | Autenrieth Homeric Dictionary | Homeric Greek | Hosted (~0.6 MB) | {_esc(_short_license(_REMOTE['autenrieth-index'].license))} |",
+            f"| `betant-index` | Bétant *Lexicon Thucydideum* | Thucydides (4,695 entries, Latin + English glosses) | Hosted (~0.39 MB) | {_esc(_short_license(_REMOTE['betant-index'].license))} |",
+            f"| `mather-index` | Mather & Hewitt Vocabulary to Xenophon's *Anabasis* | Xenophon's *Anabasis* (2,544 entries) | Hosted (~0.14 MB) | {_esc(_short_license(_REMOTE['mather-index'].license))} |",
+            f"| `thayer-index` | Thayer *Greek-English Lexicon of the New Testament* | Koine / NT Greek (5,461 entries, Strong's-keyed) | Hosted (~2.0 MB) | {_esc(_short_license(_REMOTE['thayer-index'].license))} |",
             f"| `abbott-smith-index` | Abbott-Smith Manual Greek Lexicon of the New Testament | Koine / NT Greek | Hosted (~0.13 MB) | {_esc(_short_license(_REMOTE['abbott-smith-index'].license))} |",
             "",
         ]

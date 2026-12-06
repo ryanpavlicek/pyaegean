@@ -87,7 +87,7 @@ greek.accentuation("λόγος").classification    # 'paroxytone'
 | [Geography](Geography) | `aegean.geo`: convert a corpus into a geopandas GeoDataFrame (per-inscription or per-site points) from a bundled, Pleiades-aligned Mediterranean and Aegean gazetteer (`144` sites, `unmapped_sites()` coverage audit) |
 | `aegean.viz` ([Analysis](Analysis)) | One-line plots (`[viz]` extra): frequency bars, dispersion/keyness charts, co-occurrence networks, accounting diagonals, scansion grids, and `aegean plot` |
 | [AI Layer](AI-Layer) | Multi-provider clients (Anthropic, OpenAI, Grok, Gemini, OpenRouter, and a local Ollama/LM Studio/llama.cpp option), grounding, caching, exploratory-labeled outputs, hybrid translation, and multi-register translation fidelity evaluation |
-| [Data & Provenance](Data-and-Provenance) | Bundled data, 52 remote datasets (SHA-256-pinned on download), citation and licensing |
+| [Data & Provenance](Data-and-Provenance) | Bundled data, 55 remote datasets (SHA-256-pinned on download), citation and licensing |
 
 The **[API reference](https://pyaegean.xyz/api/)** documents the supported facade modules,
 with public classes and functions generated from docstrings and type hints.

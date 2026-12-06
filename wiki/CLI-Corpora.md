@@ -14,7 +14,7 @@ Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [CLI: Greek N
 ## Library manager (`aegean library …`)
 
 `aegean library` manages all local and downloadable resources in one command
-group: 5 bundled corpora, 52 hosted datasets across Aegean scripts, Greek
+group: 5 bundled corpora, 55 hosted datasets across Aegean scripts, Greek
 epigraphy, Biblical, Patristic, Classical, Hellenistic, Imperial, Late Antique,
 and Byzantine corpora, pre-parsed Greek syntactic databases, 3,844 categorized
 Greek collection works, ~1,778 Perseus and First1KGreek works, 112 Greek
@@ -45,7 +45,7 @@ aegean library remove biblical              # remove all datasets in a pack (bun
 | `aegean` | `scripts`, `linear` | `damos-corpus`, `sigla-corpus` | ~4.3 MB |
 | `epigraphy` | `inscriptions` | `isicily-corpus`, `iip-corpus`, `iospe-corpus`, `igcyr-corpus`, `aphrodisias-corpus`, `crete-corpus`, `edh-corpus` | ~9.1 MB |
 | `literary` | `epic`, `scholia` | `homer-scholia-corpus`, `byzantine-corpus` | ~8.0 MB |
-| `lexica` | `dictionaries`, `lexicons` | `lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index` | ~19.3 MB |
+| `lexica` | `dictionaries`, `lexicons` | `lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index`, `thayer-index`, `betant-index`, `mather-index` | ~21.9 MB |
 | `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~179 MB |
 
 The dense semantic bi-encoder `grc-embed` (`grc-embed-v1`, ~115 MB) installs
@@ -914,7 +914,7 @@ aegean data list        # downloaded again with on-disk size:
 # │ nt-corpus         │ yes (15.8 MB)  │ Greek New          │ CC0-1.0           │
 ```
 
-`aegean data list` shows the full live registry (currently 52 entries), with
+`aegean data list` shows the full live registry (currently 55 entries), with
 on-disk sizes for cached datasets. Datasets download on demand and are never
 bundled in the Apache-2.0 wheel.
 

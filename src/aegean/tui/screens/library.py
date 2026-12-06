@@ -12,7 +12,7 @@ every resource pyaegean supports:
   patristic, Byzantine, and Biblical/Koine Greek corpora and bundles;
 - **Works & Commentaries**: searchable catalogue of ~1,778 Perseus /
   First1KGreek literary works and 112 patristic commentaries;
-- **Lexica & Models**: all 5 hosted dictionaries, NLP/neural models, and media
+- **Lexica & Models**: all 8 hosted dictionaries, NLP/neural models, and media
   assets.
 """
 

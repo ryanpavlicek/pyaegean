@@ -152,9 +152,18 @@ def test_remove_deletes_a_raw_named_stray(app, store, tmp_path, monkeypatch) -> 
 
 
 def test_the_real_index_specs_are_in_the_normalized_class() -> None:
-    """Pins the four real lexicon indexes to the single-file on_disk shape the
+    """Pins all hosted lexicon indexes to the single-file on_disk shape the
     normalization applies to, so a spec change that silently drops one out of
     the class fails here."""
-    for name in ("lsj-index", "middle-liddell-index", "cunliffe-index", "abbott-smith-index"):
+    for name in (
+        "lsj-index",
+        "middle-liddell-index",
+        "cunliffe-index",
+        "autenrieth-index",
+        "abbott-smith-index",
+        "thayer-index",
+        "betant-index",
+        "mather-index",
+    ):
         spec = data._REMOTE[name]
         assert len(spec.on_disk) == 1 and spec.on_disk[0] != name and not spec.extract, name

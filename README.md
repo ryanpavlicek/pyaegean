@@ -31,7 +31,7 @@ Greek scripts), plus Linear A and Cypro-Minoan (still undeciphered).
   ([benchmarks and protocol](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/benchmarks.md)).
 - **Lightweight core:** `pip install pyaegean` pulls in zero heavy third-party
   packages and runs offline with five bundled corpora.
-- **Large open library on demand:** 52 SHA-256-pinned downloadable datasets (over
+- **Large open library on demand:** 55 SHA-256-pinned downloadable datasets (over
   64 million tokens of open-licensed Greek literature, Biblical editions, papyri,
   inscriptions, pre-parsed syntactic databases, lexica, and neural models) fetch to
   a permanent local cache only when you ask for them.
@@ -97,7 +97,7 @@ from their source editions.
 ### Ancient Greek, Biblical, and Epigraphic library
 - **Literary library:** offline catalog of 1,778 Perseus/First1KGreek works (`greek.catalog`), plus 8 open-licensed Greek collections spanning the 8th c. BCE to 1453 CE (3,844 works, 64.35M tokens, from Homer and Plato to John Chrysostom, Church Fathers, and Byzantine historians).
 - **Biblical & Patristic suite (`aegean.greek.bible` / `aegean bible`):** 9 Greek New Testament editions with word-level collation, 13 early 2nd–5th c. CE manuscripts, Extended Strong's (11,142 entries + root trees), the complete 56-book Septuagint (LXX), and 112 Greek patristic commentary series.
-- **Inscriptions, papyri & lexica:** on-demand epigraphic archives (I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias, Crete, EDH), DDbDP documentary papyri (SQLite FTS), *Patrologia Graeca*, Apostolic Fathers, Pseudepigrapha, Byzantine vernacular texts, Homer Multitext *Iliad* & *Scholia*, and 6 lexica (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith, Dodson).
+- **Inscriptions, papyri & lexica:** on-demand epigraphic archives (I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias, Crete, EDH), DDbDP documentary papyri (SQLite FTS), *Patrologia Graeca*, Apostolic Fathers, Pseudepigrapha, Byzantine vernacular texts, Homer Multitext *Iliad* & *Scholia*, and 9 lexica (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith, Thayer, Bétant, Mather, Dodson).
 - **Unified Library Manager (`aegean library`):** inspect, search, install 11 curated packs or individual works, and remove cached datasets from Python, CLI, TUI, or browser. See [Corpus Catalog](https://github.com/ryanpavlicek/pyaegean/wiki/Catalog) and [Data & Provenance](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance).
 
 ### Greek NLP and philology workbench

@@ -45,7 +45,7 @@ aegean greek quantities πατρός                   # πα:common | τρός:
 aegean greek scan "ἄνδρα μοι ἔννεπε, Μοῦσα, …"    # dactylic hexameter
 aegean greek ipa "λόγος" --period koine          # loɣos  (--period attic|koine)
 aegean bible strongs λόγος                       # Koine Strong's/Dodson gloss (bundled, offline)
-aegean greek gloss μῆνις --dict cunliffe         # gloss from a registry dictionary (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith)
+aegean greek gloss μῆνις --dict cunliffe         # gloss from a registry dictionary (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith, Thayer, Bétant, Mather)
 aegean greek lexica                              # list available dictionaries
 aegean greek lexicon-link λόγον                  # Logeion deep-link (→ …/λόγος if lemmatized, else word as typed)
 ```

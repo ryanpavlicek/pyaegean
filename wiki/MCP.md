@@ -124,7 +124,7 @@ metadata. See [Analysis](Analysis) for the full query engine specification.
 | `greek_scan` | `text`, `meter="hexameter"` | Scan a Greek verse line, reporting glyph pattern, feet, and caesura, or `scans: false` with the reason. |
 | `greek_catalog` | `query`, `author`, `title`, `source`, `limit=40`, `offset=0` | Search the bundled catalogue of 1,778 loadable Greek works (Perseus + First1KGreek) with bounded pagination (`total`, `has_more`, `next_offset`). |
 | `greek_work` | `work_id`, `ref=None`, `preview_lines=10` | Load a Greek work by catalogue id (for example `tlg0012.tlg001`, the Iliad), whole or one section, with a preview. |
-| `greek_gloss` | `word`, `dictionary="lsj"`, `full=False` | Gloss a Greek word from a registry dictionary (`lsj`, `middle-liddell`, `cunliffe`, `autenrieth`, `abbott-smith`, `dodson`). |
+| `greek_gloss` | `word`, `dictionary="lsj"`, `full=False` | Gloss a Greek word from a registry dictionary (`lsj`, `middle-liddell`, `cunliffe`, `autenrieth`, `abbott-smith`, `thayer`, `betant`, `mather`, `dodson`). |
 | `koine_gloss` | `word` | Koine (NT) gloss via the bundled Dodson lexicon (offline, CC0). |
 | `greek_explain` | `text` | Plain-language explanation of each token's lemma evidence class (class-based, no confidence scores). |
 

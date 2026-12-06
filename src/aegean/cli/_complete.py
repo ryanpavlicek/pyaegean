@@ -472,7 +472,7 @@ def _library_category_choices() -> list[tuple[str, str]]:
         ("byzantine", "2 Byzantine Greek collections (up to 1453 + vernacular)"),
         ("work", "3,844 collection works + 1,778 Perseus / First1KGreek works"),
         ("commentary", "112 Greek patristic commentaries (11 Fathers/traditions)"),
-        ("lexicon", "5 hosted Greek dictionaries"),
+        ("lexicon", "8 hosted Greek dictionaries"),
         ("model", "5 NLP & neural models"),
         ("other", "benchmarks, images, and web app"),
     ]

@@ -51,7 +51,7 @@ Query DDbDP through SQLite FTS without loading all texts into RAM: `aegean db se
 
 ## Greek lexica & dictionaries
 
-Install all five hosted dictionary indexes at once with `aegean library install lexica` (~19.3 MB):
+Install all eight hosted dictionary indexes at once with `aegean library install lexica` (~21.9 MB):
 
 | Key / Asset | Dictionary | Scope | Delivery | License |
 | --- | --- | --- | --- | --- |
@@ -62,3 +62,6 @@ Install all five hosted dictionary indexes at once with `aegean library install 
 | `cunliffe-index` | Cunliffe Lexicon of the Homeric Dialect | Homeric Greek (*Iliad* & *Odyssey*) | Hosted (~1.3 MB) | Public Domain |
 | `autenrieth-index` | Autenrieth Homeric Dictionary | Homeric Greek | Hosted (~0.6 MB) | Public Domain |
 | `abbott-smith-index` | Abbott-Smith Manual Greek Lexicon of the New Testament | Koine / NT Greek | Hosted (~0.13 MB) | Public Domain |
+| `thayer-index` | Thayer's Greek-English Lexicon of the New Testament | Koine / NT Greek (5,461 entries) | Hosted (~2.0 MB) | Public Domain (CC0 data) |
+| `betant-index` | Bétant Lexicon Thucydideum | Thucydides / Attic historiography (4,695 entries) | Hosted (~0.4 MB) | Public Domain (MIT data) |
+| `mather-index` | Mather & Hewitt Vocabulary to Xenophon's Anabasis | Attic prose / Xenophon (2,544 entries) | Hosted (~0.14 MB) | Public Domain (MIT data) |

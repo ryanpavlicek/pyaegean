@@ -310,6 +310,42 @@ _REMOTE: dict[str, DataSpec] = {
         extract=False,
         on_disk=("abbott-smith-index.json.gz",),
     ),
+    "thayer-index": DataSpec(
+        name="thayer-index",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "grc-lexica-v2/thayer-index.json.gz"
+        ),
+        sha256="3554f9b25819ca8f03e5dd022d19ce4f22f0ce8d90652562c9d9aea912351e0d",
+        license="public domain (1889); digital edition CC0 1.0; derived index, fetched, never bundled",
+        note="prebuilt Thayer (NT, 5,461 entries) lemma→entry index (~2.0 MB); use_lexicon('thayer') prefers it.",
+        extract=False,
+        on_disk=("thayer-index.json.gz",),
+    ),
+    "betant-index": DataSpec(
+        name="betant-index",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "grc-lexica-v2/betant-index.json.gz"
+        ),
+        sha256="f146b5c10be5a3e74263c9e935affad7cdd0401bbf0b904d5bcda77376c44c5a",
+        license="public domain (1843-1847); structured data & English glosses MIT (Perseus / Scaife); derived index, fetched, never bundled",
+        note="prebuilt Bétant Lexicon Thucydideum (4,695 entries) lemma→entry index (~394 KB); use_lexicon('betant') prefers it.",
+        extract=False,
+        on_disk=("betant-index.json.gz",),
+    ),
+    "mather-index": DataSpec(
+        name="mather-index",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "grc-lexica-v2/mather-index.json.gz"
+        ),
+        sha256="4c138262803c819e3c2f6be8ead0d0bcddb5c1d118147ce4e6d757f011ccce9c",
+        license="public domain (1910); structured data MIT (Scaife); derived index, fetched, never bundled",
+        note="prebuilt Mather & Hewitt Xenophon Anabasis (2,544 entries) lemma→entry index (~141 KB); use_lexicon('mather') prefers it.",
+        extract=False,
+        on_disk=("mather-index.json.gz",),
+    ),
     # The UniMorph Ancient Greek paradigm index: form -> [{lemma, pos, case, number, gender?}]
     # (AGDT record shape), harvested from github.com/unimorph/grc by
     # scripts/build_paradigm_table.py. Supplies the irregular / third-declension / heteroclite

@@ -75,7 +75,14 @@ def test_list_items_categories_and_statuses(monkeypatch: pytest.MonkeyPatch, tmp
     assert len(comms) >= 77
 
     lexica = library.list_items(category="lexicon")
-    assert {"lsj-index", "middle-liddell-index", "abbott-smith-index"} <= {it.id for it in lexica}
+    assert {
+        "lsj-index",
+        "middle-liddell-index",
+        "abbott-smith-index",
+        "thayer-index",
+        "betant-index",
+        "mather-index",
+    } <= {it.id for it in lexica}
 
     with pytest.raises(ValueError, match="unknown category"):
         library.list_items(category="nope")

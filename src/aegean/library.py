@@ -537,7 +537,7 @@ def get_item(identifier: str, *, root: Path | None = None) -> LibraryItem | None
         return None
     needle = raw.lower()
 
-    # Fast path: bundled & datasets (~52 items, zero catalogue load)
+    # Fast path: bundled & datasets (~55 items, zero catalogue load)
     for it in _bundled_items() + _dataset_items(root=root):
         if it.id.lower() == needle or needle in (a.lower() for a in it.aliases):
             return it
