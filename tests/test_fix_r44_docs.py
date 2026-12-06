@@ -156,10 +156,10 @@ def test_bekker_semantics_stated_on_every_surface() -> None:
         assert "1447a,1447b" in doc, f"{docfn.__name__}: docstring omits the comma-list page"
 
 
-# ── FIX 6: Benchmarks superlative removed ────────────────────────────────────
+# ── FIX 6: Benchmarks unverifiable priority claim removed ────────────────────
 def test_benchmarks_drops_priority_superlative() -> None:
     text = _BENCH.read_text(encoding="utf-8")
     assert "first leakage-clean tragedy evaluation anywhere" not in text, (
-        "the priority superlative is still in Benchmarks.md"
+        "the unverifiable priority claim is still in Benchmarks.md"
     )
-    assert "no prior one is known to us" in text, "the measured-fact rewording is missing"
+    assert "UNESP Trees" in text and "Bacchae" in text

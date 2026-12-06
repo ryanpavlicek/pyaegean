@@ -6,6 +6,24 @@ record in `docs/benchmarks.md` and `training/results/published-claims.json`, whi
 per-commit tests verify automatically. See [Reproduce the numbers](#reproduce-the-numbers)
 to run any evaluation locally.
 
+## Metric definitions
+
+All Universal Dependencies (UD) scores are percentages (CoNLL 2018 F1) against
+human-annotated gold text:
+
+| Metric | Plain-English meaning |
+| --- | --- |
+| **UPOS** | Basic part of speech (noun, verb, adjective, preposition) from Universal Dependencies' 17-tag set. |
+| **XPOS** | Finer treebank-specific part-of-speech tag; marked `n/a` when two treebanks use incompatible tagsets. |
+| **UFeats** | Full grammatical form of a word (case, number, gender, tense, mood, voice, person). Counts as right only when every feature matches. |
+| **Lemma** | Dictionary headword (`λέγει` → `λέγω`, `ἀνθρώπους` → `ἄνθρωπος`). |
+| **UAS** | Unlabeled Attachment Score: how often each word attaches to the right parent word in the sentence's grammar tree. |
+| **LAS** | Labeled Attachment Score: same as UAS, plus getting the grammatical role right (subject, object, modifier, and so on). |
+| **CLAS** | Content-word LAS: LAS scored on content words, excluding punctuation and function words. |
+
+95% confidence intervals (for example `[85.75, 87.14]`) estimate the plausible score
+range across sentence resamples (`greek.bootstrap_ud()`, 999 resamples).
+
 ## The neural pipeline (shipped)
 
 The shipped joint model (`grc-joint-v4`, activated by `greek.use_neural_pipeline()`,
@@ -535,18 +553,6 @@ there is no gold reading to score translations against and pyaegean never
 presents exploratory analyses as ground truth. Aegean-script tooling is verified
 by corpus-fidelity and round-trip invariants (see [Linear A](Linear-A),
 [Cypriot](Cypriot), and [Limitations](Limitations)).
-
-## Metric definitions
-
-All UD scores are CoNLL 2018 F1 percentages against human-annotated gold:
-
-- **UPOS**: Universal Dependencies 17-tag part of speech (`NOUN`, `VERB`, `ADJ`, etc.).
-- **XPOS**: Treebank-specific fine-grained POS tag (marked `n/a` across incompatible tagsets).
-- **UFeats**: Complete UD morphological feature bundle (case, number, gender, tense, mood, voice, person), scored exact-match per token.
-- **Lemma**: Dictionary citation form (`λέγει` → `λέγω`, `ἀνθρώπους` → `ἄνθρωπος`).
-- **UAS**: Unlabeled Attachment Score, fraction of tokens attached to the correct syntactic head.
-- **LAS**: Labeled Attachment Score, fraction of tokens with both the correct head and the correct dependency relation.
-- **CLAS**: Content-word Labeled Attachment Score.
 
 ## Where this lives (canonical source)
 

@@ -101,6 +101,8 @@ def test_current_release_features_are_not_described_as_previews() -> None:
 
 
 def test_front_door_prose_avoids_competitive_hype() -> None:
+    """Allow factual, registry-backed benchmark claims while blocking unverifiable
+    priority boasts or phrasing that disparages other projects."""
     paths = [
         "README.md",
         "docs/index.md",
@@ -111,9 +113,8 @@ def test_front_door_prose_avoids_competitive_hype() -> None:
     ]
     prose = "\n".join(_read(path).lower() for path in paths)
 
-    assert "state of the art on" not in prose
-    assert "best published number" not in prose
     assert "first honest" not in prose
+    assert "first anywhere" not in prose
 
 
 def test_mkdocs_excludes_local_planning_documents_generically() -> None:

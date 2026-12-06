@@ -2,7 +2,25 @@
 
 Locked-test accuracy for pyaegean's neural models (`grc-joint-v4`, `grc-embed-v1`,
 `grc-restore-v1`) and pure-Python baseline, followed by published numbers from other
-pipelines, the evaluation protocol, leakage controls, and metric definitions.
+pipelines, the evaluation protocol, and leakage controls.
+
+## Metric definitions
+
+All Universal Dependencies (UD) scores are percentages (CoNLL 2018 F1) against
+human-annotated gold text:
+
+| Metric | Plain-English meaning |
+|---|---|
+| **UPOS** | Basic part of speech (noun, verb, adjective, preposition) from Universal Dependencies' 17-tag set. |
+| **XPOS** | Finer treebank-specific part-of-speech tag; marked `n/a` when two treebanks use incompatible tagsets. |
+| **UFeats** | Full grammatical form of a word (case, number, gender, tense, mood, voice, person). Counts as right only when every feature matches. |
+| **Lemma** | Dictionary headword (`λέγει` → `λέγω`, `ἀνθρώπους` → `ἄνθρωπος`). |
+| **UAS** | Unlabeled Attachment Score: how often each word attaches to the right parent word in the sentence's grammar tree. |
+| **LAS** | Labeled Attachment Score: same as UAS, plus getting the grammatical role right (subject, object, modifier, and so on). |
+| **CLAS** | Content-word LAS: LAS scored on content words, excluding punctuation and function words. |
+
+95% confidence intervals (for example `[85.75, 87.14]`) estimate the plausible score
+range across sentence resamples (`greek.bootstrap_ud()`, 999 resamples).
 
 ## Neural parser, tagger, and lemmatizer (`grc-joint-v4`)
 
@@ -532,20 +550,3 @@ UD Perseus converts directly from AGDT, so neural training enforces two separati
 
 These exclusions govern the neural pipeline; the legacy pure-Python baseline trains on the
 full AGDT and marks its Perseus scores with ⚠.
-
-## Metric definitions
-
-All scores are CoNLL 2018 F1 percentages against human-annotated gold:
-
-| Metric | Definition |
-|---|---|
-| **UPOS** | Universal Dependencies 17-tag part of speech (`NOUN`, `VERB`, `ADJ`, ...). |
-| **XPOS** | Treebank-specific fine-grained POS tag (marked `n/a` across incompatible tagsets). |
-| **UFeats** | Complete bundle of UD morphological features (case, number, gender, tense, mood, voice, person); scored exact-match across all features on the token. |
-| **Lemma** | Dictionary citation form (`λέγει` → `λέγω`, `ἀνθρώπους` → `ἄνθρωπος`). |
-| **UAS** | Unlabeled Attachment Score: fraction of tokens attached to the correct syntactic head. |
-| **LAS** | Labeled Attachment Score: fraction of tokens with both the correct head and the correct dependency relation. |
-| **CLAS** | Content-word Labeled Attachment Score (LAS restricted to content relations). |
-
-95% confidence intervals are sentence-level percentile bootstraps (`greek.bootstrap_ud()`,
-999 resamples).
