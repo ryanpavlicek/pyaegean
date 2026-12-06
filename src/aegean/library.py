@@ -346,7 +346,12 @@ def _collection_work_items(
         col_cat = _COLLECTION_CATEGORY.get(cid, "classical")
         author = row["author"]
         title = row["title"]
-        display = f"{author} — {title}".strip(" —") or wid
+        en_title = row.get("english_title", "")
+        en_author = row.get("english_author", "")
+        grk_title = row.get("greek_title", "")
+        author_disp = f"{en_author} ({author})" if en_author else author
+        title_disp = f"{title} ({en_title})" if en_title else title
+        display = f"{author_disp} — {title_disp}".strip(" —") or wid
         tlg = row.get("tlg", "")
         aliases = (tlg,) if tlg else ()
         out.append(
@@ -368,7 +373,8 @@ def _collection_work_items(
                 asset_name=f"{cid}-corpus",
                 work_id=wid,
                 open_spec=wid,
-                author=author,
+                author=author_disp,
+                greek_title=grk_title,
                 source=f"collection:{cid}",
             )
         )

@@ -417,3 +417,89 @@ def test_browser_transliteration_and_staged_setup_endpoints() -> None:
         assert by_id["classical-core-syntax-db"]["license_tier"] == "sharealike"
         assert by_id["damos-corpus"]["license_tier"] == "noncommercial"
 
+
+def test_browser_iliad_discovery_quick_jump_and_sample_upgrade(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Browser resolves English titles, links Perseus TLGs to cached OGC collections, and shows sample upgrades."""
+    import gzip
+
+    from aegean.browser import _service as svc
+    from aegean.scripts.greek import _collections as col_mod
+
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+    col_mod.clear_bundle_cache()
+    svc._CORPUS_CACHE.clear()
+
+    # 1. With empty cache, Featured card honestly labels the 5-word sample and sample_upgrade notes it
+    cat_empty = svc.catalog_payload()
+    homer_empty = next(f for f in cat_empty["featured"] if "Iliad" in f["label"])
+    assert homer_empty["target"] == "greek"
+    assert "sample" in homer_empty["label"].lower()
+
+    seed_empty = svc.document_payload("greek", doc_index=0, offline=True)
+    upg_empty = seed_empty["context"].get("sample_upgrade")
+    assert upg_empty and upg_empty["actions"][0]["target"] == "ogc001826"
+    assert upg_empty["actions"][0]["installed"] is False
+
+    # 2. Materialize synthetic classical-greek-corpus containing Iliad (ogc001826)
+    payload = {
+        "_meta": {
+            "collection": "classical-greek",
+            "title": "Archaic & Classical Greek Literature",
+            "license": "CC-BY-SA-4.0",
+        },
+        "works": {
+            "ogc001826": {
+                "_info": {
+                    "work_id": "ogc001826",
+                    "author": "Homerus",
+                    "title": "Ilias",
+                    "tlg": "tlg0012.tlg001",
+                    "tokens": 20,
+                    "source": "perseus",
+                    "license": "CC-BY-SA-4.0",
+                    "correction": "not-ocr",
+                    "period": "8th c. BCE",
+                },
+                "passages": [
+                    ["1.1", "μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος"],
+                    ["1.2", "οὐλομένην, ἣ μυρίʼ Ἀχαιοῖς ἄλγεʼ ἔθηκε,"],
+                    ["2.1", "ἄλλοι μέν ῥα θεοί τε καὶ ἀνέρες ἱπποκορυσταὶ"],
+                ],
+            }
+        },
+    }
+    spec = aegean.data._REMOTE["classical-greek-corpus"]
+    gz_path = aegean.data.on_disk_paths(spec, aegean.data.cache_dir())[0]
+    gz_path.parent.mkdir(parents=True, exist_ok=True)
+    gz_path.write_bytes(gzip.compress(json.dumps(payload, ensure_ascii=False).encode("utf-8")))
+
+    # Featured card now opens full ogc001826 directly
+    cat_full = svc.catalog_payload()
+    homer_full = next(f for f in cat_full["featured"] if "Iliad" in f["label"])
+    assert homer_full["target"] == "ogc001826"
+
+    # Perseus catalog marks tlg0012.tlg001 as installed via classical-greek
+    pc = svc.perseus_catalog_payload(query="Iliad", installed_only=True)
+    tlg = next(w for w in pc["works"] if w["id"] == "tlg0012.tlg001")
+    assert tlg["installed"] is True and tlg["installed_via"] == "classical-greek"
+
+    # Quick Jump opens "Iliad", "Iliad 1.1-2", and "tlg0012.tlg001" seamlessly offline
+    d_iliad = svc.document_payload("Iliad", offline=True)
+    assert "Iliad" in d_iliad["title"] and len(d_iliad["blocks"]) == 3
+
+    d_slice = svc.document_payload("Iliad 1.1-2", offline=True)
+    assert [b["ref"] for b in d_slice["blocks"]] == ["1.1", "1.2"]
+
+    d_tlg = svc.document_payload("tlg0012.tlg001", offline=True)
+    assert "Iliad" in d_tlg["title"] and len(d_tlg["blocks"]) == 3
+
+    # Bundled seed sample banner upgrades to installed=True
+    seed_full = svc.document_payload("greek", doc_index=0, offline=True)
+    assert seed_full["context"]["sample_upgrade"]["actions"][0]["installed"] is True
+
+    col_mod.clear_bundle_cache()
+    svc._CORPUS_CACHE.clear()
+
+

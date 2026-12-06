@@ -513,6 +513,10 @@ def catalog_payload() -> dict[str, Any]:
             }
         )
 
+    cols_list = _json_safe(greek_collections())
+    col_installed = {str(c.get("id") or ""): bool(c.get("installed")) for c in cols_list}
+    classical_installed = col_installed.get("classical-greek", False)
+
     featured: list[dict[str, Any]] = [
         {
             "label": "NT John 1:1–18 (Nestle 1904)",
@@ -538,27 +542,57 @@ def catalog_payload() -> dict[str, Any]:
             "badge": "Biblical · Offline Ready",
             "blurb": "Complete Epistle to Philemon with gold lemmas, Robinson morphology, Strong's, and parallel translation.",
         },
-        {
-            "label": "Homer, Iliad 1.1 (Epic)",
-            "target": "greek",
-            "doc_index": 0,
-            "badge": "Classical · Scansion Ready",
-            "blurb": "Opening hexameter of the Iliad — try Metrical Scansion, Attic/Epic IPA, and LSJ/Cunliffe lookup.",
-        },
-        {
-            "label": "Herodotus, Histories 1.1 (Ionic)",
-            "target": "greek",
-            "doc_index": 3,
-            "badge": "Classical · Ionic Prose",
-            "blurb": "Proem of Herodotus with parallel Godley translation and syntactic analysis.",
-        },
-        {
-            "label": "Sappho, Hymn to Aphrodite (Aeolic)",
-            "target": "greek",
-            "doc_index": 4,
-            "badge": "Lyric · Aeolic",
-            "blurb": "Opening of Sappho fr. 1 with Aeolic forms and phonetic transcription.",
-        },
+        (
+            {
+                "label": "Homer, Iliad (Full Text · 24 Books)",
+                "target": "ogc001826",
+                "doc_index": 0,
+                "badge": "Classical · Installed",
+                "blurb": "Complete 15,683-line Iliad (111,868 words, Perseus grc2) — try Metrical Scansion, IPA, and Cunliffe/LSJ lookup.",
+            }
+            if classical_installed
+            else {
+                "label": "Homer, Iliad 1.1 (5-word sample)",
+                "target": "greek",
+                "doc_index": 0,
+                "badge": "Sample · Scansion Ready",
+                "blurb": "Bundled 5-word opening line of the Iliad; install classical-greek-corpus or homer-scholia for all 24 books.",
+            }
+        ),
+        (
+            {
+                "label": "Herodotus, Histories (Full Text)",
+                "target": "ogc001719",
+                "doc_index": 0,
+                "badge": "Classical · Installed",
+                "blurb": "Complete 9-book Histories of Herodotus (184K words, Ionic prose) from classical-greek-corpus.",
+            }
+            if classical_installed
+            else {
+                "label": "Herodotus, Histories 1.1 (5-word sample)",
+                "target": "greek",
+                "doc_index": 3,
+                "badge": "Sample · Ionic Prose",
+                "blurb": "Bundled 5-word proem of Herodotus; install classical-greek-corpus for the full Histories.",
+            }
+        ),
+        (
+            {
+                "label": "Sappho, Fragments (Full Collection)",
+                "target": "ogc003134",
+                "doc_index": 0,
+                "badge": "Lyric · Installed",
+                "blurb": "Collected Aeolic fragments of Sappho from classical-greek-corpus with IPA and lexicon lookup.",
+            }
+            if classical_installed
+            else {
+                "label": "Sappho, fr. 1 (3-word sample)",
+                "target": "greek",
+                "doc_index": 4,
+                "badge": "Sample · Aeolic",
+                "blurb": "Bundled 3-word opening of Sappho fr. 1; install classical-greek-corpus for the full fragments.",
+            }
+        ),
     ]
 
     lex_rows = []
@@ -677,8 +711,19 @@ def perseus_catalog_payload(
     """Browse and filter all 1,778 Perseus and First1KGreek works offline."""
     from ..greek import list_fetched_works
     from ..scripts.greek import perseus
+    from ..scripts.greek._collections import collection_works, collections as greek_collections
 
     fetched_ids = {str(w.get("id") or "").lower() for w in list_fetched_works()}
+    installed_cols = {
+        str(c["id"]) for c in greek_collections() if bool(c.get("installed"))
+    }
+    ogc_by_tlg: dict[str, tuple[str, str, bool]] = {}
+    for w in collection_works():
+        tlg = str(w.get("tlg") or "").strip().lower()
+        if tlg and tlg not in ogc_by_tlg:
+            cid = str(w.get("collection") or "")
+            ogc_by_tlg[tlg] = (str(w.get("work_id") or ""), cid, cid in installed_cols)
+
     rows = perseus.catalog(query=query or None, source=source or None)
     if letter and letter.strip():
         ltr = letter.strip().upper()[:1]
@@ -686,8 +731,16 @@ def perseus_catalog_payload(
             rows = [r for r in rows if not str(r.get("author") or "").strip()[:1].upper().isalpha()]
         else:
             rows = [r for r in rows if str(r.get("author") or "").strip()[:1].upper() == ltr]
+
+    def _is_available_locally(r: dict[str, Any]) -> bool:
+        tid = str(r.get("id") or "").lower()
+        if tid in fetched_ids:
+            return True
+        match = ogc_by_tlg.get(tid)
+        return bool(match and match[2])
+
     if installed_only:
-        rows = [r for r in rows if str(r.get("id") or "").lower() in fetched_ids]
+        rows = [r for r in rows if _is_available_locally(r)]
 
     total = len(rows)
     safe_offset = max(0, offset)
@@ -695,7 +748,16 @@ def perseus_catalog_payload(
     page: list[dict[str, Any]] = []
     for r in rows[safe_offset : safe_offset + safe_limit]:
         item: dict[str, Any] = dict(r)
-        item["installed"] = str(r.get("id") or "").lower() in fetched_ids
+        tid = str(r.get("id") or "").lower()
+        in_tei = tid in fetched_ids
+        ogc_match = ogc_by_tlg.get(tid)
+        in_col = bool(ogc_match and ogc_match[2])
+        item["installed"] = in_tei or in_col
+        if ogc_match is not None:
+            item["ogc_work_id"] = ogc_match[0]
+            item["ogc_collection"] = ogc_match[1]
+            if not in_tei and in_col:
+                item["installed_via"] = ogc_match[1]
         page.append(item)
     return {
         "total": total,
@@ -1323,6 +1385,8 @@ def document_payload(
     bible_parsed = _try_parse_bible_target(raw_target, ref, edition, numbering)
     prefer_gold = False
     cache_key: tuple[Any, ...]
+    override_docs_menu: list[dict[str, Any]] | None = None
+    override_doc_index: int | None = None
 
     if bible_parsed is not None:
         testament, book_name, eff_ref, eff_num = bible_parsed
@@ -1363,15 +1427,164 @@ def document_payload(
         except Exception:
             context["related_commentaries"] = []
     else:
-        # Try Open Greek collection work metadata lookup for rich classical/patristic context
-        work_meta = None
-        if raw_target.lower().startswith("ogc") or ":" in raw_target:
+        from ..core.catalog import CORPUS_BY_ID
+        from ..data import _REMOTE as _DATA_REMOTE, is_downloaded as _is_downloaded
+        from ..scripts.greek import perseus as _perseus_mod
+        from ..scripts.greek._collections import (
+            COLLECTION_IDS,
+            collections as _greek_collections,
+            load_collection_work,
+        )
+
+        raw_low = raw_target.lower()
+        fstat = _file_stat_sig(raw_target)
+        work_meta: dict[str, Any] | None = None
+        eff_work_ref: str | None = ref.strip() if ref and ref.strip() else None
+
+        col_slug = raw_low.removesuffix("-corpus")
+        is_tlg_id = bool(re.match(r"^tlg\d{4}\.tlg\d{3}$", raw_low))
+        is_pg_vol = bool(re.match(r"^pg\d+$", raw_low))
+        is_known_corpus = col_slug in CORPUS_BY_ID or raw_low in CORPUS_BY_ID
+        installed_cols = {
+            str(c["id"]) for c in _greek_collections() if bool(c.get("installed"))
+        }
+
+        if col_slug in COLLECTION_IDS:
+            # Never materialize all 684–1,078 works in RAM just to render 1 work!
+            col_list = collection_works(col_slug)
+            if not col_list:
+                raise ValueError(f"no works indexed in Greek collection {col_slug!r}")
+            pick_idx = max(0, min(int(doc_index), len(col_list) - 1))
+            work_meta = col_list[pick_idx]
+            override_doc_index = pick_idx
+            override_docs_menu = [
+                {
+                    "index": i,
+                    "id": str(w["work_id"]),
+                    "name": (
+                        f"{w['author']}: {w['title']} ({w['english_title']})"
+                        if w.get("english_title")
+                        else f"{w['author']}: {w['title']}"
+                    ),
+                    "period": str(w.get("period") or ""),
+                    "tokens": int(w.get("tokens") or 0),
+                }
+                for i, w in enumerate(col_list[:200])
+            ]
+            if pick_idx >= 200:
+                w = work_meta
+                override_docs_menu.append(
+                    {
+                        "index": pick_idx,
+                        "id": str(w["work_id"]),
+                        "name": (
+                            f"{w['author']}: {w['title']} ({w['english_title']})"
+                            if w.get("english_title")
+                            else f"{w['author']}: {w['title']}"
+                        ),
+                        "period": str(w.get("period") or ""),
+                        "tokens": int(w.get("tokens") or 0),
+                    }
+                )
+            wid_pick = str(work_meta["work_id"])
+            cache_key = (cache_root, "ogc-work", wid_pick, eff_work_ref, bool(offline))
+            corpus = _cached_corpus(
+                cache_key,
+                lambda: load_collection_work(wid_pick, ref=eff_work_ref, offline=offline),
+            )
+        elif raw_low.startswith("ogc") or (
+            ":" in raw_target and raw_target.partition(":")[0].strip().lower().removesuffix("-corpus") in COLLECTION_IDS
+        ):
             try:
                 work_meta = resolve_collection_work(raw_target)
             except Exception:
                 work_meta = None
+            if work_meta is not None:
+                wid_pick = str(work_meta["work_id"])
+                cache_key = (cache_root, "ogc-work", wid_pick, eff_work_ref, bool(offline))
+                corpus = _cached_corpus(
+                    cache_key,
+                    lambda: load_collection_work(wid_pick, ref=eff_work_ref, offline=offline),
+                )
+            else:
+                cache_key = (cache_root, "open", raw_target, fstat, bool(offline))
+                corpus = _cached_corpus(
+                    cache_key,
+                    lambda: aegean.open(raw_target, offline=offline),
+                )
+        elif is_tlg_id:
+            # Prefer cached standalone TEI XML if already fetched; otherwise serve instantly
+            # from an installed OGC collection bundle when available locally.
+            has_tei = _perseus_mod._find_cached_xml(raw_target) is not None
+            ogc_fallback: dict[str, Any] | None = None
+            if not has_tei:
+                try:
+                    cand = resolve_collection_work(raw_target)
+                    if str(cand.get("collection") or "") in installed_cols:
+                        ogc_fallback = cand
+                except Exception:
+                    ogc_fallback = None
+            if ogc_fallback is not None:
+                work_meta = ogc_fallback
+                wid_pick = str(work_meta["work_id"])
+                cache_key = (cache_root, "ogc-work", wid_pick, eff_work_ref, True)
+                corpus = _cached_corpus(
+                    cache_key,
+                    lambda: load_collection_work(wid_pick, ref=eff_work_ref, offline=True),
+                )
+            else:
+                cache_key = (cache_root, "open", raw_target, eff_work_ref, bool(offline))
+                corpus = _cached_corpus(
+                    cache_key,
+                    lambda: (
+                        _perseus_mod.load_work(raw_target, ref=eff_work_ref, offline=offline)
+                        if eff_work_ref
+                        else aegean.open(raw_target, offline=offline)
+                    ),
+                )
+        else:
+            # Allow human work titles & locus refs in Quick Jump (e.g. "Iliad", "Iliad 1.1-50",
+            # "Odyssey", "Republic", "Herodotus Histories") when not a file/corpus/PG target.
+            if fstat is None and not is_known_corpus and not is_pg_vol and len(raw_target) >= 3:
+                title_cand = raw_target
+                parsed_ref: str | None = eff_work_ref
+                m_ref = re.match(
+                    r"^(?P<title>.+?)\s+(?P<ref>\d+[A-Za-z]?(?:[.:]\d+[A-Za-z]?)?(?:\s*-\s*\d+[A-Za-z]?(?:[.:]\d+[A-Za-z]?)?)?)$",
+                    raw_target,
+                )
+                if m_ref is not None and not parsed_ref:
+                    try:
+                        work_meta = resolve_collection_work(m_ref.group("title").strip())
+                        parsed_ref = m_ref.group("ref").replace(" ", "")
+                    except Exception:
+                        work_meta = None
+                if work_meta is None:
+                    try:
+                        work_meta = resolve_collection_work(title_cand)
+                    except Exception:
+                        work_meta = None
+                if work_meta is not None:
+                    eff_work_ref = parsed_ref
+                    wid_pick = str(work_meta["work_id"])
+                    cache_key = (cache_root, "ogc-work", wid_pick, eff_work_ref, bool(offline))
+                    corpus = _cached_corpus(
+                        cache_key,
+                        lambda: load_collection_work(wid_pick, ref=eff_work_ref, offline=offline),
+                    )
+
+            if work_meta is None:
+                if fstat is not None and Path(raw_target).suffix.lower() in {".db", ".sqlite", ".sqlite3"}:
+                    context["source_db_path"] = str(Path(raw_target).resolve())
+                cache_key = (cache_root, "open", raw_target, fstat, bool(offline))
+                corpus = _cached_corpus(
+                    cache_key,
+                    lambda: aegean.open(raw_target, offline=offline),
+                )
+
         if work_meta is not None:
             context["work_meta"] = _json_safe(work_meta)
+            if eff_work_ref:
+                context["ref"] = eff_work_ref
             author = str(work_meta.get("author") or "")
             col_id = str(work_meta.get("collection") or "")
             if author:
@@ -1382,18 +1595,17 @@ def document_payload(
                 ][:12]
                 context["related_works"] = _json_safe(related)
 
-        fstat = _file_stat_sig(raw_target)
-        if fstat is not None and Path(raw_target).suffix.lower() in {".db", ".sqlite", ".sqlite3"}:
-            context["source_db_path"] = str(Path(raw_target).resolve())
-        cache_key = (cache_root, "open", raw_target, fstat, bool(offline))
-        corpus = _cached_corpus(
-            cache_key,
-            lambda: aegean.open(raw_target, offline=offline),
-        )
         title = raw_target
         subtitle = corpus.provenance.source if corpus.provenance else "Greek Corpus"
         if work_meta is not None:
-            title = f"{work_meta.get('author', '')} — {work_meta.get('title', raw_target)}".strip(" —")
+            en_title = str(work_meta.get("english_title") or "")
+            en_author = str(work_meta.get("english_author") or "")
+            disp_author = en_author or str(work_meta.get("author") or "")
+            base_title = str(work_meta.get("title") or raw_target)
+            disp_title = f"{en_title} ({base_title})" if en_title else base_title
+            if eff_work_ref:
+                disp_title = f"{disp_title} {eff_work_ref}"
+            title = f"{disp_author} — {disp_title}".strip(" —")
             subtitle = f"{work_meta.get('collection', '')} · {work_meta.get('period', '')} · {work_meta.get('license', '')}".strip(" ·")
 
     docs = list(corpus.documents)
@@ -1412,9 +1624,13 @@ def document_payload(
             "tokens": len(d.tokens),
         }
 
-    docs_menu = [_doc_menu_entry(i, d) for i, d in enumerate(docs[:200])]
-    if safe_doc_idx >= 200:
-        docs_menu.append(_doc_menu_entry(safe_doc_idx, doc))
+    if not context["is_biblical"] and override_docs_menu is not None:
+        docs_menu = override_docs_menu
+        safe_doc_idx = override_doc_index if override_doc_index is not None else 0
+    else:
+        docs_menu = [_doc_menu_entry(i, d) for i, d in enumerate(docs[:200])]
+        if safe_doc_idx >= 200:
+            docs_menu.append(_doc_menu_entry(safe_doc_idx, doc))
 
     if doc.meta and doc.meta.name and not context["is_biblical"] and context["work_meta"] is None:
         title = doc.meta.name
@@ -1423,17 +1639,90 @@ def document_payload(
     if doc.meta and doc.meta.site:
         context["site"] = doc.meta.site
 
-    # Related classical/literary hints for bundled samples (Homer -> Homer Scholia, etc.)
-    if not context["is_biblical"] and not context["related_works"]:
+    # Related classical/literary hints + explicit full-work upgrade links for bundled `greek` samples
+    if not context["is_biblical"]:
         doc_low = f"{doc.id} {title}".lower()
-        if "iliad" in doc_low or "homer" in doc_low:
-            context["related_works"] = _json_safe(collection_works("classical-greek", query="Homer")[:8])
-        elif "herodotus" in doc_low:
-            context["related_works"] = _json_safe(collection_works("classical-greek", query="Herodotus")[:8])
-        elif "sappho" in doc_low:
-            context["related_works"] = _json_safe(collection_works("classical-greek", query="Sappho")[:8])
-        elif "heraclitus" in doc_low:
-            context["related_works"] = _json_safe(collection_works("classical-greek", query="Plato")[:8])
+        if not context["related_works"]:
+            if "iliad" in doc_low or "homer" in doc_low:
+                context["related_works"] = _json_safe(collection_works("classical-greek", query="Homer")[:8])
+            elif "herodotus" in doc_low:
+                context["related_works"] = _json_safe(collection_works("classical-greek", query="Herodotus")[:8])
+            elif "sappho" in doc_low:
+                context["related_works"] = _json_safe(collection_works("classical-greek", query="Sappho")[:8])
+            elif "heraclitus" in doc_low:
+                context["related_works"] = _json_safe(collection_works("classical-greek", query="Plato")[:8])
+
+        if raw_target.lower() == "greek":
+            c_root = cache_dir()
+            has_classical = _is_downloaded(_DATA_REMOTE["classical-greek-corpus"], c_root)
+            has_homer_sch = _is_downloaded(_DATA_REMOTE["homer-scholia-corpus"], c_root)
+            if "iliad" in doc_low:
+                actions: list[dict[str, Any]] = [
+                    {
+                        "label": (
+                            "Open Full Iliad (15,683 lines · 111,868 words)"
+                            if has_classical
+                            else "Open Full Iliad (fetches classical-greek-corpus)"
+                        ),
+                        "target": "ogc001826",
+                        "installed": has_classical,
+                    }
+                ]
+                if has_homer_sch:
+                    actions.append(
+                        {
+                            "label": "Open Venetus A Iliad & Scholia (24 books)",
+                            "target": "homer-scholia",
+                            "installed": True,
+                        }
+                    )
+                context["sample_upgrade"] = {
+                    "note": (
+                        f"You are viewing the bundled {len(doc.tokens)}-word sample excerpt from the seed `greek` corpus."
+                    ),
+                    "actions": actions,
+                }
+            elif "herodotus" in doc_low:
+                context["sample_upgrade"] = {
+                    "note": f"You are viewing the bundled {len(doc.tokens)}-word sample excerpt from the seed `greek` corpus.",
+                    "actions": [
+                        {
+                            "label": (
+                                "Open Full Herodotus, Histories (184K words)"
+                                if has_classical
+                                else "Open Full Herodotus (fetches classical-greek-corpus)"
+                            ),
+                            "target": "ogc001719",
+                            "installed": has_classical,
+                        }
+                    ],
+                }
+            elif "sappho" in doc_low:
+                context["sample_upgrade"] = {
+                    "note": f"You are viewing the bundled {len(doc.tokens)}-word sample excerpt from the seed `greek` corpus.",
+                    "actions": [
+                        {
+                            "label": (
+                                "Open Full Sappho, Fragments"
+                                if has_classical
+                                else "Open Full Sappho (fetches classical-greek-corpus)"
+                            ),
+                            "target": "ogc003134",
+                            "installed": has_classical,
+                        }
+                    ],
+                }
+            elif "john" in doc_low:
+                context["sample_upgrade"] = {
+                    "note": f"You are viewing the bundled {len(doc.tokens)}-word sample excerpt from the seed `greek` corpus.",
+                    "actions": [
+                        {
+                            "label": "Open Full John 1:1–18 (NT Reader)",
+                            "target": "John 1:1-18",
+                            "installed": True,
+                        }
+                    ],
+                }
 
     all_doc_tokens = list(doc.tokens)
     sliced = all_doc_tokens[safe_offset : safe_offset + safe_limit]

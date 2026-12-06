@@ -53,6 +53,7 @@ COLLECTION_IDS: tuple[str, ...] = (
 _OGC_ID_RE = re.compile(r"^ogc\d{4,}$", re.IGNORECASE)
 
 _INDEX_CACHE: dict[str, Any] | None = None
+_TLG_ALIASES_CACHE: dict[str, tuple[str, str, str]] | None = None
 _BUNDLE_CACHE_MAXSIZE: int = 2
 _BUNDLE_CACHE: OrderedDict[tuple[str, int, int], dict[str, Any]] = OrderedDict()
 
@@ -66,6 +67,34 @@ def _fold(text: str) -> str:
     nfd = unicodedata.normalize("NFD", text)
     stripped = "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn")
     return stripped.lower().replace("ς", "σ")
+
+
+def _tlg_aliases() -> dict[str, tuple[str, str, str]]:
+    """Map lowercase TLG ID -> (catalogue_author, catalogue_title, greek_title)."""
+    global _TLG_ALIASES_CACHE
+    if _TLG_ALIASES_CACHE is not None:
+        return _TLG_ALIASES_CACHE
+    from ...data import load_bundled_json
+
+    out: dict[str, tuple[str, str, str]] = {}
+    try:
+        raw = load_bundled_json("greek", "works_catalogue.json")
+        rows = raw.get("works", raw) if isinstance(raw, dict) else raw
+        for item in rows:
+            if not isinstance(item, dict):
+                continue
+            tid = str(item.get("id") or "").strip().lower()
+            if not tid:
+                continue
+            out[tid] = (
+                str(item.get("author") or "").strip(),
+                str(item.get("title") or "").strip(),
+                str(item.get("greek_title") or "").strip(),
+            )
+    except Exception:
+        out = {}
+    _TLG_ALIASES_CACHE = out
+    return out
 
 
 def _load_index() -> dict[str, Any]:
@@ -110,12 +139,46 @@ def _load_index() -> dict[str, Any]:
     return _INDEX_CACHE
 
 
+def _row_aliases(row: list[Any]) -> tuple[str, str, str]:
+    """Return ``(english_author, english_title, greek_title)`` for a collection row."""
+    tlg = str(row[4] or "").strip().lower()
+    if not tlg:
+        return ("", "", "")
+    alias = _tlg_aliases().get(tlg)
+    if alias is None:
+        return ("", "", "")
+    cat_auth, cat_title, grk_title = alias
+    ogc_auth = str(row[2] or "").strip()
+    ogc_title = str(row[3] or "").strip()
+    f_ogc_auth = _fold(ogc_auth)
+    f_ogc_title = _fold(ogc_title)
+    f_cat_auth = _fold(cat_auth)
+    f_cat_title = _fold(cat_title)
+    f_grk_title = _fold(grk_title)
+    en_auth = cat_auth if (cat_auth and f_cat_auth != f_ogc_auth) else ""
+    en_title = (
+        cat_title
+        if (cat_title and f_cat_title != f_ogc_title and f_cat_title not in f_ogc_title)
+        else ""
+    )
+    grk = (
+        grk_title
+        if (grk_title and f_grk_title != f_ogc_title and f_grk_title != f_cat_title)
+        else ""
+    )
+    return (en_auth, en_title, grk)
+
+
 def _row_to_dict(row: list[Any]) -> dict[str, Any]:
+    en_auth, en_title, grk_title = _row_aliases(row)
     return {
         "work_id": str(row[0]),
         "collection": str(row[1]),
         "author": str(row[2]),
         "title": str(row[3]),
+        "english_author": en_auth,
+        "english_title": en_title,
+        "greek_title": grk_title,
         "tlg": str(row[4]),
         "tokens": int(row[5]),
         "source": str(row[6]),
@@ -162,6 +225,10 @@ def collection_works(
 ) -> list[dict[str, Any]]:
     """Search or list works across the 8 categorized Greek collections (100% offline).
 
+    Matches both Latin OGC catalog titles/authors (``Homerus``, ``Ilias``, ``Respublica``)
+    and linked English and Greek titles/authors from the bundled Perseus/First1K index
+    (``Homer``, ``Iliad``, ``Ἰλιάς``, ``Odyssey``, ``Republic``).
+
     Parameters
     ----------
     collection_id:
@@ -169,9 +236,10 @@ def collection_works(
         ``'classical-greek'``, ``'byzantine-lit'``).
     author:
         Optional author substring filter (case- and diacritic-insensitive, e.g.
-        ``'Chrysostom'``, ``'Basilius'``, ``'Anna Comnena'``).
+        ``'Chrysostom'``, ``'Homer'``, ``'Basilius'``, ``'Anna Comnena'``).
     query:
-        Optional multi-term search across ``work_id``, ``author``, ``title``, and ``tlg``.
+        Optional multi-term search across ``work_id``, ``author``, ``title``,
+        ``english_author``, ``english_title``, ``greek_title``, and ``tlg``.
     limit:
         Maximum results to return (``0`` returns all matches).
     """
@@ -191,10 +259,13 @@ def collection_works(
     for row in idx.get("works", ()):
         if want_col is not None and row[1] != want_col:
             continue
-        if auth_q and auth_q not in _fold(str(row[2])):
-            continue
+        en_auth, en_title, grk_title = _row_aliases(row)
+        if auth_q:
+            auth_hay = _fold(f"{row[2]} {en_auth}")
+            if auth_q not in auth_hay:
+                continue
         if terms:
-            hay = _fold(f"{row[0]} {row[1]} {row[2]} {row[3]} {row[4]}")
+            hay = _fold(f"{row[0]} {row[1]} {row[2]} {row[3]} {row[4]} {en_auth} {en_title} {grk_title}")
             if not all(t in hay for t in terms):
                 continue
         out.append(_row_to_dict(row))
@@ -208,7 +279,7 @@ def resolve_collection_work(
     *,
     collection_id: str | None = None,
 ) -> dict[str, Any]:
-    """Resolve an ``ogc...`` ID, TLG ID, or title/slug query to one catalogued work."""
+    """Resolve an ``ogc...`` ID, TLG ID, or Latin/English/Greek title query to one catalogued work."""
     raw = spec.strip()
     if not raw:
         raise ValueError("work specifier must be non-empty")
@@ -233,23 +304,41 @@ def resolve_collection_work(
         if str(row[0]).lower() == raw_low or (row[4] and str(row[4]).lower() == raw_low):
             return _row_to_dict(row)
 
-    # 2. Exact title match
-    exact_title = [
-        row
-        for row in works
-        if (not col_filter or row[1] == col_filter) and _fold(str(row[3])) == raw_fold
-    ]
+    # 2. Exact title match (Latin OGC title, English title, Greek title, or "Author Title")
+    exact_title: list[list[Any]] = []
+    for row in works:
+        if col_filter and row[1] != col_filter:
+            continue
+        en_auth, en_title, grk_title = _row_aliases(row)
+        candidates = {_fold(str(row[3]))}
+        if en_title:
+            candidates.add(_fold(en_title))
+        if grk_title:
+            candidates.add(_fold(grk_title))
+        auth_forms = [str(row[2])] + ([en_auth] if en_auth else [])
+        title_forms = [str(row[3])] + ([en_title] if en_title else [])
+        for a in auth_forms:
+            for t in title_forms:
+                if a and t:
+                    candidates.add(_fold(f"{a} {t}"))
+                    candidates.add(_fold(f"{a}, {t}"))
+        if raw_fold in candidates:
+            exact_title.append(row)
     if len(exact_title) == 1:
         return _row_to_dict(exact_title[0])
 
-    # 3. Substring / multi-term match across author + title + work_id + tlg
+    # 3. Substring / multi-term match across author + title + English/Greek aliases + work_id + tlg
     hits = collection_works(col_filter, query=raw)
     if len(hits) == 1:
         return hits[0]
     if hits:
-        # Prefer the largest matching work when unambiguous prefix/series title is requested
-        # only if caller asked via exact substring of a single title; otherwise pick best score
-        title_hits = [h for h in hits if raw_fold in _fold(h["title"])]
+        title_hits = [
+            h
+            for h in hits
+            if raw_fold in _fold(h["title"])
+            or (h.get("english_title") and raw_fold in _fold(h["english_title"]))
+            or (h.get("greek_title") and raw_fold in _fold(h["greek_title"]))
+        ]
         if len(title_hits) == 1:
             return title_hits[0]
         ranked = sorted(title_hits or hits, key=lambda h: (-h["tokens"], h["work_id"]))
@@ -301,15 +390,86 @@ def _load_bundle(collection_id: str, *, allow_fetch: bool = True, force: bool = 
     return data
 
 
-def _work_entry_to_doc(wid: str, entry: dict[str, Any]) -> Any:
+_LOCUS_PART_RE = re.compile(r"^(\d+)([A-Za-z]*)$")
+
+
+def _locus_key(locus: str) -> tuple[tuple[int, int, str], ...]:
+    """Parse a dot/colon-separated locus (e.g. ``1.59a``, ``327a``) into a sortable key."""
+    parts = [p for p in re.split(r"[.:]", locus.strip()) if p]
+    key: list[tuple[int, int, str]] = []
+    for part in parts:
+        m = _LOCUS_PART_RE.match(part)
+        if m is not None:
+            key.append((0, int(m.group(1)), m.group(2).lower()))
+        else:
+            key.append((1, 0, part.lower()))
+    return tuple(key)
+
+
+def _filter_passages_by_ref(passages: list[Any], ref: str) -> list[Any]:
+    """Filter ``[locus, text]`` pairs by a single locus, prefix (book), or range."""
+    cleaned = ref.strip().replace(":", ".")
+    if not cleaned:
+        return passages
+
+    if "-" in cleaned:
+        lo_raw, _, hi_raw = cleaned.partition("-")
+        lo_s = lo_raw.strip()
+        hi_s = hi_raw.strip()
+        if not lo_s or not hi_s:
+            return []
+        # Expand shorthand ranges like "1.1-50" -> lo="1.1", hi="1.50"
+        if "." in lo_s and "." not in hi_s:
+            prefix = lo_s.rsplit(".", 1)[0]
+            hi_s = f"{prefix}.{hi_s}"
+        lo_key = _locus_key(lo_s)
+        hi_key = _locus_key(hi_s)
+        out: list[Any] = []
+        for pair in passages:
+            if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+                continue
+            loc = str(pair[0] or "").strip()
+            if not loc:
+                continue
+            lk = _locus_key(loc)
+            # Compare against prefix length so "1-2" matches "1.1".."2.877"
+            lo_cmp = lk[: len(lo_key)]
+            hi_cmp = lk[: len(hi_key)]
+            if lo_cmp >= lo_key and hi_cmp <= hi_key:
+                out.append(pair)
+        return out
+
+    target_key = _locus_key(cleaned)
+    out = []
+    for pair in passages:
+        if not isinstance(pair, (list, tuple)) or len(pair) < 2:
+            continue
+        loc = str(pair[0] or "").strip()
+        if not loc:
+            continue
+        lk = _locus_key(loc)
+        if lk == target_key or (len(lk) > len(target_key) and lk[: len(target_key)] == target_key):
+            out.append(pair)
+    return out
+
+
+def _work_entry_to_doc(wid: str, entry: dict[str, Any], *, ref: str | None = None) -> Any:
     from ...core.model import Document, DocumentMeta, Token, TokenKind
     from ...greek.tokenize import tokenize
 
     info = entry.get("_info", {})
+    raw_pairs = list(entry.get("passages", ()))
+    if ref and ref.strip():
+        raw_pairs = _filter_passages_by_ref(raw_pairs, ref.strip())
+        if not raw_pairs:
+            raise ValueError(
+                f"reference {ref!r} matched no passages in work {wid!r} "
+                f"({info.get('author', '')}: {info.get('title', wid)})"
+            )
     tokens: list[Token] = []
     lines: list[list[int]] = []
     raw_passages: list[str] = []
-    for pair in entry.get("passages", ()):
+    for pair in raw_pairs:
         if not isinstance(pair, (list, tuple)) or len(pair) < 2:
             continue
         locus = str(pair[0] or "")
@@ -360,15 +520,20 @@ def _work_entry_to_doc(wid: str, entry: dict[str, Any]) -> Any:
         notes_list.append(f"correction={corr}")
     if lic:
         notes_list.append(f"license={lic}")
+    if ref and ref.strip():
+        notes_list.append(f"ref={ref.strip()}")
 
+    base_name = f"{author}: {title}" if author else title
+    if ref and ref.strip():
+        base_name = f"{base_name} {ref.strip()}"
     return Document(
-        id=wid,
+        id=f"{wid}:{ref.strip()}" if ref and ref.strip() else wid,
         script_id="greek",
         tokens=tokens,
         lines=lines,
         transcription="\n".join(raw_passages),
         meta=DocumentMeta(
-            name=f"{author}: {title}" if author else title,
+            name=base_name,
             period=str(info.get("period", "") or ""),
             notes=tuple(notes_list),
         ),
@@ -380,6 +545,7 @@ def load_collection(
     *,
     work: str | None = None,
     author: str | None = None,
+    ref: str | None = None,
     offline: bool = False,
     force: bool = False,
 ) -> Any:
@@ -388,6 +554,7 @@ def load_collection(
     Examples
     --------
     >>> load_collection("chrysostom", work="In Matthaeum")
+    >>> load_collection("classical-greek", work="Iliad", ref="1.1-50")
     >>> load_collection("church-fathers-early", author="Basilius")
     >>> load_collection("byzantine-lit", work="Alexias")
     """
@@ -421,7 +588,7 @@ def load_collection(
         selected = sorted(works_map.items())
         scope_label = f"{meta.get('title', cid)} ({len(selected)} works)"
 
-    docs = [_work_entry_to_doc(wid, entry) for wid, entry in selected]
+    docs = [_work_entry_to_doc(wid, entry, ref=ref if work is not None else None) for wid, entry in selected]
     prov = Provenance(
         source=scope_label,
         license=meta.get("license", "CC BY-SA 4.0 / CC BY 4.0 / Public Domain"),
@@ -439,14 +606,16 @@ def load_collection_work(
     work_spec: str,
     *,
     collection_id: str | None = None,
+    ref: str | None = None,
     offline: bool = False,
     force: bool = False,
 ) -> Any:
-    """Resolve and load a single Greek work from any of the 8 collections."""
+    """Resolve and load a single Greek work (or locus range via ``ref``) from any of the 8 collections."""
     resolved = resolve_collection_work(work_spec, collection_id=collection_id)
     return load_collection(
         resolved["collection"],
         work=resolved["work_id"],
+        ref=ref,
         offline=offline,
         force=force,
     )

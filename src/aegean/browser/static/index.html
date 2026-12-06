@@ -27,7 +27,7 @@
       <input
         id="quick-jump-input"
         type="text"
-        placeholder="Open any text: John 1:1-18, Gen 1:1-5, MT Ps 23, greek, ogc002058, PG073…"
+        placeholder="Open any text: John 1:1-18, Iliad, Iliad 1.1-50, Odyssey, Republic, ogc001826, PG073…"
         autocomplete="off"
         spellcheck="false"
       />
@@ -408,7 +408,7 @@
           <select id="works-collection-select" class="sidebar-select" aria-label="Collection">
             <option value="">All 8 Collections (3,844 works)</option>
           </select>
-          <input id="works-search-input" class="sidebar-input" type="search" placeholder="Author, title, or TLG (e.g. Chrysostom, Plato)…" />
+          <input id="works-search-input" class="sidebar-input" type="search" placeholder="Author, English/Latin title, or TLG (e.g. Iliad, Homer, Plato, Chrysostom)…" />
           <div id="works-meta" class="muted-meta"></div>
           <div id="works-list" class="item-list"></div>
           <div class="pager-row">
@@ -669,6 +669,7 @@
 
       <!-- Scrollable Reading Sheet -->
       <article id="reading-sheet" class="reading-sheet" aria-live="polite">
+        <div id="sample-upgrade-banner" class="sample-upgrade-banner hidden"></div>
         <div id="calibration-banner" class="calibration-banner hidden"></div>
         <div id="translation-banner" class="translation-banner hidden"></div>
         <div id="text-canvas" class="text-canvas"></div>

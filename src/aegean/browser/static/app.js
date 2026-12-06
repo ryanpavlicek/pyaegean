@@ -363,12 +363,29 @@
         </button>`
       )
       .join("");
+    const COLLECTION_IDS = new Set([
+      "chrysostom",
+      "church-fathers-early",
+      "church-fathers-late",
+      "classical-greek",
+      "hellenistic-greek",
+      "imperial-greek",
+      "late-antique-greek",
+      "byzantine-lit",
+    ]);
     wrap.querySelectorAll("[data-corpus]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const cid = btn.dataset.corpus;
         if (cid === "nt") openTarget("John 1:1-18");
         else if (cid === "lxx") openTarget("Gen 1:1-5");
-        else openTarget(cid, { doc: 0 });
+        else if (COLLECTION_IDS.has(cid)) {
+          expWorksState.collection = cid;
+          expWorksState.author = "";
+          expWorksState.letter = "";
+          expWorksState.offset = 0;
+          if ($("#exp-works-collection")) $("#exp-works-collection").value = cid;
+          openLibraryExplorer("works");
+        } else openTarget(cid, { doc: 0 });
       });
     });
   }
@@ -390,16 +407,22 @@
       $("#btn-works-next").disabled = data.offset + data.works.length >= data.total;
       const wrap = $("#works-list");
       wrap.innerHTML = data.works
-        .map(
-          (w) => `
+        .map((w) => {
+          const authDisp = w.english_author
+            ? `${w.english_author} (${w.author})`
+            : w.author || "Unknown";
+          const titleDisp = w.english_title
+            ? `${w.english_title} (${w.title})`
+            : w.title || w.work_id;
+          return `
           <button class="nav-item" type="button" data-work="${esc(w.work_id)}">
             <div class="nav-item-title">
-              <span>${esc(w.author || "Unknown")}</span>
+              <span>${esc(authDisp)}</span>
               <span class="tag-badge">${esc(w.period || w.collection)}</span>
             </div>
-            <div class="nav-item-sub">${esc(w.title)} · <span class="mono">${esc(w.work_id)}</span> (${Number(w.tokens || 0).toLocaleString()} tok)</div>
-          </button>`
-        )
+            <div class="nav-item-sub">${esc(titleDisp)} · <span class="mono">${esc(w.work_id)}</span> (${Number(w.tokens || 0).toLocaleString()} tok)</div>
+          </button>`;
+        })
         .join("");
       wrap.querySelectorAll("[data-work]").forEach((btn) => {
         btn.addEventListener("click", () => openTarget(btn.dataset.work, { doc: 0 }));
@@ -1737,15 +1760,22 @@
         return;
       }
       grid.innerHTML = data.works
-        .map(
-          (w) => `
+        .map((w) => {
+          const authDisp = w.english_author
+            ? `${w.english_author} (${w.author})`
+            : w.author || "Unknown";
+          const titleDisp = w.english_title
+            ? `${w.english_title} (${w.title})`
+            : w.title || w.work_id;
+          return `
           <div class="exp-work-card">
             <div>
               <div class="exp-ds-card-top">
-                <span class="exp-work-author">${esc(w.author || "Unknown")}</span>
+                <span class="exp-work-author">${esc(authDisp)}</span>
                 <span class="tag-badge ${w.installed ? "ok" : ""}">${w.installed ? "ready" : esc(w.period || w.collection)}</span>
               </div>
-              <div class="exp-work-title">${esc(w.title || w.work_id)}</div>
+              <div class="exp-work-title">${esc(titleDisp)}</div>
+              ${w.greek_title && w.greek_title !== w.title ? `<div class="muted-meta">${esc(w.greek_title)}</div>` : ""}
             </div>
             <div>
               <div class="lib-item-meta">
@@ -1763,8 +1793,8 @@
                 }
               </div>
             </div>
-          </div>`
-        )
+          </div>`;
+        })
         .join("");
       grid.querySelectorAll("[data-exp-open-work]").forEach((btn) => {
         btn.addEventListener("click", () => openAndCollapse(btn.dataset.expOpenWork, { doc: 0 }));
@@ -1924,7 +1954,13 @@
             <div>
               <div class="exp-ds-card-top">
                 <span class="exp-work-author">${esc(w.author || "Unknown")}</span>
-                <span class="tag-badge ${w.installed ? "ok" : ""}">${w.installed ? "cached" : esc(w.source || "")}</span>
+                <span class="tag-badge ${w.installed ? "ok" : ""}">${
+                  w.installed_via
+                    ? `ready (${esc(w.installed_via)})`
+                    : w.installed
+                      ? "cached"
+                      : esc(w.source || "")
+                }</span>
               </div>
               <div class="exp-work-title">${esc(w.title || w.id)}</div>
               ${w.greek_title && w.greek_title !== w.title ? `<div class="muted-meta">${esc(w.greek_title)}</div>` : ""}
@@ -1932,6 +1968,7 @@
             <div>
               <div class="lib-item-meta">
                 <span class="mono">${esc(w.id)}</span>
+                ${w.ogc_work_id ? `<span class="mono">· ${esc(w.ogc_work_id)}</span>` : ""}
                 <span>· ${esc(w.source || "")}</span>
               </div>
               <div class="lib-actions">
@@ -2350,6 +2387,33 @@
       pager.classList.remove("hidden");
     } else {
       pager.classList.add("hidden");
+    }
+
+    // Sample-excerpt upgrade banner (points bundled 5-word seed samples straight to the full installed works)
+    const upgEl = $("#sample-upgrade-banner");
+    const upg = doc.context && doc.context.sample_upgrade;
+    if (upgEl) {
+      if (upg && Array.isArray(upg.actions) && upg.actions.length) {
+        upgEl.innerHTML = `
+          <span>${esc(upg.note || "Viewing a short bundled sample excerpt.")}</span>
+          <div class="sample-upgrade-actions">
+            ${upg.actions
+              .map(
+                (a, idx) =>
+                  `<button type="button" class="${idx === 0 ? "btn-primary" : "btn-subtle"} btn-sm" data-sample-upgrade="${esc(a.target)}">${esc(a.label)}</button>`
+              )
+              .join("")}
+          </div>`;
+        upgEl.classList.remove("hidden");
+        upgEl.querySelectorAll("[data-sample-upgrade]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            openTarget(btn.dataset.sampleUpgrade, { doc: 0 });
+          });
+        });
+      } else {
+        upgEl.classList.add("hidden");
+        upgEl.innerHTML = "";
+      }
     }
 
     // Render blocks & interactive word tokens

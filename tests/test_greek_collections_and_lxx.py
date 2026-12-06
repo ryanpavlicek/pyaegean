@@ -403,3 +403,73 @@ def test_lxx_interlinear_fresh_cache_offline_and_online_strongs_fetch(
     assert by_deg["ΕΝ"]["morph"] == "ADP"
     assert by_deg["ἐπάνω"]["morph"] == "ADP"
 
+
+def test_collection_english_greek_aliases_and_ref_slicing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """English & Greek titles from works_catalogue.json resolve OGC Latin works and slice by ref."""
+    from aegean.scripts.greek import _collections as col_mod
+
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+    col_mod.clear_bundle_cache()
+
+    # 1. Offline discovery finds Latin-titled canonical works by English & Greek titles
+    iliad_hits = greek.collection_works(query="Iliad")
+    assert any(w["work_id"] == "ogc001826" and w["english_title"] == "Iliad" for w in iliad_hits)
+    assert greek.resolve_collection_work("Iliad")["work_id"] == "ogc001826"
+    assert greek.resolve_collection_work("Ἰλιάς")["work_id"] == "ogc001826"
+    assert greek.resolve_collection_work("Odyssey")["work_id"] == "ogc001827"
+    assert greek.resolve_collection_work("Republic")["work_id"] == "ogc002855"
+
+    # Library search also surfaces ogc001826 for "Iliad"
+    lib_hits = aegean.library.search("Iliad")
+    assert any(it.id == "ogc001826" for it in lib_hits)
+
+    # 2. Locus ref slicing (book prefix, exact line, shorthand range, invalid ref error)
+    payload = {
+        "_meta": {
+            "collection": "classical-greek",
+            "title": "Archaic & Classical Greek Literature",
+            "license": "CC-BY-SA-4.0",
+        },
+        "works": {
+            "ogc001826": {
+                "_info": {
+                    "work_id": "ogc001826",
+                    "author": "Homerus",
+                    "title": "Ilias",
+                    "tlg": "tlg0012.tlg001",
+                    "tokens": 25,
+                    "source": "perseus",
+                    "license": "CC-BY-SA-4.0",
+                    "correction": "not-ocr",
+                    "period": "8th c. BCE",
+                },
+                "passages": [
+                    ["1.1", "μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος"],
+                    ["1.2", "οὐλομένην, ἣ μυρίʼ Ἀχαιοῖς ἄλγεʼ ἔθηκε,"],
+                    ["1.3", "πολλὰς δʼ ἰφθίμους ψυχὰς Ἄϊδι προΐαψεν"],
+                    ["2.1", "ἄλλοι μέν ῥα θεοί τε καὶ ἀνέρες ἱπποκορυσταὶ"],
+                ],
+            }
+        },
+    }
+    spec = aegean.data._REMOTE["classical-greek-corpus"]
+    gz_path = aegean.data.on_disk_paths(spec, aegean.data.cache_dir())[0]
+    gz_path.parent.mkdir(parents=True, exist_ok=True)
+    gz_path.write_bytes(gzip.compress(json.dumps(payload, ensure_ascii=False).encode("utf-8")))
+
+    c_range = greek.load_collection_work("Iliad", ref="1.1-2", offline=True)
+    refs_range = sorted({t.annotations.get("ref") for t in c_range.documents[0].tokens})
+    assert refs_range == ["1.1", "1.2"]
+
+    c_book2 = greek.load_collection_work("Iliad", ref="2", offline=True)
+    refs_b2 = sorted({t.annotations.get("ref") for t in c_book2.documents[0].tokens})
+    assert refs_b2 == ["2.1"]
+
+    with pytest.raises(ValueError, match="matched no passages"):
+        greek.load_collection_work("Iliad", ref="99.1", offline=True)
+
+    col_mod.clear_bundle_cache()
+
+
