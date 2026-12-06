@@ -80,9 +80,10 @@ _PATHLIKE_RE = re.compile(r"://|^[A-Za-z]:[/\\]|/[^/\s]*\.[A-Za-z]{1,5}$")
 # ── Greek alphabetic-numeral signs (the letters themselves are counted as
 # letters; these signs mark numeral use). Everything else numeric is caught by
 # Unicode category "N" (digits, superscripts, subscripts, vulgar fractions).
-_KERAIA = "ʹ"  # Greek numeral sign (keraia)
-_LOWER_KERAIA = "͵"  # Greek lower numeral sign
-_NUMERAL_EXTRAS = frozenset((_KERAIA, _LOWER_KERAIA))
+_KERAIA = "ʹ"  # U+0374 Greek numeral sign (keraia)
+_KERAIA_NFC = "\u02b9"  # U+02B9 NFC image of U+0374 (modifier letter prime)
+_LOWER_KERAIA = "͵"  # U+0375 Greek lower numeral sign
+_NUMERAL_EXTRAS = frozenset((_KERAIA, _KERAIA_NFC, _LOWER_KERAIA))
 
 _TOKEN_RE = re.compile(r"\S+")
 _MIXED_FLOOR = 0.15  # each script must reach this share of letters to read "mixed"
@@ -235,7 +236,7 @@ def profile_text(text: str) -> TextProfile:
 
     char_count = len(text)
     nonspace = sum(1 for c in text if not c.isspace())
-    letter_count = sum(1 for c in nfc if c.isalpha())
+    letter_count = sum(1 for c in nfc if c.isalpha() and c not in _NUMERAL_EXTRAS)
     greek_count = sum(1 for c in nfc if _is_greek_letter(c))
     latin_count = sum(1 for c in nfc if c.isascii() and c.isalpha())
 
@@ -257,7 +258,9 @@ def profile_text(text: str) -> TextProfile:
     digit_or_numeral_ratio = numeric / nonspace if nonspace else 0.0
 
     token_count = sum(
-        1 for m in _TOKEN_RE.finditer(text) if any(c.isalnum() for c in m.group())
+        1
+        for m in _TOKEN_RE.finditer(text)
+        if any(c.isalnum() and c not in _NUMERAL_EXTRAS for c in m.group())
     )
 
     return TextProfile(

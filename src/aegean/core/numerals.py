@@ -142,11 +142,15 @@ def format_value(v: float) -> str:
 
     Works on the magnitude so a negative mixed number keeps its sign and its whole
     part (-1.5 renders "-1½", not "½"); math.floor alone would round -1.5 down to -2.
+    Raises ``ValueError`` for non-finite values (``NaN``, ``±Inf``).
     """
-    if float(v).is_integer():
+    fv = float(v)
+    if not math.isfinite(fv):
+        raise ValueError(f"format_value() requires a finite number, got {v!r}")
+    if fv.is_integer():
         return str(int(v))
-    sign = "-" if v < 0 else ""
-    mag = abs(v)
+    sign = "-" if fv < 0 else ""
+    mag = abs(fv)
     whole = math.floor(mag)
     frac = mag - whole
     for f, glyph in _FRACTION_GLYPHS:

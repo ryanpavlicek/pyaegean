@@ -6,7 +6,7 @@ accent (acute or circumflex) and which syllable carries it, following the limita
 (Smyth §150-187):
 
 - the accent stands on one of the last three syllables only;
-- the **antepenult** can be accented only if the ultima vowel is short (the σωτῆρα law);
+- the **antepenult** can be accented only if the ultima vowel is short (the law of limitation);
 - a **circumflex** stands only on a long vowel, and on the penult only before a short ultima
   (the properispomenon rule);
 - **recessive** accent (finite verbs) recedes as far toward the antepenult as those laws allow;
@@ -62,12 +62,12 @@ _CLASSIFY = {
 class AccentPlacement:
     """A predicted accent placement."""
 
-    form: str                    # the accented form
-    accent_type: str             # "acute" | "circumflex"
-    position_from_end: int       # 1=ultima, 2=penult, 3=antepenult
-    classification: str          # oxytone / paroxytone / properispomenon / …
-    certain: bool                # False if a dichronon length was the deciding factor
-    note: str = ""               # the rule applied, or what was undetermined
+    form: str                       # the accented form
+    accent_type: str | None         # "acute" | "circumflex" | None
+    position_from_end: int | None   # 1=ultima, 2=penult, 3=antepenult | None
+    classification: str             # oxytone / paroxytone / properispomenon / … / ""
+    certain: bool                   # False if a dichronon length was the deciding factor
+    note: str = ""                  # the rule applied, or what was undetermined
 
 
 def _strip_accents(word: str) -> str:
@@ -82,7 +82,7 @@ def _bases(chars: str) -> str:
     return "".join(c for c in nfd if not unicodedata.combining(c))
 
 
-def _vowel_length(syllable: str, *, is_final: bool) -> str:
+def _vowel_length(syllable: str, *, is_final: bool, final_oi_long: bool = False) -> str:
     """LONG / SHORT / UNDETERMINED vowel length of a syllable, by the accentuation rules."""
     nfd = unicodedata.normalize("NFD", syllable)
     if _CIRCUMFLEX in nfd or _IOTA_SUBSCRIPT in nfd:
@@ -90,8 +90,10 @@ def _vowel_length(syllable: str, *, is_final: bool) -> str:
     nucleus = "".join(c for c in _bases(syllable) if c in _VOWELS)
     if len(nucleus) >= 2:  # diphthong
         if is_final and nucleus in {"αι", "οι"} and _bases(syllable)[-1] in _VOWELS:
-            # A bare word-final -αι / -οι counts short for accent (optative/locative excepted);
-            # -αις / -οις (dat. pl.) and -αι / -οι + consonant keep their full diphthong length.
+            # Bare word-final -οι in finite verbs is 3sg optative (long by Smyth §169);
+            # elsewhere bare -αι / -οι count short for accent, while -αις / -οις stay long.
+            if nucleus == "οι" and final_oi_long:
+                return LONG
             return SHORT
         return LONG
     if len(nucleus) == 1:
@@ -125,10 +127,15 @@ def _render(syllables: list[str], pos_from_end: int, accent_type: str) -> str:
     return unicodedata.normalize("NFC", "".join(out))
 
 
-def _lengths(syllables: list[str], ultima_length: str | None, penult_length: str | None
-             ) -> tuple[str, str]:
+def _lengths(
+    syllables: list[str],
+    ultima_length: str | None,
+    penult_length: str | None,
+    *,
+    final_oi_long: bool = False,
+) -> tuple[str, str]:
     n = len(syllables)
-    u = ultima_length or _vowel_length(syllables[-1], is_final=True)
+    u = ultima_length or _vowel_length(syllables[-1], is_final=True, final_oi_long=final_oi_long)
     p = penult_length or (_vowel_length(syllables[-2], is_final=False) if n >= 2 else SHORT)
     return u, p
 
@@ -147,11 +154,15 @@ def recessive_accent(word: str, *, ultima_length: str | None = None,
                      penult_length: str | None = None) -> AccentPlacement:
     """Place a **recessive** accent (finite verbs): as far toward the antepenult as the laws allow."""
     bare = _strip_accents(word)
+    if not bare.strip():
+        return AccentPlacement(word, None, None, "", False, "empty")
+    if not any(c in _VOWELS for c in _bases(bare)):
+        return AccentPlacement(word, None, None, "", False, "no Greek vowels")
     syllables = syllabify(bare)
     n = len(syllables)
     if n == 0:
-        return AccentPlacement(word, "acute", 1, "oxytone", True, "empty")
-    u, p = _lengths(syllables, ultima_length, penult_length)
+        return AccentPlacement(word, None, None, "", False, "empty")
+    u, p = _lengths(syllables, ultima_length, penult_length, final_oi_long=True)
     certain, note = True, "recessive"
 
     if n >= 3 and u != LONG:
@@ -181,13 +192,18 @@ def persistent_accent(form: str, lemma: str, *, ultima_length: str | None = None
     own written accent."""
     from .accent import accentuation
 
-    home = accentuation(lemma).position_from_end
     bare = _strip_accents(form)
+    if not bare.strip():
+        return AccentPlacement(form, None, None, "", False, "empty")
+    if not any(c in _VOWELS for c in _bases(bare)):
+        return AccentPlacement(form, None, None, "", False, "no Greek vowels")
+    lemma_info = accentuation(lemma)
+    home = lemma_info.position_from_end
     syllables = syllabify(bare)
     n = len(syllables)
     if n == 0 or home is None:
         return recessive_accent(form, ultima_length=ultima_length, penult_length=penult_length)
-    u, p = _lengths(syllables, ultima_length, penult_length)
+    u, p = _lengths(syllables, ultima_length, penult_length, final_oi_long=False)
     certain, note = True, "persistent"
 
     # Persistent accent stays on the same STEM syllable, tracked from the START of
@@ -199,13 +215,17 @@ def persistent_accent(form: str, lemma: str, *, ultima_length: str | None = None
     home_from_start = max(1, lemma_syllables - home + 1)
     pos = n - home_from_start + 1  # the same stem syllable, now counted from the end
     pos = max(1, min(pos, 3, n))   # law of limitation: no further than the antepenult
-    # The πόλις/πῆχυς i-/u-stem genitives in -εως/-εων keep the antepenult accent: the long
-    # ω does not count for accentuation (Smyth §275; historically from -ηος by quantitative
-    # metathesis), so the σωτῆρα law must not pull the accent to the penult here.
-    eos_genitive = bare.endswith(("εως", "εων"))
+    # The πόλις/πῆχυς i-/u-stem genitives in -εως/-εων (and Attic 2nd-declension -εως/-εων)
+    # keep the antepenult accent: the long ω does not count for accentuation (Smyth §275, §238;
+    # historically from -ηος by quantitative metathesis). Narrowed to i-/u-/Attic lemmas so
+    # -εος adjectives (χρυσέων) and s-stem neuters (ἀλγέων) still follow the law of limitation.
+    lemma_base = _bases(lemma)
+    eos_genitive = bare.endswith(("εως", "εων")) and lemma_base.endswith(
+        ("ις", "υς", "υ", "εως", "εων")
+    )
     if pos == 3 and u == LONG and not eos_genitive:
-        pos = 2  # σωτῆρα law: a long ultima pulls the accent off the antepenult
-        note = "persistent; σωτῆρα law moved the accent to the penult"
+        pos = 2  # law of limitation: a long ultima pulls the accent off the antepenult
+        note = "persistent; law of limitation (long ultima) moved the accent to the penult"
     elif pos == 3 and u == UNDETERMINED:
         certain, note = False, "persistent; antepenult vs penult undetermined (dichronon ultima)"
 
@@ -215,14 +235,20 @@ def persistent_accent(form: str, lemma: str, *, ultima_length: str | None = None
             certain = False
             note += "; penult acute/circumflex undetermined (dichronon)"
     elif pos == 1:
+        # Contracted perispomenon nominals (γῆ, νοῦς, …) retain the circumflex on a long
+        # ultima across cases (Smyth §216, §235).
+        perispomenon_lemma = lemma_info.accent_type == "circumflex" and home == 1
         # An oxytone nominal takes the CIRCUMFLEX in the genitive and dative of all numbers
         # when the ultima is long (Smyth §176): θεός -> gen θεοῦ, dat θεῷ; τιμή -> τιμῆς,
-        # τιμῇ. Gen sg/pl and dat pl are read off the unambiguous endings; the dative
-        # singular by its iota subscript (θεῷ, τιμῇ, ἀγορᾷ). The bare -ας ending is left
-        # acute: it is gen sg -ᾶς (circumflex) or acc pl -άς (acute), indistinguishable here.
+        # τιμῇ; βασιλεύς -> dat βασιλεῖ. Gen sg/pl, dat pl, and -ει dat sg are read off the
+        # unambiguous endings; the 1st/2nd-decl dative singular by its iota subscript. The
+        # bare -ας ending is left acute: gen sg -ᾶς vs acc pl -άς is indistinguishable here.
         dat_sg = "ͅ" in unicodedata.normalize("NFD", syllables[-1])
-        gen_dat = dat_sg or bare.endswith(("ου", "ων", "οις", "ης", "αις", "οιν", "αιν"))
-        if u == LONG and gen_dat:
+        gen_dat = dat_sg or bare.endswith(("ου", "ων", "οις", "ης", "αις", "οιν", "αιν", "ει"))
+        if u == LONG and perispomenon_lemma:
+            acc = "circumflex"
+            note = "persistent; perispomenon circumflex preserved on long ultima"
+        elif u == LONG and gen_dat:
             acc = "circumflex"
             note = "persistent; oxytone circumflex in the genitive/dative"
         else:

@@ -178,9 +178,11 @@ def _provenance_to_dict(p: Provenance | None) -> dict[str, Any] | None:
 
 
 def _provenance_from_dict(d: dict[str, Any] | None) -> Provenance | None:
-    if not d:
+    if d is None:
         return None
     d = _expect_object(d, "corpus 'provenance'")
+    if not d:
+        return None
     return Provenance(
         source=d.get("source", ""), license=d.get("license", ""),
         citation=d.get("citation", ""), url=d.get("url", ""),
@@ -207,9 +209,11 @@ def _inventory_to_dict(inv: SignInventory | None) -> dict[str, Any] | None:
 
 
 def _inventory_from_dict(d: dict[str, Any] | None) -> SignInventory | None:
-    if not d:
+    if d is None:
         return None
     obj = _expect_object(d, "corpus 'signInventory'")
+    if not obj:
+        return None
     raw_signs = obj.get("signs")
     entries = [] if raw_signs is None else _expect_array(raw_signs, "'signInventory'.signs")
     signs = []
@@ -394,6 +398,17 @@ def _document_from_dict(
     # The id names the document in every message below and is itself file content, so the
     # quoted form is capped once here while the document keeps its full id.
     shown_id = _shown(document_id)
+    if "tokens" not in d:
+        if "words" in d:
+            raise ValueError(
+                f"document {shown_id} is missing 'tokens' (it looks like a lossy "
+                "Corpus.to_dict() export with 'words'); use Corpus.to_json() / "
+                "Corpus.from_json() for lossless serialization"
+            )
+        raise ValueError(
+            f"document {shown_id} is missing 'tokens' "
+            "(use Corpus.to_json() / Corpus.from_json() for lossless serialization)"
+        )
     m = _expect_object(d.get("meta") or {}, f"document {shown_id}: 'meta'")
     meta = DocumentMeta(
         site=m.get("site", ""), support=m.get("support", ""), scribe=m.get("scribe", ""),
@@ -408,7 +423,7 @@ def _document_from_dict(
             context=f"document {shown_id}, token {i}",
         )
         for i, t in enumerate(
-            _expect_array(d.get("tokens") or [], f"document {shown_id}: 'tokens'")
+            _expect_array(d["tokens"], f"document {shown_id}: 'tokens'")
         )
     ]
     source_text = d.get("source_text")

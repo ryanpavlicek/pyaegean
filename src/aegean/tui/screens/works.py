@@ -57,7 +57,7 @@ class WorksScreen(Screen[None]):
         yield Header(show_clock=True)
         with Vertical(id="works-body"):
             yield Input(placeholder="author or title, e.g. plato / homer / Ἰλιάς", id="works-search")
-            yield Static("", id="works-status")
+            yield Static("", id="works-status", markup=False)
             yield DataTable(id="works-table")
             with Horizontal(id="works-actions"):
                 yield Button("Fetch selected", id="works-fetch", variant="primary")

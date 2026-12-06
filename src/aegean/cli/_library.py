@@ -1,7 +1,7 @@
 """``aegean library …``: unified corpus, text, lexicon, and model manager.
 
 One command group for every resource pyaegean supports: bundled corpora,
-downloadable corpora, Biblical & Koine Greek bundles, all ~1,778 Perseus /
+downloadable corpora, Biblical & Koine Greek bundles, all 1,701 Perseus /
 First1KGreek literary works, 112 Greek patristic commentaries, lexica, models,
 and named packs (``biblical``, ``church-fathers``, ``patristic``,
 ``ancient-greek``, ``byzantine-pack``, ``aegean``, ``epigraphy``, ``literary``,
@@ -151,15 +151,15 @@ def packs_cmd(json_out: bool = JSON_OPT) -> None:
 def list_cmd(
     category: str | None = typer.Argument(
         None,
-        help="Optional category: corpus, bible, work, commentary, lexicon, model, other.",
+        help="Optional category: corpus, bible, patristics, classical, byzantine, work, commentary, lexicon, model, other.",
         autocompletion=shell_complete_library_category,
     ),
     installed: bool = typer.Option(False, "--installed", "-i", help="Show bundled and downloaded items."),
     downloaded: bool = typer.Option(False, "--downloaded", "-d", help="Show downloaded items only."),
     available: bool = typer.Option(False, "--available", "-a", help="Show not-yet-downloaded items only."),
-    show_all: bool = typer.Option(False, "--all", help="Include all ~1,778 Greek literary works."),
+    show_all: bool = typer.Option(False, "--all", help="Include all 1,701 Perseus / First1KGreek literary works."),
     query: str | None = typer.Option(None, "--query", "-q", help="Filter by id, title, author, or alias."),
-    limit: int | None = typer.Option(None, "--limit", "--top", "-n", help="Cap the number of rows displayed (0 = all)."),
+    limit: int | None = typer.Option(None, "--limit", "--top", "-n", min=0, help="Cap the number of rows displayed (0 = all)."),
     json_out: bool = JSON_OPT,
 ) -> None:
     """List corpora, Biblical texts, Greek works, commentaries, lexica, and models."""
@@ -223,14 +223,14 @@ def search_cmd(
         None,
         "--category",
         "-c",
-        help="Restrict to one category (corpus, bible, work, commentary, lexicon, model, other).",
+        help="Restrict to one category (corpus, bible, patristics, classical, byzantine, work, commentary, lexicon, model, other).",
         autocompletion=shell_complete_library_category,
     ),
     installed: bool = typer.Option(False, "--installed", "-i", help="Only search installed items."),
-    limit: int = typer.Option(30, "--limit", "--top", "-n", help="Maximum matches to show (0 = all)."),
+    limit: int = typer.Option(30, "--limit", "--top", "-n", min=0, help="Maximum matches to show (0 = all)."),
     json_out: bool = JSON_OPT,
 ) -> None:
-    """Search across all corpora, Biblical bundles, 1,778 Greek works, commentaries, lexica, and models."""
+    """Search across all corpora, Biblical bundles, 1,701 Perseus/First1K works, 3,844 collection works, commentaries, lexica, and models."""
     from aegean.library import search
 
     try:
@@ -441,14 +441,14 @@ def install_cmd(
     dry_run: bool = typer.Option(
         False,
         "--dry-run",
-        help="With --all, preview the staged download plan without downloading.",
+        help="Preview what would be downloaded without downloading.",
     ),
     force: bool = typer.Option(False, "--force", help="Re-download even if already installed."),
     json_out: bool = JSON_OPT,
 ) -> None:
     """Download and install corpora, Biblical bundles, packs, literary works, lexica, or models."""
     from aegean.data import FetchAborted
-    from aegean.library import format_size, install
+    from aegean.library import format_size, install, resolve_targets
 
     if install_all:
         if targets:
@@ -464,6 +464,35 @@ def install_cmd(
 
     if not targets:
         raise fail("specify target(s) to install or pass --all (or run `aegean setup`)")
+    if profile != "all":
+        raise fail("--profile requires --all (or run `aegean setup --profile ...`)")
+    if exclude_nc:
+        raise fail("--exclude-nc requires --all (or run `aegean setup --exclude-nc`)")
+
+    if dry_run:
+        try:
+            resolved = resolve_targets(targets)
+        except LookupError as exc:
+            raise fail(str(exc)) from None
+        if json_out:
+            emit_json({"dry_run": True, "targets": [it.to_dict() for it in resolved]})
+            return
+        rows = [
+            [
+                it.id,
+                it.category,
+                _status_badge(it.status, it.bytes, it.size_hint),
+                it.title,
+            ]
+            for it in resolved
+        ]
+        table(
+            f"Install preview ({len(resolved)} target(s), dry run)",
+            ["id", "category", "status", "title"],
+            rows,
+        )
+        console().print("[dim]Run without --dry-run to download.[/dim]")
+        return
 
     def _on_progress(msg: str) -> None:
         if not json_out:
@@ -552,6 +581,8 @@ def remove_cmd(
     """Delete downloaded datasets, corpora, works, commentaries, or packs to reclaim disk space."""
     from aegean.library import format_size, remove
 
+    if targets and remove_all:
+        raise fail("do not combine explicit targets with --all")
     if not targets and not remove_all:
         raise fail("specify target(s) to remove or pass --all (see `aegean library list --downloaded`)")
 

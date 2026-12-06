@@ -572,6 +572,11 @@ def rank_known_pairs(
     valid = [(s, t) for s, t in pairs if s in src_index and t in tgt_index]
     if not valid:
         raise ValueError("no known pair has both signs present in the two vocabularies")
+    if leave_one_out and len(valid) < 2:
+        raise ValueError(
+            f"leave_one_out=True requires at least 2 valid known pairs (got {len(valid)}); "
+            "pass leave_one_out=False for an in-sample check"
+        )
     dim = min(source.dim, target.dim)
     if dim <= 0:
         raise ValueError("embeddings have no usable dimensions")
@@ -585,7 +590,7 @@ def rank_known_pairs(
     c_full = _covariance(x_rows, y_rows, dim)
     dot = _dot
 
-    use_downdate = leave_one_out and len(valid) > 1
+    use_downdate = leave_one_out
     fixed_rot = None if use_downdate else _procrustes_rotation(c_full, dim)
 
     ranks: list[int] = []

@@ -31,6 +31,8 @@ from typing import TYPE_CHECKING, Any, cast
 
 import typer
 
+from ._complete import _CORPUS_FIRST_PATHS as _CORPUS_FIRST
+
 if TYPE_CHECKING:  # type hints only; at runtime Click is reached via typer, not imported
     import click
 
@@ -43,20 +45,6 @@ _BANNER = (
     "Tab completes, history persists, :help lists commands, :exit or Ctrl-D quits.\n"
     ":examples shows starter lines; 'aegean --install-completion' (outside the shell) "
     "adds completion to your regular shell."
-)
-
-# Commands whose FIRST positional argument is a corpus. The session default set by the
-# `use` directive is injected only for these exact command paths — an explicit
-# allowlist, never a signature heuristic, so no other command's arguments are rewritten.
-_CORPUS_FIRST: frozenset[tuple[str, ...]] = frozenset(
-    {
-        ("info",), ("load",), ("show",), ("search",), ("query",), ("stats",),
-        ("dispersion",), ("keyness",), ("balance",), ("cite",), ("export",),
-        ("geo",), ("sign",),
-        ("db", "build"),
-        ("analyze", "assoc"), ("analyze", "cooccur"), ("analyze", "clusters"),
-        ("analyze", "structure"), ("analyze", "hands"),
-    }
 )
 
 # The `:examples` starter lines: real commands, kept runnable as typed and in order
@@ -243,9 +231,7 @@ def _handle_use(rest: list[str], session: _Session) -> None:
 
 
 def _registered_ids() -> list[str]:
-    """The registered corpus ids, importing ``aegean`` so every built-in loader
-    (lineara, linearb, cypriot, cyprominoan, greek, nt, damos, sigla, isicily, iip,
-    iospe, igcyr, edh, ddbdp) is present."""
+    """All 30 registered corpus ids, importing ``aegean`` so every built-in loader is present."""
     import aegean  # noqa: F401  (importing registers the built-in loaders)
     from aegean.core.corpus import _LOADERS
 
@@ -325,11 +311,18 @@ def _with_session_corpus(args: list[str], corpus: str | None) -> list[str]:
     error rather than silently reading the wrong corpus."""
     if corpus is None or not args:
         return args
+    cmd_path: tuple[str, ...]
     if len(args) >= 2 and (args[0], args[1]) in _CORPUS_FIRST:
+        cmd_path = (args[0], args[1])
         pos = 2
     elif (args[0],) in _CORPUS_FIRST:
+        cmd_path = (args[0],)
         pos = 1
     else:
+        return args
+    if cmd_path == ("greek", "handout") and any(
+        a == "--text" or a.startswith("--text=") for a in args[pos:]
+    ):
         return args
     nxt = args[pos] if pos < len(args) else None
     if nxt is not None and not nxt.startswith("-") and _looks_like_corpus(nxt):

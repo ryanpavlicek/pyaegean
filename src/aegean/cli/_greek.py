@@ -3,7 +3,7 @@ dictionary glossing.
 
 Backend flags mirror the `use_*` activation functions: ``--treebank``,
 ``--tagger``, ``--lemmatizer``, ``--neural-lemmatizer``, ``--neural`` (the joint
-pipeline), ``--lsj``. Each activation may download its data/model to the cache on
+pipeline). Each activation may download its data/model to the cache on
 first use (a note goes to stderr); afterwards everything is offline. The lexicon
 commands (`gloss`, `lexica`, `lexicon-link`) reach the dictionary registry;
 `gloss --dict <id>` picks which dictionary to use. `stream` consumes
@@ -103,7 +103,6 @@ NEURAL_VARIANT_OPT = typer.Option(
     help="Joint-model runtime variant: default, fast, compact, or balanced. "
     "Reserved labels fail until a qualified artifact is released.",
 )
-LSJ_OPT = typer.Option(False, "--lsj", help="Activate LSJ glossing (~270 MB fetch on first use).")
 CONFIDENCE_OPT = typer.Option(
     False, "--confidence",
     help="Attach calibrated confidence (loads the shipped calibration). Needs --neural: "
@@ -195,6 +194,44 @@ def _load_confidence_policy(path: Path) -> Any:
         raise fail(f"could not load confidence policy {path}: {exc}") from None
 
 
+def _backend_already_active(key: str, *, neural_variant: str = "default") -> bool:
+    """Return True when the requested Greek backend is already loaded in-process."""
+    if key == "treebank":
+        from aegean.greek import treebank as _tb
+
+        return _tb.active() is not None
+    if key == "tagger":
+        from aegean.greek import tagger as _tg
+
+        return _tg.active() is not None
+    if key == "lemmatizer":
+        from aegean.greek import lemmatizer as _lm
+
+        return _lm.active() is not None
+    if key == "neural_lemmatizer":
+        from aegean.greek import neural_lemmatizer as _nlm
+
+        return _nlm.active() is not None
+    if key == "neural":
+        from aegean.greek import joint as _jt
+
+        cur = _jt.active()
+        if cur is None:
+            return False
+        rv = getattr(cur, "runtime_variant", None)
+        cur_label = getattr(rv, "label", "default") if rv is not None else "default"
+        return cur_label == neural_variant
+    if key == "lsj":
+        from aegean.greek import lexicon as _lx
+
+        return _lx.active() is not None
+    if key == "parser":
+        from aegean.greek import syntax as _sx
+
+        return _sx.active() is not None
+    return False
+
+
 def _activate(
     *,
     treebank: bool = False,
@@ -206,7 +243,7 @@ def _activate(
     lsj: bool = False,
     parser: bool = False,
 ) -> None:
-    """Run the requested use_* activations, with a stderr note for slow ones."""
+    """Run the requested use_* activations, skipping already-active backends."""
     from collections.abc import Callable
 
     from aegean import greek
@@ -222,17 +259,19 @@ def _activate(
         if neural_variant == "default"
         else f"neural joint pipeline ({neural_variant})"
     )
-    steps: list[tuple[bool, str, Callable[[], object | None]]] = [
-        (treebank, "treebank (Perseus AGDT)", greek.use_treebank),
-        (tagger, "POS tagger", greek.use_tagger),
-        (lemmatizer, "edit-tree lemmatizer", greek.use_lemmatizer),
-        (neural_lemmatizer, "neural lemmatizer", greek.use_neural_lemmatizer),
-        (neural, neural_name, activate_neural),
-        (lsj, "LSJ lexicon", greek.use_lsj),
-        (parser, "dependency parser", greek.use_parser),
+    steps: list[tuple[bool, str, str, Callable[[], object | None]]] = [
+        (treebank, "treebank", "treebank (Perseus AGDT)", greek.use_treebank),
+        (tagger, "tagger", "POS tagger", greek.use_tagger),
+        (lemmatizer, "lemmatizer", "edit-tree lemmatizer", greek.use_lemmatizer),
+        (neural_lemmatizer, "neural_lemmatizer", "neural lemmatizer", greek.use_neural_lemmatizer),
+        (neural, "neural", neural_name, activate_neural),
+        (lsj, "lsj", "LSJ lexicon", greek.use_lsj),
+        (parser, "parser", "dependency parser", greek.use_parser),
     ]
-    for wanted, name, fn in steps:
+    for wanted, key, name, fn in steps:
         if not wanted:
+            continue
+        if _backend_already_active(key, neural_variant=neural_variant):
             continue
         print(f"aegean: activating the {name} (first use may download/build)…", file=sys.stderr)
         try:
@@ -296,6 +335,7 @@ def transliterate(
         "--limit",
         "--top",
         "-n",
+        min=0,
         help="Maximum predictive suggestions (with --suggest; 0 = all, up to 50).",
     ),
     json_out: bool = JSON_OPT,
@@ -500,7 +540,8 @@ def ipa(
 @greek_app.command("missing-forms")
 def missing_forms_cmd(
     corpus: str = typer.Argument(..., help="A corpus id, .json/.db file, work id, or -."),
-    limit: int = typer.Option(0, "--limit", "--top", help="Cap the list (0 = all)."),
+    limit: int = typer.Option(0, "--limit", "--top", min=0, help="Cap the list (0 = all)."),
+    treebank: bool = TREEBANK_OPT,
     tagger: bool = TAGGER_OPT,
     lemmatizer: bool = LEMMATIZER_OPT,
     neural_lemmatizer: bool = NEURAL_LEMM_OPT,
@@ -518,6 +559,7 @@ def missing_forms_cmd(
     from aegean import greek
 
     _activate(
+        treebank=treebank,
         tagger=tagger,
         lemmatizer=lemmatizer,
         neural_lemmatizer=neural_lemmatizer,
@@ -575,6 +617,11 @@ def accentuate(
     """Place the legal accent on a word, by the limitation laws (recessive verb / persistent nominal)."""
     from aegean import greek
 
+    if not recessive and not lemma.strip():
+        raise fail(
+            "--persistent requires --lemma "
+            "(e.g. `aegean greek accentuate ἀνθρωπου --persistent --lemma ἄνθρωπος`)"
+        )
     ap = greek.place_accent(word, recessive=recessive, lemma=lemma or None)
     if json_out:
         emit_json({
@@ -599,13 +646,15 @@ def sandhi(
         emit_json({
             "surface": r.surface, "words": list(r.words), "kind": r.kind,
             "uncertain": r.uncertain, "note": r.note,
+            "alternatives": list(r.alternatives),
         })
         return
     if r.kind is None:
         print(word)
         return
     flag = "  (uncertain)" if r.uncertain else ""
-    print(f"{' '.join(r.words)}\t{r.kind}{flag}")
+    alt = f"  (alt: {', '.join(r.alternatives)})" if r.alternatives else ""
+    print(f"{' '.join(r.words)}\t{r.kind}{flag}{alt}")
 
 
 @greek_app.command()
@@ -648,17 +697,36 @@ def lemmatize(
 ) -> None:
     """Lemmatize every word of a text, with the activated backends."""
     from aegean import greek
+    from aegean.greek import joint
+    from aegean.greek.lemmatize import needs_review
 
+    raw = read_text(text)
     _activate(
         treebank=treebank, lemmatizer=lemmatizer,
         neural_lemmatizer=neural_lemmatizer, neural=neural,
         neural_variant=neural_variant,
     )
-    words = greek.tokenize_words(read_text(text))
-    rows = []
-    for w in words:
-        lemma, known = greek.lemmatize_verbose(w)
-        rows.append({"form": w, "lemma": lemma, "known": known})
+    rows: list[dict[str, Any]] = []
+    try:
+        if neural or joint.active() is not None:
+            records = greek.pipeline(raw, parse=False)
+            for rec in records:
+                if rec.lemma_source.value == "punct":
+                    continue
+                rows.append(
+                    {
+                        "form": rec.text,
+                        "lemma": rec.lemma,
+                        "known": not needs_review(rec.lemma_source),
+                    }
+                )
+        else:
+            words = greek.tokenize_words(raw)
+            for w in words:
+                lemma, known = greek.lemmatize_verbose(w)
+                rows.append({"form": w, "lemma": lemma, "known": known})
+    except (greek.NeuralInputTooLongError, greek.NeuralWindowingError) as exc:
+        raise fail(str(exc)) from None
     if json_out:
         emit_json(rows)
         return
@@ -770,7 +838,7 @@ def rarity(
         help="Reference corpus: a corpus id (default nt, the Greek NT), a Greek work id, "
         "a path to a .json/.db corpus, or '-' for JSON on stdin.",
     ),
-    top: int = typer.Option(5, "--top", "--limit", help="Show the N rarest words."),
+    top: int = typer.Option(5, "--top", "--limit", min=1, help="Show the N rarest words."),
     treebank: bool = TREEBANK_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
@@ -828,9 +896,12 @@ def parse(
     """Dependency-parse a sentence (UD relations with --neural; AGDT with --parser)."""
     from aegean import greek
 
+    raw = read_text(sentence)
+    if not raw.strip():
+        raise fail("input sentence is empty")
     _activate(neural=neural, neural_variant=neural_variant, parser=parser)
     try:
-        tree = greek.parse(read_text(sentence))
+        tree = greek.parse(raw)
     except greek.ParserNotLoadedError:
         raise fail("no parser active — pass --neural (best) or --parser") from None
     except greek.NeuralInputTooLongError as exc:
@@ -869,6 +940,13 @@ def gloss(
     """
     from aegean import greek
 
+    infos = {i.id: i for i in greek.lexica()}
+    if dictionary not in infos:
+        raise fail(f"unknown dictionary {dictionary!r}; see `aegean greek lexica`")
+    if not infos[dictionary].hosted:
+        raise fail(
+            f"{dictionary!r} is deep-link only; use `aegean greek lexicon-link` instead"
+        )
     if not json_out:
         print(
             f"aegean: activating the {dictionary} lexicon (first use may download/build)…",
@@ -1019,6 +1097,12 @@ def stream(
         raise fail("--confidence-domain requires --confidence")
     if policy is not None and not with_probs:
         raise fail("--confidence-policy requires --confidence")
+    if source != "-":
+        src_path = Path(source)
+        if not src_path.exists():
+            raise fail(f"could not open JSONL input {source!r}: file not found")
+        if src_path.is_dir():
+            raise fail(f"could not open JSONL input {source!r}: path is a directory")
 
     loaded_policy = _load_confidence_policy(policy) if policy is not None else None
     _activate(neural=True, neural_variant=neural_variant)

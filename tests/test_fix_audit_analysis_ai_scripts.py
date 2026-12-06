@@ -192,10 +192,13 @@ def test_procrustes_alignment_caches_index_and_rank_known_pairs_downdate_exact()
     assert rep_in.top1 == 1.0
     assert rep_loo.ranks == (1,) * len(pairs)
 
-    # Single-pair edge case does not crash on rank-1 downdate.
-    rep_one = procrustes.rank_known_pairs(src, tgt, [pairs[0]], leave_one_out=True)
-    assert rep_one.n == 1
-    assert rep_one.ranks == (1,)
+    # Single-pair leave-one-out is vacuous (0 training anchors) and raises ValueError;
+    # in-sample single-pair evaluation still succeeds cleanly.
+    with pytest.raises(ValueError, match="at least 2"):
+        procrustes.rank_known_pairs(src, tgt, [pairs[0]], leave_one_out=True)
+    rep_one_in = procrustes.rank_known_pairs(src, tgt, [pairs[0]], leave_one_out=False)
+    assert rep_one_in.n == 1
+    assert rep_one_in.ranks == (1,)
 
 
 def test_multivariate_power_iterate_converges_early_and_upgma_deterministic() -> None:
@@ -996,10 +999,13 @@ def test_notice_and_getting_started_notebook_accuracy() -> None:
     assert "collections_index.json.gz" not in notice
     assert "src/aegean/data/bundled/greek/collections_index.json" in notice
 
+    from aegean.data import _REMOTE
+
     nb = json.loads((ROOT / "notebooks" / "getting-started.ipynb").read_text(encoding="utf-8"))
     all_src = "\n".join("".join(c.get("source", [])) for c in nb["cells"])
     assert "# 32 fetchable datasets" not in all_src
-    assert "# 49 fetchable datasets, all sha256-pinned:" in all_src
+    assert "# 49 fetchable datasets, all sha256-pinned:" not in all_src
+    assert f"# {len(_REMOTE)} fetchable datasets, all sha256-pinned:" in all_src
     assert "# 94 find-sites" not in all_src
     assert "# 144 find-sites" in all_src
     assert "seven Greek inscription corpora" in all_src

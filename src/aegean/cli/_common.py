@@ -231,16 +231,27 @@ def emit_result(data: Any, *, json_output: bool, output: Path | None) -> bool:
 
 
 def _result_rows(plain: Any) -> "list[dict[str, Any]] | None":
-    """The row list to tabulate: a list of dicts, a flat dict as a single row, or the first
-    list-of-dicts value inside a dict; ``None`` when the result isn't tabular."""
-    if isinstance(plain, list) and plain and all(isinstance(r, dict) for r in plain):
-        return plain
+    """The row list to tabulate: a list of dicts (including an empty list), a flat dict
+    as a single row, or the first list-of-dicts value (or empty list) inside a dict;
+    ``None`` when the result isn't tabular."""
+    if isinstance(plain, list):
+        if not plain:
+            return []
+        if all(isinstance(r, dict) for r in plain):
+            return plain
+        return None
     if isinstance(plain, dict):
         if plain and all(not isinstance(v, (list, dict)) for v in plain.values()):
             return [plain]
+        has_empty_list = False
         for v in plain.values():
-            if isinstance(v, list) and v and all(isinstance(r, dict) for r in v):
-                return v
+            if isinstance(v, list):
+                if v and all(isinstance(r, dict) for r in v):
+                    return v
+                if not v:
+                    has_empty_list = True
+        if has_empty_list:
+            return []
     return None
 
 
@@ -257,6 +268,9 @@ def _write_csv(rows: "list[dict[str, Any]]", output: Path) -> None:
     import csv
 
     cols = _columns(rows)
+    if not cols:
+        output.write_text("", encoding="utf-8")
+        return
     with output.open("w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=cols)
         w.writeheader()
@@ -271,6 +285,8 @@ def _write_csv(rows: "list[dict[str, Any]]", output: Path) -> None:
 
 def _result_text(plain: Any, rows: "list[dict[str, Any]] | None") -> str:
     if rows is not None:
+        if not rows:
+            return ""
         cols = _columns(rows)
         lines = ["\t".join(cols)]
         lines += ["\t".join(str(r.get(c, "")) for c in cols) for r in rows]

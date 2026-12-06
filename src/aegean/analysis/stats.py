@@ -290,7 +290,7 @@ class KeynessRow:
     p_value: float
 
 
-@_memoize(version="2")
+@_memoize(version="3")
 def keyness(
     target: Any,
     reference: Any,
@@ -308,8 +308,16 @@ def keyness(
     too). Sorted by G² descending; filter ``log_ratio > 0`` for the target's
     own vocabulary, ``< 0`` for what it conspicuously lacks.
 
+    When one side has count 0, smoothing is applied proportionally to corpus
+    size (adding the same baseline rate ``2 * smoothing / (n1 + n2)`` to both
+    relative frequencies), preserving exact antisymmetry under corpus swap and
+    guaranteeing ``log_ratio < 0`` whenever ``target_count == 0`` and
+    ``reference_count > 0`` regardless of corpus-size imbalance.
+
     The two corpora must be distinct texts (a subset vs its complement is the
     classic design: ``keyness(c.filter(site="Pylos"), rest)``)."""
+    if not (math.isfinite(smoothing) and smoothing > 0):
+        raise ValueError(f"smoothing must be finite and positive, got {smoothing!r}")
     t_counts: Counter[str] = Counter()
     for d in _documents(target):
         t_counts.update(_items_of(d, kind))
@@ -320,14 +328,17 @@ def keyness(
     if n1 == 0 or n2 == 0:
         raise ValueError("both corpora must contain countable items")
 
+    eps = (2.0 * smoothing) / (n1 + n2)
     rows: list[KeynessRow] = []
     for item in set(t_counts) | set(r_counts):
         a, b = t_counts[item], r_counts[item]
         if a < min_target and b < min_target:
             continue
         g2 = log_likelihood_ratio_2x2(a, n1, a + b, n1 + n2)
-        sa = a if a > 0 and b > 0 else a + smoothing
-        sb = b if a > 0 and b > 0 else b + smoothing
+        if a > 0 and b > 0:
+            log_ratio = math.log2((a / n1) / (b / n2))
+        else:
+            log_ratio = math.log2(((a / n1) + eps) / ((b / n2) + eps))
         rows.append(
             KeynessRow(
                 item=item,
@@ -336,7 +347,7 @@ def keyness(
                 reference_count=b,
                 reference_total=n2,
                 log_likelihood=g2,
-                log_ratio=math.log2((sa / n1) / (sb / n2)),
+                log_ratio=log_ratio,
                 p_value=chi_squared_p_value(g2),
             )
         )
@@ -404,6 +415,8 @@ def bootstrap_ci_seq(
     n = len(items)
     if n < 2:
         raise ValueError("bootstrap needs at least 2 items")
+    if n_resamples < 1:
+        raise ValueError(f"n_resamples must be at least 1, got {n_resamples}")
     if not 0 < level < 1:
         raise ValueError("level must be in (0, 1)")
     rng = _random.Random(seed)
@@ -430,6 +443,8 @@ def bootstrap_dict_seq(
     n = len(items)
     if n < 2:
         raise ValueError("bootstrap needs at least 2 items")
+    if n_resamples < 1:
+        raise ValueError(f"n_resamples must be at least 1, got {n_resamples}")
     if not 0 < level < 1:
         raise ValueError("level must be in (0, 1)")
     point = statistic(items)
@@ -555,15 +570,21 @@ def bootstrap_counts_ci(
     workbench). The resample treats tokens as independent draws, which corpus
     tokens are not (words repeat whole), so the interval is a **lower bound** on
     the real uncertainty."""
+    if iters < 1:
+        raise ValueError(f"iters must be at least 1, got {iters}")
+    if not (0 < alpha < 1):
+        raise ValueError(f"alpha must be in (0, 1), got {alpha!r}")
     rand = mulberry32(seed)
     cum: list[float] = []
     acc = 0.0
     for c in counts:
-        acc += max(0.0, c)
+        if not math.isfinite(c) or c < 0:
+            raise ValueError(f"counts must be finite and non-negative, got {c!r}")
+        acc += c
         cum.append(acc)
     if acc == 0:
         return (0.0, 0.0)
-    n = int(acc)
+    n = max(1, int(acc))
     length = len(counts)
     stats: list[float] = []
     bisect_right = bisect.bisect_right
@@ -571,7 +592,7 @@ def bootstrap_counts_ci(
     for _ in range(iters):
         resampled = [0] * length
         for _d in range(n):
-            u = rand() * n
+            u = rand() * acc
             resampled[bisect_right(cum, u, 0, hi_bound)] += 1
         stats.append(stat(resampled))
     stats.sort()
@@ -729,13 +750,13 @@ def fit_zipf_mandelbrot_mle(freqs: Sequence[float]) -> ZipfMandelbrotFit | None:
     multinomial log-likelihood over a coarse ``(s, β)`` grid refined twice
     around the optimum. ``freqs`` are rank-ordered frequencies (rank 1 first);
     returns ``None`` for fewer than five ranks."""
-    n_ranks = len(freqs)
-    if n_ranks < 5:
-        return None
     n = 0.0
     for f in freqs:
+        if not math.isfinite(f) or f < 0:
+            raise ValueError(f"frequencies must be finite and non-negative, got {f!r}")
         n += f
-    if n <= 0:
+    n_ranks = len(freqs)
+    if n_ranks < 5 or n <= 0:
         return None
 
     _log = math.log

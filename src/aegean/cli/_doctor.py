@@ -27,7 +27,167 @@ from typing import Any
 import typer
 
 from .._doctor import build_report
-from ._common import JSON_OPT, RESULT_OPT, emit_json, emit_result, fail, load_corpus, table, to_plain, writing
+from ._common import (
+    JSON_OPT,
+    RESULT_OPT,
+    emit_json,
+    fail,
+    load_corpus,
+    table,
+    to_plain,
+    write_result,
+    writing,
+)
+
+CORPUS_DOCTOR_OUTPUT_OPT = typer.Option(
+    None,
+    "--output",
+    "-o",
+    help="Save the corpus health report to a file (.md, .json, or .txt by extension); combines "
+    "with --json, which still prints to stdout.",
+)
+
+
+def _flatten_doctor_rows(report: dict[str, Any]) -> list[dict[str, str]]:
+    """Flatten every section of ``build_report()`` into a unified ``section,name,status,detail`` table."""
+    from ._data import _human_size
+
+    rows: list[dict[str, str]] = []
+    v = report["versions"]
+    rows.append(
+        {
+            "section": "versions",
+            "name": "python",
+            "status": "OK" if v["python_ok"] else "ISSUE",
+            "detail": v["python"] if v["python_ok"] else f"{v['python']} (pyaegean needs 3.10+)",
+        }
+    )
+    rows.append({"section": "versions", "name": "pyaegean", "status": "OK", "detail": str(v["pyaegean"])})
+    rows.append({"section": "versions", "name": "platform", "status": "OK", "detail": str(v["platform"])})
+
+    for e in report["extras"]:
+        if e["installed"]:
+            rows.append(
+                {
+                    "section": "extras",
+                    "name": str(e["extra"]),
+                    "status": "OK",
+                    "detail": f"installed ({e['unlocks']})",
+                }
+            )
+        else:
+            state = (
+                "not installed"
+                if len(e["missing"]) == len(e["modules"])
+                else f"partial (missing: {', '.join(e['missing'])})"
+            )
+            rows.append(
+                {
+                    "section": "extras",
+                    "name": str(e["extra"]),
+                    "status": "INFO",
+                    "detail": f"{state}; {e['unlocks']} ({e['pip']})",
+                }
+            )
+
+    store = report["data_store"]
+    if store["path"] is None:
+        rows.append(
+            {
+                "section": "data_store",
+                "name": "location",
+                "status": "ISSUE",
+                "detail": f"unavailable: {store['error']}",
+            }
+        )
+    else:
+        rows.append({"section": "data_store", "name": "path", "status": "OK", "detail": str(store["path"])})
+        rows.append(
+            {
+                "section": "data_store",
+                "name": "writable",
+                "status": "OK" if store["writable"] else "ISSUE",
+                "detail": "yes" if store["writable"] else "no",
+            }
+        )
+        rows.append(
+            {
+                "section": "data_store",
+                "name": "total_size",
+                "status": "INFO",
+                "detail": _human_size(int(store["total_bytes"])),
+            }
+        )
+        for d in store["datasets"]:
+            detail = (
+                f"downloaded ({_human_size(int(d['bytes']))})"
+                if d["downloaded"]
+                else "not downloaded"
+            )
+            rows.append(
+                {
+                    "section": "data_store",
+                    "name": str(d["name"]),
+                    "status": "OK" if d["downloaded"] else "INFO",
+                    "detail": detail,
+                }
+            )
+        for o in store["orphans"]:
+            rows.append(
+                {
+                    "section": "data_store",
+                    "name": str(o["file"]),
+                    "status": "ISSUE",
+                    "detail": f"leftover partial download; fix: {o['fix']}",
+                }
+            )
+
+    for m in report["models"]:
+        if m["downloaded"] is None:
+            status_val, detail_val = "INFO", "unknown (data store unavailable)"
+        elif m["downloaded"]:
+            status_val, detail_val = "OK", "downloaded"
+        else:
+            status_val, detail_val = "INFO", f"not downloaded ({m['fetch']})"
+        rows.append({"section": "models", "name": str(m["name"]), "status": status_val, "detail": detail_val})
+
+    c = report["analysis_cache"]
+    if c["enabled"]:
+        size = _human_size(int(c["bytes"])) if c["bytes"] is not None else "?"
+        entries = int(c["entries"])
+        c_detail = f"on ({entries} entries, {size}, {c['path']})"
+        c_status = "OK"
+    elif c["enabled"] is None:
+        c_detail = f"unavailable: {c['error']}"
+        c_status = "INFO"
+    else:
+        c_detail = "off"
+        c_status = "INFO"
+    rows.append({"section": "analysis_cache", "name": "analysis_cache", "status": c_status, "detail": c_detail})
+
+    for issue in report["issues"]:
+        rows.append(
+            {
+                "section": "issues",
+                "name": str(issue.get("section", "issue")),
+                "status": "ISSUE",
+                "detail": f"{issue.get('message', '')} (fix: {issue.get('fix', '')})"
+                if issue.get("fix")
+                else str(issue.get("message", "")),
+            }
+        )
+
+    rows.append(
+        {
+            "section": "summary",
+            "name": "ok",
+            "status": "OK" if report["ok"] else "ISSUE",
+            "detail": "all checks passed"
+            if report["ok"]
+            else f"{len(report['issues'])} issue(s) found",
+        }
+    )
+    return rows
 
 
 def register(app: typer.Typer) -> None:
@@ -55,7 +215,14 @@ def doctor(
         return  # a subcommand (corpus) handles the run
     report = build_report()
     code = 0 if report["ok"] else 1
-    if emit_result(report, json_output=json_out, output=output):
+    if output is not None:
+        if output.suffix.lower() == ".json":
+            write_result(report, output)
+        else:
+            write_result(_flatten_doctor_rows(report), output)
+    if json_out:
+        emit_json(report)
+    if output is not None or json_out:
         raise typer.Exit(code=code)
     _render(report)
     issues = report["issues"]
@@ -78,7 +245,7 @@ def doctor_corpus(
         False, "--deep", help="Run the full report (adds the Aegean sign-frequency scan)."
     ),
     json_out: bool = JSON_OPT,
-    output: Path | None = RESULT_OPT,
+    output: Path | None = CORPUS_DOCTOR_OUTPUT_OPT,
 ) -> None:
     """A descriptive health report for one corpus: reading-status profile, provenance /
     citation completeness, Aegean accounting reconciliation (a discrepancy is a lead, not

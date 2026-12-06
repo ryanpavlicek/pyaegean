@@ -248,10 +248,10 @@ def test_collections_punctuation_transcription_and_bounded_lru_cache(
     assert reloaded.documents[0].transcription == doc.transcription
     assert len(reloaded.documents[0].words) == 10
 
-    # Loading 3 distinct collections keeps _BUNDLE_CACHE bounded at maxsize=2
+    # Loading 3 distinct collections keeps _BUNDLE_CACHE bounded at _BUNDLE_CACHE_MAXSIZE (1)
     col_mod.load_collection("classical-greek", offline=True)
     col_mod.load_collection("byzantine-lit", offline=True)
-    assert len(col_mod._BUNDLE_CACHE) == 2
+    assert len(col_mod._BUNDLE_CACHE) == col_mod._BUNDLE_CACHE_MAXSIZE == 1
     col_mod.clear_bundle_cache()
     assert len(col_mod._BUNDLE_CACHE) == 0
 

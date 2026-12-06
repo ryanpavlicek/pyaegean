@@ -72,8 +72,8 @@ def test_accentuation_of_marked_hiatus():
 
 
 def test_prosody_quantities_of_marked_hiatus():
-    # προ (open ο) light; ΐ (open dichronon) common; στη heavy; μι common.
-    assert syllable_quantities("προΐστημι") == ["light", "common", "heavy", "common"]
+    # προ (open ο) light; ΐ (heavy by position before στ, Smyth §144); στη heavy; μι common.
+    assert syllable_quantities("προΐστημι") == ["light", "heavy", "heavy", "common"]
 
 
 def test_iliad_1_1_scansion_survives():

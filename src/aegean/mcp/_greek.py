@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from ._common import _dictionary_unavailable, _did_you_mean
+from ._common import _dictionary_unavailable, _did_you_mean, _looks_like_path
 
 def greek_pipeline(text: str) -> list[dict[str, Any]]:
     """Run the (baseline, offline) Greek NLP pipeline: one row per token.
@@ -137,10 +137,10 @@ def greek_work(work_id: str, ref: str | None = None, preview_lines: int = 10) ->
     from ..greek import load_work
 
     pointer = "greek_catalog searches the ~1,800 loadable ids by author or title"
+    if not isinstance(work_id, str):
+        return {"error": f"work_id must be a string, got {type(work_id).__name__}"}
     wid = work_id.strip()
-    if any(sep in wid for sep in ("/", "\\")) or wid.lower().endswith(
-        (".json", ".db", ".sqlite", ".xml")
-    ):
+    if _looks_like_path(wid):
         return {
             "error": f"{work_id!r} looks like a filesystem path; greek_work takes a "
             f"CTS-style work id such as 'tlg0012.tlg001' ({pointer})"
@@ -240,6 +240,8 @@ def koine_gloss(word: str) -> dict[str, Any]:
     """Koine (NT) gloss for a Greek word via the bundled Dodson lexicon (offline, CC0)."""
     from .. import greek
 
+    if not isinstance(word, str):
+        return {"error": f"word must be a string, got {type(word).__name__}"}
     greek.use_dodson()
     entry = greek.lookup_nt(word)
     if entry is None:
@@ -263,18 +265,29 @@ def greek_transliterate(
     limit: int = 8,
 ) -> dict[str, Any]:
     """Transliterate Latin or Beta Code Greek to polytonic Unicode Greek and return
-    ranked predictive Greek lemma completions with English glosses (pure stdlib, offline)."""
+    ranked predictive Greek lemma completions with English glosses (pure stdlib, offline).
+
+    ``mode`` is ``'auto'`` (default; detects Beta Code vs phonetic Latin), ``'phonetic'``,
+    or ``'betacode'``. ``limit`` is a non-negative integer capping suggestions (0 returns
+    no suggestions; values above 50 are clamped to 50)."""
     from ..greek import greek_phonetic_skeleton, latin_to_greek, suggest_greek
 
-    s = (text or "").strip()
+    if not isinstance(text, str):
+        return {"error": f"text must be a string, got {type(text).__name__}"}
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        return {"error": f"limit must be a non-negative integer; got {limit!r}"}
+    s = text.strip()
     if not s:
         return {"error": "text must be non-empty (e.g. 'logos', 'anthropos', 'mh=nin')"}
     try:
         converted = latin_to_greek(s, mode=mode)  # type: ignore[arg-type]
     except ValueError as exc:
         return {"error": str(exc)}
+    bounded = min(limit, 50)
     suggestions = (
-        [item.to_dict() for item in suggest_greek(s, limit=limit)] if suggest else []
+        [item.to_dict() for item in suggest_greek(s, limit=bounded)]
+        if (suggest and bounded > 0)
+        else []
     )
     return {
         "input": s,

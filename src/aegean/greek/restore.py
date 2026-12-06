@@ -29,11 +29,12 @@ from __future__ import annotations
 import hashlib
 import importlib.util
 import json
+import math
 import os
 import re
 import threading
 import unicodedata
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from contextlib import nullcontext
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -971,6 +972,46 @@ def restore_backend_info() -> dict[str, Any]:
     return payload
 
 
+def _validate_restore_args(
+    left_context: str,
+    right_context: str,
+    lacuna_length: int,
+    *,
+    domain: str,
+    beam_size: int,
+    top_k: int,
+    temperature: float | None,
+    max_lacuna_length: int = MAX_LACUNA_LENGTH,
+    domains: Mapping[str, int] = _DOMAIN_TO_ID,
+) -> None:
+    if not isinstance(left_context, str) or not isinstance(right_context, str):
+        raise TypeError("left_context and right_context must be strings")
+    if isinstance(lacuna_length, bool) or not isinstance(lacuna_length, int):
+        raise TypeError("lacuna_length must be an integer")
+    if not (1 <= lacuna_length <= max_lacuna_length):
+        raise ValueError(
+            f"lacuna_length={lacuna_length} outside supported range [1, {max_lacuna_length}]"
+        )
+    left_nfc = unicodedata.normalize("NFC", left_context)
+    right_nfc = unicodedata.normalize("NFC", right_context)
+    if not (left_nfc.strip() or right_nfc.strip()):
+        raise ValueError("provide Greek context on at least one side of the lacuna")
+    dom = str(domain or "unknown").strip().lower()
+    if dom not in domains:
+        raise ValueError(
+            f"unknown domain {domain!r}; expected one of {', '.join(RESTORE_DOMAINS)}"
+        )
+    if isinstance(beam_size, bool) or not isinstance(beam_size, int) or not (1 <= beam_size <= 20):
+        raise ValueError(f"beam_size must be between 1 and 20, got {beam_size}")
+    if isinstance(top_k, bool) or not isinstance(top_k, int) or not (1 <= top_k <= 20):
+        raise ValueError(f"top_k must be between 1 and 20, got {top_k}")
+    if temperature is not None:
+        if isinstance(temperature, bool) or not isinstance(temperature, (int, float)):
+            raise ValueError(f"temperature must be > 0, got {temperature!r}")
+        if not math.isfinite(float(temperature)) or float(temperature) <= 0.0:
+            raise ValueError(f"temperature must be > 0, got {temperature}")
+
+
 def restore_lacuna(
     left_context: str,
     right_context: str,
@@ -988,6 +1029,19 @@ def restore_lacuna(
     All returned hypotheses are explicitly marked ``exploratory=True`` (probabilistic
     restoration suggestions conditioned on character count, never attested readings).
     """
+    max_len = restorer.manifest.max_lacuna_length if restorer is not None else MAX_LACUNA_LENGTH
+    domains = restorer.manifest.domains if restorer is not None else _DOMAIN_TO_ID
+    _validate_restore_args(
+        left_context,
+        right_context,
+        lacuna_length,
+        domain=domain,
+        beam_size=beam_size,
+        top_k=top_k,
+        temperature=temperature,
+        max_lacuna_length=max_len,
+        domains=domains,
+    )
     r = restorer if restorer is not None else get_restorer(offline=offline)
     return r.restore(
         left_context,
@@ -1015,6 +1069,20 @@ def restore_leiden(
     All returned hypotheses are explicitly marked ``exploratory=True`` (probabilistic
     restoration suggestions conditioned on character count, never attested readings).
     """
+    max_len = restorer.manifest.max_lacuna_length if restorer is not None else MAX_LACUNA_LENGTH
+    domains = restorer.manifest.domains if restorer is not None else _DOMAIN_TO_ID
+    left, right, lac_len = parse_leiden_lacuna(masked_text, max_lacuna_length=max_len)
+    _validate_restore_args(
+        left,
+        right,
+        lac_len,
+        domain=domain,
+        beam_size=beam_size,
+        top_k=top_k,
+        temperature=temperature,
+        max_lacuna_length=max_len,
+        domains=domains,
+    )
     r = restorer if restorer is not None else get_restorer(offline=offline)
     return r.restore_leiden(
         masked_text,

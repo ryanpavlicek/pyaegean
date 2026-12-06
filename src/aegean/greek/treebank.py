@@ -231,7 +231,28 @@ def build_lexicon(*, source_dir: Path | str | None = None, force: bool = False) 
 # --- lexicon object + activation ---------------------------------------------
 
 
-_ELISION_MARKS = frozenset("̓̔͂́̀̈ͅ'’ʼ")
+_ELISION_MARKS = frozenset("̓̔͂́̀̈ͅ'’ʼ\u1fbd")
+_ELISION_APOSTROPHES = ("'", "\u2019", "\u1fbd", "\u02bc")  # ', ’, ᾽, ʼ
+
+
+def _fold_lookup(form: str) -> str:
+    """Normalize elision apostrophes (', ’, ᾽, ʼ, trailing U+0313) and fold
+    grave accents (U+0300) to acute (U+0301) for lookup."""
+    nfc = _norm(form)
+    if not nfc:
+        return nfc
+    for ch in _ELISION_APOSTROPHES[1:]:
+        if ch in nfc:
+            nfc = nfc.replace(ch, "'")
+    # AGDT encodes elision with combining comma above (U+0313) after a consonant;
+    # in NFC, smooth breathings on vowels are already precomposed, so a trailing
+    # U+0313 marks elision rather than a vowel breathing.
+    if nfc.endswith("\u0313"):
+        nfc = nfc[:-1] + "'"
+    nfd = unicodedata.normalize("NFD", nfc)
+    if "\u0300" in nfd:
+        nfc = unicodedata.normalize("NFC", nfd.replace("\u0300", "\u0301"))
+    return nfc
 
 
 def _bare_length(text: str) -> int:
@@ -265,10 +286,17 @@ class TreebankLexicon:
 
     def __init__(self, data: dict[str, list[dict[str, str]]]) -> None:
         self._data = data
+        # Elision-apostrophe and grave->acute folded index (preserves case/breathing).
+        self._folded: dict[str, str] = {}
         # Accent-insensitive fallback: stripped form → a real (accented) key.
         self._stripped: dict[str, str] = {}
         for key in data:
+            folded = _fold_lookup(key)
+            if folded not in self._folded or key == folded:
+                self._folded[folded] = key
             self._stripped.setdefault(_strip_accents(key), key)
+            if folded.endswith("'"):
+                self._stripped.setdefault(_strip_accents(folded), key)
 
     @classmethod
     def load(cls, path: Path | str | None = None) -> "TreebankLexicon":
@@ -287,8 +315,14 @@ class TreebankLexicon:
     def _entries(self, form: str) -> list[dict[str, str]] | None:
         hit = self._data.get(_norm(form))
         if hit is None:
-            key = self._stripped.get(_strip_accents(form))
+            folded = _fold_lookup(form)
+            key = self._folded.get(folded)
             hit = self._data.get(key) if key is not None else None
+            if hit is None:
+                key = self._stripped.get(_strip_accents(folded))
+                if key is None:
+                    key = self._stripped.get(_strip_accents(form))
+                hit = self._data.get(key) if key is not None else None
         if hit is None:
             return None
         kept = [e for e in hit if not _is_fragment_analysis(form, e.get("lemma", ""))]

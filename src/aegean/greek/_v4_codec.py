@@ -77,10 +77,10 @@ PREVERB_SPECS: tuple[tuple[str, tuple[str, ...], frozenset[str]], ...] = (
     ("ἀνα", ("ἀνα", "ἀν", "ανα", "αν"), frozenset()),
     ("δια", ("δια", "δι"), frozenset()),
     ("εἰσ", ("εἰσ", "ἐσ", "εισ", "εσ"), frozenset()),
-    ("συν", ("συν", "ξυν", "συλ", "συμ", "συσ", "συρ", "συ"), frozenset()),
+    ("συν", ("συν", "ξυν", "συλ", "συμ", "συγ", "ξυγ", "συσ", "συρ", "συ"), frozenset()),
     ("προ", ("προ",), frozenset()),
     ("ἐκ", ("ἐξ", "ἐκ", "εξ", "εκ"), frozenset()),
-    ("ἐν", ("ἐν", "ἐμ", "ἐγ", "ἐλ", "εν", "εμ", "ἐγ", "ελ"), frozenset()),
+    ("ἐν", ("ἐν", "ἐμ", "ἐγ", "ἐλ", "εν", "εμ", "εγ", "ελ"), frozenset()),
 )
 
 _NORMALIZED_SPECS: tuple[tuple[str, tuple[str, ...], frozenset[str]], ...] = tuple(
@@ -252,6 +252,8 @@ def join_greek_preverb(
             return _nfc("συλ" + clean_stem)
         if first_base in ("β", "π", "φ", "μ", "ψ"):
             return _nfc("συμ" + clean_stem)
+        if first_base in ("γ", "κ", "χ", "ξ"):
+            return _nfc("συγ" + clean_stem)
         if first_base == "ρ":
             return _nfc("συρ" + clean_stem)
         if first_base == "ζ":
@@ -285,6 +287,10 @@ def match_surface_preverb(
                 if allo == "συ":
                     rem_first = _base_lower(nfc_form[len(allo)])
                     if rem_first not in ("ζ", "σ"):
+                        continue
+                elif allo in ("συγ", "ξυγ"):
+                    rem_first = _base_lower(nfc_form[len(allo)])
+                    if rem_first not in ("γ", "κ", "χ", "ξ"):
                         continue
                 surf_pref = nfc_form[: len(allo)]
                 surf_stem = nfc_form[len(allo) :]

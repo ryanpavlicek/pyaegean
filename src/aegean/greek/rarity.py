@@ -58,6 +58,10 @@ class RarityResult:
 
     def hardest(self, n: int = 5) -> tuple[WordRarity, ...]:
         """The ``n`` rarest words, most rare first."""
+        if isinstance(n, bool) or not isinstance(n, int) or n < 0:
+            raise ValueError(f"n must be a non-negative integer, got {n!r}")
+        if n == 0:
+            return ()
         return tuple(sorted(self.words, key=lambda w: -w.rarity)[:n])
 
 

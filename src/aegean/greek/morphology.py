@@ -143,7 +143,7 @@ _NOMINAL: tuple[tuple[str, tuple[tuple[str, str, str], ...], str | None], ...] =
     ("αισ", (("dat", "pl", _F),), "η"),
     ("ων", (("gen", "pl", _M), ("gen", "pl", _F), ("gen", "pl", _N)), None),
     ("αι", (("nom", "pl", _F),), "η"),
-    ("ασ", (("acc", "pl", _F), ("gen", "sg", _M)), None),
+    ("ασ", (("gen", "sg", _F), ("acc", "pl", _F), ("gen", "sg", _M)), None),
     ("ησ", (("gen", "sg", _F), ("nom", "sg", _M)), None),
     ("ην", (("acc", "sg", _F),), "η"),
     ("αν", (("acc", "sg", _F),), "α"),
@@ -161,11 +161,23 @@ _NOMINAL: tuple[tuple[str, tuple[tuple[str, str, str], ...], str | None], ...] =
 # Endings whose dative singular (ῳ/ῃ/ᾳ) is told apart from the other readings
 # only by the iota subscript, which bare-stripping discards.
 _SUBSCRIPT_ENDINGS = {"ω", "η", "α"}
+_ACCENT_MARKS = frozenset({"\u0300", "\u0301", "\u0342"})
+
+
+def _final_char_marks(word: str) -> set[str]:
+    """Combining marks attached to the final base character of ``word``."""
+    marks: set[str] = set()
+    for ch in reversed(unicodedata.normalize("NFD", word)):
+        if unicodedata.combining(ch):
+            marks.add(ch)
+        else:
+            break
+    return marks
 
 
 def _nominal(word: str) -> list[Analysis]:
     bare = _bare(word)
-    has_subscript = "ͅ" in unicodedata.normalize("NFD", word)
+    has_subscript = "\u0345" in _final_char_marks(word)
     seed_lemma, seed_known = seed_lemma_verbose(word)
     matches = [
         (ending, feats, nom_ending)
@@ -184,7 +196,8 @@ def _nominal(word: str) -> list[Analysis]:
         elif nom_ending is not None:
             lemma, certain = bare[: -len(ending)] + nom_ending, False
         else:
-            lemma, certain = bare, False  # third declension: stem ≠ nominative
+            # Restore word-final sigma ς on fallback lemmas so illegal medial σ never ends a lemma.
+            lemma, certain = (bare[:-1] + "ς" if bare.endswith("σ") else bare), False
         for case, number, gender in feats:
             # An iota subscript marks the dative singular (ῳ/ῃ/ᾳ); without it
             # these bare vowels are nominative/vocative/plural instead.
@@ -278,10 +291,19 @@ def _strip_augment(stem: str) -> str:
 def _verbal(word: str) -> list[Analysis]:
     bare = _bare(word)
     nfc = unicodedata.normalize("NFC", word)
-    # A final iota-subscript vowel (-ῳ/-ᾳ/-ῃ) marks a dative singular nominal
-    # (never a finite indicative verb like -ω). Stem subscripts (ᾄδεις) and
-    # present active subjunctive 2sg (-ῃς, e.g. λύῃς) remain valid verbs.
-    if nfc and "\u0345" in unicodedata.normalize("NFD", nfc[-1]):
+    # A final iota-subscript vowel (-ῳ/-ᾳ/-ῇ) marks a dative singular nominal
+    # (never a finite indicative verb like -ω). Unaccented final -ῃ is also the
+    # 3sg present active subjunctive (λύῃ, γράφῃ, recessive accent); stem
+    # subscripts (ᾄδεις) and 2sg subjunctive (-ῃς, e.g. λύῃς) also stay verbs.
+    final_marks = _final_char_marks(word)
+    if "\u0345" in final_marks:
+        if bare.endswith("η") and len(bare) >= 2 and not (final_marks & _ACCENT_MARKS):
+            return [
+                Analysis(
+                    lemma=bare[:-1] + "ω", pos="VERB", tense="pres", voice="act",
+                    mood="subj", person="3", number="sg", lemma_certain=False,
+                )
+            ]
         return []
     if (
         len(nfc) >= 3

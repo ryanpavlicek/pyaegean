@@ -32,12 +32,14 @@ def library_search(
     q = query.strip()
     if not q:
         return {"error": "query must be non-empty (e.g. 'patrologia', 'Iliad', 'Cyril', 'damos')"}
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        return {"error": f"limit must be a non-negative integer; got {limit!r}"}
     try:
         hits = lib.search(
             q,
             category=category,
             status="installed" if installed_only else None,
-            limit=limit,
+            limit=0 if limit == 0 else min(limit, 100),
         )
         return {
             "query": q,

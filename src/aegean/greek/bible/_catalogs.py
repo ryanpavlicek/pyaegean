@@ -8,8 +8,9 @@ Maps friendly biblical book names and scholarly abbreviations onto:
 - **Greek Patristic Commentaries**: all 30 Greek New Testament *Catenae*
   volumes (``tlg4102.*``) covering 26 of the 27 NT books, plus Origen's biblical
   commentaries, homilies, and scholia (``tlg2042.*``).
-- **Greek New Testament Editions**: ``nestle1904``, ``sblgnt``, ``srgnt``,
-  ``byz``, and ``tr``.
+- **Greek New Testament Editions**: all 9 supported editions (``nestle1904``,
+  ``sblgnt``, ``srgnt``, ``bhp``, ``tisch``, ``wh``, ``byz``, ``antoniades``,
+  and ``tr``).
 - **Early Greek NT Manuscript Witnesses**: 13 landmark 2nd–5th century CE
   uncials and papyri (``01``/ℵ, ``02``/A, ``03``/B, ``04``/C, ``05``/D,
   ``032``/W, ``P45``, ``P46``, ``P47``, ``P52``, ``P66``, ``P72``, ``P75``).
@@ -192,7 +193,7 @@ def psalm_lxx_to_mt(psalm: int) -> tuple[int, ...]:
     - ``psalm_lxx_to_mt(114)`` -> ``(116,)`` (LXX splits MT 116 into 114–115)
     - ``psalm_lxx_to_mt(151)`` -> ``()`` (LXX-only extra-canonical Psalm 151)
     """
-    if not isinstance(psalm, int) or psalm < 1 or psalm > 151:
+    if isinstance(psalm, bool) or not isinstance(psalm, int) or psalm < 1 or psalm > 151:
         raise ValueError(f"LXX Psalm number must be between 1 and 151, got {psalm!r}")
     if psalm <= 8 or 148 <= psalm <= 150:
         return (psalm,)
@@ -220,7 +221,7 @@ def psalm_mt_to_lxx(psalm: int) -> tuple[int, ...]:
     - ``psalm_mt_to_lxx(116)`` -> ``(114, 115)``
     - ``psalm_mt_to_lxx(147)`` -> ``(146, 147)``
     """
-    if not isinstance(psalm, int) or psalm < 1 or psalm > 150:
+    if isinstance(psalm, bool) or not isinstance(psalm, int) or psalm < 1 or psalm > 150:
         raise ValueError(f"Masoretic Psalm number must be between 1 and 150, got {psalm!r}")
     if psalm <= 8 or 148 <= psalm <= 150:
         return (psalm,)
@@ -272,13 +273,14 @@ def convert_psalm(psalm: int, *, system: str = "mt") -> dict[str, Any]:
     }
 
 
-# 85 Greek patristic biblical commentaries across 10 Church Fathers / traditions:
+# 112 Greek patristic biblical commentaries across 11 Church Fathers / traditions:
 # - 30 Greek NT Catenae (Cramer, First1KGreek)
-# - 40 Origen biblical commentaries, homilies, scholia, selecta & adnotationes (First1KGreek)
+# - 41 Origen biblical commentaries, homilies, scholia, selecta & adnotationes (First1KGreek)
 # - 6 additional First1KGreek patristic exegetical works (Cyril of Alexandria, Methodius,
 #   Eusebius of Caesarea, Clement of Alexandria, Vitae Prophetarum / Hesychius)
 # - 9 Patrologia Graeca commentary volumes (patrologia-graeca-corpus, CC BY 4.0:
 #   Cyril of Alexandria, Procopius of Gaza, Photius, Oecumenius, Theophylact of Bulgaria)
+# - 26 John Chrysostom biblical homilies & commentaries (chrysostom-corpus, PD / CC BY-SA 4.0)
 _COMMENTARIES: tuple[CommentaryWork, ...] = (
     # NT Catenae (Cramer edition via First1KGreek)
     CommentaryWork("tlg4102.tlg001", "Matt", "Catenae (NT)", "Catena in Matthaeum (Catena Integra)", "catena"),

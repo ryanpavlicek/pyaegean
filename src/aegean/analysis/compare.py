@@ -204,6 +204,11 @@ def nearest(
     Greek words sound closest to a Linear B form), where the **ordering** is the
     result and the absolute distances are secondary (see the module caution).
     Candidates that cannot be romanized are skipped."""
+    if candidate_script not in PHONEME_SCRIPTS:
+        raise ValueError(
+            f"no phonetic reduction for script {candidate_script!r}; "
+            f"supported: {', '.join(PHONEME_SCRIPTS)}"
+        )
     target = to_phonemes(word, script, fold_aspiration=fold_aspiration)
     scored: list[tuple[str, float]] = []
     for cand in candidates:

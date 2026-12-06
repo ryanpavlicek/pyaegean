@@ -7,11 +7,13 @@ from typing import Any
 from ._common import _did_you_mean, _find_doc, _human_size, _load_corpus, _looks_like_path
 
 def list_corpora() -> list[str]:
-    """List the corpora that can be loaded by name.
+    """List all 30 registered corpora that can be loaded by name.
 
-    Five are bundled and load offline; the rest ('damos', 'nt', 'sigla', 'isicily', 'iip',
-    'iospe', 'igcyr', 'edh', 'ddbdp') download into the local data store on first use
-    (``data_status`` shows what is already stored)."""
+    Five are bundled and load offline ('lineara', 'linearb', 'cypriot', 'cyprominoan',
+    'greek'); the remaining 25 (Aegean inscriptions, Greek epigraphy, documentary papyri,
+    Biblical/Koine, Patristic, Classical/Hellenistic/Imperial/Late Antique, and Byzantine
+    corpora) download into the local data store on first use (``data_status`` shows what
+    is already stored)."""
     from ..core.corpus import _LOADERS
 
     return sorted(_LOADERS)
@@ -20,12 +22,12 @@ def list_corpora() -> list[str]:
 def corpus_info(corpus: str) -> dict[str, Any]:
     """Overview of a corpus: script, document count, source, license, and a citation.
 
-    ``corpus`` is a name from ``list_corpora`` (e.g. 'lineara', 'damos', 'nt'). Loading a
-    fetch-on-demand corpus ('nt', 'damos', 'sigla', 'isicily', 'iip', 'iospe', 'igcyr',
-    'edh', 'ddbdp') downloads it on first use (a one-time fetch into the local data
-    store); check ``data_status`` first to see what is already stored. 'ddbdp' is heavy:
-    loading it materialises 57k papyri (prefer ``aegean db search ddbdp`` from the
-    shell)."""
+    ``corpus`` is any of the 30 names from ``list_corpora`` (e.g. 'lineara', 'damos',
+    'nt', 'lxx', 'classical-greek'). Loading any of the 25 fetch-on-demand corpora
+    downloads it on first use into the local data store; check ``data_status`` first to
+    see what is already stored. Large corpora such as 'ddbdp' (57k papyri) and multi-work
+    literary collections are heavy to materialize in full (prefer ``search_text`` or
+    ``aegean db search ddbdp``)."""
     c, err = _load_corpus(corpus)
     if err is not None:
         return err
@@ -387,15 +389,15 @@ def geo_sites(corpus: str, word: str | None = None) -> dict[str, Any]:
 
 
 def data_status() -> dict[str, Any]:
-    """The local data store: every fetchable dataset with its downloaded state, on-disk
+    """The local data store: all 55 fetchable datasets with their downloaded state, on-disk
     size, size note, and license.
 
-    Read-only (nothing is downloaded or deleted here). The corpora that load by name
-    over MCP appear under their asset names ('nt-corpus', 'damos-corpus', 'sigla-corpus',
-    'isicily-corpus', 'iip-corpus', 'iospe-corpus', 'igcyr-corpus', 'edh-corpus',
-    'ddbdp-corpus'); a dataset that is not downloaded is fetched automatically
-    (sha256-verified) the first time something needs it, or explicitly from the shell
-    with `aegean data fetch NAME`."""
+    Read-only (nothing is downloaded or deleted here). Covers all 25 fetch-on-demand
+    corpora (Aegean inscriptions, Greek epigraphy, papyri, Biblical/Koine, Patristic,
+    Classical through Byzantine literary collections), hosted lexica, neural models, and
+    prebuilt indexes. A dataset that is not downloaded is fetched automatically
+    (sha256-verified) on first use, or explicitly from the shell with
+    ``aegean data fetch NAME``."""
     from ..data import _REMOTE, cache_dir, downloaded_bytes, is_downloaded
 
     root = cache_dir()
@@ -424,7 +426,7 @@ def data_status() -> dict[str, Any]:
 def corpus_diagnose(corpus: str, deep: bool = False) -> dict[str, Any]:
     """A descriptive corpus-health report for a corpus, as structured JSON.
 
-    ``corpus`` is a name from ``list_corpora``. Reports, as OBSERVABLE facts: the
+    ``corpus`` is any of the 30 names from ``list_corpora``. Reports, as OBSERVABLE facts: the
     reading-status profile (certain / unclear / restored / lost, and how many documents
     carry apparatus), provenance and citation, the accounting reconciliation for the
     Aegean accounting scripts (a discrepancy is a *lead, not a verdict on the scribe*, as
@@ -433,10 +435,10 @@ def corpus_diagnose(corpus: str, deep: bool = False) -> dict[str, Any]:
     absent from the inventory) for the Aegean syllabic scripts. Every section that does
     not apply to a corpus is marked ``applicable: false`` rather than raising.
 
-    Loading a fetch-on-demand corpus ('nt', 'damos', 'sigla', 'isicily', 'iip', 'iospe',
-    'igcyr', 'edh', 'ddbdp') downloads it on first use; a cold-cache offline failure
-    returns the structured error. 'ddbdp' is heavy (57k papyri materialise), and ``deep``
-    over a large corpus is expensive; check ``data_status`` first."""
+    Loading any of the 25 fetch-on-demand corpora (e.g. 'nt', 'lxx', 'damos', 'isicily',
+    'ddbdp') downloads it on first use; a cold-cache offline failure returns the structured
+    error. 'ddbdp' is heavy (57k papyri materialize), and ``deep`` over a large corpus is
+    expensive; check ``data_status`` first."""
     from ..core.diagnose import ACCOUNTING_CAVEAT
 
     c, err = _load_corpus(corpus)
@@ -514,12 +516,12 @@ def search_text(
     limit: int = 20,
     exact: bool = False,
 ) -> dict[str, Any]:
-    """Fast diacritic-insensitive full-text search across any registered corpus
-    (lineara, damos, isicily, aphrodisias, crete, apostolic-fathers, pseudepigrapha,
-    byzantine, homer-scholia, nt, ddbdp, patrologia), lxx (56 Septuagint books),
-    nt-editions (9 NT editions), a Patrologia Graeca volume (e.g. PG073), or a CTS
-    work ID (e.g. tlg0012.tlg001). Never accepts filesystem paths; uses local cached
-    datasets and SQLite FTS5 sidecar indexes (offline-only, never downloads)."""
+    """Fast diacritic-insensitive full-text search across any of the 30 registered corpora
+    (such as lineara, damos, isicily, aphrodisias, crete, apostolic-fathers, pseudepigrapha,
+    classical-greek, chrysostom, byzantine, homer-scholia, nt, lxx, ddbdp, patrologia),
+    nt-editions (9 NT editions), a Patrologia Graeca volume (e.g. PG073), or a CTS work ID
+    (e.g. tlg0012.tlg001). Never accepts filesystem paths; uses local cached datasets and
+    SQLite FTS5 sidecar indexes (offline-only, never downloads)."""
     from ..core.resolve import CorpusNotFound
     from ..data import DataNotAvailableError
     from ..search import search_text as _search_text
@@ -527,6 +529,8 @@ def search_text(
     q = query.strip()
     if not q:
         return {"error": "query must be a non-empty search string"}
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        return {"error": f"limit must be a non-negative integer; got {limit!r}"}
     if _looks_like_path(target):
         return {
             "error": f"target {target!r} looks like a filesystem path; MCP tools accept "

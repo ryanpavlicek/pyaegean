@@ -34,8 +34,8 @@ def plot(
         ..., help="Corpus name — or, for `scansion`, the Greek line ('-' reads stdin)."
     ),
     output: Path = typer.Option(..., "--output", "-o", help="Image file (.png/.svg/.pdf)."),
-    signs: bool = typer.Option(False, "--signs", help="Sign-level (freq/dispersion/keyness)."),
-    top: int = typer.Option(20, "--top", "--limit", help="How many items (freq/dispersion/keyness)."),
+    signs: bool = typer.Option(False, "--signs", help="Sign-level (freq/dispersion/keyness/signnet)."),
+    top: int = typer.Option(20, "--top", "--limit", min=1, help="How many items (freq/dispersion/keyness)."),
     site: str | None = SITE_OPT,
     period: str | None = PERIOD_OPT,
     scribe: str | None = SCRIBE_OPT,
@@ -44,7 +44,7 @@ def plot(
         None, "--reference", help="Keyness: reference corpus (else filters split subset vs rest)."
     ),
     word: str | None = typer.Option(None, "--word", help="Network: this word's ego network."),
-    min_count: int = typer.Option(2, "--min-count", help="Network/signnet: minimum shared units."),
+    min_count: int = typer.Option(2, "--min-count", min=1, help="Network/signnet: minimum shared units."),
     scope: str = typer.Option(
         "document", "--scope", help="signnet: co-occurrence scope (document | line)."
     ),

@@ -152,7 +152,7 @@ def work(
     source: str = typer.Option("auto", "--source", help="auto, perseus, or first1k."),
     edition: str | None = typer.Option(None, "--edition", help="Pick a specific edition file."),
     limit: int = typer.Option(
-        0, "--limit", "--top", help="With 'all': cap NEW downloads (0 = all)."
+        0, "--limit", "--top", min=0, help="With 'all': cap NEW downloads (0 = all)."
     ),
     dry_run: bool = typer.Option(
         False, "--dry-run", help="With 'all': show what would be fetched; fetch nothing."
@@ -220,6 +220,8 @@ def work(
         if output is not None:
             write_corpus(c, output)
             print(f"wrote {len(c)} documents to {output}", file=sys.stderr)
+            if json_out:
+                emit_json({"written": len(c), "path": str(output), "work": work_id})
             return
         summary = {
             "work": work_id,
@@ -250,6 +252,8 @@ def work(
     if output is not None:
         write_corpus(c, output)
         print(f"wrote {len(c)} documents to {output}", file=sys.stderr)
+        if json_out:
+            emit_json({"written": len(c), "path": str(output), "work": work_id})
         return
     path = next((w["path"] for w in list_fetched_works() if w["id"] == work_id), None)
     summary = {
@@ -377,7 +381,7 @@ def catalog(
     title: str | None = typer.Option(None, "--title", "-t", help="Filter by title (English or Greek)."),
     source: str | None = typer.Option(None, "--source", help="Limit to 'perseus' or 'first1k'."),
     limit: int = typer.Option(
-        40, "--limit", "--top", "-n",
+        40, "--limit", "--top", "-n", min=0,
         help="Max rows (0 = all); --json and -o keep the untruncated count in 'matched'.",
     ),
     output: Path | None = RESULT_OPT,
@@ -389,7 +393,7 @@ def catalog(
     than the 25 in `aegean greek works`. Bundled metadata, no network. Pass any id to
     `aegean greek work`.
 
-    Examples:  aegean greek catalog sappho   |   aegean greek catalog --author plato"""
+    Examples:  aegean greek catalog homer   |   aegean greek catalog --author plato"""
     from aegean.greek import catalog as greek_catalog
 
     if source is not None and source not in ("perseus", "first1k"):
@@ -423,7 +427,7 @@ def collections_cmd(
     ),
     author: str | None = typer.Option(None, "--author", "-a", help="Filter works by author substring."),
     query: str | None = typer.Option(None, "--query", "-q", help="Search work IDs, authors, titles, and TLG IDs."),
-    limit: int = typer.Option(40, "--limit", "--top", "-n", help="Max rows when listing works (0 = all)."),
+    limit: int = typer.Option(40, "--limit", "--top", "-n", min=0, help="Max rows when listing works (0 = all)."),
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:

@@ -102,11 +102,12 @@ def _unknown_dataset(name: str) -> str:
     return f"unknown dataset {name!r}; `aegean data list` shows the registered names"
 
 
-from aegean.core.catalog import cli_fetch_hints as _cli_fetch_hints  # noqa: E402
+def __getattr__(name: str) -> Any:
+    if name == "_FETCH_HINTS":
+        from aegean.core.catalog import cli_fetch_hints
 
-# The natural next command after a fetch, per asset (stdout keeps the bare path
-# for scripting; the hint goes to stderr, the 0.14.3 geo-hint pattern).
-_FETCH_HINTS: dict[str, str] = _cli_fetch_hints()
+        return cli_fetch_hints()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
 
 
 @data_app.command("list")
@@ -303,7 +304,9 @@ def fetch(
                 file=sys.stderr,
             )
         return
-    hint = _FETCH_HINTS.get(name)
+    from aegean.core.catalog import cli_fetch_hints
+
+    hint = cli_fetch_hints().get(name)
     if hint is not None:
         print(hint, file=sys.stderr)
 
@@ -329,6 +332,8 @@ def remove(
     `--version v1` removes only that one pinned release."""
     from aegean.data import _REMOTE, DataNotAvailableError, cache_dir, remove_dataset
 
+    if name is not None and remove_all:
+        raise fail("do not combine a dataset name with --all")
     if version is not None and remove_all:
         raise fail("--version deletes one dataset's kept release; it cannot combine with --all")
     if version is not None and name is None:
@@ -344,6 +349,8 @@ def remove(
     names = sorted(_REMOTE) if remove_all else [name or ""]
     removed: list[dict[str, Any]] = []
     for n in names:
+        if remove_all and not any(p.exists() or p.is_symlink() for p in _entry_paths(root, n)):
+            continue
         try:
             res = remove_dataset(n, version=version, root=root)
         except DataNotAvailableError as exc:
@@ -424,22 +431,26 @@ def store(json_out: bool = JSON_OPT) -> None:
     from aegean.data import cache_dir
 
     root = cache_dir()
-    entries = []
+    entries: list[dict[str, Any]] = []
+    display_rows: list[list[str]] = []
     if root.exists():
         for child in sorted(root.iterdir()):
+            if child.name.endswith((".lock", ".sha256")):
+                continue
             size = (
                 sum(f.stat().st_size for f in child.rglob("*") if f.is_file())
                 if child.is_dir()
                 else child.stat().st_size
             )
             entries.append({"name": child.name, "mb": round(size / 1e6, 1)})
+            display_rows.append([child.name, _human_size(size)])
     if json_out:
         emit_json({"store": str(root), "cache_dir": str(root), "entries": entries})
         return
     table(
         f"local data store: {root} (override with PYAEGEAN_CACHE)",
-        ["entry", "MB"],
-        [[str(e["name"]), str(e["mb"])] for e in entries],
+        ["entry", "size"],
+        display_rows,
     )
     print(
         "entries are permanent local downloads: nothing is re-fetched, evicted, or "

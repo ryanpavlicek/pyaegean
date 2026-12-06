@@ -103,6 +103,8 @@ _LEXICON: dict[str, str] = {
     **_entries(
         "VERB",
         "εἰμί", "εἶ", "ἐστί", "ἐστίν", "ἐσμέν", "ἐστέ", "εἰσί", "εἰσίν",
+        "εἰμι", "ἐστι", "ἐστιν", "ἐσμεν", "ἐστε", "εἰσι", "εἰσιν",
+        "ἔστι", "ἔστιν",
         "ἦν", "ἦσαν", "ἔσται", "ὤν", "οὖσα", "ὄν",
     ),
 }
@@ -116,15 +118,24 @@ def _strip(word: str) -> str:
     return "".join(c for c in d if not unicodedata.combining(c))
 
 
+def _non_greek_tag(word: str) -> str:
+    if not word or not word.strip():
+        return "X"
+    if any(ch.isdigit() for ch in word):
+        return "NUM"
+    if any(ch.isalpha() for ch in word):
+        return "X"
+    return "PUNCT"
+
+
 def pos_tag(word: str) -> str:
     """Tag a single token. Closed classes come from the lexicon; when the treebank
     backend is active (see `aegean.greek.use_treebank`), an attested form's
     gold tag is used next; otherwise open-class words get a suffix heuristic (a few
-    verb endings, else NOUN). Non-letter tokens are NUM (numeric) or PUNCT."""
+    verb endings, else NOUN). Non-Greek tokens are NUM (numeric), X (non-Greek
+    alphabetic or blank), or PUNCT."""
     if not _GREEK_LETTER.search(word):
-        if any(ch.isdigit() for ch in word):
-            return "NUM"
-        return "PUNCT" if word else "X"
+        return _non_greek_tag(word)
     from . import joint
 
     if joint.active() is not None:  # the neural pipeline, when active, answers everything
@@ -198,7 +209,7 @@ def pos_tags(text: str) -> list[tuple[str, str]]:
     toks = tokenize(text)
     if tagger.active() is None:
         return [
-            (t.text, "PUNCT" if t.kind is TokenKind.PUNCT else pos_tag(t.text))
+            (t.text, _non_greek_tag(t.text) if t.kind is TokenKind.PUNCT else pos_tag(t.text))
             for t in toks
         ]
 
@@ -208,7 +219,7 @@ def pos_tags(text: str) -> list[tuple[str, str]]:
     for tok, ctx in zip(toks, context_tags):
         looked_up = lex.pos(tok.text) if lex is not None else None
         if tok.kind is TokenKind.PUNCT:
-            tag = "PUNCT"
+            tag = _non_greek_tag(tok.text)
         elif _norm(tok.text) in _LEXICON:
             tag = _LEXICON[_norm(tok.text)]
         elif looked_up is not None:

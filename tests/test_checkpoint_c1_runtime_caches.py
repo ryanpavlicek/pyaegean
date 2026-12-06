@@ -52,7 +52,8 @@ def test_disk_cache_rejects_legacy_pickle_without_deserializing(tmp_path: Path) 
         conn.commit()
         conn.close()
 
-        assert dc.get("legacy-key") is cache._MISS
+        assert dc.get("legacy-key") is None
+        assert dc.get("legacy-key", cache._MISS) is cache._MISS
         assert not _PICKLE_TRIPWIRE_CALLED
     finally:
         dc.close()
@@ -104,7 +105,8 @@ def test_disk_cache_typed_json_roundtrips_dataclasses_and_containers(tmp_path: P
             pass
 
         dc.set("unsupported", _Custom())
-        assert dc.get("unsupported") is cache._MISS
+        assert dc.get("unsupported") is None
+        assert dc.get("unsupported", cache._MISS) is cache._MISS
     finally:
         dc.close()
 

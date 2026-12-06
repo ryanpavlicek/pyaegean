@@ -1028,34 +1028,59 @@ def _normalize_passage(passage: Any) -> list[list[_NormToken]]:
             return out_sents
 
         out: list[list[_NormToken]] = []
-        for sent_idx, item in enumerate(passage):
+        for item in passage:
             if isinstance(item, SentenceAnalysis):
-                out.append(_from_sentence_analysis(sent_idx, item))
+                out.append(_from_sentence_analysis(len(out), item))
             elif isinstance(item, UDSentence):
-                out.append(_from_ud_sentence(sent_idx, item))
+                out.append(_from_ud_sentence(len(out), item))
             elif isinstance(item, DepTree):
-                out.append(_from_dep_tree(sent_idx, item))
+                out.append(_from_dep_tree(len(out), item))
             elif isinstance(item, Sequence) and not isinstance(item, (str, bytes, bytearray)):
-                out.extend(_from_mapping_sentences([item]))
-                # Re-index sentence_index to match sent_idx.
-                out[-1] = [
-                    _NormToken(
-                        sentence_index=sent_idx,
-                        token_index=t.token_index,
-                        form=t.form,
-                        lemma=t.lemma,
-                        upos=t.upos,
-                        xpos=t.xpos,
-                        feats=t.feats,
-                        head=t.head,
-                        deprel=t.deprel,
-                    )
-                    for t in out[-1]
-                ]
+                if len(item) > 0 and isinstance(item[0], TokenRecord):
+                    if not all(isinstance(t, TokenRecord) for t in item):
+                        raise TypeError(
+                            "mixed sequence containing TokenRecord and non-TokenRecord items"
+                        )
+                    for sub_toks in _from_token_records(item):
+                        s_idx = len(out)
+                        out.append(
+                            [
+                                _NormToken(
+                                    sentence_index=s_idx,
+                                    token_index=t.token_index,
+                                    form=t.form,
+                                    lemma=t.lemma,
+                                    upos=t.upos,
+                                    xpos=t.xpos,
+                                    feats=t.feats,
+                                    head=t.head,
+                                    deprel=t.deprel,
+                                )
+                                for t in sub_toks
+                            ]
+                        )
+                else:
+                    s_idx = len(out)
+                    out.extend(_from_mapping_sentences([item]))
+                    # Re-index sentence_index to match s_idx.
+                    out[-1] = [
+                        _NormToken(
+                            sentence_index=s_idx,
+                            token_index=t.token_index,
+                            form=t.form,
+                            lemma=t.lemma,
+                            upos=t.upos,
+                            xpos=t.xpos,
+                            feats=t.feats,
+                            head=t.head,
+                            deprel=t.deprel,
+                        )
+                        for t in out[-1]
+                    ]
             else:
                 raise TypeError(
                     f"unsupported sentence element type {type(item).__name__}; expected "
-                    "SentenceAnalysis, UDSentence, DepTree, or Sequence[Mapping]"
+                    "SentenceAnalysis, UDSentence, DepTree, Sequence[TokenRecord], or Sequence[Mapping]"
                 )
         return out
 

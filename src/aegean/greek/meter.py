@@ -77,8 +77,14 @@ _DIPHTHONGS = {"αι", "ει", "οι", "υι", "αυ", "ευ", "ου", "ηυ", "
 _CIRCUMFLEX = "͂"
 _IOTA_SUBSCRIPT = "ͅ"
 _DIAERESIS = "̈"
+_MACRON = "\u0304"
+_BREVE = "\u0306"
 _APOSTROPHES = "'’ʼ᾽"
-_GREEK_WORD = re.compile(r"[Ͱ-Ͽ̀-ͯἀ-῿]+")  # includes combining marks (U+0300–036F)
+_GREEK_WORD = re.compile(
+    r"[\u0370-\u037d\u037f\u0386\u0388-\u03ff"
+    r"\u1f00-\u1fbc\u1fbe\u1fc2-\u1fcc\u1fd0-\u1fdb\u1fe0-\u1fec\u1ff2-\u1ffc"
+    r"\u0300-\u036f]+"
+)  # includes combining marks (U+0300–036F), excludes spacing diacritics
 
 # Synizesis lexicon: words where two or three written vowels are read as ONE
 # metrical syllable. Keyed on the accent/diacritic-stripped lowercase word; the
@@ -212,12 +218,14 @@ def _strip_combining(text: str) -> str:
 def _nucleus_category(vowels: str) -> str:
     """``"long"`` / ``"short"`` / ``"common"`` for a nucleus (vowel chars, NFC)."""
     nfd = unicodedata.normalize("NFD", vowels)
-    if _CIRCUMFLEX in nfd or _IOTA_SUBSCRIPT in nfd:
+    if _CIRCUMFLEX in nfd or _IOTA_SUBSCRIPT in nfd or _MACRON in nfd:
         return "long"
     base = [c.lower() for c in nfd if not unicodedata.combining(c)]
     plain = "".join(c for c in base if c in _VOWELS)
     if len(plain) == 2:
         return "long"  # diphthong
+    if _BREVE in nfd:
+        return "short"
     if plain in _LONG_VOWELS:
         return "long"
     if plain in _SHORT_VOWELS:
@@ -417,12 +425,16 @@ def _onset_length(cluster: list[_Item]) -> int:
     n = len(cluster)
     if n <= 1:
         return n
+    if n >= 3:
+        tri = cluster[-3].base + cluster[-2].base + cluster[-1].base
+        if tri in {"στρ", "σπλ", "σκλ", "σφρ", "στλ"}:
+            return 3
     a, b = cluster[-2].base, cluster[-1].base
     if a != b and a in _STOPS and b in _LIQUIDS_NASALS:
         return 2
     valid = {
         "στ", "σπ", "σκ", "σφ", "σθ", "σχ", "σμ", "σβ",
-        "πτ", "κτ", "φθ", "χθ", "πν", "κν", "γν", "δμ", "τμ", "θν", "πς",
+        "πτ", "κτ", "φθ", "χθ", "πν", "κν", "γν", "δμ", "τμ", "θν", "μν",
         "βδ", "γδ",
     }
     return 2 if (a != b and a + b in valid) else 1
@@ -636,44 +648,49 @@ def _scan_pentameter(syllables: list[_Syllable]) -> list[tuple[str, list[str]]] 
     n = len(opts)
     result: list[tuple[str, list[str]]] = []
 
-    def first_half(i: int, foot: int) -> int | None:
-        """Two dactyl/spondee feet then a single longum (the hemiepes). Returns
-        the index after the longum, or ``None``."""
+    def second_half(mid: int) -> bool:
+        # Obligatory central diaeresis (word break) between the two hemiepe,
+        # followed by two obligatory dactyls and a final anceps longum.
+        if mid >= n or not syllables[mid].word_start or mid + 7 != n:
+            return False
+        for d in range(2):
+            base = mid + d * 3
+            if not (
+                _fits(opts[base], HEAVY)
+                and _fits(opts[base + 1], LIGHT)
+                and _fits(opts[base + 2], LIGHT)
+            ):
+                return False
+        for _ in range(2):
+            result.append(("dactyl", [HEAVY, LIGHT, LIGHT]))
+        # Final element is anceps (brevis in longo): mid + 7 == n already guarantees
+        # the syllable exists, so any final-syllable quantity closes the pentameter.
+        result.append(("longum", [ANCEPS]))
+        return True
+
+    def first_half(i: int, foot: int) -> bool:
+        """Two dactyl/spondee feet then a single longum (the hemiepes), with
+        full backtracking against the central diaeresis and second hemiepes."""
         if foot == 2:
             if i < n and _fits(opts[i], HEAVY):
                 result.append(("longum", [HEAVY]))
-                return i + 1
-            return None
+                if second_half(i + 1):
+                    return True
+                result.pop()
+            return False
         if i + 3 <= n and _fits(opts[i], HEAVY) and _fits(opts[i + 1], LIGHT) and _fits(opts[i + 2], LIGHT):
             result.append(("dactyl", [HEAVY, LIGHT, LIGHT]))
-            nxt = first_half(i + 3, foot + 1)
-            if nxt is not None:
-                return nxt
+            if first_half(i + 3, foot + 1):
+                return True
             result.pop()
         if i + 2 <= n and _fits(opts[i], HEAVY) and _fits(opts[i + 1], HEAVY):
             result.append(("spondee", [HEAVY, HEAVY]))
-            nxt = first_half(i + 2, foot + 1)
-            if nxt is not None:
-                return nxt
+            if first_half(i + 2, foot + 1):
+                return True
             result.pop()
-        return None
+        return False
 
-    mid = first_half(0, 0)
-    if mid is None:
-        return None
-    # Second hemiepes: two obligatory dactyls + a final anceps longum.
-    if mid + 7 != n:
-        return None
-    for d in range(2):
-        base = mid + d * 3
-        if not (_fits(opts[base], HEAVY) and _fits(opts[base + 1], LIGHT) and _fits(opts[base + 2], LIGHT)):
-            return None
-        result.append(("dactyl", [HEAVY, LIGHT, LIGHT]))
-    # The final element is anceps (brevis in longo): a naturally short open final
-    # vowel closes the pentameter, so accept whatever the last syllable's quantity is.
-    # (mid + 7 == n, checked above, guarantees the syllable exists.)
-    result.append(("longum", [ANCEPS]))
-    return result
+    return result if first_half(0, 0) else None
 
 
 def _count_pentameter(syllables: list[_Syllable]) -> int:
@@ -697,7 +714,7 @@ def _count_pentameter(syllables: list[_Syllable]) -> int:
 
     def _second_half(mid: int) -> None:
         nonlocal found
-        if mid + 7 != n:
+        if mid >= n or not syllables[mid].word_start or mid + 7 != n:
             return
         for d in range(2):
             base = mid + d * 3

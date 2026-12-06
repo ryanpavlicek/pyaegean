@@ -9,8 +9,6 @@ from typing import Any
 
 import typer
 
-from aegean.io import EXPORT_FORMATS
-
 from ._common import (
     CORPUS_ARG,
     JSON_OPT,
@@ -26,6 +24,88 @@ from ._common import (
     write_corpus,
     writing,
 )
+
+# Mirrors aegean.io.EXPORT_FORMATS without pulling in aegean.io (and greek.joint) at CLI startup.
+_EXPORT_FORMATS: tuple[str, ...] = (
+    "json",
+    "csv",
+    "parquet",
+    "epidoc",
+    "sqlite",
+    "workbench",
+    "ttl",
+    "jsonld",
+)
+
+
+def _read_collection_meta_header(path: Path) -> dict[str, Any] | None:
+    """Extract the leading ``_meta`` object from an ``aegean-greek-collection/1`` .json.gz
+    without deserializing or tokenizing the full payload."""
+    import gzip
+    import json
+
+    try:
+        with gzip.open(path, "rt", encoding="utf-8") as fh:
+            chunk = fh.read(65536)
+    except OSError:
+        return None
+    idx = chunk.find('"_meta"')
+    if idx < 0:
+        return None
+    colon = chunk.find(":", idx + 7)
+    if colon < 0:
+        return None
+    brace = chunk.find("{", colon + 1)
+    if brace < 0:
+        return None
+    try:
+        meta, _ = json.JSONDecoder().raw_decode(chunk, brace)
+    except ValueError:
+        return None
+    if not isinstance(meta, dict) or meta.get("format") != "aegean-greek-collection/1":
+        return None
+    return meta
+
+
+def _collection_fast_meta(corpus_spec: str) -> tuple[str, dict[str, Any]] | None:
+    """Return ``(cid, _meta)`` for a cached ``aegean-greek-collection/1`` collection or file."""
+    from aegean.scripts.greek._collections import COLLECTION_IDS
+
+    cleaned = corpus_spec.strip().lower().removesuffix("-corpus")
+    if cleaned in COLLECTION_IDS:
+        from aegean.data import _REMOTE, cache_dir, present_paths
+
+        spec = _REMOTE.get(f"{cleaned}-corpus")
+        if spec is None:
+            return None
+        paths = present_paths(spec, cache_dir())
+        if not paths or not paths[0].is_file():
+            return None
+        meta = _read_collection_meta_header(paths[0])
+        return (cleaned, meta) if meta is not None else None
+    p = Path(corpus_spec)
+    if p.is_file() and p.name.lower().endswith(".json.gz"):
+        meta = _read_collection_meta_header(p)
+        if meta is not None:
+            return (str(meta.get("collection_id") or p.stem), meta)
+    return None
+
+
+def _collection_provenance(cid: str, meta: dict[str, Any]) -> Any:
+    from aegean.core.provenance import Provenance
+
+    works_count = int(meta.get("works_count") or 0)
+    title = str(meta.get("title") or cid)
+    return Provenance(
+        source=f"{title} ({works_count} works)",
+        license=str(meta.get("license") or "CC BY-SA 4.0 / CC BY 4.0 / Public Domain"),
+        url=str(meta.get("source_repo") or "https://github.com/open-greek/open-greek-corpus"),
+        data_version=str(meta.get("source_release") or meta.get("source_commit") or ""),
+        notes=(
+            f"Loaded from SHA-256-pinned {cid}-corpus release asset; "
+            "per-work license, edition, and OCR correction status are preserved in Document.meta.notes.",
+        ),
+    )
 
 
 def hint(message: str) -> None:
@@ -149,6 +229,8 @@ def import_(
     from aegean import io as aegean_io
     from aegean.core.script import registered_scripts
 
+    if workbench and epidoc:
+        raise fail("do not combine --workbench and --epidoc")
     known_scripts = sorted(set(registered_scripts()) | {"nt"})
     if script not in known_scripts:
         from aegean.core.resolve import suggest
@@ -223,18 +305,34 @@ def import_(
 
 def info(corpus: str = CORPUS_ARG, json_out: bool = JSON_OPT) -> None:
     """Corpus overview: size, provenance, license, citation."""
-    c = load_corpus(corpus)
-    prov = c.provenance
-    data = {
-        "corpus": corpus,
-        "documents": len(c),
-        "words": sum(len(d.words) for d in c),
-        "tokens": sum(len(d.tokens) for d in c),
-        "signs_in_inventory": len(c.sign_inventory) if c.sign_inventory else 0,
-        "source": prov.source if prov else "",
-        "license": prov.license if prov else "",
-        "citation": prov.cite() if prov else "",
-    }
+    fast = _collection_fast_meta(corpus)
+    if fast is not None:
+        cid, meta = fast
+        prov = _collection_provenance(cid, meta)
+        tokens_count = int(meta.get("tokens_count") or 0)
+        data = {
+            "corpus": corpus,
+            "documents": int(meta.get("works_count") or 0),
+            "words": tokens_count,
+            "tokens": tokens_count,
+            "signs_in_inventory": 0,
+            "source": prov.source,
+            "license": prov.license,
+            "citation": prov.cite(),
+        }
+    else:
+        c = load_corpus(corpus)
+        prov = c.provenance
+        data = {
+            "corpus": corpus,
+            "documents": len(c),
+            "words": sum(len(d.words) for d in c),
+            "tokens": sum(len(d.tokens) for d in c),
+            "signs_in_inventory": len(c.sign_inventory) if c.sign_inventory else 0,
+            "source": prov.source if prov else "",
+            "license": prov.license if prov else "",
+            "citation": prov.cite() if prov else "",
+        }
     if json_out:
         emit_json(data)
         return
@@ -255,7 +353,7 @@ def load(
         None, "--output", "-o",
         help="Save the (filtered) corpus to a .json or .db/.sqlite file (by extension).",
     ),
-    limit: int = typer.Option(20, "--limit", "--top", help="Documents listed without --output (0 = all)."),
+    limit: int = typer.Option(20, "--limit", "--top", min=0, help="Documents listed without --output (0 = all)."),
     json_out: bool = JSON_OPT,
 ) -> None:
     """Filter a corpus by metadata; list matches or save them as a reusable corpus."""
@@ -415,7 +513,7 @@ def query(
         "inscriptions output only.",
     ),
     limit: int = typer.Option(
-        25, "--limit", "--top",
+        25, "--limit", "--top", min=0,
         help="Rows listed, human and JSON alike (0 = all); JSON always carries the "
         "untruncated matched totals.",
     ),
@@ -462,7 +560,15 @@ def query(
             except ValueError:
                 raise fail(f"--where {field} expects a number, got {value!r}") from None
         elif kind == "boolean":
-            parsed = value.lower() in ("1", "true", "yes")
+            low = value.strip().lower()
+            if low in ("1", "true", "yes"):
+                parsed = True
+            elif low in ("0", "false", "no"):
+                parsed = False
+            else:
+                raise fail(
+                    f"--where {field} expects a boolean (true/false/yes/no/1/0), got {value!r}"
+                )
         rows.append(FilterRow(field, parsed, connector="or" if connector == "or" else "and", negate=negate))
     c = load_corpus(corpus)
     from typing import cast
@@ -482,6 +588,8 @@ def query(
             raise fail("--output saves inscriptions; drop --output-kind words")
         write_corpus(res.to_corpus(c), output)
         print(f"wrote {len(res.inscriptions)} inscriptions to {output}", file=sys.stderr)
+        if json_out:
+            emit_json({"written": len(res.inscriptions), "path": str(output)})
         return
     cap = limit if limit > 0 else None
     if json_out:
@@ -522,7 +630,7 @@ def query(
 def stats(
     corpus: str = CORPUS_ARG,
     signs: bool = typer.Option(False, "--signs", help="Sign frequencies instead of words."),
-    top: int = typer.Option(20, "--top", "--limit", help="How many rows (0 = all)."),
+    top: int = typer.Option(20, "--top", "--limit", min=0, help="How many rows (0 = all)."),
     view: str = typer.Option("surface", "--view", help="Word view: surface, normalized, or lemma."),
     count_unit: str = typer.Option("token", "--count-unit", help="Word count: token or document."),
     statuses: str | None = typer.Option(
@@ -588,8 +696,8 @@ def dispersion(
     corpus: str = CORPUS_ARG,
     item: str | None = typer.Argument(None, help="One item; omit to rank the whole corpus."),
     signs: bool = typer.Option(False, "--signs", help="Sign dispersion instead of words."),
-    top: int = typer.Option(20, "--top", "--limit", help="How many rows (ranking mode; 0 = all)."),
-    min_frequency: int = typer.Option(2, "--min-frequency", help="Skip rarer items (ranking mode)."),
+    top: int = typer.Option(20, "--top", "--limit", min=0, help="How many rows (ranking mode; 0 = all)."),
+    min_frequency: int = typer.Option(2, "--min-frequency", min=1, help="Skip rarer items (ranking mode)."),
     site: str | None = SITE_OPT,
     period: str | None = PERIOD_OPT,
     scribe: str | None = SCRIBE_OPT,
@@ -633,8 +741,8 @@ def keyness(
     scribe: str | None = SCRIBE_OPT,
     support: str | None = SUPPORT_OPT,
     signs: bool = typer.Option(False, "--signs", help="Sign keyness instead of words."),
-    top: int = typer.Option(20, "--top", "--limit", help="How many rows (0 = all)."),
-    min_target: int = typer.Option(2, "--min-target", help="Skip items rarer than this in both."),
+    top: int = typer.Option(20, "--top", "--limit", min=0, help="How many rows (0 = all)."),
+    min_target: int = typer.Option(2, "--min-target", min=1, help="Skip items rarer than this in both."),
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
@@ -779,7 +887,18 @@ def cite(
     json_out: bool = JSON_OPT,
 ) -> None:
     """Cite the corpus (or, with filters, the exact subset) in one line."""
-    c = apply_meta_filters(load_corpus(corpus), site, period, scribe, support)
+    fast = (
+        _collection_fast_meta(corpus)
+        if not any((site, period, scribe, support))
+        else None
+    )
+    if fast is not None:
+        from aegean.core.corpus import Corpus
+
+        cid, meta = fast
+        c = Corpus([], script_id="greek", provenance=_collection_provenance(cid, meta))
+    else:
+        c = apply_meta_filters(load_corpus(corpus), site, period, scribe, support)
     try:
         citation = c.cite(style)
     except ValueError as exc:
@@ -794,7 +913,7 @@ def export(
     corpus: str = CORPUS_ARG,
     fmt: str = typer.Option(
         ..., "--format", "-f",
-        help="One of: " + ", ".join(EXPORT_FORMATS) + " (ttl = RDF Turtle).",
+        help="One of: " + ", ".join(_EXPORT_FORMATS) + " (ttl = RDF Turtle).",
     ),
     output: Path = typer.Option(..., "--output", "-o", help="Destination file."),
     level: str = typer.Option(
@@ -818,6 +937,8 @@ def export(
     annotations (such as the Greek NT's lemma/morph/Strong's/gloss) into columns. ``-f ttl`` / ``-f
     jsonld`` mint a stable per-document URI (from a Trismegistos or I.Sicily id where the corpus
     carries one, else a ``--base-uri`` fragment) and carry the corpus license through."""
+    from aegean.io import EXPORT_FORMATS
+
     if fmt not in EXPORT_FORMATS:
         raise fail(f"unknown format {fmt!r}; use {', '.join(EXPORT_FORMATS)}")
     if level not in ("document", "token", "word"):
@@ -902,6 +1023,9 @@ def geo(
             with writing(output):
                 with atomic_path(output) as tmp:
                     tmp.write_text(gdf.to_json(), encoding="utf-8")
+            if json_out:
+                emit_json({"written": len(gdf), "path": str(output)})
+                return
             print(f"wrote {len(gdf)} features to {output}", file=sys.stderr)
             return
         from collections import Counter
@@ -945,6 +1069,9 @@ def geo(
         with writing(output):
             with atomic_path(output) as tmp:
                 tmp.write_text(gdf.to_json(), encoding="utf-8")
+        if json_out:
+            emit_json({"written": len(gdf), "path": str(output)})
+            return
         print(f"wrote {len(gdf)} features to {output}", file=sys.stderr)
         return
     from aegean.geo import _normalize_site
@@ -985,12 +1112,20 @@ def geo(
 
 def sign(
     script: str = typer.Argument(..., help="lineara, linearb, cypriot, or cyprominoan."),
-    label: str = typer.Argument(..., help="Sign label (e.g. KU, AB01) or a single glyph."),
+    label: str = typer.Argument(..., help="Sign label (e.g. DA, KU, *301) or a single glyph."),
     json_out: bool = JSON_OPT,
 ) -> None:
     """Look up one sign in a script's inventory: glyph, codepoint, sound value."""
-    c = load_corpus(script)
-    inv = c.sign_inventory
+    import aegean  # noqa: F401  (registers the built-in scripts)
+    from aegean.core.script import get_script, registered_scripts
+
+    script_fold = script.strip().casefold()
+    matched_script = next((s for s in registered_scripts() if s.casefold() == script_fold), None)
+    if matched_script is not None:
+        inv = get_script(matched_script).sign_inventory
+    else:
+        c = load_corpus(script)
+        inv = c.sign_inventory
     if inv is None:
         raise fail(f"{script!r} has no sign inventory")
     s = inv.by_label(label) if hasattr(inv, "by_label") else None

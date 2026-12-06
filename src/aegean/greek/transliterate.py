@@ -412,8 +412,45 @@ def _has_balanced_parens(token: str) -> bool:
     return seen and depth == 0
 
 
+def _has_enclosing_parens(text: str) -> bool:
+    """True when ``text`` begins with ``(`` and its matching ``)`` is the final char."""
+    if len(text) < 2 or text[0] != "(" or text[-1] != ")":
+        return False
+    depth = 0
+    for idx, ch in enumerate(text):
+        if ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth < 0:
+                return False
+            if depth == 0 and idx != len(text) - 1:
+                return False
+    return depth == 0
+
+
+def _split_outer_wrappers(token: str) -> tuple[str, str, str]:
+    start = 0
+    end = len(token)
+    while start < end:
+        moved = False
+        while start < end and token[start] in _TOKEN_WRAPPER_CHARS:
+            start += 1
+            moved = True
+        while end > start and token[end - 1] in _TOKEN_WRAPPER_CHARS:
+            end -= 1
+            moved = True
+        if _has_enclosing_parens(token[start:end]):
+            start += 1
+            end -= 1
+            moved = True
+        if not moved:
+            break
+    return token[:start], token[start:end], token[end:]
+
+
 def _token_looks_like_betacode(token: str) -> bool:
-    cleaned = token.strip(_TOKEN_WRAPPER_CHARS)
+    _, cleaned, _ = _split_outer_wrappers(token)
     if not cleaned or _PATHLIKE_RE.search(cleaned):
         return False
     if not any(ch.isascii() and ch.isalpha() for ch in cleaned):
@@ -578,6 +615,10 @@ def _phonetic_word(word: str, *, followed_by_letter: bool) -> str:
                 out.append("ς")
             else:
                 out.append("σ")
+        elif c == "h" and i > 0:
+            # Word-medial/final aspiration (e.g. prohairesis) is not written as ASCII 'h'.
+            i += 1
+            continue
         elif c in ("e", "o"):
             gv = _latin_vowel_to_greek(c, is_long)
             out.append(gv.upper() if up else gv)
@@ -1078,6 +1119,10 @@ def _parse_query(raw: str) -> _QueryFeatures | None:
     stripped = _cap_combining_runs(raw.strip())
     if not stripped or len(stripped) > 512:
         return None
+    if " " not in stripped:
+        _, core, _ = _split_outer_wrappers(stripped)
+        if core:
+            stripped = core
 
     # Greek or Beta Code query path.
     is_greek = _has_greek_letter(stripped)
@@ -1132,7 +1177,11 @@ def _parse_query(raw: str) -> _QueryFeatures | None:
 
     # Compute bare-skeleton offsets for explicit long vowels (w/ō/ô -> ω, ē/ê -> η).
     hints: list[tuple[int, str]] = []
-    start_idx = 1 if (wants_rough and len(units) > 1) else 0
+    start_idx = (
+        1
+        if ((wants_rough or (wants_rho_rough and units[0][0] == "h")) and len(units) > 1)
+        else 0
+    )
     offset = 0
     i, n = start_idx, len(units)
     while i < n:
@@ -1347,7 +1396,11 @@ def suggest_greek(
     )
 
     suggestions: list[GreekSuggestion] = []
-    for entry_idx, (score, exact) in ranked[:bounded_limit]:
+    for entry_idx, (score, exact) in ranked:
+        if score <= 0.0:
+            continue
+        if len(suggestions) >= bounded_limit:
+            break
         e = index.entries[entry_idx]
         suggestions.append(
             GreekSuggestion(
@@ -1383,16 +1436,6 @@ def _looks_like_id_or_syllabogram(query: str) -> bool:
             if not _BETA_EXPLICIT_RE.search(cleaned):
                 return True
     return False
-
-
-def _split_outer_wrappers(token: str) -> tuple[str, str, str]:
-    start = 0
-    end = len(token)
-    while start < end and token[start] in _TOKEN_WRAPPER_CHARS:
-        start += 1
-    while end > start and token[end - 1] in _TOKEN_WRAPPER_CHARS:
-        end -= 1
-    return token[:start], token[start:end], token[end:]
 
 
 def resolve_greek_query(

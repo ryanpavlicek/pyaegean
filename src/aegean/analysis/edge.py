@@ -90,6 +90,8 @@ def affix_edge_bias(
     matches of the affix that don't fall in the edge slot."""
     if mode not in ("suffix", "prefix"):
         raise ValueError(f"mode must be 'suffix' or 'prefix', got {mode!r}")
+    if affix_len < 1:
+        raise ValueError(f"affix_len must be at least 1, got {affix_len}")
     edge_map: dict[str, int] = defaultdict(int)
     windows: dict[str, int] = defaultdict(int)
     edge_total = 0
@@ -263,6 +265,8 @@ def baayen_productivity(
     as an absolute productivity figure."""
     if mode not in ("suffix", "prefix"):
         raise ValueError(f"mode must be 'suffix' or 'prefix', got {mode!r}")
+    if affix_len < 1:
+        raise ValueError(f"affix_len must be at least 1, got {affix_len}")
     counts: dict[str, int] = defaultdict(int)
     distinct: dict[str, int] = defaultdict(int)
     hapax: dict[str, int] = defaultdict(int)

@@ -671,6 +671,9 @@ def _build_grounding(
     lexical_evidence: Literal["concise", "contextual"] = "concise",
 ) -> _GroundingOutcome:
     """Build evidence with a compact availability summary and full runtime provenance."""
+    if not isinstance(script, str) or script not in _SOURCE_NAMES:
+        valid = ", ".join(repr(name) for name in sorted(_SOURCE_NAMES))
+        raise ValueError(f"unknown script {script!r}; valid scripts: {valid}")
     _validate_lexical_evidence(lexical_evidence, script=script, mode=mode, glosses=glosses)
     failure_policy = _validate_failure_policy(grounding_failure)
     if greek_long_input not in get_args(GreekLongInput):

@@ -141,6 +141,8 @@ def plot_sign_frequencies(
 
     ``kind="signs"`` (default) counts individual signs; ``kind="words"`` whole
     words. Most frequent at the top."""
+    if top < 1:
+        raise ValueError(f"top must be at least 1, got {top}")
     counts: Counter[str] = Counter()
     for d in _documents(_corpus_arg(corpus)):
         counts.update(_items_of(d, kind))
@@ -169,6 +171,8 @@ def plot_dispersion(
     top-right = frequent but *concentrated* items (formulaic or site/genre-bound;
     on Aegean material usually the interesting quadrant). The ``annotate``
     most frequent items are labeled."""
+    if annotate < 0:
+        raise ValueError(f"annotate must be non-negative, got {annotate}")
     rows = dispersions(_corpus_arg(corpus), kind=kind, min_frequency=min_frequency)
     ax = _axes(ax, figsize=(7, 5))
     ax.scatter(
@@ -202,6 +206,8 @@ def plot_keyness(
 ) -> Any:
     """Diverging bars of the ``top``-G² key items: log-ratio effect size,
     right = overused in the target, left = underused. Bar labels carry G²."""
+    if top < 1:
+        raise ValueError(f"top must be at least 1, got {top}")
     rows = keyness(
         _corpus_arg(target), _corpus_arg(reference), kind=kind, min_target=min_target
     )[:top]
@@ -235,6 +241,8 @@ def plot_collocation_network(
     opacity scale with the count. ``word`` restricts to that word's ego
     network. **Exploratory** on undeciphered material: an edge is shared
     *context*, not an asserted phrase or meaning."""
+    if max_nodes < 1:
+        raise ValueError(f"max_nodes must be at least 1, got {max_nodes}")
     _check_word(word)
     pair_counts: Counter[tuple[str, str]] = Counter()
     for d in _documents(_corpus_arg(corpus)):
@@ -378,6 +386,8 @@ def plot_correspondence_analysis(
     cloud (see :func:`correspondence_layout`). The heaviest ``label_top`` columns
     and all rows are labelled. Shows relative position along each axis, not
     literal CA distances."""
+    if label_top < 0:
+        raise ValueError(f"label_top must be non-negative, got {label_top}")
     n_rows = len(ca.rows)
     coords = correspondence_layout([(p.x, p.y) for p in ca.rows + ca.cols])
     row_xy = coords[:n_rows]
@@ -542,17 +552,38 @@ def _split_sides(t: str) -> list[str]:
     return sides or [t]
 
 
+_ORDINAL_RE = re.compile(r"\b\d+(?:st|nd|rd|th)\b")
+_WORD_ORDINAL_PAT = "|".join(_WORD_ORDINALS)
+# Post-ordinal or post-Roman century abbreviation ("5th c. BCE", "IV c. CE", "fifth c. BC"),
+# distinct from leading circa ("c. 101-88 BC") and the Common Era marker ("C.E.").
+_CENTURY_ABBREV_RE = re.compile(
+    rf"\b(?:\d+(?:st|nd|rd|th)|(?:{_WORD_ORDINAL_PAT})|[ivx]+(?:th)?)\s+"
+    r"cc?(?:\.(?!\s*e\b)|\b(?!\s*\.?\s*e\b))(?!\s*\d)"
+)
+_ROMAN_CENTURY_ABBREV_RE = re.compile(
+    r"\b([ivx]+)(?:th)?\s+cc?(?:\.(?!\s*e\b)|\b(?!\s*\.?\s*e\b))(?!\s*\d)"
+)
+
+
 def _has_century(s: str) -> bool:
-    """Whether a side names a century: the word/abbreviation "century"/"cent."/"cent", or the
-    isicily "C3" form (a bare "c." is left to circa, never read as a century)."""
-    return bool(re.search(r"\bcent", s)) or bool(re.search(r"\bc\d", s))
+    """Whether a side names a century: "century"/"cent."/"cent", the isicily "C3" form,
+    a post-ordinal/post-Roman "c."/"cc." abbreviation ("5th c. BCE", "IV c. CE"), or an
+    ordinal century ("5th BCE", after stripping fraction phrases like "2nd half"). Leading
+    circa ("c. 101-88 BC") stays in year mode."""
+    cleaned = _FRACTION_RE.sub(" ", s)
+    return bool(
+        re.search(r"\bcent", cleaned)
+        or re.search(r"\bc\d", cleaned)
+        or _CENTURY_ABBREV_RE.search(cleaned)
+        or _ORDINAL_RE.search(cleaned)
+    )
 
 
 def _century_numbers(s: str, *, bare: bool) -> set[int]:
     """The century numbers a side names (best-effort, capped to a plausible range).
 
     Reads word ordinals ("third"), digit ordinals ("3rd"), the isicily "C3" form, and a
-    Roman numeral or plain integer standing before a "century"/"cent." word. ``bare=True`` (a
+    Roman numeral or plain integer standing before a "century"/"cent."/"c." word. ``bare=True`` (a
     range side that inherits century intent from the other side but carries no "century" word
     of its own, e.g. "II" in "II-III century CE") additionally reads a lone Roman numeral as
     the century; a lone plain integer is left alone, since it is more often a stray year or an
@@ -571,8 +602,12 @@ def _century_numbers(s: str, *, bare: bool) -> set[int]:
         v = int(m.group(1))
         if 1 <= v <= _MAX_CENTURY:
             nums.add(v)
-    # Roman numeral or plain integer immediately before a "century"/"cent." word.
+    # Roman numeral or plain integer immediately before a "century"/"cent."/"c." word.
     for m in re.finditer(r"\b([ivxlcdm]+)(?:th)?\s+cent", s):
+        r = _roman_to_int(m.group(1))
+        if r is not None and 1 <= r <= _MAX_CENTURY:
+            nums.add(r)
+    for m in _ROMAN_CENTURY_ABBREV_RE.finditer(s):
         r = _roman_to_int(m.group(1))
         if r is not None and 1 <= r <= _MAX_CENTURY:
             nums.add(r)
@@ -600,7 +635,7 @@ def _side_range(s: str, era: int | None, is_century: bool, *, bare: bool) -> tup
         return ((n_lo - 1) * 100 + 1, n_hi * 100)
     if era is None:
         return None
-    years = [int(m) for m in re.findall(r"\d+", s)]
+    years = [int(m) for m in re.findall(r"\d+", _FRACTION_RE.sub(" ", s))]
     if not years:
         return None
     lo_y, hi_y = min(years), max(years)
@@ -760,6 +795,8 @@ def plot_sign_network(
     ``ValueError`` when nothing co-occurs at the threshold. **Exploratory**: an edge is shared
     context on undeciphered material, never an asserted phrase or meaning."""
     _check_backend(backend)
+    if max_nodes < 1:
+        raise ValueError(f"max_nodes must be at least 1, got {max_nodes}")
     from .analysis.graph import cooccurrence_graph
 
     graph = cooccurrence_graph(

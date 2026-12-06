@@ -6,10 +6,10 @@ Shared by three surfaces so they can never drift:
 2. ``aegean tui`` command console (``:`` screen floating dropdown + inline ghost-text);
 3. Native shell tab-completion (``aegean --install-completion`` via Typer/Click callbacks).
 
-All value providers are strictly offline and read only bundled/static metadata (registered
-corpus IDs, 48 remote dataset names, 27 NT books, 56 LXX books, 9 NT editions, 13
-early manuscript witnesses, 10 Greek meters, 6 dictionaries, etc.) so keystroke prediction
-stays instantaneous and never triggers a network fetch.
+All value providers are strictly offline and read only bundled/static metadata (30 registered
+corpus IDs, 55 remote dataset names, 27 NT books, 56 LXX books, 9 NT editions, 13
+early manuscript witnesses, 10 Greek meters, 9 hosted dictionaries, etc.) so keystroke
+prediction stays instantaneous and never triggers a network fetch.
 """
 
 from __future__ import annotations
@@ -44,12 +44,19 @@ _CORPUS_FIRST_PATHS: frozenset[tuple[str, ...]] = frozenset(
         ("geo",),
         ("sign",),
         ("db", "build"),
+        ("db", "add"),
+        ("doctor", "corpus"),
         ("analyze", "assoc"),
         ("analyze", "cooccur"),
         ("analyze", "clusters"),
         ("analyze", "structure"),
         ("analyze", "hands"),
+        ("analyze", "hand"),
+        ("analyze", "dossiers"),
         ("greek", "handout"),
+        ("greek", "missing-forms"),
+        ("review", "export"),
+        ("review", "apply"),
     }
 )
 
@@ -390,6 +397,12 @@ def _option_value_choices(
                 return _handout_format_choices(), False
             if opt in ("-t", "--template"):
                 return _handout_template_choices(), False
+        if cmd_path == ("greek", "transliterate") and opt in ("-m", "--mode"):
+            return [
+                ("auto", "detect Beta Code vs phonetic Latin automatically"),
+                ("phonetic", "transliterate phonetic Latin to polytonic Greek"),
+                ("betacode", "convert ASCII Beta Code to polytonic Greek"),
+            ], False
         if cmd_path in _GREEK_DEPTH_SOURCE_CMDS and opt in ("-s", "--source"):
             if cmd_path in (("greek", "syntax-search"), ("greek", "valency")):
                 return _prebuilt_syntax_choices() + _corpus_choices(), False
@@ -458,6 +471,22 @@ def _option_value_choices(
             ("openrouter", "OpenRouter"),
             ("local", "local OpenAI-compatible server (Ollama/vLLM)"),
         ], False
+    if opt == "--mode" and cmd_path == ("ai", "translate"):
+        return [
+            ("morphology", "provisional morphology + clause skeleton, no glosses (default)"),
+            ("full", "morphology + concise gated glosses"),
+            ("lemma", "legacy lemma lines + gated LSJ glosses"),
+            ("none", "no local philological grounding"),
+        ], False
+    if (
+        (cmd_path == ("setup",) and opt in ("-p", "--profile"))
+        or (cmd_path == ("library", "install") and opt == "--profile")
+    ):
+        return [
+            ("core", "lexica, Aegean, Biblical, neural models & syntax DBs"),
+            ("scholar", "core + all Greek literary, patristic & epigraphy corpora"),
+            ("all", "every hosted dataset in staged order (default)"),
+        ], False
     if opt in ("-c", "--category") and cmd_path[:1] == ("library",):
         return _library_category_choices(), False
     return [], False
@@ -465,16 +494,16 @@ def _option_value_choices(
 
 def _library_category_choices() -> list[tuple[str, str]]:
     return [
-        ("corpus", "30 Aegean & Greek corpora"),
-        ("bible", "6 Biblical & Koine Greek bundles"),
+        ("corpus", "15 Aegean, epigraphy & papyri corpora (30 total across categories)"),
+        ("bible", "8 Biblical & Koine Greek bundles"),
         ("patristics", "5 Greek Church Fathers & Patristic collections"),
-        ("classical", "5 Archaic, Classical, Hellenistic, Imperial & Late Antique collections"),
+        ("classical", "6 Archaic, Classical, Hellenistic, Imperial & Late Antique collections"),
         ("byzantine", "2 Byzantine Greek collections (up to 1453 + vernacular)"),
-        ("work", "3,844 collection works + 1,778 Perseus / First1KGreek works"),
+        ("work", "3,844 collection works + 1,701 Perseus / First1KGreek works"),
         ("commentary", "112 Greek patristic commentaries (11 Fathers/traditions)"),
-        ("lexicon", "8 hosted Greek dictionaries"),
-        ("model", "5 NLP & neural models"),
-        ("other", "benchmarks, images, and web app"),
+        ("lexicon", "8 downloadable hosted Greek dictionaries (+ bundled Dodson)"),
+        ("model", "6 NLP & neural models"),
+        ("other", "10 benchmarks, images, and web app"),
     ]
 
 
@@ -496,6 +525,8 @@ def _library_remove_choices() -> list[tuple[str, str]]:
 
     out: list[tuple[str, str]] = []
     for it in list_items(status="downloaded", include_works=True):
+        if not it.removable or it.source.startswith("collection:"):
+            continue
         out.append((it.id, f"installed · {it.title[:48]}"))
     for p in PACKS:
         out.append((p.id, f"pack · {p.title}"))
@@ -529,7 +560,7 @@ def _commentary_work_choices(book_filter: str | None = None) -> list[tuple[str, 
 
 def _find_target_choices() -> list[tuple[str, str]]:
     extra = [
-        ("lxx", "Swete Septuagint (55 Greek OT books)"),
+        ("lxx", "Swete Septuagint (56 Greek OT books)"),
         ("nt-editions", "9 Greek NT editions bundle"),
         ("PG073", "Patrologia Graeca Vol. 73 — Cyril of Alexandria on John"),
         ("PG123", "Patrologia Graeca Vol. 123 — Theophylact on Gospels"),

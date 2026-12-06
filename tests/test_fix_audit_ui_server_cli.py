@@ -488,6 +488,7 @@ def test_mcp_looks_like_path_and_cwd_file_block(
 
     # Offline-only guard blocks uncached ddbdp & uncached TLG works without network fetch.
     monkeypatch.setenv("PYAEGEAN_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
     r_ddbdp = mcp_corpora.search_text("λόγος", target="ddbdp")
     assert "error" in r_ddbdp and "offline-only" in r_ddbdp["error"]
     r_tlg = mcp_corpora.search_text("μῆνιν", target="tlg0012.tlg001")

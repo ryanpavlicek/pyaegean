@@ -91,7 +91,25 @@ class DataNotAvailableError(RuntimeError):
 
 
 def _bundled_bytes(*parts: str) -> bytes:
-    return files("aegean.data").joinpath("bundled", *parts).read_bytes()
+    if not parts:
+        raise ValueError("bundled resource path must not be empty")
+    for part in parts:
+        if not isinstance(part, str) or not part or "\x00" in part:
+            raise ValueError(f"invalid bundled resource path component: {part!r}")
+        if part.startswith(("/", "\\")) or "\\" in part or ":" in part:
+            raise ValueError(f"unsafe bundled resource path component: {part!r}")
+        if any(seg in ("", ".", "..") for seg in part.split("/")):
+            raise ValueError(f"path traversal blocked in bundled resource path: {part!r}")
+    bundled_root = files("aegean.data").joinpath("bundled")
+    target = bundled_root.joinpath(*parts)
+    if isinstance(bundled_root, pathlib.Path) and isinstance(target, pathlib.Path):
+        root_resolved = bundled_root.resolve()
+        target_resolved = target.resolve()
+        if target_resolved == root_resolved or not target_resolved.is_relative_to(root_resolved):
+            raise ValueError(
+                f"bundled resource path escapes bundled directory: {'/'.join(parts)!r}"
+            )
+    return target.read_bytes()
 
 
 def load_bundled_json(*parts: str) -> Any:

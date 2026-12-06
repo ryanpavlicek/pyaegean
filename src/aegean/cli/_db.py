@@ -215,7 +215,7 @@ def search(
         ..., help="A SQLite corpus DB (from `aegean db build`) or a DB-backed corpus id (ddbdp)."
     ),
     query: str = typer.Argument(..., help="Text to find — a whole token by default (e.g. KU-RO)."),
-    limit: int = typer.Option(50, "--limit", "--top", help="Max hits; 0 = all."),
+    limit: int = typer.Option(50, "--limit", "--top", min=0, help="Max hits; 0 = all."),
     view: str | None = typer.Option(
         None, "--view", help="Lexical view: surface, normalized, or lemma; omitted preserves legacy search."
     ),

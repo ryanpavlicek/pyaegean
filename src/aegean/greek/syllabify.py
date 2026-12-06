@@ -26,12 +26,14 @@ _LIQUIDS_NASALS = set("λρμν")
 # The double consonants (each = two consonants: ζ = σδ/δσ, ξ = κσ, ψ = πσ), so a vowel
 # before one is long by position (Smyth §144). Shared so prosody and meter agree.
 DOUBLE_CONSONANTS = frozenset("ζξψ")
-# Two-consonant clusters that can begin a Greek word (so they stay together).
+# Two-consonant clusters that can begin a Greek word (so they stay together, Smyth §140).
 _VALID_ONSETS = {
     "στ", "σπ", "σκ", "σφ", "σθ", "σχ", "σμ", "σβ",
-    "πτ", "κτ", "φθ", "χθ", "πν", "κν", "γν", "δμ", "τμ", "θν", "πς",
-    "βδ", "γδ", "σς",
+    "πτ", "κτ", "φθ", "χθ", "πν", "κν", "γν", "δμ", "τμ", "θν", "μν",
+    "βδ", "γδ",
 }
+# Three-consonant clusters that can begin a Greek word (Smyth §140: στρ- in στρατός, etc.).
+_VALID_ONSETS_3 = frozenset({"στρ", "σπλ", "σκλ", "σφρ", "στλ"})
 # Diphthongs (two vowels that share one nucleus). ι/υ subscript handled via base.
 _DIPHTHONGS = {"αι", "ει", "οι", "υι", "αυ", "ευ", "ου", "ηυ", "ωυ"}
 _DIAERESIS = "̈"  # combining diaeresis (dialytika)
@@ -90,6 +92,13 @@ def _valid_onset(cluster: list[str]) -> bool:
     if a in _STOPS and b in _LIQUIDS_NASALS:
         return True  # muta cum liquida
     return (a + b) in _VALID_ONSETS
+
+
+def _valid_onset_3(cluster: list[str]) -> bool:
+    """Whether a 3-consonant cluster may open a syllable (Smyth §140)."""
+    if len(cluster) != 3:
+        return False
+    return (_base(cluster[0]) + _base(cluster[1]) + _base(cluster[2])) in _VALID_ONSETS_3
 
 
 def syllabify(word: str) -> list[str]:
@@ -176,6 +185,8 @@ def _rule_syllabify(word: str) -> list[str]:
                 onset = 0
             elif n == 1:
                 onset = 1
+            elif n >= 3 and _valid_onset_3(cluster[-3:]):
+                onset = 3
             else:
                 onset = 2 if _valid_onset(cluster[-2:]) else 1
             end = next_v - onset

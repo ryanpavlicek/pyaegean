@@ -72,11 +72,16 @@ class MarshalError(ValueError):
     """The byte stream is not the OCaml Marshal subset this reader supports."""
 
 
+_MAX_MARSHAL_DEPTH = 256
+
+
 class _Reader:
-    def __init__(self, buf: bytes) -> None:
+    def __init__(self, buf: bytes, *, max_depth: int = _MAX_MARSHAL_DEPTH) -> None:
         self.buf = buf
         self.pos = 0
         self.table: list[Any] = []  # shared-object table, in registration order
+        self._depth = 0
+        self._max_depth = max_depth
 
     def _take(self, n: int) -> bytes:
         b = self.buf[self.pos : self.pos + n]
@@ -150,9 +155,18 @@ class _Reader:
     def _block(self, tag: int, size: int) -> Any:
         if size == 0:
             return Block(tag, [])  # an atom — not registered (intern.c)
+        if self._depth >= self._max_depth:
+            raise MarshalError(f"maximum nesting depth ({self._max_depth}) exceeded")
         b = Block(tag, [])
         self._register(b)  # register BEFORE fields: they may back-reference it
-        b.fields = [self.value() for _ in range(size)]
+        self._depth += 1
+        try:
+            fields: list[Any] = []
+            for _ in range(size):
+                fields.append(self.value())
+            b.fields = fields
+        finally:
+            self._depth -= 1
         return b
 
     def _string(self, n: int) -> str:
@@ -183,7 +197,7 @@ class _Reader:
         return self._register(val)
 
 
-def unmarshal(buf: bytes) -> Any:
+def unmarshal(buf: bytes, *, max_depth: int = _MAX_MARSHAL_DEPTH) -> Any:
     """Decode one OCaml Marshal value; verifies the header and the object count."""
     if len(buf) < 20:
         raise MarshalError("too short for a Marshal header")
@@ -192,8 +206,11 @@ def unmarshal(buf: bytes) -> Any:
         raise MarshalError(f"bad magic {magic:#x}")
     if data_len != len(buf) - 20:
         raise MarshalError(f"declared {data_len} data bytes, have {len(buf) - 20}")
-    r = _Reader(buf[20:])
-    v = r.value()
+    r = _Reader(buf[20:], max_depth=max_depth)
+    try:
+        v = r.value()
+    except RecursionError as exc:
+        raise MarshalError("maximum nesting depth exceeded") from exc
     if r.pos != data_len:
         raise MarshalError(f"decoded {r.pos} of {data_len} bytes")
     if len(r.table) != num_objects:

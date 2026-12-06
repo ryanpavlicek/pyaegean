@@ -36,6 +36,7 @@ No non-stdlib dependencies; lazily exported as ``aegean.library``.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
@@ -885,6 +886,13 @@ def remove(
     from .data import DataNotAvailableError, remove_dataset
     from .scripts.greek.perseus import remove_fetched_works
 
+    has_targets = (
+        bool(targets.strip())
+        if isinstance(targets, str)
+        else (any(str(t).strip() for t in targets) if targets is not None else False)
+    )
+    if remove_all and has_targets:
+        raise ValueError("cannot combine explicit targets with remove_all=True")
     if remove_all:
         items = [
             it
@@ -1059,6 +1067,40 @@ def missing_for_bible(
     return [by_id[aid] for aid in needed if aid in by_id]
 
 
+def _ref_single_chapter(ref: str | None) -> str | None:
+    """Return the single chapter referenced by ``ref``, or ``None`` if ``ref`` is empty,
+    spans multiple chapters (e.g. ``'1-3'``, ``'1.1-2.5'``, ``'1, 2'``), or is malformed."""
+    if not ref or not ref.strip():
+        return None
+    chapters: set[str] = set()
+    for chunk in re.split(r"[,;]", ref):
+        s = chunk.strip().replace(":", ".").replace("–", "-").replace("—", "-")
+        if not s:
+            continue
+        if "-" in s:
+            lo, hi = (p.strip() for p in s.split("-", 1))
+            if not lo or not hi or "-" in hi:
+                return None
+            if "." in lo:
+                lo_chap = lo.split(".", 1)[0].strip()
+                hi_chap = hi.split(".", 1)[0].strip() if "." in hi else lo_chap
+            else:
+                lo_chap = lo
+                hi_chap = hi.split(".", 1)[0].strip() if "." in hi else hi
+            if not lo_chap or not hi_chap:
+                return None
+            chapters.add(str(int(lo_chap)) if lo_chap.isdigit() else lo_chap)
+            chapters.add(str(int(hi_chap)) if hi_chap.isdigit() else hi_chap)
+        else:
+            chap = s.split(".", 1)[0].strip()
+            if not chap:
+                return None
+            chapters.add(str(int(chap)) if chap.isdigit() else chap)
+    if len(chapters) != 1:
+        return None
+    return next(iter(chapters))
+
+
 def _is_bundled_nt_passage(book: str, ref: str | None) -> bool:
     """Whether ``book`` + ``ref`` is covered by the bundled NT sample (John 1, Philemon 1)."""
     from .scripts.greek.nt import _resolve_book
@@ -1070,10 +1112,7 @@ def _is_bundled_nt_passage(book: str, ref: str | None) -> bool:
     if canon == "Phlm":
         return True
     if canon == "John":
-        if not ref:
-            return False
-        chap = ref.strip().replace(":", ".").split(".", 1)[0].split("-", 1)[0]
-        return chap == "1"
+        return _ref_single_chapter(ref) == "1"
     return False
 
 
@@ -1100,7 +1139,7 @@ def _is_bundled_lxx_passage(book: str, ref: str | None) -> bool:
         canon = resolve_lxx_book(book)
     except ValueError:
         return False
-    chap = (ref or "").strip().replace(":", ".").split(".", 1)[0].split("-", 1)[0]
+    chap = _ref_single_chapter(ref)
     if canon.name == "Gen" and chap == "1":
         return True
     if canon.name == "Ps" and chap == "22":

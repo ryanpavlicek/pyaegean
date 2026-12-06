@@ -344,6 +344,8 @@ def search(path: str | Path, query: str, *, limit: int = 50, mode: str = "token"
         conn.execute("BEGIN")
         if view is not None or statuses is not None:
             _check_schema_version(dict(conn.execute("SELECT key, value FROM meta")))
+            if mode == "substring" and not query.strip():
+                return []
             target = query if view == "surface" else (normalize_word(query) if view is not None else _fold(query))
             if mode == "token" and _db._lexical_index_status(conn)["state"] == "ready":
                 mask = sum(_READING_BITS[status] for status in selected)
@@ -414,6 +416,8 @@ def search(path: str | Path, query: str, *, limit: int = 50, mode: str = "token"
         # position is an int, or None for a token stored without one (SQL NULL); keep it
         # as-is rather than int()-coercing, which would crash on the None case (0.19.9).
         if mode == "substring":
+            if not query.strip():
+                return []
             for doc_id, position, text in conn.execute(
                 "SELECT doc_id, position, text FROM tokens"
             ):

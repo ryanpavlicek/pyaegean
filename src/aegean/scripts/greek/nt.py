@@ -125,7 +125,7 @@ def _resolve_book(book: str) -> str:
 
 
 def _parse_ref(ref: str) -> tuple[int, int | None, int, int | None]:
-    """``'3'``/``'3.16'``/``'3.16-3.18'``/``'3.16-18'``/``'3-5'`` ->
+    """``'3'``/``'3.16'``/``'3:16'``/``'3.16-3.18'``/``'3:16-18'``/``'3.16-18'``/``'3-5'`` ->
     (start_chapter, start_verse|None, end_chapter, end_verse|None).
 
     A component that is not a plain number raises `ValueError` naming the accepted
@@ -141,8 +141,9 @@ def _parse_ref(ref: str) -> tuple[int, int | None, int, int | None]:
 
     def part(s: str) -> tuple[int, int | None]:
         s = s.strip()
-        if "." in s:
-            c, v = s.split(".", 1)
+        if "." in s or ":" in s:
+            sep = "." if "." in s else ":"
+            c, v = s.split(sep, 1)
             return num(c), num(v)
         return num(s), None
 
@@ -151,7 +152,7 @@ def _parse_ref(ref: str) -> tuple[int, int | None, int, int | None]:
         lo, hi = ref.split("-", 1)
         sc, sv = part(lo)
         hi = hi.strip()
-        if "." in hi:
+        if "." in hi or ":" in hi:
             ec, ev = part(hi)
         elif sv is not None:          # bare hi after a verse lo -> verse in lo's chapter
             ec, ev = sc, num(hi)

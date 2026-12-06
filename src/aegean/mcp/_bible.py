@@ -7,6 +7,13 @@ from typing import Any
 from ._common import _did_you_mean
 
 
+def _validate_limit(limit: int, *, max_limit: int = 200) -> tuple[int, dict[str, Any] | None]:
+    """Validate MCP ``limit`` (>= 0 integer, not bool) and clamp positive values."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        return 0, {"error": f"limit must be a non-negative integer; got {limit!r}"}
+    return (min(limit, max_limit) if limit > 0 else 0), None
+
+
 def biblical_strongs(
     query: str,
     roots: bool = False,
@@ -17,12 +24,17 @@ def biblical_strongs(
     or locally cached 11,142-entry Extended Strong's; never fetches over the network)."""
     from ..greek import bible as bib
 
+    if not isinstance(query, str):
+        return {"error": f"query must be a string, got {type(query).__name__}"}
+    bounded_limit, err = _validate_limit(limit)
+    if err is not None:
+        return err
     q = query.strip()
     if not q:
         return {"error": "query must be a non-empty Strong's ID (e.g. 'G3056'), Greek lemma, or gloss"}
     try:
         if search:
-            hits = bib.search_strongs(q, limit=limit, allow_fetch=False)
+            hits = bib.search_strongs(q, limit=bounded_limit, allow_fetch=False)
             return {
                 "query": q,
                 "count": len(hits),
@@ -52,11 +64,16 @@ def biblical_word_study(
     and verse concordance) over the cached full NT or bundled offline Nestle 1904 sample."""
     from ..greek import bible as bib
 
+    if not isinstance(query, str):
+        return {"error": f"query must be a string, got {type(query).__name__}"}
+    bounded_limit, err = _validate_limit(limit)
+    if err is not None:
+        return err
     q = query.strip()
     if not q:
         return {"error": "query must be a non-empty Strong's ID (e.g. 'G3056') or Greek lemma"}
     try:
-        ws = bib.word_study(q, book=book, limit=limit, offline=True)
+        ws = bib.word_study(q, book=book, limit=bounded_limit, offline=True)
         return ws.to_dict()
     except ValueError as exc:
         return {"error": str(exc)}
@@ -138,9 +155,12 @@ def biblical_lxx(
     from ..data import DataNotAvailableError
     from ..greek import bible as bib
 
+    bounded_limit, err = _validate_limit(limit)
+    if err is not None:
+        return err
     try:
         if query is not None and query.strip():
-            hits = bib.search_lxx(query.strip(), book=book or None, limit=limit, offline=True)
+            hits = bib.search_lxx(query.strip(), book=book or None, limit=bounded_limit, offline=True)
             return {
                 "mode": "search",
                 "query": query.strip(),
@@ -241,13 +261,16 @@ def biblical_commentary(
     from ..data import DataNotAvailableError
     from ..greek import bible as bib
 
+    bounded_limit, err = _validate_limit(limit, max_limit=50)
+    if err is not None:
+        return err
     try:
         rows = bib.commentary_excerpt(
             book,
             work_id=work_id,
             kind=kind,
             query=query,
-            limit=limit,
+            limit=bounded_limit,
         )
         return {
             "book": book,

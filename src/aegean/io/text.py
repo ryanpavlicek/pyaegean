@@ -445,11 +445,14 @@ def from_csv(
     meta_cols: Sequence[str] = (),
     encoding: str = "utf-8-sig",
     token_view: str = "all",
+    delimiter: str | None = None,
 ) -> "Corpus":
-    """Build a `Corpus` from a CSV file. ``text_col`` holds each row's text; ``id_col``
+    """Build a `Corpus` from a CSV or TSV file. ``text_col`` holds each row's text; ``id_col``
     (optional) holds its document id (otherwise ids are ``<stem>:<row>``). ``meta_cols``
     names columns to carry into document metadata (recognized: site/period/scribe/support/
-    findspot/name). Raises `ValueError` if ``text_col`` is absent.
+    findspot/name). ``delimiter`` overrides the field separator; when omitted, ``.tsv``
+    files default to ``'\\t'`` and all others to ``','``. Raises `ValueError` if ``text_col``
+    is absent or ``delimiter`` is not a single character.
 
     A row whose ``text_col`` is empty or blank yields no document, the way a blank line
     yields no document on the text-file path: a zero-token document would sit in the corpus
@@ -465,13 +468,16 @@ def from_csv(
 
     from ..core.corpus import Corpus
 
+    if delimiter is not None and (not isinstance(delimiter, str) or len(delimiter) != 1):
+        raise ValueError(f"delimiter must be a single character, got {delimiter!r}")
     p = Path(path)
     if not p.is_file():
         raise FileNotFoundError(f"no such CSV file: {p}")
+    sep = delimiter if delimiter is not None else ("\t" if p.suffix.lower() in (".tsv", ".tab") else ",")
     docs = []
     reports: list[str] = []
     with p.open(encoding=encoding, newline="") as fh:
-        reader = csv.DictReader(fh)
+        reader = csv.DictReader(fh, delimiter=sep)
         if reader.fieldnames is None or text_col not in reader.fieldnames:
             raise ValueError(
                 f"CSV {p.name} has no column {text_col!r}; columns: {reader.fieldnames}"

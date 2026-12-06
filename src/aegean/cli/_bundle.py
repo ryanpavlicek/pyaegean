@@ -22,7 +22,7 @@ def _load_corpus_arg(corpus_arg: str) -> tuple[Any, str | None]:
 
     p = Path(corpus_arg)
     if p.is_file():
-        if p.suffix.lower() == ".db":
+        if p.suffix.lower() in (".db", ".sqlite", ".sqlite3"):
             from ..db import from_sqlite
 
             return from_sqlite(p), None

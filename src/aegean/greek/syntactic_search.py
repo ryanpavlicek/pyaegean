@@ -1432,10 +1432,18 @@ _Q_TOKEN_RE = re.compile(
     r"|(?P<head><)"
     r"|(?P<lbrack>\[)"
     r"|(?P<rbrack>\])"
-    r"|(?P<atom>(?:[^\s<>\[\]\"']|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*')+)"
+    r"|(?P<comma>,)"
+    r"|(?P<atom>(?:[^\s,<>\[\]\"']|\"(?:\\.|[^\"\\])*\"|'(?:\\.|[^'\\])*')+)"
     r")"
 )
 _IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+_KNOWN_UD_FEATURES_LOWER = frozenset({
+    "abbr", "adptype", "animacy", "aspect", "case", "clusivity",
+    "definite", "degree", "deixis", "deixisref", "evidentiality",
+    "foreign", "gender", "mood", "nounclass", "number", "numtype",
+    "person", "polarity", "polite", "poss", "prontype", "reflex",
+    "style", "tense", "typo", "verbform", "voice",
+})
 
 
 def _tokenize_query(query: str) -> list[tuple[str, str]]:
@@ -1590,15 +1598,25 @@ def parse_syntax_query(query: str) -> SyntacticNode:
 
         seen_keys: set[str] = set()
         saw_any = base is not None
+        prev_was_comma = False
 
         while idx < n:
             kind, value = tokens[idx]
             if kind == "rbrack":
+                if prev_was_comma:
+                    raise ValueError("unexpected trailing ',' before ']' in syntactic query")
                 if stop_on_rbrack:
                     break
                 raise ValueError("unexpected ']' in syntactic query")
             if kind == "lbrack":
                 raise ValueError("unexpected '[' without preceding '>', '!>', or '<'")
+            if kind == "comma":
+                if not saw_any or prev_was_comma:
+                    raise ValueError("unexpected ',' in syntactic query")
+                prev_was_comma = True
+                idx += 1
+                continue
+            prev_was_comma = False
             if kind in ("child", "neg_child", "head"):
                 saw_any = True
                 idx += 1
@@ -1670,6 +1688,11 @@ def parse_syntax_query(query: str) -> SyntacticNode:
                         f"features (e.g. '!Case=Nom'), not {value!r}"
                     )
                 else:
+                    if not (raw_key[0].isupper() or key_low in _KNOWN_UD_FEATURES_LOWER):
+                        raise ValueError(
+                            f"unknown syntactic query key {raw_key!r} in {value!r}; "
+                            "expected '!deprel=...' or a UD morphological feature (e.g. '!Case=Nom')"
+                        )
                     for existing in [k for k in not_feats if k.lower() == key_low]:
                         del not_feats[existing]
                     not_feats[raw_key] = _split_alternatives(raw_val)
@@ -1705,10 +1728,18 @@ def parse_syntax_query(query: str) -> SyntacticNode:
                 elif key_low == "exact_deprel":
                     exact_deprel = _parse_bool_flag(raw_val, "exact_deprel")
                 else:
+                    if not (raw_key[0].isupper() or key_low in _KNOWN_UD_FEATURES_LOWER):
+                        raise ValueError(
+                            f"unknown syntactic query key {raw_key!r} in {value!r}; "
+                            "expected a node predicate (lemma, form, upos, deprel, xpos, role, ...) "
+                            "or a UD morphological feature (e.g. Case=Gen, Voice=Mid)"
+                        )
                     for existing in [k for k in feats if k.lower() == key_low]:
                         del feats[existing]
                     feats[raw_key] = _split_alternatives(raw_val)
 
+        if prev_was_comma:
+            raise ValueError("unexpected trailing ',' in syntactic query")
         if not saw_any:
             raise ValueError("empty node block '[]' in syntactic query")
 
@@ -2600,6 +2631,54 @@ def syntax_db_status() -> dict[str, dict[str, Any]]:
     return out
 
 
+def _token_records_to_syn_sentences(
+    records: Sequence[Any],
+    *,
+    default_doc_prefix: str = "pipeline",
+) -> list[_SynSentence]:
+    by_sent: dict[int, list[Any]] = {}
+    for rec in records:
+        by_sent.setdefault(int(rec.sentence), []).append(rec)
+    out: list[_SynSentence] = []
+    for ordinal, sent_no in enumerate(sorted(by_sent), start=1):
+        sent_recs = sorted(by_sent[sent_no], key=lambda r: r.index)
+        syn_tokens: list[_SynToken] = []
+        for pos, rec in enumerate(sent_recs, start=1):
+            form = str(rec.text or "")
+            lemma_raw = str(rec.lemma or "").strip()
+            lemma = "" if lemma_raw == "_" else lemma_raw
+            upos_raw = str(rec.upos or "").strip().upper()
+            upos = "" if upos_raw == "_" else upos_raw
+            xpos_raw = str(rec.xpos or "").strip()
+            xpos = "" if xpos_raw == "_" else xpos_raw
+            feats_raw = _normalize_feats_string(rec.feats, xpos, "")
+            feats_map, feats_canon = _parse_feats(feats_raw)
+            head = _parse_head_value(rec.head)
+            deprel_raw = str(rec.relation or "").strip().lower()
+            deprel = "" if deprel_raw == "_" else deprel_raw
+            sent_idx = int(rec.index) if int(rec.index) > 0 else pos
+            syn_tokens.append(
+                _SynToken(
+                    sent_idx=sent_idx,
+                    token_order=pos,
+                    form=form,
+                    form_folded=fold_greek(form),
+                    lemma=lemma,
+                    lemma_folded=fold_greek(lemma) if lemma else "",
+                    upos=upos,
+                    xpos=xpos,
+                    feats_raw=feats_raw,
+                    feats_map=feats_map,
+                    feats_canon=feats_canon,
+                    head=head,
+                    deprel=deprel,
+                )
+            )
+        doc_id = f"{default_doc_prefix}:s{ordinal}"
+        out.append(_finalize_sentence(doc_id, doc_id, syn_tokens))
+    return out
+
+
 def _iter_source_sentences(
     source: Any,
     *,
@@ -2723,6 +2802,22 @@ def _iter_source_sentences(
         return
 
     if isinstance(source, Sequence) and not isinstance(source, (bytes, bytearray)):
+        if len(source) == 0:
+            return
+        from .pipeline import TokenRecord
+
+        if isinstance(source[0], TokenRecord):
+            if not all(isinstance(item, TokenRecord) for item in source):
+                raise TypeError(
+                    "mixed sequence containing TokenRecord and non-TokenRecord items"
+                )
+            for syn in _token_records_to_syn_sentences(source):
+                if _meta_matches(
+                    syn.doc_id, syn.doc_meta, period=period, site=site, target_doc_id=doc_id
+                ):
+                    yield syn
+            return
+
         for i, item in enumerate(source, start=1):
             if isinstance(item, UDSentence):
                 syn = _ud_sentence_to_syn(item, default_doc_id=f"ud:s{i}")
@@ -2745,17 +2840,32 @@ def _iter_source_sentences(
                 }
                 if _meta_matches(item.id, meta, period=period, site=site, target_doc_id=doc_id):
                     yield from _document_to_syn_sentences(item)
+            elif (
+                isinstance(item, Sequence)
+                and not isinstance(item, (str, bytes, bytearray))
+                and len(item) > 0
+                and isinstance(item[0], TokenRecord)
+            ):
+                if not all(isinstance(t, TokenRecord) for t in item):
+                    raise TypeError(
+                        "mixed sequence containing TokenRecord and non-TokenRecord items"
+                    )
+                for syn in _token_records_to_syn_sentences(item, default_doc_prefix=f"pipeline:{i}"):
+                    if _meta_matches(
+                        syn.doc_id, syn.doc_meta, period=period, site=site, target_doc_id=doc_id
+                    ):
+                        yield syn
             else:
                 raise TypeError(
                     f"unsupported item type {type(item).__name__!r} inside source sequence; "
-                    "expected UDSentence, SentenceAnalysis, or Document"
+                    "expected UDSentence, SentenceAnalysis, Document, or TokenRecord"
                 )
         return
 
     raise TypeError(
         f"unsupported syntactic search source {type(source).__name__!r}; "
         "expected a SQLite/CoNLL-U path, Corpus, Document, UDSentence sequence, "
-        "or SentenceAnalysis sequence"
+        "SentenceAnalysis sequence, or TokenRecord sequence"
     )
 
 
@@ -3015,8 +3125,10 @@ def profile_valency(
     if isinstance(max_examples, bool) or not isinstance(max_examples, int) or max_examples < 0:
         raise ValueError(f"max_examples must be an integer >= 0, got {max_examples!r}")
 
-    target_folded = fold_greek(lemma.strip())
-    prefilter_node = SyntacticNode(lemma=lemma.strip(), upos=("VERB", "AUX"))
+    resolved_lemma = _resolve_syntax_greek_value(lemma.strip())
+    assert isinstance(resolved_lemma, str)
+    target_folded = fold_greek(resolved_lemma)
+    prefilter_node = SyntacticNode(lemma=resolved_lemma, upos=("VERB", "AUX"))
 
     total = 0
     frame_counts: Counter[tuple[str, tuple[str, ...]]] = Counter()
@@ -3075,7 +3187,7 @@ def profile_valency(
     frame_objs.sort(key=lambda f: (-f.count, f.signature))
 
     return ValencyProfile(
-        lemma=lemma.strip(),
+        lemma=resolved_lemma,
         label=label,
         total_occurrences=total,
         frames=tuple(frame_objs),
@@ -3151,12 +3263,15 @@ def compare_valency(
     if not isinstance(sources, Mapping) or not sources:
         raise ValueError("sources must be a non-empty mapping of label -> source")
 
+    resolved_lemma = _resolve_syntax_greek_value(lemma.strip())
+    assert isinstance(resolved_lemma, str)
+
     profiles: dict[str, ValencyProfile] = {}
     for label, src in sources.items():
         if not isinstance(label, str) or not label.strip():
             raise ValueError("every source label must be a non-empty string")
         profiles[label] = profile_valency(
-            src, lemma, max_examples=max_examples, label=label, offline=offline
+            src, resolved_lemma, max_examples=max_examples, label=label, offline=offline
         )
 
     labels = list(profiles.keys())
@@ -3214,7 +3329,7 @@ def compare_valency(
     )
 
     return ValencyComparison(
-        lemma=lemma.strip(),
+        lemma=resolved_lemma,
         profiles=profiles,
         shared_frames=shared_frames,
         frame_matrix=frame_matrix,

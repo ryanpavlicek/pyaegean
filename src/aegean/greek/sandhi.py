@@ -345,7 +345,8 @@ def resolve_sandhi(token: str) -> ResolvedForm:
         exact = _ELIDED_WORDS.get(stem_nfc)
         if exact is None:
             exact = _ELIDED_WORDS.get(stem_nfc.lower())
-        full = exact if exact is not None else _ELISION.get(_bare_lower(stem))
+        has_accent = any(c in ("\u0300", "\u0301", "\u0342") for c in unicodedata.normalize("NFD", stem))
+        full = exact if exact is not None else (None if has_accent else _ELISION.get(_bare_lower(stem)))
         if full is not None:
             # Restore casing only for the simple lowercase case; titlecase if input was.
             if stem[:1].isupper():

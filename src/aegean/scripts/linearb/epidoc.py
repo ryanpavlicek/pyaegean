@@ -164,6 +164,8 @@ def parse_epidoc(source: str | pathlib.Path) -> list[Document]:
             "EpiDoc parsing needs the optional dependency: pip install 'pyaegean[epidoc]'"
         ) from e
     path = pathlib.Path(source)
+    if not path.exists():
+        raise FileNotFoundError(f"no such EpiDoc path: {path}")
     files = sorted(path.glob("*.xml")) if path.is_dir() else [path]
     parser = etree.XMLParser(
         resolve_entities=False,

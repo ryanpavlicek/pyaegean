@@ -99,31 +99,31 @@ class GreekWorkbenchScreen(Screen[None]):
         yield Static("", id="greek-betacode-bar", markup=False)
         with TabbedContent(id="greek-tabs"):
             with TabPane("pipeline", id="tab-pipeline"):
-                yield Static(_EMPTY_HINT, id="greek-pipeline")
+                yield Static(_EMPTY_HINT, id="greek-pipeline", markup=False)
             with TabPane("lexicon", id="tab-lexicon"):
-                yield Static(_EMPTY_HINT, id="greek-lexicon")
+                yield Static(_EMPTY_HINT, id="greek-lexicon", markup=False)
             with TabPane("scansion", id="tab-scansion"):
                 with Horizontal(id="greek-meter-row"):
-                    yield Static("meter:", id="greek-meter-label")
+                    yield Static("meter:", id="greek-meter-label", markup=False)
                     yield Select(
                         _METERS,
                         value="hexameter",
                         allow_blank=False,
                         id="greek-meter",
                     )
-                yield Static(_EMPTY_HINT, id="greek-scansion")
+                yield Static(_EMPTY_HINT, id="greek-scansion", markup=False)
             with TabPane("syllables", id="tab-syllables"):
-                yield Static(_EMPTY_HINT, id="greek-syllables")
+                yield Static(_EMPTY_HINT, id="greek-syllables", markup=False)
             with TabPane("IPA", id="tab-ipa"):
                 with Horizontal(id="greek-period-row"):
-                    yield Static("period:", id="greek-period-label")
+                    yield Static("period:", id="greek-period-label", markup=False)
                     yield Select(
                         _PERIODS,
                         value="attic",
                         allow_blank=False,
                         id="greek-period",
                     )
-                yield Static(_EMPTY_HINT, id="greek-ipa")
+                yield Static(_EMPTY_HINT, id="greek-ipa", markup=False)
         yield Footer()
 
     def on_mount(self) -> None:

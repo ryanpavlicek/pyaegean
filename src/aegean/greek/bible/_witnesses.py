@@ -82,7 +82,7 @@ def _load_witnesses_bundle(*, allow_fetch: bool = True) -> dict[str, Any]:
         if not allow_fetch:
             raise DataNotAvailableError(
                 "nt-witnesses is not cached — run `aegean data fetch nt-witnesses` "
-                "or pass allow_fetch=True"
+                "or pass offline=False"
             )
         path = fetch("nt-witnesses")
     else:
@@ -136,17 +136,21 @@ def load_witness(
     (``'Sinaiticus'``, ``'Vaticanus'``, ``'Rylands'``). Each token carries
     ``ref``, ``witness``, and ``diplomatic_verse`` annotations.
     """
+    if hand not in ("original", "corrected"):
+        raise ValueError(f"hand must be 'original' or 'corrected', got {hand!r}")
     canon = resolve_witness(siglum)
     if ref is not None and book is None:
         raise ValueError(f"ref requires a book, e.g. load_witness({canon!r}, 'John', ref='1.1-18')")
+    osis = _resolve_book(book) if book is not None else None
+    if ref is not None:
+        _parse_ref(ref)
 
     bundle = _load_witnesses_bundle(allow_fetch=not offline)
     wdata = bundle["witnesses"][canon]
     info = wdata["_info"]
     books_map: dict[str, dict[str, str]] = wdata["books"]
 
-    if book is not None:
-        osis = _resolve_book(book)
+    if osis is not None:
         if osis not in books_map:
             avail = ", ".join(books_map)
             raise ValueError(
@@ -244,8 +248,10 @@ def compare_witnesses(
     (Ephraemi), and ``032`` (Washingtonianus) side by side, preserving both
     diplomatic MES markup and expanded readable readings.
     """
+    if hand not in ("original", "corrected"):
+        raise ValueError(f"hand must be 'original' or 'corrected', got {hand!r}")
     osis = _resolve_book(book)
-    bundle = _load_witnesses_bundle(allow_fetch=not offline)
+    _parse_ref(ref)
     if sigla is not None:
         chosen = [resolve_witness(s) for s in sigla]
     else:
@@ -253,6 +259,7 @@ def compare_witnesses(
         papyri = [w["siglum"] for w in WITNESS_CATALOG if w["kind"] == "papyrus"]
         uncials = [w["siglum"] for w in WITNESS_CATALOG if w["kind"] == "uncial"]
         chosen = papyri + uncials
+    bundle = _load_witnesses_bundle(allow_fetch=not offline)
 
     per_verse: dict[str, list[WitnessVerseEntry]] = {}
     for sig in chosen:

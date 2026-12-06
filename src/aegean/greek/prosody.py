@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import unicodedata
 
-from .syllabify import DOUBLE_CONSONANTS, syllabify
+from .syllabify import DOUBLE_CONSONANTS, _LIQUIDS_NASALS, _STOPS, syllabify
 
 _LONG = set("ηω")
 _SHORT = set("εο")
@@ -33,6 +33,8 @@ _VOWELS = _LONG | _SHORT | _COMMON
 _DIPHTHONGS = {"αι", "ει", "οι", "υι", "αυ", "ευ", "ου", "ηυ", "ωυ"}
 _CIRCUMFLEX = "͂"
 _IOTA_SUBSCRIPT = "ͅ"
+_MACRON = "\u0304"
+_BREVE = "\u0306"
 
 HEAVY = "heavy"
 LIGHT = "light"
@@ -49,23 +51,47 @@ def _onset_is_double(syllable: str) -> bool:
     return False
 
 
+def _onset_makes_position(next_syllable: str) -> bool:
+    """Whether ``next_syllable``'s onset makes the preceding open syllable heavy by position
+    (Smyth §144): a double consonant (ζ/ξ/ψ), or 2+ consonants that are not a muta-cum-liquida
+    (stop + liquid/nasal) cluster."""
+    if _onset_is_double(next_syllable):
+        return True
+    onset: list[str] = []
+    for c in unicodedata.normalize("NFD", next_syllable):
+        if unicodedata.combining(c):
+            continue
+        low = c.lower()
+        if low in _VOWELS:
+            break
+        if low.isalpha():
+            onset.append(low)
+    if len(onset) < 2:
+        return False
+    if len(onset) == 2 and onset[0] in _STOPS and onset[1] in _LIQUIDS_NASALS:
+        return False
+    return True
+
+
 def _quantity(syllable: str, next_syllable: str | None = None) -> str:
     nfd = unicodedata.normalize("NFD", syllable)
-    long_mark = _CIRCUMFLEX in nfd or _IOTA_SUBSCRIPT in nfd
+    long_mark = _CIRCUMFLEX in nfd or _IOTA_SUBSCRIPT in nfd or _MACRON in nfd
+    short_mark = _BREVE in nfd
     base = [c.lower() for c in nfd if not unicodedata.combining(c)]
     nucleus = "".join(c for c in base if c in _VOWELS)
     closed = bool(base) and base[-1] not in _VOWELS
 
     if closed:
         return HEAVY  # long by position (a consonant closes this syllable)
-    # Long by position when the next syllable opens with a double consonant (ζ/ξ/ψ): it is
-    # written as one letter, so it does not close this syllable, but it counts as two
-    # consonants (Smyth §144). Without this the vowel before ζ/ξ/ψ was reported short.
-    if next_syllable is not None and _onset_is_double(next_syllable):
+    # Long by position when the next syllable opens with a double consonant (ζ/ξ/ψ) or a
+    # non-muta-cum-liquida multi-consonant cluster (στ, πτ, κτ, μν, στρ, …; Smyth §144).
+    if next_syllable is not None and _onset_makes_position(next_syllable):
         return HEAVY
     if long_mark or (len(nucleus) == 2 and nucleus in _DIPHTHONGS):
         return HEAVY
     if len(nucleus) == 1:
+        if short_mark:
+            return LIGHT
         v = nucleus[0]
         if v in _LONG:
             return HEAVY

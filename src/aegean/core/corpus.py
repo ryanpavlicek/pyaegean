@@ -899,6 +899,8 @@ class Corpus:
 
         docs: list[Document] = []
         for rec in records:
+            if not isinstance(rec, dict):
+                raise ValueError(f"record must be a dict, got {type(rec).__name__}")
             if "id" not in rec:
                 raise ValueError(f"record missing 'id': {_shown(rec)}")
             if "lines" in rec:
@@ -918,6 +920,11 @@ class Corpus:
                 idxs: list[int] = []
                 for item in raw:
                     spec = item if isinstance(item, dict) else {"text": item}
+                    if "text" not in spec:
+                        raise ValueError(
+                            f"record {_shown(rec['id'])} has a token dict missing 'text': "
+                            f"{_shown(spec)}"
+                        )
                     text = str(spec["text"])
                     kind = (
                         TokenKind(spec["kind"])
@@ -967,6 +974,11 @@ class Corpus:
         release understands (a file from a future pyaegean), naming the fix; a missing
         version loads as the pre-form-state schema."""
         obj = _expect_object(data, "a corpus")
+        if "documents" not in obj:
+            raise ValueError(
+                "corpus JSON object is missing required 'documents' array "
+                "(use Corpus.to_json() / Corpus.from_json() for lossless serialization)"
+            )
         raw_meta = obj.get("_meta")
         meta = {} if raw_meta is None else _expect_object(raw_meta, "corpus '_meta'")
         stored = _schema_version(meta)
@@ -974,8 +986,7 @@ class Corpus:
         # unrelated future-looking keys, but an older writer cannot establish the
         # A6 contract, so those values are intentionally ignored.
         allow_form_state = stored is not None and stored >= 3
-        raw_docs = obj.get("documents")
-        docs = [] if raw_docs is None else _expect_array(raw_docs, "corpus 'documents'")
+        docs = _expect_array(obj["documents"], "corpus 'documents'")
         return cls(
             [
                 _document_from_dict(d, allow_form_state=allow_form_state, index=i)

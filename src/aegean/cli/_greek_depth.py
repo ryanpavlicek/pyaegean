@@ -632,11 +632,13 @@ def syntax_search_cmd(
         50,
         "--limit",
         "--top",
+        min=0,
         help="Maximum matches to return; 0 = all.",
     ),
     offset: int = typer.Option(
         0,
         "--offset",
+        min=0,
         help="Number of initial matches to skip.",
     ),
     period: str | None = typer.Option(
@@ -975,6 +977,8 @@ def handout_cmd(
         "--with-constructions",
         help="Recognize grammatical constructions and attach them to the handout.",
     ),
+    neural: bool = _NEURAL_OPT,
+    parser: bool = _PARSER_OPT,
     output: Path | None = typer.Option(
         None,
         "--output",
@@ -989,6 +993,8 @@ def handout_cmd(
         SCHOLARLY_TEMPLATES,
         export_scholarly_handout,
     )
+
+    from . import _greek
 
     fmt_norm = fmt.strip().lower()
     if fmt_norm not in SCHOLARLY_FORMATS:
@@ -1014,6 +1020,7 @@ def handout_cmd(
         raw = read_text(text)
         if not raw.strip():
             raise fail("input text is empty")
+        _greek._activate(neural=neural, parser=parser)
         try:
             records = greek.pipeline(raw, parse=True)
         except greek.ParserNotLoadedError:
@@ -1099,6 +1106,7 @@ def embed_cmd(
     dim: int = typer.Option(
         768,
         "--dim",
+        min=1,
         help="Matryoshka embedding dimension (128, 256, 384, or 768).",
     ),
     compare: bool = typer.Option(
@@ -1182,10 +1190,11 @@ def parallels_cmd(
         "--top",
         "--limit",
         "-n",
+        min=0,
         help="Maximum parallel passages to return (0 = all above --min-similarity).",
     ),
     dim: int = typer.Option(
-        256, "--dim", help="Matryoshka vector index dimension (128, 256, 384, or 768)."
+        256, "--dim", min=1, help="Matryoshka vector index dimension (128, 256, 384, or 768)."
     ),
     min_similarity: float = typer.Option(
         0.25, "--min-similarity", help="Minimum cosine similarity threshold."
@@ -1267,7 +1276,7 @@ def index_semantic_cmd(
         help="Corpus id or local file to build/inspect a compact semantic vector sidecar index for.",
     ),
     dim: int = typer.Option(
-        256, "--dim", help="Matryoshka index dimension (default 256: 512 B/passage in float16)."
+        256, "--dim", min=1, help="Matryoshka index dimension (default 256: 512 B/passage in float16)."
     ),
     batch_size: int = typer.Option(32, "--batch-size", help="ONNX encoding batch size."),
     max_length: int = typer.Option(256, "--max-length", help="Maximum subword length per passage."),
@@ -1276,7 +1285,7 @@ def index_semantic_cmd(
     ),
     force: bool = typer.Option(False, "--force", help="Rebuild even if a fresh sidecar exists."),
     status: bool = typer.Option(
-        False, "--status", help="Inspect semantic sidecar status without building."
+        False, "--status", help="Inspect semantic sidecar status (all cached sidecars if TARGET is omitted)."
     ),
     clear: bool = typer.Option(
         False, "--clear", help="Delete all cached semantic sidecar files under PYAEGEAN_CACHE/embed/."
@@ -1288,8 +1297,10 @@ def index_semantic_cmd(
 ) -> None:
     """Build, inspect, or clear compact float16 semantic vector sidecar indexes."""
     from aegean.greek.embed import (
+        _read_index_meta,
         build_semantic_index,
         clear_semantic_cache,
+        embed_backend_info,
         semantic_index_status,
     )
 
@@ -1302,7 +1313,58 @@ def index_semantic_cmd(
         return
 
     if not target:
-        raise fail("provide a TARGET corpus/file, or pass --clear")
+        if status:
+            from aegean.data import cache_dir
+
+            backend = embed_backend_info()
+            embed_dir = cache_dir() / "embed"
+            index_rows: list[dict[str, Any]] = []
+            if embed_dir.is_dir():
+                for p in sorted(embed_dir.glob("*.sqlite")):
+                    meta = _read_index_meta(p) or {}
+                    try:
+                        nbytes = p.stat().st_size
+                    except OSError:
+                        nbytes = 0
+                    index_rows.append(
+                        {
+                            "file": p.name,
+                            "path": str(p),
+                            "target": str(meta.get("source_label") or meta.get("target") or p.stem),
+                            "rows": int(meta.get("rows") or 0),
+                            "dim": int(meta.get("dim") or 0),
+                            "model_id": str(meta.get("model_id") or ""),
+                            "bytes": nbytes,
+                        }
+                    )
+            overview: dict[str, Any] = {
+                "backend": backend,
+                "cache_dir": str(embed_dir),
+                "count": len(index_rows),
+                "indexes": index_rows,
+            }
+            if emit_result(overview, json_output=json_out, output=None):
+                return
+            if not index_rows:
+                state_str = "ready offline" if backend.get("ready_offline") else (backend.get("install_hint") or "not ready")
+                print(f"No cached semantic vector indexes in {embed_dir} (grc-embed-v1: {state_str}).")
+                return
+            table(
+                f"Cached semantic vector indexes ({len(index_rows)})",
+                ["target", "rows", "dim", "size", "model"],
+                [
+                    [
+                        r["target"],
+                        f"{r['rows']:,}",
+                        f"{r['dim']}d" if r["dim"] else "—",
+                        f"{r['bytes'] / (1024 * 1024):.2f} MiB",
+                        r["model_id"] or "—",
+                    ]
+                    for r in index_rows
+                ],
+            )
+            return
+        raise fail("provide a TARGET corpus/file, or pass --status / --clear")
 
     try:
         if status:
@@ -1371,6 +1433,7 @@ def restore_cmd(
         "--top",
         "--limit",
         "-k",
+        min=0,
         help="Number of ranked hypotheses to return (1..20; 0 = all beam hypotheses).",
     ),
     status: bool = typer.Option(

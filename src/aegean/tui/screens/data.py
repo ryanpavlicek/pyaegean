@@ -76,19 +76,19 @@ class DataStoreScreen(Screen[None]):
     def compose(self) -> ComposeResult:
         yield Header(show_clock=True)
         with VerticalScroll(id="data-body"):
-            yield Static("environment", id="data-report-title")
+            yield Static("environment", id="data-report-title", markup=False)
             yield KeyValueTable(id="data-versions")
             yield KeyValueTable(id="data-extras")
             yield KeyValueTable(id="data-store")
             yield KeyValueTable(id="data-models")
             yield KeyValueTable(id="data-cache")
-            yield Static("datasets", id="data-datasets-title")
+            yield Static("datasets", id="data-datasets-title", markup=False)
             yield DataTable(id="data-datasets")
             with Horizontal(id="data-actions"):
                 yield Button("Fetch selected", id="data-fetch", variant="primary")
                 yield Button("Remove selected", id="data-remove", variant="error")
                 yield ProgressBar(id="data-progress", show_eta=False)
-            yield Static("", id="data-status")
+            yield Static("", id="data-status", markup=False)
         yield Footer()
 
     async def _await_if_headless(self, worker: Worker[Any] | None) -> None:

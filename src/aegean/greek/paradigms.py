@@ -74,7 +74,7 @@ def _validate(data: Any, source: str) -> dict[str, list[dict[str, str]]]:
     if not isinstance(data, dict):
         raise DataNotAvailableError(f"{source}: not a paradigm index (expected a JSON object)")
     for key, entries in data.items():
-        valid_entries = isinstance(entries, list) and all(
+        valid_entries = isinstance(entries, list) and bool(entries) and all(
             isinstance(entry, dict)
             and isinstance(entry.get("lemma"), str)
             and bool(entry["lemma"].strip())
@@ -84,10 +84,10 @@ def _validate(data: Any, source: str) -> dict[str, list[dict[str, str]]]:
             )
             for entry in entries
         )
-        if not isinstance(key, str) or not key or not valid_entries:
+        if not isinstance(key, str) or not key.strip() or not valid_entries:
             raise DataNotAvailableError(
-                f"{source}: malformed paradigm index (form {key!r} is not mapped to a list of "
-                "analysis records)"
+                f"{source}: malformed paradigm index (form {key!r} is not mapped to a non-empty "
+                "list of analysis records)"
             )
     return data
 
@@ -139,7 +139,19 @@ class ParadigmLexicon:
             # Keep a private snapshot: callers often build fixture dictionaries and then
             # reuse/mutate them, but an active lexicon's behavior and identity must remain
             # bound to the bytes that were loaded.
-            self._data = copy.deepcopy(_validate(data, "ParadigmLexicon data"))
+            copied = copy.deepcopy(_validate(data, "ParadigmLexicon data"))
+            normalized: dict[str, list[dict[str, str]]] = {}
+            for raw_key, entries in copied.items():
+                norm_key = _norm(raw_key)
+                if not norm_key:
+                    raise DataNotAvailableError(
+                        f"ParadigmLexicon data: malformed paradigm index (empty key {raw_key!r})"
+                    )
+                bucket = normalized.setdefault(norm_key, [])
+                for entry in entries:
+                    if entry not in bucket:
+                        bucket.append(entry)
+            self._data = normalized
         self._resource_id = resource_id
         # Directly constructed test/fixture lexicons have no source file.  Derive
         # a deterministic content hash so they still produce an auditable receipt;

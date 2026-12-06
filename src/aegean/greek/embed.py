@@ -1701,6 +1701,8 @@ def semantic_search(
     Accepts Greek queries (any dialect, orthography, or paraphrase) as well as
     English conceptual queries.
     """
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        raise ValueError(f"limit must be a non-negative integer, got {limit!r}")
     q = (query or "").strip()
     if not q:
         return []
@@ -1755,9 +1757,13 @@ def fuse_rrf(
     semantic_weight: float = 1.0,
 ) -> list["SearchHit"]:
     """Fuse FTS5 lexical hits and dense semantic hits with Reciprocal Rank Fusion (RRF)."""
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        raise ValueError(f"limit must be a non-negative integer, got {limit!r}")
+    if isinstance(rrf_k, bool) or not isinstance(rrf_k, int) or rrf_k < 1:
+        raise ValueError(f"rrf_k must be a positive integer >= 1, got {rrf_k!r}")
     from ..search import SearchHit
 
-    k = max(1, int(rrf_k))
+    k = int(rrf_k)
     w_lex = float(lexical_weight)
     w_sem = float(semantic_weight)
 

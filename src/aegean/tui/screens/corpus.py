@@ -135,7 +135,7 @@ class CorpusBrowserScreen(Screen[None]):
         yield CorpusList(id="corpus-list")
         with Vertical(id="corpus-middle"):
             yield Input(placeholder=_SEARCH_PLACEHOLDER, id="corpus-search")
-            yield Static("", id="corpus-status")
+            yield Static("", id="corpus-status", markup=False)
             with Horizontal(id="corpus-download-bar", classes="hidden"):
                 yield Static("", id="corpus-download-msg", markup=False)
                 yield Button("Download", id="corpus-download-btn", variant="primary")

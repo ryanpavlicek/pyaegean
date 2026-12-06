@@ -20,6 +20,7 @@ import gzip
 import hashlib
 import json
 import posixpath
+import re
 import zipfile
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass, field
@@ -64,6 +65,9 @@ _NON_REDISTRIBUTABLE_MARKERS: tuple[str, ...] = (
     "restricted",
     "proprietary",
 )
+# Standalone NC token ("NC", "CC-NC 4.0", "CC_NC") without false positives on words
+# containing "nc" such as "enhanced", "France", "Inc.", or "license".
+_NC_TOKEN_RE = re.compile(r"(?<![a-z0-9])nc(?![a-z0-9])")
 
 _IMAGERY_DISCLAIMER_NOUNS: tuple[str, ...] = ("imagery", "facsimile", "image", "photo")
 _IMAGERY_EXCLUSION_MARKERS: tuple[str, ...] = (
@@ -85,7 +89,7 @@ def is_redistributable_license(license_text: str) -> bool:
     low = (license_text or "").strip().lower()
     if not low:
         return True
-    if any(marker in low for marker in _NON_REDISTRIBUTABLE_MARKERS):
+    if any(marker in low for marker in _NON_REDISTRIBUTABLE_MARKERS) or _NC_TOKEN_RE.search(low):
         return False
     if "©" in low:
         clauses = [c.strip() for c in low.split(";") if c.strip()]

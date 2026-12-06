@@ -125,7 +125,7 @@ def nearest(
     corpus: str = typer.Argument(..., help="Corpus whose words are the candidates (e.g. greek)."),
     script_a: str = _SCRIPT_OPT,
     fold_aspiration: bool = _FOLD_OPT,
-    top: int = typer.Option(10, "--top", "--limit", help="How many nearest candidates (0 = all)."),
+    top: int = typer.Option(10, "--top", "--limit", min=0, help="How many nearest candidates (0 = all)."),
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
@@ -203,11 +203,14 @@ def assoc(
     )
 
 
+_SYLLABIC_SCRIPTS: frozenset[str] = frozenset({"lineara", "linearb", "cypriot", "cyprominoan"})
+
+
 @analyze_app.command()
 def cooccur(
     corpus: str = CORPUS_ARG,
-    word: str = typer.Argument(..., help="A multi-sign word, e.g. KU-RO."),
-    top: int = typer.Option(20, "--top", "--limit", help="How many co-occurring words (0 = all)."),
+    word: str = typer.Argument(..., help="Target word (e.g. KU-RO for syllabic corpora, or λόγος for Greek)."),
+    top: int = typer.Option(20, "--top", "--limit", min=0, help="How many co-occurring words (0 = all)."),
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
@@ -215,9 +218,10 @@ def cooccur(
     from collections import Counter
 
     c = load_corpus(corpus)
+    is_syllabic = (c.script_id or "").lower() in _SYLLABIC_SCRIPTS
     counter: Counter[str] = Counter()
     for d in c:
-        words = {t.text for t in d.words if "-" in t.text}
+        words = {t.text for t in d.words if (("-" in t.text) if is_syllabic else bool(t.text))}
         if word in words:
             counter.update(w for w in words if w != word)
     if not counter:
@@ -236,8 +240,8 @@ def cooccur(
 @analyze_app.command()
 def clusters(
     corpus: str = CORPUS_ARG,
-    min_size: int = typer.Option(2, "--min-size", help="Minimum cluster size."),
-    top: int = typer.Option(15, "--top", "--limit", help="How many clusters (0 = all)."),
+    min_size: int = typer.Option(2, "--min-size", min=1, help="Minimum cluster size."),
+    top: int = typer.Option(15, "--top", "--limit", min=0, help="How many clusters (0 = all)."),
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
@@ -298,8 +302,8 @@ def hands(
     hand: str | None = typer.Option(
         None, "--hand", help="Keyness for one hand vs the rest; omit to profile every hand."
     ),
-    top: int = typer.Option(20, "--top", "--limit", help="Rows to show (0 = all)."),
-    min_docs: int = typer.Option(1, "--min-docs", help="Minimum tablets for a hand to be listed."),
+    top: int = typer.Option(20, "--top", "--limit", min=0, help="Rows to show (0 = all)."),
+    min_docs: int = typer.Option(1, "--min-docs", min=1, help="Minimum tablets for a hand to be listed."),
     signs: bool = typer.Option(False, "--signs", help="For --hand: key signs instead of words."),
     site: str | None = SITE_OPT,
     period: str | None = PERIOD_OPT,
@@ -357,7 +361,7 @@ def hands(
 def hand(
     corpus: str = CORPUS_ARG,
     hand_id: str = typer.Argument(..., help="The scribal hand to profile, e.g. 117."),
-    top: int = typer.Option(15, "--top", "--limit", help="Top words to show (0 = all)."),
+    top: int = typer.Option(15, "--top", "--limit", min=0, help="Top words to show (0 = all)."),
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
@@ -398,8 +402,8 @@ def hand(
 @analyze_app.command()
 def dossiers(
     corpus: str = CORPUS_ARG,
-    top: int = typer.Option(20, "--top", "--limit", help="Dossiers to show (0 = all)."),
-    min_docs: int = typer.Option(1, "--min-docs", help="Minimum tablets for a dossier."),
+    top: int = typer.Option(20, "--top", "--limit", min=0, help="Dossiers to show (0 = all)."),
+    min_docs: int = typer.Option(1, "--min-docs", min=1, help="Minimum tablets for a dossier."),
     site: str | None = SITE_OPT,
     period: str | None = PERIOD_OPT,
     scribe: str | None = SCRIBE_OPT,
@@ -443,7 +447,7 @@ def dossiers(
 @analyze_app.command()
 def syllabary(
     corpus: str = typer.Argument("cypriot", help="Cypriot corpus id (default: the bundled cypriot)."),
-    top: int = typer.Option(20, "--top", "--limit", help="Signs to show (0 = all)."),
+    top: int = typer.Option(20, "--top", "--limit", min=0, help="Signs to show (0 = all)."),
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:

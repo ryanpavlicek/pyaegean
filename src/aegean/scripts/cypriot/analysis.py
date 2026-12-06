@@ -48,8 +48,8 @@ def _cypriot_corpus(corpus: Any) -> Any:
     return Corpus.load("cypriot")
 
 
-def _word_tokens(corpus: Any) -> list[Any]:
-    """Every lexical word token of a corpus, a query's results, or a list of documents.
+def _documents(corpus: Any) -> list[Document]:
+    """Coerce a corpus, a query's results, or an iterable of Documents to a list.
 
     `Corpus.query` returns `aegean.analysis.QueryResults`, whose matched documents are
     its ``inscriptions``, so a queried subset is profiled as itself. Anything else that
@@ -71,7 +71,30 @@ def _word_tokens(corpus: Any) -> list[Any]:
     for element in out:
         if not isinstance(element, Document):
             raise TypeError(f"expected a corpus or documents, got {type(element).__name__}")
-    return [t for d in out for t in d.tokens if t.kind is TokenKind.WORD]
+    return out
+
+
+def _require_cypriot(corpus: Any, docs: list[Document], func: str) -> None:
+    """Guard Cypriot-only analyses so undeciphered or other-script corpora are refused."""
+    if hasattr(corpus, "script_id"):
+        script = getattr(corpus, "script_id", None)
+        if script != "cypriot":
+            raise ValueError(
+                f"{func}() requires a Cypriot corpus (script_id='cypriot'), "
+                f"got {script!r}. Undeciphered or non-Cypriot scripts cannot be "
+                "profiled against the Cypriot syllabary or Greek bridge."
+            )
+    non_cypriot = sorted({d.script_id or "unknown" for d in docs if d.script_id != "cypriot"})
+    if non_cypriot:
+        raise ValueError(
+            f"{func}() requires Cypriot documents (script_id='cypriot'), "
+            f"got document script_id(s): {', '.join(repr(s) for s in non_cypriot)}."
+        )
+
+
+def _word_tokens(corpus: Any) -> list[Any]:
+    """Every lexical word token of a corpus, a query's results, or a list of documents."""
+    return [t for d in _documents(corpus) for t in d.tokens if t.kind is TokenKind.WORD]
 
 
 # ── syllabary structure ──────────────────────────────────────────────────────
@@ -121,9 +144,14 @@ def syllabary_profile(corpus: Any = None) -> SyllabaryProfile:
     packaged inventory when the input carries none, so a queried subset is measured
     against the full grid and its gaps are the subset's.
 
+    Raises ``ValueError`` if ``corpus`` or its documents are not Cypriot
+    (``script_id == "cypriot"``).
+
     Descriptive: a gap means "unattested in *this* corpus", nothing about whether
     the sign existed or was legible elsewhere."""
     corpus = _cypriot_corpus(corpus)
+    docs = _documents(corpus)
+    _require_cypriot(corpus, docs, "syllabary_profile")
     inv = getattr(corpus, "sign_inventory", None)
     if inv is None:
         from .inventory import cypriot_inventory
@@ -132,12 +160,15 @@ def syllabary_profile(corpus: Any = None) -> SyllabaryProfile:
 
     counts: Counter[str] = Counter()
     sign_tokens = 0
-    for tok in _word_tokens(corpus):
-        for sign in tok.signs:
-            # corpus signs are written as-transliterated (lowercase in IG XV 1,
-            # uppercase in the samples); the grid labels are uppercase, so fold.
-            counts[sign.upper()] += 1
-            sign_tokens += 1
+    for d in docs:
+        for tok in d.tokens:
+            if tok.kind is not TokenKind.WORD:
+                continue
+            for sign in tok.signs:
+                # corpus signs are written as-transliterated (lowercase in IG XV 1,
+                # uppercase in the samples); the grid labels are uppercase, so fold.
+                counts[sign.upper()] += 1
+                sign_tokens += 1
 
     signs: list[SignUsage] = []
     gaps: list[str] = []
@@ -212,6 +243,9 @@ def bridge_coverage(corpus: Any = None) -> BridgeCoverage:
     the results of a `Corpus.query`, or a list of documents, and defaults to the
     bundled Cypriot corpus.
 
+    Raises ``ValueError`` if ``corpus`` or its documents are not Cypriot
+    (``script_id == "cypriot"``).
+
     Coverage is bounded by two things: the deliberately small, securely-attested
     lexicon (this reports its reach; it does not extend it), and the corpus's own
     language composition, since IG XV 1 mixes Greek with Eteocypriot and language-
@@ -219,7 +253,9 @@ def bridge_coverage(corpus: Any = None) -> BridgeCoverage:
     corpus the shipped lexicon already equates to Greek", a joint fact about lexicon
     scope and corpus language content, not as a legibility or decipherment rate."""
     corpus = _cypriot_corpus(corpus)
-    words = _word_tokens(corpus)
+    docs = _documents(corpus)
+    _require_cypriot(corpus, docs, "bridge_coverage")
+    words = [t for d in docs for t in d.tokens if t.kind is TokenKind.WORD]
 
     read_by_status: Counter[str] = Counter()
     words_by_status: Counter[str] = Counter()

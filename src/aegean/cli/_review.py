@@ -101,7 +101,7 @@ def export(
              "confidence first; requires calibrated confidence annotations).",
     ),
     budget: int | None = typer.Option(
-        None, "--budget",
+        None, "--budget", min=0,
         help="Optional max token count when --priority calibrated-risk is active.",
     ),
     with_confidence: bool = typer.Option(
@@ -298,6 +298,8 @@ def merge(
 
     if on_conflict not in ("error", "report"):
         raise fail("--on-conflict must be 'error' or 'report'")
+    if output is not None and output.suffix.lower() != ".csv":
+        raise fail("review merge writes a .csv table (pass -o merged.csv)")
     if len(tables) < 2:
         raise fail("review merge needs at least two review tables to combine")
     for t in tables:
@@ -341,11 +343,11 @@ def merge(
                 for k in merged.conflicts
             ],
         })
+        if merged.conflicts and on_conflict == "error":
+            raise typer.Exit(1)
         if output is not None:
             with writing(output):
                 merged.to_csv(output)
-        if merged.conflicts and on_conflict == "error":
-            raise typer.Exit(1)
         return
 
     if merged.conflicts:
@@ -365,16 +367,6 @@ def merge(
             rows,
         )
 
-    if output is not None:
-        if output.suffix.lower() != ".csv":
-            raise fail("review merge writes a .csv table (pass -o merged.csv)")
-        with writing(output):
-            merged.to_csv(output)
-        print(f"wrote {len(merged.rows)} merged review rows to {output}", file=sys.stderr)
-        hint = _apply_hint(corpus, output, annotate=annotate, tagger=tagger, lemmatizer=lemmatizer,
-                           neural_lemmatizer=neural_lemmatizer, neural=neural)
-        print(f"then:  {hint}")
-
     who = ", ".join(merged.reviewers) or "—"
     n_conf = len(merged.conflicts)
     console().print(
@@ -387,3 +379,11 @@ def merge(
             f"{n_conf} unresolved conflict(s) across reviewers; resolve them, or re-run with "
             f"--on-conflict report to keep the agreed subset"
         )
+
+    if output is not None:
+        with writing(output):
+            merged.to_csv(output)
+        print(f"wrote {len(merged.rows)} merged review rows to {output}", file=sys.stderr)
+        hint = _apply_hint(corpus, output, annotate=annotate, tagger=tagger, lemmatizer=lemmatizer,
+                           neural_lemmatizer=neural_lemmatizer, neural=neural)
+        print(f"then:  {hint}")

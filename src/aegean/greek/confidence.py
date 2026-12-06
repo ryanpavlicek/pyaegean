@@ -15,6 +15,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import numbers
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
@@ -85,6 +86,14 @@ def _json_no_duplicate_keys(pairs: list[tuple[Any, Any]]) -> dict[Any, Any]:
     return result
 
 
+def _is_bool_like(value: Any) -> bool:
+    """True for Python ``bool`` and NumPy ``np.bool_`` without importing NumPy."""
+    if isinstance(value, bool):
+        return True
+    cls = type(value)
+    return cls.__name__ in ("bool", "bool_") and cls.__module__.split(".", 1)[0] == "numpy"
+
+
 def _text(value: Any, field: str, *, allow_none: bool = True) -> str | None:
     if value is None and allow_none:
         return None
@@ -94,7 +103,7 @@ def _text(value: Any, field: str, *, allow_none: bool = True) -> str | None:
 
 
 def _number(value: Any, field: str, *, low: float | None = None, high: float | None = None) -> float:
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if _is_bool_like(value) or not isinstance(value, numbers.Real):
         raise ValueError(f"{field} must be a finite number")
     out = float(value)
     if not math.isfinite(out):
@@ -109,7 +118,7 @@ def _number(value: Any, field: str, *, low: float | None = None, high: float | N
 def _count(value: Any, field: str, *, allow_none: bool = True) -> int | None:
     if value is None and allow_none:
         return None
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+    if _is_bool_like(value) or not isinstance(value, numbers.Integral) or int(value) < 0:
         raise ValueError(f"{field} must be a non-negative integer")
     return int(value)
 
@@ -141,27 +150,32 @@ class CalibrationEntry:
     parameters: tuple[tuple[str, float], ...] = ()
 
     def __post_init__(self) -> None:
-        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int):
+        if _is_bool_like(self.schema_version) or not isinstance(
+            self.schema_version, numbers.Integral
+        ):
             raise ValueError("schema_version must be an integer")
+        object.__setattr__(self, "schema_version", int(self.schema_version))
         if self.schema_version not in (1, 2):
             raise ValueError("unsupported calibration schema_version")
         object.__setattr__(self, "model", _text(self.model, "model", allow_none=False))
         object.__setattr__(self, "task", _text(self.task, "task", allow_none=False))
         object.__setattr__(self, "source", _text(self.source, "source"))
         object.__setattr__(self, "domain", _text(self.domain, "domain"))
-        if not isinstance(self.fallback, bool):
+        if not _is_bool_like(self.fallback):
             raise ValueError("fallback must be a boolean")
+        object.__setattr__(self, "fallback", bool(self.fallback))
         if self.fallback and self.source is not None and self.domain is not None:
             raise ValueError("a fallback entry must leave source or domain unscoped")
         if self.temperature is not None:
-            _number(self.temperature, "temperature", low=0.0)
-            if float(self.temperature) == 0.0:
+            temp = _number(self.temperature, "temperature", low=0.0)
+            if temp == 0.0:
                 raise ValueError("temperature must be > 0")
-        _count(self.n, "n")
+            object.__setattr__(self, "temperature", temp)
+        object.__setattr__(self, "n", _count(self.n, "n"))
         if self.ece is not None:
-            _number(self.ece, "ece", low=0.0, high=1.0)
+            object.__setattr__(self, "ece", _number(self.ece, "ece", low=0.0, high=1.0))
         if self.brier is not None:
-            _number(self.brier, "brier", low=0.0, high=1.0)
+            object.__setattr__(self, "brier", _number(self.brier, "brier", low=0.0, high=1.0))
         if not isinstance(self.notes, str):
             raise ValueError("notes must be a string")
         object.__setattr__(self, "notes", self.notes.strip())
@@ -318,7 +332,7 @@ class CalibrationEntry:
         """
 
         if self.calibrator == "temperature":
-            if isinstance(raw, (str, bytes)) or isinstance(raw, (int, float, bool)):
+            if isinstance(raw, (str, bytes)) or _is_bool_like(raw) or isinstance(raw, numbers.Real):
                 raise ValueError("temperature calibration requires a class-logit vector")
             try:
                 values = tuple(raw)
@@ -336,7 +350,7 @@ class CalibrationEntry:
                 raise ValueError("temperature calibration requires one class-logit vector")
             return calibrated
 
-        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+        if _is_bool_like(raw) or not isinstance(raw, numbers.Real):
             raise ValueError("logit_affine calibration requires one raw probability")
         probability = _number(raw, "raw probability", low=0.0, high=1.0)
         if probability == 0.0:
@@ -393,8 +407,11 @@ class CalibrationRegistry:
     schema_version: int = 2
 
     def __post_init__(self) -> None:
-        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int):
+        if _is_bool_like(self.schema_version) or not isinstance(
+            self.schema_version, numbers.Integral
+        ):
             raise ValueError("schema_version must be an integer")
+        object.__setattr__(self, "schema_version", int(self.schema_version))
         if self.schema_version != 2:
             raise ValueError("calibration registry schema_version must be 2")
         values = tuple(self.entries)
@@ -638,7 +655,7 @@ class ConfidenceResult:
                 raise ValueError("an unavailable confidence requires an explicit reason")
             object.__setattr__(self, "reason", self.reason.strip())
         else:
-            _number(self.value, "confidence", low=0.0, high=1.0)
+            object.__setattr__(self, "value", _number(self.value, "confidence", low=0.0, high=1.0))
             if self.reason is not None:
                 raise ValueError("an available confidence cannot have an unavailable reason")
             if not isinstance(self.model, str) or not self.model.strip():
@@ -662,13 +679,13 @@ class ConfidenceResult:
             if not isinstance(self.scope, str) or not self.scope.strip():
                 raise ValueError("scope must be a non-empty string or None")
             object.__setattr__(self, "scope", self.scope.strip())
-        _count(self.n, "n")
+        object.__setattr__(self, "n", _count(self.n, "n"))
         if self.value is not None and (self.n is None or self.n <= 0):
             raise ValueError("an available confidence requires n > 0")
         if self.ece is not None:
-            _number(self.ece, "ece", low=0.0, high=1.0)
+            object.__setattr__(self, "ece", _number(self.ece, "ece", low=0.0, high=1.0))
         if self.brier is not None:
-            _number(self.brier, "brier", low=0.0, high=1.0)
+            object.__setattr__(self, "brier", _number(self.brier, "brier", low=0.0, high=1.0))
 
     @property
     def available(self) -> bool:
@@ -757,9 +774,10 @@ class TokenConfidence:
     policy: tuple["PolicyDecision", ...] = ()
 
     def __post_init__(self) -> None:
-        _count(self.index, "index", allow_none=False)
-        if self.index is None:
+        idx = _count(self.index, "index", allow_none=False)
+        if idx is None:
             raise ValueError("index is required")
+        object.__setattr__(self, "index", idx)
         fields = ("upos", "xpos", "feats", "lemma", "head", "relation")
         for field_name in fields:
             value = getattr(self, field_name)
@@ -897,9 +915,9 @@ def _validated_vectors(probs: Iterable[Any], correct: Iterable[Any]) -> tuple[tu
     for i, value in enumerate(p):
         out.append(_number(value, f"probs[{i}]", low=0.0, high=1.0))
     for i, value in enumerate(y_raw):
-        if isinstance(value, bool):
-            y.append(float(value))
-        elif isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value)) and float(value) in (0.0, 1.0):
+        if _is_bool_like(value):
+            y.append(float(bool(value)))
+        elif isinstance(value, numbers.Real) and math.isfinite(float(value)) and float(value) in (0.0, 1.0):
             y.append(float(value))
         else:
             raise ValueError(f"correct[{i}] must be 0 or 1")
@@ -930,12 +948,15 @@ class CoverageRiskPoint:
     n_total: int
 
     def __post_init__(self) -> None:
-        _number(self.threshold, "threshold", low=0.0, high=1.0)
-        _number(self.coverage, "coverage", low=0.0, high=1.0)
+        object.__setattr__(self, "threshold", _number(self.threshold, "threshold", low=0.0, high=1.0))
+        object.__setattr__(self, "coverage", _number(self.coverage, "coverage", low=0.0, high=1.0))
         if self.risk is not None:
-            _number(self.risk, "risk", low=0.0, high=1.0)
-        _count(self.n_accepted, "n_accepted", allow_none=False)
-        _count(self.n_total, "n_total", allow_none=False)
+            object.__setattr__(self, "risk", _number(self.risk, "risk", low=0.0, high=1.0))
+        n_acc = _count(self.n_accepted, "n_accepted", allow_none=False)
+        n_tot = _count(self.n_total, "n_total", allow_none=False)
+        assert n_acc is not None and n_tot is not None
+        object.__setattr__(self, "n_accepted", n_acc)
+        object.__setattr__(self, "n_total", n_tot)
         if self.n_accepted > self.n_total:
             raise ValueError("n_accepted cannot exceed n_total")
         expected = self.n_accepted / self.n_total if self.n_total else 0.0
@@ -1003,9 +1024,13 @@ class PolicyDecision:
         if not isinstance(self.action, str) or self.action not in {"accept", "review", "unavailable"}:
             raise ValueError("policy decision action must be accept, review, or unavailable")
         if self.confidence is not None:
-            _number(self.confidence, "confidence", low=0.0, high=1.0)
+            object.__setattr__(
+                self, "confidence", _number(self.confidence, "confidence", low=0.0, high=1.0)
+            )
         if self.threshold is not None:
-            _number(self.threshold, "threshold", low=0.0, high=1.0)
+            object.__setattr__(
+                self, "threshold", _number(self.threshold, "threshold", low=0.0, high=1.0)
+            )
         if self.action == "unavailable":
             if not isinstance(self.reason, str) or not self.reason.strip():
                 raise ValueError("unavailable policy decisions require a reason")
@@ -1068,8 +1093,13 @@ class AbstentionPolicy:
         name: str = "",
         schema_version: int = 1,
     ) -> None:
-        if isinstance(schema_version, bool) or not isinstance(schema_version, int) or schema_version != 1:
+        if (
+            _is_bool_like(schema_version)
+            or not isinstance(schema_version, numbers.Integral)
+            or int(schema_version) != 1
+        ):
             raise ValueError("policy schema_version must be 1")
+        schema_version = int(schema_version)
         if not isinstance(name, str):
             raise ValueError("policy name must be a string")
         name = name.strip()

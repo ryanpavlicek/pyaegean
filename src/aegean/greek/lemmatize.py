@@ -685,6 +685,11 @@ def lemmatize_sourced(word: str) -> tuple[str, LemmaSource]:
     whose lemma equals the form is correctly ``NEURAL``. The auxiliary seq2seq/edit-tree
     backends have no such signal, so there a lemma equal to the surface reads ``IDENTITY``
     (preserving their historical ``known`` semantics)."""
+    if not word or not word.strip():
+        return "", LemmaSource.UNRESOLVED
+    stripped = word.strip()
+    if all(unicodedata.category(ch).startswith("P") for ch in stripped):
+        return unicodedata.normalize("NFC", stripped), LemmaSource.PUNCT
     from . import joint
 
     if joint.active() is not None:  # the neural pipeline: contextual scripts + big lookup

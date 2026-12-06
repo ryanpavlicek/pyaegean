@@ -26,6 +26,7 @@ _ROUGH = "̔"      # U+0314 dasia
 _CIRCUMFLEX = "͂"  # U+0342 perispomeni
 _IOTA_SUB = "ͅ"   # U+0345 ypogegrammeni
 _DIAERESIS = "̈"  # U+0308 dialytika
+_MACRON = "\u0304"  # U+0304 combining macron
 _VOWELS = set("αεηιουω")
 _VELARS = set("γκχξ")  # γ before one of these is a velar nasal /ŋ/
 
@@ -130,13 +131,20 @@ def _word_ipa(word: str, period: Period) -> str:
             continue
         if c in _VOWELS:
             v = vowel[c]
-            if period == "attic" and (_CIRCUMFLEX in marks or _IOTA_SUB in marks):
+            if period == "attic" and (
+                _CIRCUMFLEX in marks or _IOTA_SUB in marks or _MACRON in marks
+            ):
                 if not v.endswith("ː"):
                     v += "ː"
             parts.append(v)
             i += 1
             continue
         if c == "γ" and nxt in _VELARS:
+            # Post-nasal γ stays a voiced stop /ɡ/ in Koine (ἄγγελος = /aŋɡelos/).
+            if period == "koine" and nxt == "γ":
+                parts.append("ŋɡ")
+                i += 2
+                continue
             parts.append("ŋ")
             i += 1
             continue

@@ -169,7 +169,7 @@ def test_hiatus_combining_marks_and_muta_cum_liquida() -> None:
     assert to_ipa("αὐτός", "koine") == "aftos"
     assert to_ipa("εὐχαριστῶ", "koine") == "efxaristo"
     assert to_ipa("αὐλή", "koine") == "avli"
-    assert to_ipa("εὐαγγέλιον", "koine") == "evaŋɣelion"
+    assert to_ipa("εὐαγγέλιον", "koine") == "evaŋɡelion"
 
     # Combining marks (macron + acute, underdot) stay attached to their vowel, never consonants
     items = _items("\u1fb1\u0301\u03c1\u03b1 \u03b1\u0323\u03bd")

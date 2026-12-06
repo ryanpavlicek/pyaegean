@@ -59,6 +59,8 @@ def normalize_strongs_id(query: str | int) -> str | None:
 
     Returns ``None`` if ``query`` is not a Strong's number (e.g. a Greek lemma).
     """
+    if isinstance(query, bool):
+        raise ValueError(f"Strong's ID must be a string or integer, not bool ({query!r})")
     if isinstance(query, int):
         if query < 1:
             return None
@@ -151,6 +153,8 @@ class _ExtendedStrongsIndex:
         return built
 
     def search(self, query: str, *, limit: int = 20) -> list[StrongsEntry]:
+        if limit < 0:
+            raise ValueError(f"limit must be >= 0 (0 means unlimited), got {limit!r}")
         q = query.strip()
         if not q:
             return []
@@ -171,7 +175,7 @@ class _ExtendedStrongsIndex:
             elif q_low in gl or q_low in df or q_low in kf:
                 gloss_hits.append(entry)
         all_hits = exact_hits + prefix_hits + gloss_hits
-        return all_hits if limit <= 0 else all_hits[:limit]
+        return all_hits if limit == 0 else all_hits[:limit]
 
 
 _EXTENDED: _ExtendedStrongsIndex | None = None
@@ -270,7 +274,8 @@ def _dodson_cached() -> Any:
 
 
 def strongs_entry(query: str | int, *, allow_fetch: bool = False) -> StrongsEntry | None:
-    """Look up a Strong's Greek entry by number (``'G3056'``, ``3056``) or Greek word (``'λόγος'``).
+    """Look up a Strong's Greek entry by number (``'G3056'``, ``3056``), Greek word
+    (``'λόγος'``), or Latin/Beta Code transliteration (``'logos'``).
 
     Uses the full Extended Strong's lexicon (STEPBible TBESG + OpenScriptures,
     covering NT + LXX + Apocrypha + Apostolic Fathers with root derivations)
@@ -285,7 +290,20 @@ def strongs_entry(query: str | int, *, allow_fetch: bool = False) -> StrongsEntr
         hit = idx.lookup(query)
         if hit is not None:
             return hit
-    return _dodson_entry(query)
+    hit = _dodson_entry(query)
+    if hit is not None:
+        return hit
+    if isinstance(query, str) and normalize_strongs_id(query) is None:
+        from ..transliterate import resolve_greek_query
+
+        resolved, changed = resolve_greek_query(query)
+        if changed:
+            if idx is not None:
+                hit = idx.lookup(resolved)
+                if hit is not None:
+                    return hit
+            return _dodson_entry(resolved)
+    return None
 
 
 def strongs_roots(
@@ -358,6 +376,8 @@ def search_strongs(
     allow_fetch: bool = False,
 ) -> list[StrongsEntry]:
     """Search Strong's Greek entries by Greek lemma, transliteration, Strong's ID, or English gloss."""
+    if limit < 0:
+        raise ValueError(f"limit must be >= 0 (0 means unlimited), got {limit!r}")
     idx = _load_extended_if_cached()
     if idx is None and allow_fetch:
         use_strongs(fetch=True)
@@ -382,4 +402,4 @@ def search_strongs(
         elif q_fold in lf or q_low in gl or q_low in df:
             partial.append(item)
     all_hits = exact + partial
-    return all_hits if limit <= 0 else all_hits[:limit]
+    return all_hits if limit == 0 else all_hits[:limit]

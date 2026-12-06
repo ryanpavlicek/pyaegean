@@ -33,6 +33,12 @@ from ._complete import (
 _TLG_WORK_RE = re.compile(r"^(?:tlg\d+\.tlg\d+|pg\d+(?:_\d+)?|ogc\d{4,})$", re.IGNORECASE)
 
 
+_SINGLE_PASSAGE_RE = re.compile(
+    r"^(.+?)\s+(\d+(?:[.:]\d+[a-z]?(?:-\d+(?:[.:]\d+[a-z]?)?)?|-\d+))$",
+    re.IGNORECASE,
+)
+
+
 def _normalize_ref(ref: str | None) -> str | None:
     if ref is None:
         return None
@@ -40,9 +46,42 @@ def _normalize_ref(ref: str | None) -> str | None:
     return cleaned or None
 
 
+def _split_book_and_passage(book_spec: str) -> tuple[str, str | None]:
+    """Split a combined passage like ``'John 1:1-5'`` or ``'1 Cor 13:1-7'`` into ``(book, ref)``
+    only when the leading part resolves as an NT or LXX book and the whole string does not."""
+    import aegean.greek.bible as bib
+    from aegean.scripts.greek.nt import _resolve_book as _resolve_nt
+
+    raw = book_spec.strip()
+    m = _SINGLE_PASSAGE_RE.match(raw)
+    if m is None:
+        return book_spec, None
+    # First check if the entire string is already a valid book name (e.g. "1 John").
+    for resolver in (_resolve_nt, bib.resolve_lxx_book):
+        try:
+            resolver(raw)
+            return book_spec, None
+        except ValueError:
+            pass
+    cand_book, cand_ref = m.group(1).strip(), m.group(2).strip()
+    for resolver in (_resolve_nt, bib.resolve_lxx_book):
+        try:
+            resolver(cand_book)
+            return cand_book, cand_ref
+        except ValueError:
+            pass
+    return book_spec, None
+
+
 def _cli_nt_error(exc: Exception) -> str:
-    msg = str(exc).replace(
-        "greek.nt_books() lists all 27", "`aegean bible books nt` lists all 27"
+    msg = (
+        str(exc)
+        .replace("greek.nt_books() lists all 27", "`aegean bible books nt` lists all 27")
+        .replace(
+            "aegean.greek.bible.lxx_books() lists all 56",
+            "`aegean bible books lxx` lists all 56",
+        )
+        .replace("lxx_books() lists all 56", "`aegean bible books lxx` lists all 56")
     )
     if "not cached" in msg or "allow_fetch=True" in msg or "data fetch" in msg:
         msg += (
@@ -85,7 +124,7 @@ def _format_root_lines(node: dict[str, Any], prefix: str = "") -> list[str]:
 def read_cmd(
     book: str = typer.Argument(
         ...,
-        help="NT or Septuagint (LXX) book name (e.g. John, Rom, Gen, Ps, Eccl, Wis); LXX books auto-detect.",
+        help="NT or Septuagint (LXX) book name (e.g. John, Rom, Gen, Ps, or 'John 1:1-5'); LXX books auto-detect.",
         autocompletion=shell_complete_bible_book,
     ),
     passage: str | None = typer.Argument(None, help="Chapter or verse range (e.g. 1, 1.1-18, 3:16)."),
@@ -127,7 +166,11 @@ def read_cmd(
 
     if passage is not None and ref is not None:
         raise fail("give the passage as a positional OR --ref, not both")
-    selection = _normalize_ref(passage or ref)
+    if passage is None and ref is None:
+        book, inline_ref = _split_book_and_passage(book)
+        selection = _normalize_ref(inline_ref)
+    else:
+        selection = _normalize_ref(passage or ref)
 
     use_lxx = lxx or mt
     if not use_lxx:
@@ -160,6 +203,8 @@ def read_cmd(
     if output is not None:
         write_corpus(corp, output)
         print(f"wrote {len(corp)} documents to {output}", file=sys.stderr)
+        if json_out:
+            emit_json({"written": len(corp), "path": str(output)})
         return
 
     if json_out:
@@ -355,7 +400,7 @@ def strongs_cmd(
     search: bool = typer.Option(False, "--search", "-s", help="Search entries by Greek/transliteration/English gloss."),
     fetch: bool = typer.Option(False, "--fetch", help="Fetch the full 11,142-entry Extended Strong's asset if not cached."),
     offline: bool = typer.Option(False, "--offline", help="Never fetch over the network (default unless --fetch is set)."),
-    limit: int = typer.Option(15, "--limit", "--top", "-n", help="Maximum hits when searching (0 = all)."),
+    limit: int = typer.Option(15, "--limit", "--top", "-n", min=0, help="Maximum hits when searching (0 = all)."),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
     """Look up or search Strong's & Extended Strong's Greek Lexicon entries."""
@@ -428,7 +473,7 @@ def strongs_cmd(
 def word_study_cmd(
     query: str = typer.Argument(..., help="Strong's ID (G3056, 26) or Greek lemma (λόγος, ἀγάπη)."),
     book: str | None = typer.Option(None, "--book", "-b", help="Restrict concordance to one NT or LXX book."),
-    limit: int = typer.Option(15, "--limit", "--top", "-n", help="Maximum concordance verses to display (0 = all)."),
+    limit: int = typer.Option(15, "--limit", "--top", "-n", min=0, help="Maximum concordance verses to display (0 = all)."),
     offline: bool = typer.Option(False, "--offline", help="Use local cache / bundled sample without network."),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
@@ -438,7 +483,7 @@ def word_study_cmd(
     try:
         ws = bib.word_study(query, book=book, limit=limit, offline=offline)
     except Exception as exc:
-        raise fail(str(exc)) from None
+        raise fail(_cli_nt_error(exc)) from None
 
     if json_out:
         emit_json(ws.to_dict())
@@ -460,7 +505,8 @@ def word_study_cmd(
     if ws.lexicon_entries:
         for lname, gloss in ws.lexicon_entries.items():
             c.print(f"  [magenta]{_escape(lname)}:[/magenta] {_escape(gloss)}")
-    c.print(f"\n  [bold]NT Occurrences:[/bold] {ws.total_occurrences}")
+    if ws.scope != "Septuagint only":
+        c.print(f"\n  [bold]NT Occurrences:[/bold] {ws.total_occurrences}")
     if ws.by_book:
         top_books = ", ".join(f"{k} ({v})" for k, v in list(ws.by_book.items())[:10])
         c.print(f"  [bold]By book:[/bold] {_escape(top_books)}")
@@ -479,7 +525,8 @@ def word_study_cmd(
         if ws.lxx_by_book:
             top_lxx = ", ".join(f"{k} ({v})" for k, v in list(ws.lxx_by_book.items())[:10])
             c.print(f"  [bold]LXX by book:[/bold] {_escape(top_lxx)}")
-        for lhit in ws.lxx_occurrences[: max(1, min(limit, 8))]:
+        shown_lxx = ws.lxx_occurrences if limit == 0 else ws.lxx_occurrences[:limit]
+        for lhit in shown_lxx:
             c.print(
                 f"    [cyan]{_escape(f'{lhit.ref:12s}')}[/cyan] {_escape(lhit.verse_text[:110])}"
             )
@@ -498,34 +545,38 @@ def search_cmd(
         help="Search scope: 'auto' (NT unless LXX book), 'nt', 'lxx', or 'both'.",
     ),
     lxx: bool = typer.Option(False, "--lxx", help="Search the Septuagint (LXX) instead of the New Testament."),
-    limit: int = typer.Option(25, "--limit", "--top", "-n", help="Maximum hits to return (0 = all)."),
+    limit: int = typer.Option(25, "--limit", "--top", "-n", min=0, help="Maximum hits to return (0 = all)."),
     offline: bool = typer.Option(False, "--offline", help="Use local cache / bundled sample without network."),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
     """Search the Greek New Testament and/or Septuagint (LXX) concordance."""
     import aegean.greek.bible as bib
 
-    scope = corpus.strip().lower()
-    use_lxx_only = lxx or (section is not None) or scope == "lxx"
-    if not use_lxx_only and scope == "auto" and book is not None:
-        try:
-            from aegean.scripts.greek.nt import _resolve_book as _resolve_nt
+    scope = "lxx" if lxx else corpus.strip().lower()
+    if section is not None:
+        lxx_query = query.strip()
+        mode = by.strip().lower()
+        if mode in ("lemma", "text") and lxx_query:
+            from aegean.greek.transliterate import resolve_greek_query
 
-            _resolve_nt(book)
-        except ValueError:
-            try:
-                bib.resolve_lxx_book(book)
-                use_lxx_only = True
-            except ValueError:
-                pass
-
-    if use_lxx_only:
+            resolved_q, changed = resolve_greek_query(lxx_query)
+            if changed:
+                lxx_query = resolved_q
+        elif mode == "strongs" and lxx_query:
+            entry = bib.strongs_entry(lxx_query, allow_fetch=not offline)
+            if entry is None:
+                if json_out:
+                    emit_json([])
+                    return
+                console().print(f"No matches for {query!r}.")
+                return
+            lxx_query = entry.lemma
         try:
             lxx_hits = bib.search_lxx(
-                query, book=book, section=section, limit=limit, offline=offline
+                lxx_query, book=book, section=section, limit=limit, offline=offline
             )
         except Exception as exc:
-            raise fail(str(exc)) from None
+            raise fail(_cli_nt_error(exc)) from None
         if json_out:
             emit_json([h.to_dict() for h in lxx_hits])
             return
@@ -567,7 +618,12 @@ def search_cmd(
     c = console()
     from rich.table import Table
 
-    label = "Greek NT + LXX Concordance" if scope == "both" else "Greek NT Concordance"
+    if scope == "both":
+        label = "Greek NT + LXX Concordance"
+    elif scope == "lxx":
+        label = "Septuagint (LXX) Concordance"
+    else:
+        label = "Greek NT Concordance"
     table = Table(
         title=f"{label}: {_escape(by)}={_escape(repr(query))} ({len(hits)} hit(s))"
     )
@@ -607,7 +663,7 @@ def commentary_cmd(
     search: str | None = typer.Option(None, "--search", "-s", help="Search commentary text for a Greek term (e.g. λόγος)."),
     work_id: str | None = typer.Option(None, "--work-id", help="Explicit work ID (e.g. ogc002060, tlg4102.tlg005, PG073)."),
     ref: str | None = typer.Option(None, "--ref", help="Optional section reference when reading."),
-    limit: int = typer.Option(5, "--limit", "--top", "-n", help="Maximum excerpts/sections when reading or searching (0 = all)."),
+    limit: int = typer.Option(5, "--limit", "--top", "-n", min=0, help="Maximum excerpts/sections when reading or searching (0 = all)."),
     json_out: bool = typer.Option(False, "--json", help="Emit JSON output."),
 ) -> None:
     """List, read, or search Greek patristic biblical commentaries (Catenae, Origen, John Chrysostom, Patrologia Graeca).

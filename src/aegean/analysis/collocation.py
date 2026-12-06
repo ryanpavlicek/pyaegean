@@ -132,6 +132,8 @@ def fishers_exact(joint: int, count_a: int, count_b: int, total: int) -> float:
 def wilson_interval(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
     """Wilson score interval for a binomial proportion p̂ = k/n. Stays inside
     [0,1] with good coverage even at small/extreme p̂. ``z = 1.96`` ≈ 95%."""
+    if not math.isfinite(z) or z < 0:
+        raise ValueError(f"z must be finite and non-negative, got {z!r}")
     if n <= 0:
         return (0.0, 1.0)
     kc = min(max(k, 0), n)  # clamp an out-of-range count: k>n would make p̂>1 and
@@ -148,6 +150,11 @@ def pmi_interval(
     """Propagate a Wilson interval on the joint probability into a pointwise
     mutual information confidence interval (log₂ space), holding the marginals
     fixed. A zero lower joint clamps PMI low to a finite floor (−20)."""
+    if joint < 0 or count_a < 0 or count_b < 0 or total < 0:
+        raise ValueError(
+            f"counts must be non-negative, got joint={joint}, count_a={count_a}, "
+            f"count_b={count_b}, total={total}"
+        )
     if total == 0 or count_a == 0 or count_b == 0:
         return (-math.inf, math.inf)
     pj_low, pj_high = wilson_interval(joint, total)

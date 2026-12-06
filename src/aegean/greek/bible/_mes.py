@@ -153,10 +153,19 @@ class WitnessReading:
         }
 
 
+_NOMEN_SACRUM_STRIP_RE = re.compile(r"[%^\[\]¯/\\|\u0304\u0305\u033f\u035e]")
+
+
 def expand_nomen_sacrum(token: str) -> str | None:
-    """Expand a single CNTR *nomen sacrum* token (with or without leading ``=``)."""
-    clean = token.lstrip("=").strip()
-    clean = re.sub(r"[%^\[\]¯/\\|]", "", clean).lower().replace("ς", "σ")
+    """Expand a single CNTR *nomen sacrum* token (with or without leading ``=``).
+
+    Normalizes lunate sigma (``ϲ``/``Ϲ``) and final sigma (``ς``) to ``σ``,
+    and strips combining overlines/macrons (``\\u0305``, ``\\u0304``) and CNTR
+    diplomatic markers before lookup.
+    """
+    clean = unicodedata.normalize("NFD", token.strip().lstrip("=").strip())
+    clean = _NOMEN_SACRUM_STRIP_RE.sub("", clean)
+    clean = unicodedata.normalize("NFC", clean).lower().replace("ς", "σ").replace("ϲ", "σ")
     return NOMINA_SACRA.get(clean)
 
 

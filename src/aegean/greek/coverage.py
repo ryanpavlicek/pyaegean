@@ -60,6 +60,8 @@ def missing_forms(corpus: "Corpus", *, limit: int = 0) -> list[MissingForm]:
     The result reflects whichever lemmatizer is active: the offline baseline by default, or
     a loaded neural / treebank backend.
     """
+    if isinstance(limit, bool) or not isinstance(limit, int) or limit < 0:
+        raise ValueError(f"limit must be a non-negative integer, got {limit!r}")
     from ..core.model import TokenKind
     from .lemmatize import lemmatize_sourced, needs_review
 

@@ -350,9 +350,7 @@ def betacode_to_unicode(text: str) -> str:
         if i >= n:
             if capital:
                 out.append("*")
-                out.append(text[mark_start:i])
-            else:
-                out.extend(pre_marks)
+            out.append(text[mark_start:i])
             break
         c = text[i]
         low = c.lower()
@@ -360,9 +358,7 @@ def betacode_to_unicode(text: str) -> str:
             # Not a letter: emit any stray '*' and raw pre-mark characters verbatim.
             if capital:
                 out.append("*")
-                out.append(text[mark_start:i])
-            else:
-                out.extend(pre_marks)
+            out.append(text[mark_start:i])
             out.append(c)
             i += 1
             continue

@@ -87,12 +87,17 @@ class FileLock:
     @classmethod
     def is_locked(cls, path: str | pathlib.Path) -> bool:
         """Return whether another process/thread currently owns ``path``."""
-        probe = cls(path)
-        fd = probe._open()
+        lock_path = pathlib.Path(path)
+        if not lock_path.exists():
+            return False
         try:
-            if not probe._try_lock(fd):
+            fd = os.open(lock_path, os.O_RDWR)
+        except FileNotFoundError:
+            return False
+        try:
+            if not cls._try_lock(fd):
                 return True
-            probe._unlock(fd)
+            cls._unlock(fd)
             return False
         finally:
             os.close(fd)

@@ -86,7 +86,7 @@ class DodsonLexicon:
         return cls(entries)
 
     def by_strongs(self, strongs: str | int) -> DodsonEntry | None:
-        return self._by_strongs.get(str(strongs).lstrip("G").lstrip("g").lstrip("0") or "0")
+        return self._by_strongs.get(str(strongs).strip().lstrip("Gg").lstrip("0") or "0")
 
     def _probe(self, word: str) -> DodsonEntry | None:
         """Exact headword, then graves levelled, then the accent-folded key only when it

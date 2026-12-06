@@ -391,7 +391,7 @@ def workbench(
     corpus: str | None = typer.Option(
         None,
         "--corpus",
-        help="Mount a pyaegean corpus id (e.g. 'damos', 'cypro-minoan') or local JSON export.",
+        help="Mount a pyaegean corpus id (e.g. 'damos', 'cyprominoan') or local JSON export.",
     ),
     site: str | None = typer.Option(None, "--site", help="Open pre-scoped to a find-site."),
     period: str | None = typer.Option(None, "--period", help="Open pre-scoped to a dating period."),
@@ -495,18 +495,24 @@ def workbench(
         support=support,
     )
     with server:
-        print(f"Serving the Linear A Research Workbench at {url}  (Ctrl+C to stop)")
+        print(f"Serving the Linear A Research Workbench at {url}  (Ctrl+C to stop)", flush=True)
         if images_dir is None:
-            print("  facsimile images not cached — re-run with --fetch-images to show them.")
+            print(
+                "  facsimile images not cached — re-run with --fetch-images to show them.",
+                flush=True,
+            )
         if corpus is not None:
-            print(f"  custom corpus mounted: {corpus}")
+            print(f"  custom corpus mounted: {corpus}", flush=True)
         if damos_path is not None:
-            print("  DAMOS Linear B corpus mounted at /api/local/damos-corpus.json")
+            print(
+                "  DAMOS Linear B corpus mounted at /api/local/damos-corpus.json",
+                flush=True,
+            )
         if state_path is not None:
-            print(f"  workspace state file: {state_path}")
+            print(f"  workspace state file: {state_path}", flush=True)
         if not no_browser:
             webbrowser.open(url)
         try:
             server.serve_forever()
         except KeyboardInterrupt:
-            print("\nstopped.")
+            print("\nstopped.", flush=True)

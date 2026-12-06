@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -24,6 +25,7 @@ _POLICIES = ("default", "prose", "verse", "inscription", "papyrus")
 _TERMINAL = frozenset(".!?;;··")
 _TRAILING_CLOSERS = frozenset('"”»)]}〕〉》】］⟧>』')
 _ABBREVIATIONS = frozenset({"cf", "sc", "fr", "ed", "p", "pp", "l", "ll", "col", "ca", "κτλ", "δηλ", "κ", "δ"})
+_DOCUMENTARY_ABBREVIATIONS = frozenset({"αὐρ", "αυρ", "φλ", "κλ", "ἰουλ", "ιουλ"})
 _POLICY_IDS = {
     "default": "pyaegean-sentence-default-v1",
     "prose": "pyaegean-sentence-prose-v1",
@@ -43,7 +45,13 @@ POLICY_RULES = MappingProxyType({
 })
 _DOTTED_ABBREVIATION = re.compile(r"(?<![^\W\d_])(?:[^\W\d_]\.){2,}", re.UNICODE)
 _DOTTED_NUMBER = re.compile(r"\d+(?:\.\d+)+")
-_WORD_BEFORE_PERIOD = re.compile(r"([^\W\d_]+)\.", re.UNICODE)
+_WORD_BEFORE_PERIOD = re.compile(r"((?:[^\W\d_]|[\u0300-\u036f])+)\.", re.UNICODE)
+
+
+def _policy_abbreviations(policy: str) -> frozenset[str]:
+    if policy in ("papyrus", "inscription"):
+        return _ABBREVIATIONS | _DOCUMENTARY_ABBREVIATIONS
+    return _ABBREVIATIONS
 
 
 @dataclass(frozen=True, slots=True)
@@ -274,7 +282,7 @@ class SegmentationResult:
         # re-attached. Searching for the last terminal anywhere in the span
         # deleted interior characters instead, so a citation such as
         # "Choer.489,12" lost its period and fused into "Choer489,12".
-        protected_periods = _protected_periods(sentence, _ABBREVIATIONS)
+        protected_periods = _protected_periods(sentence, _policy_abbreviations(self.policy))
         closing = len(sentence)
         while (
             closing > 0
@@ -465,7 +473,7 @@ def _protected_periods(text: str, abbreviations: frozenset[str]) -> set[int]:
     for match in _WORD_BEFORE_PERIOD.finditer(text):
         word = match.group(1)
         period = match.end() - 1
-        if word.casefold() in abbreviations:
+        if unicodedata.normalize("NFC", word.casefold()) in abbreviations:
             protected.add(period)
             continue
         # Ordinary Latin initials such as ``J. smith`` are protected.  Greek
@@ -508,9 +516,15 @@ def _is_greek_word_character(char: str) -> bool:
     return (
         codepoint == 0x02B9  # NFC form of the Greek keraia; also a tokenizer word character
         or 0x0370 <= codepoint <= 0x037D
-        or 0x037F <= codepoint <= 0x0386
+        or codepoint == 0x037F
+        or codepoint == 0x0386
         or 0x0388 <= codepoint <= 0x03FF
-        or 0x1F00 <= codepoint <= 0x1FFF
+        or 0x1F00 <= codepoint <= 0x1FBC
+        or codepoint == 0x1FBE
+        or 0x1FC2 <= codepoint <= 0x1FCC
+        or 0x1FD0 <= codepoint <= 0x1FDB
+        or 0x1FE0 <= codepoint <= 0x1FEC
+        or 0x1FF2 <= codepoint <= 0x1FFC
         or 0x0300 <= codepoint <= 0x036F
     )
 
@@ -535,7 +549,7 @@ def _atomic_punctuation_end(text: str, end: int) -> int:
 def _rule_boundaries(
     text: str,
     policy: SegmentationPolicy,
-    abbreviations: frozenset[str] = _ABBREVIATIONS,
+    abbreviations: frozenset[str] | None = None,
 ) -> tuple[SentenceBoundary, ...]:
     if not isinstance(text, str):
         raise TypeError("text must be a string")
@@ -543,7 +557,10 @@ def _rule_boundaries(
     if first == len(text):
         return ()
     ends: set[int] = set()
-    protected_periods = _protected_periods(text, abbreviations)
+    effective_abbreviations = (
+        _policy_abbreviations(policy) if abbreviations is None else abbreviations
+    )
+    protected_periods = _protected_periods(text, effective_abbreviations)
     editorial_positions = (
         _balanced_editorial_positions(text) if policy == "papyrus" else []
     )
@@ -612,10 +629,12 @@ class RuleBasedSentenceSegmenter:
         raw_extra = () if abbreviations is None else abbreviations
         if any(not isinstance(item, str) or not item for item in raw_extra):
             raise TypeError("abbreviations must contain non-empty strings")
-        extra = frozenset(item.casefold().rstrip(".") for item in raw_extra)
+        extra = frozenset(
+            unicodedata.normalize("NFC", item.casefold()).rstrip(".") for item in raw_extra
+        )
         if any(not item or any(char.isspace() for char in item) for item in extra):
             raise ValueError("abbreviations must contain word-like non-empty values")
-        object.__setattr__(self, "abbreviations", _ABBREVIATIONS | extra)
+        object.__setattr__(self, "abbreviations", _policy_abbreviations(self.policy) | extra)
 
     def segment(self, text: str) -> SegmentationResult:
         return SegmentationResult(

@@ -209,11 +209,60 @@ def _split_lxx_book_and_ref(
 
 
 def _translate_mt_psalm_ref(ref: str) -> tuple[str, dict[str, int]]:
-    """Map a Masoretic Psalm ref (e.g. ``'23'``, ``'23:1-6'``, ``'23-24'``) to LXX ref + map."""
+    """Map a Masoretic Psalm ref (e.g. ``'23'``, ``'23:1-6'``, ``'23:1-23:6'``, ``'23-24'``) to LXX ref + map."""
     from ._catalogs import psalm_mt_to_lxx
 
     s = ref.strip().replace(":", ".")
     lxx_to_mt: dict[str, int] = {}
+    if "-" in s:
+        a, _, b = s.partition("-")
+        a, b = a.strip(), b.strip()
+        if "." in a:
+            ca, _, va = a.partition(".")
+            if not ca.strip().isdigit():
+                raise ValueError(f"invalid Masoretic Psalm reference {ref!r}")
+            mt_lo = int(ca.strip())
+            if "." in b:
+                cb, _, vb = b.partition(".")
+                if not cb.strip().isdigit():
+                    raise ValueError(f"invalid Masoretic Psalm reference {ref!r}")
+                mt_hi = int(cb.strip())
+                if mt_lo > mt_hi:
+                    raise ValueError(f"invalid Masoretic Psalm range {ref!r}")
+                lxx_lo = psalm_mt_to_lxx(mt_lo)
+                lxx_hi = psalm_mt_to_lxx(mt_hi)
+                for mt_n in range(mt_lo, mt_hi + 1):
+                    for ln in psalm_mt_to_lxx(mt_n):
+                        lxx_to_mt.setdefault(str(ln), mt_n)
+                return f"{lxx_lo[0]}.{va.strip()}-{lxx_hi[-1]}.{vb.strip()}", lxx_to_mt
+            lxx_nums = psalm_mt_to_lxx(mt_lo)
+            for ln in lxx_nums:
+                lxx_to_mt[str(ln)] = mt_lo
+            return f"{lxx_nums[0]}.{va.strip()}-{b}", lxx_to_mt
+        if "." in b:
+            cb, _, vb = b.partition(".")
+            if not (a.isdigit() and cb.strip().isdigit()):
+                raise ValueError(f"invalid Masoretic Psalm range {ref!r}")
+            mt_lo, mt_hi = int(a), int(cb.strip())
+            if mt_lo > mt_hi:
+                raise ValueError(f"invalid Masoretic Psalm range {ref!r}")
+            lxx_lo = psalm_mt_to_lxx(mt_lo)
+            lxx_hi = psalm_mt_to_lxx(mt_hi)
+            for mt_n in range(mt_lo, mt_hi + 1):
+                for ln in psalm_mt_to_lxx(mt_n):
+                    lxx_to_mt.setdefault(str(ln), mt_n)
+            return f"{lxx_lo[0]}-{lxx_hi[-1]}.{vb.strip()}", lxx_to_mt
+        if not (a.isdigit() and b.isdigit()):
+            raise ValueError(f"invalid Masoretic Psalm range {ref!r}")
+        lo, hi = int(a), int(b)
+        if lo > hi:
+            raise ValueError(f"invalid Masoretic Psalm range {ref!r}")
+        lxx_all: list[int] = []
+        for mt_n in range(lo, hi + 1):
+            for ln in psalm_mt_to_lxx(mt_n):
+                lxx_all.append(ln)
+                lxx_to_mt.setdefault(str(ln), mt_n)
+        return f"{min(lxx_all)}-{max(lxx_all)}", lxx_to_mt
     if "." in s:
         chap_part, _, vpart = s.partition(".")
         if not chap_part.strip().isdigit():
@@ -224,19 +273,6 @@ def _translate_mt_psalm_ref(ref: str) -> tuple[str, dict[str, int]]:
             lxx_to_mt[str(ln)] = mt_num
         # Single-chapter MT Psalm -> primary LXX Psalm number
         return f"{lxx_nums[0]}.{vpart}", lxx_to_mt
-    if "-" in s:
-        a, _, b = s.partition("-")
-        if not (a.strip().isdigit() and b.strip().isdigit()):
-            raise ValueError(f"invalid Masoretic Psalm range {ref!r}")
-        lo, hi = int(a.strip()), int(b.strip())
-        if lo > hi:
-            raise ValueError(f"invalid Masoretic Psalm range {ref!r}")
-        lxx_all: list[int] = []
-        for mt_n in range(lo, hi + 1):
-            for ln in psalm_mt_to_lxx(mt_n):
-                lxx_all.append(ln)
-                lxx_to_mt.setdefault(str(ln), mt_n)
-        return f"{min(lxx_all)}-{max(lxx_all)}", lxx_to_mt
     if not s.isdigit():
         raise ValueError(f"invalid Masoretic Psalm reference {ref!r}")
     mt_num = int(s)
@@ -246,6 +282,20 @@ def _translate_mt_psalm_ref(ref: str) -> tuple[str, dict[str, int]]:
     if len(lxx_nums) == 1:
         return str(lxx_nums[0]), lxx_to_mt
     return f"{min(lxx_nums)}-{max(lxx_nums)}", lxx_to_mt
+
+
+def _split_lxx_endpoint(ep: str) -> tuple[str, str | None] | None:
+    """Split one LXX ref endpoint into ``(chapter, verse | None)``, or ``None`` if malformed."""
+    ep = ep.strip()
+    if not ep:
+        return None
+    if "." in ep:
+        c, _, v = ep.partition(".")
+        c, v = c.strip(), v.strip()
+        if not c or not v or "." in v:
+            return None
+        return c, v
+    return ep, None
 
 
 def _select_lxx_verses(
@@ -260,32 +310,41 @@ def _select_lxx_verses(
         return [(c, v, txt) for c, v, txt, _ in parsed]
 
     s = ref.strip().replace(":", ".")
-    if "." not in s:
-        if "-" in s:
-            a, _, b = s.partition("-")
-            ka, kb = _part_key(a), _part_key(b)
-            out = [(c, v, txt) for c, v, txt, _ in parsed if ka <= _part_key(c) <= kb]
+    if "-" not in s:
+        ep = _split_lxx_endpoint(s)
+        if ep is None:
+            raise ValueError(f"no Septuagint verses matched {book} {ref!r}")
+        want_c, want_v = ep
+        want_c_low = want_c.lower()
+        if want_v is None:
+            out = [(c, v, txt) for c, v, txt, _ in parsed if c.lower() == want_c_low]
         else:
-            want_c = s.strip().lower()
-            out = [(c, v, txt) for c, v, txt, _ in parsed if c.lower() == want_c]
+            want_v_low = want_v.lower()
+            out = [
+                (c, v, txt)
+                for c, v, txt, _ in parsed
+                if c.lower() == want_c_low and v.lower() == want_v_low
+            ]
     else:
-        chap_part, _, vpart = s.partition(".")
-        want_c = chap_part.strip().lower()
-        if "-" in vpart:
-            va, _, vb = vpart.partition("-")
-            kva, kvb = _part_key(va), _part_key(vb)
-            out = [
-                (c, v, txt)
-                for c, v, txt, _ in parsed
-                if c.lower() == want_c and kva <= _part_key(v) <= kvb
-            ]
-        else:
-            want_v = vpart.strip().lower()
-            out = [
-                (c, v, txt)
-                for c, v, txt, _ in parsed
-                if c.lower() == want_c and v.lower() == want_v
-            ]
+        lo_raw, _, hi_raw = s.partition("-")
+        if "-" in hi_raw:
+            raise ValueError(f"no Septuagint verses matched {book} {ref!r}")
+        lo = _split_lxx_endpoint(lo_raw)
+        hi = _split_lxx_endpoint(hi_raw)
+        if lo is None or hi is None:
+            raise ValueError(f"no Septuagint verses matched {book} {ref!r}")
+        sc, sv = lo
+        ec, ev = hi
+        if sv is not None and ev is None:
+            # Shorthand range like "15.58-60": bare end is a verse in start's chapter.
+            ec, ev = sc, ec
+        start_key = (_part_key(sc), _part_key(sv) if sv is not None else (-1, 0, ""))
+        end_key = (_part_key(ec), _part_key(ev) if ev is not None else (99, 0, ""))
+        out = [
+            (c, v, txt)
+            for c, v, txt, _ in parsed
+            if start_key <= (_part_key(c), _part_key(v)) <= end_key
+        ]
 
     if not out:
         raise ValueError(f"no Septuagint verses matched {book} {ref!r}")
@@ -564,17 +623,21 @@ def load_lxx(
     return corpus
 
 
+_FOLD_WORD_RE = re.compile(r"[^\W\d_]+", re.UNICODE)
+
 # Per-bundle pre-folded search index: keyed by id(source_map) so force-reloads and
 # monkeypatched test bundles stay automatically isolated with zero stale hits.
-_LXX_FOLD_INDEX: tuple[int, dict[str, tuple[tuple[str, str, str], ...]]] | None = None
+_LXX_FOLD_INDEX: (
+    tuple[int, dict[str, tuple[tuple[str, str, str, frozenset[str]], ...]]] | None
+) = None
 
 
 def _folded_book_verses(
     source_key: int,
     book_name: str,
     vmap: dict[str, str],
-) -> tuple[tuple[str, str, str], ...]:
-    """Return ordered ``(cv, raw_text, folded_text)`` tuples for ``book_name``, cached per bundle."""
+) -> tuple[tuple[str, str, str, frozenset[str]], ...]:
+    """Return ordered ``(cv, raw_text, folded_text, folded_words)`` tuples, cached per bundle."""
     global _LXX_FOLD_INDEX
     if _LXX_FOLD_INDEX is None or _LXX_FOLD_INDEX[0] != source_key:
         _LXX_FOLD_INDEX = (source_key, {})
@@ -582,36 +645,21 @@ def _folded_book_verses(
     cached = by_book.get(book_name)
     if cached is not None:
         return cached
-    rows = tuple(
-        (cv, text, _fold(text))
-        for cv, text in sorted(vmap.items(), key=lambda kv: _verse_sort_key(kv[0]))
-    )
+    rows_list: list[tuple[str, str, str, frozenset[str]]] = []
+    for cv, text in sorted(vmap.items(), key=lambda kv: _verse_sort_key(kv[0])):
+        folded_text = _fold(text)
+        rows_list.append((cv, text, folded_text, frozenset(_FOLD_WORD_RE.findall(folded_text))))
+    rows = tuple(rows_list)
     by_book[book_name] = rows
     return rows
 
 
-def search_lxx(
-    query: str,
+def _lxx_search_scope(
     *,
-    book: str | None = None,
-    section: str | None = None,
-    limit: int = 25,
-    offline: bool = False,
-) -> list[LxxHit]:
-    """Search the Greek Septuagint (LXX) by Greek word, folded stem, or phrase.
-
-    Searches all 56 Greek Septuagint books when ``lxx-corpus`` is cached or
-    ``offline=False``, or searches the bundled Swete 1887 sample (Genesis 1:1–5
-    and LXX Psalm 22:1–6) when ``offline=True`` and the full bundle is not cached.
-    ``limit <= 0`` returns all matches.
-    """
-    q = query.strip()
-    if not q:
-        raise ValueError("search_lxx requires a non-empty Greek query")
-    q_fold = _fold(q)
-    if not q_fold:
-        return []
-
+    book: str | None,
+    section: str | None,
+    offline: bool,
+) -> tuple[dict[str, Any] | None, bool, int, list[Any]]:
     req_book = resolve_lxx_book(book).name if book is not None else None
     bundle = _ensure_lxx_book(
         _load_lxx_bundle(allow_fetch=not offline),
@@ -634,6 +682,42 @@ def search_lxx(
     elif bundle is not None:
         avail_books = bundle.get("books", {})
         book_specs = [b for b in book_specs if b.name in avail_books]
+    return bundle, using_sample, source_key, book_specs
+
+
+def search_lxx(
+    query: str,
+    *,
+    book: str | None = None,
+    section: str | None = None,
+    limit: int = 25,
+    offline: bool = False,
+) -> list[LxxHit]:
+    """Search the Greek Septuagint (LXX) by Greek word, folded stem, Latin
+    transliteration, Beta Code, or phrase.
+
+    Searches all 56 Greek Septuagint books when ``lxx-corpus`` is cached or
+    ``offline=False``, or searches the bundled Swete 1887 sample (Genesis 1:1–5
+    and LXX Psalm 22:1–6) when ``offline=True`` and the full bundle is not cached.
+    ``limit == 0`` returns all matches.
+    """
+    if limit < 0:
+        raise ValueError(f"limit must be >= 0 (0 means unlimited), got {limit!r}")
+    q = query.strip()
+    if not q:
+        raise ValueError("search_lxx requires a non-empty Greek query")
+    from ..transliterate import resolve_greek_query
+
+    resolved_q, changed = resolve_greek_query(q)
+    if changed:
+        q = resolved_q
+    q_fold = _fold(q)
+    if not q_fold:
+        return []
+
+    bundle, using_sample, source_key, book_specs = _lxx_search_scope(
+        book=book, section=section, offline=offline
+    )
 
     hits: list[LxxHit] = []
     from ..tokenize import tokenize
@@ -644,7 +728,7 @@ def search_lxx(
             if using_sample
             else bundle["books"][bspec.name]["verses"]  # type: ignore[index]
         )
-        for cv, text, folded_text in _folded_book_verses(source_key, bspec.name, vmap):
+        for cv, text, folded_text, _fwords in _folded_book_verses(source_key, bspec.name, vmap):
             if q_fold not in folded_text:
                 continue
             words = [t.text for t in tokenize(text) if any(ch.isalpha() for ch in t.text)]
@@ -662,6 +746,62 @@ def search_lxx(
                     section=bspec.section,
                     verse_text=text,
                     matched_words=matched or (q,),
+                )
+            )
+            if limit > 0 and len(hits) >= limit:
+                return hits
+    return hits
+
+
+def _search_lxx_forms(
+    forms: frozenset[str],
+    *,
+    book: str | None = None,
+    section: str | None = None,
+    limit: int = 25,
+    offline: bool = False,
+) -> list[LxxHit]:
+    """Search the LXX for verses containing any exact folded word in ``forms``."""
+    if limit < 0:
+        raise ValueError(f"limit must be >= 0 (0 means unlimited), got {limit!r}")
+    if not forms:
+        return []
+
+    bundle, using_sample, source_key, book_specs = _lxx_search_scope(
+        book=book, section=section, offline=offline
+    )
+
+    hits: list[LxxHit] = []
+    from ..tokenize import tokenize
+
+    for bspec in book_specs:
+        vmap = (
+            _OFFLINE_LXX_SAMPLE[bspec.name]
+            if using_sample
+            else bundle["books"][bspec.name]["verses"]  # type: ignore[index]
+        )
+        for cv, text, _folded_text, fwords in _folded_book_verses(source_key, bspec.name, vmap):
+            if forms.isdisjoint(fwords):
+                continue
+            words = [t.text for t in tokenize(text) if any(ch.isalpha() for ch in t.text)]
+            matched = tuple(
+                dict.fromkeys(
+                    w
+                    for w in words
+                    if _fold(w) in forms or "".join(_FOLD_WORD_RE.findall(_fold(w))) in forms
+                )
+            )
+            if not matched:
+                continue
+            pretty_ref = f"{bspec.name} {cv.replace('.', ':')}"
+            hits.append(
+                LxxHit(
+                    ref=pretty_ref,
+                    book=bspec.name,
+                    title=bspec.title,
+                    section=bspec.section,
+                    verse_text=text,
+                    matched_words=matched,
                 )
             )
             if limit > 0 and len(hits) >= limit:

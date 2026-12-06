@@ -79,6 +79,19 @@ class FilterRow:
     connector: Connector | None = None
     negate: bool = False
 
+    def __post_init__(self) -> None:
+        if self.connector is not None:
+            if not isinstance(self.connector, str):
+                raise ValueError(
+                    f"FilterRow.connector must be 'and', 'or', or None; got {self.connector!r}"
+                )
+            norm = self.connector.strip().lower()
+            if norm not in ("and", "or"):
+                raise ValueError(
+                    f"FilterRow.connector must be 'and', 'or', or None; got {self.connector!r}"
+                )
+            object.__setattr__(self, "connector", norm)
+
 
 @dataclass(frozen=True, slots=True)
 class QueryResults:
@@ -167,6 +180,10 @@ class WordEntry:
 
 def default_value(field: str) -> Any:
     """The neutral default value for a field, by kind."""
+    if field not in FIELDS:
+        raise ValueError(
+            f"unknown query field {field!r}; fields: {', '.join(FIELDS)}"
+        )
     k = FIELDS[field].kind
     if k == "number":
         return 2

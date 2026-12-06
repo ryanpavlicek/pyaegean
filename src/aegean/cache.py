@@ -293,7 +293,7 @@ class DiskCache:
             )
             self._conn.commit()
 
-    def get(self, key: str) -> Any:
+    def get(self, key: str, default: Any = None) -> Any:
         try:
             with self._lock:
                 row = self._conn.execute(
@@ -304,10 +304,11 @@ class DiskCache:
             # thread while this worker held the cache): a miss, not a crash. A cache
             # is an optimization, so the caller recomputes — the never-changes-a-
             # result contract holds.
-            return _MISS
+            return default
         if row is None:
-            return _MISS
-        return _loads_value(row[0])
+            return default
+        value = _loads_value(row[0])
+        return default if value is _MISS else value
 
     def set(self, key: str, value: Any) -> None:
         try:
@@ -492,7 +493,7 @@ def memoize(*, version: str = "1") -> Callable[[F], F]:
             key = _make_key(fn, version, args, kwargs)
             if key is None:
                 return fn(*args, **kwargs)
-            hit = cache.get(key)
+            hit = cache.get(key, _MISS)
             if hit is not _MISS:
                 return hit
             result = fn(*args, **kwargs)

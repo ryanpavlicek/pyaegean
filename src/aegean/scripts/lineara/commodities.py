@@ -63,6 +63,7 @@ COMMODITIES: dict[str, CommodityDef] = {
 
 _BRACKET_RE = re.compile(r"[\[\]?'\"]")
 _SEX_RE = re.compile(r"[mf]$")
+_WINE_VARIANT_RE = re.compile(r"^VIN[abc]$")
 _STAR_RE = re.compile(r"^\*\d")
 _DISQUALIFY_RE = re.compile(r"[+\[\]?]")
 _STAR_NUM_RE = re.compile(r"^\*(\d+)")
@@ -72,18 +73,21 @@ def commodity_head(token: str) -> str | None:
     """The commodity head of a token, or ``None`` if it is not a known
     commodity logogram.
 
-    Strips a ligature modifier (``OLE+U`` → ``OLE``), bracketed uncertainty
-    (``VIR+[?]`` → ``VIR``) and a sex marker (``OVISm`` → ``OVIS``). A
-    hyphenated token is a syllabic word, never a logogram, and returns
-    ``None``."""
+    Strips a ligature modifier (``OLE+U`` → ``OLE``, ``VINb+WI`` → ``VIN``),
+    a leading ``*`` (``*OLIV+TU`` → ``OLIV``), bracketed uncertainty
+    (``VIR+[?]`` → ``VIR``), wine variants (``VINa``/``VINb``/``VINc`` → ``VIN``),
+    and a sex marker (``OVISm`` → ``OVIS``). A hyphenated token is a syllabic
+    word, never a logogram, and returns ``None``."""
     if "-" in token:
         return None
-    head = _BRACKET_RE.sub("", token.split("+")[0])
+    head = _BRACKET_RE.sub("", token.split("+")[0]).lstrip("*")
     if head in COMMODITIES:
         return head
     desexed = _SEX_RE.sub("", head)
     if desexed in COMMODITIES:
         return desexed
+    if _WINE_VARIANT_RE.match(head):
+        return "VIN"
     return None
 
 

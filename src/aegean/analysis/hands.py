@@ -240,6 +240,8 @@ def hand_profile(corpus: Any, hand: str, *, top_n: int = 15) -> HandReport:
     attribution versus the others use :func:`aegean.analysis.hand_keyness`."""
     from ..core.corpus import Corpus
 
+    if top_n < 0:
+        raise ValueError(f"top_n must be non-negative, got {top_n}")
     docs_in = _documents(corpus)
     docs = [d for d in docs_in if (d.meta.scribe or "").strip() == hand]
     if not docs:

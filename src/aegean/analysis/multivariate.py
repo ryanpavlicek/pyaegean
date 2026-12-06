@@ -423,6 +423,8 @@ def label_propagation(
 
     ``max_iters`` caps the rounds; ``None`` derives the cap from the graph's own node count,
     since how far a label has to travel to settle scales with the graph."""
+    if max_iters is not None and max_iters < 0:
+        raise ValueError(f"max_iters must be non-negative or None, got {max_iters}")
     budget = _default_max_iters(len(nodes)) if max_iters is None else max_iters
     rand = mulberry32(seed)
     label = {nd: i for i, nd in enumerate(nodes)}

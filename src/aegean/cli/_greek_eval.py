@@ -93,6 +93,10 @@ def evaluate(
     from aegean import greek
     from . import _greek
 
+    valid_targets = ("ud", "proiel", "nt", "papygreek", "dbbe", "verse", "tagger", "lemmatizer", "parser")
+    if target not in valid_targets:
+        raise fail("target must be ud, proiel, nt, papygreek, dbbe, verse, tagger, lemmatizer, "
+                   "or parser")
     if fold_alias is not None:
         # On every other greek command --treebank is the boolean AGDT activation;
         # here it was the fold selector. Deprecated in 0.17, removal per policy.

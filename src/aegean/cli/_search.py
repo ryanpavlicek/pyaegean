@@ -43,7 +43,7 @@ def find_cmd(
         help="NT edition when searching nt / nt-editions (nestle1904, sblgnt, srgnt, bhp, tisch, wh, byz, antoniades, tr).",
     ),
     limit: int = typer.Option(
-        25, "--limit", "--top", "-n", help="Maximum hits to show (0 = all)."
+        25, "--limit", "--top", "-n", min=0, help="Maximum hits to show (0 = all)."
     ),
     mode: str = typer.Option(
         "lexical",
@@ -54,6 +54,7 @@ def find_cmd(
     dim: int = typer.Option(
         256,
         "--dim",
+        min=1,
         help="Matryoshka embedding dimension for semantic/hybrid search (128, 256, 384, or 768).",
     ),
     exact: bool = typer.Option(
@@ -65,11 +66,15 @@ def find_cmd(
     json_out: bool = JSON_OPT,
 ) -> None:
     """Fast diacritic-insensitive full-text, dense semantic, or hybrid Greek search."""
+    from aegean.greek.embed import MATRYOSHKA_DIMS
     from aegean.search import search_text
 
     mode_norm = mode.strip().lower()
     if mode_norm not in ("lexical", "semantic", "hybrid"):
         raise fail(f"unknown --mode {mode!r}; expected lexical, semantic, or hybrid")
+    if dim not in MATRYOSHKA_DIMS:
+        allowed = ", ".join(str(d) for d in MATRYOSHKA_DIMS)
+        raise fail(f"invalid --dim {dim}; expected one of: {allowed}")
 
     try:
         hits = search_text(
@@ -84,7 +89,8 @@ def find_cmd(
             dim=dim,
         )
     except Exception as exc:
-        raise fail(str(exc)) from None
+        msg = str(exc).replace("offline=True", "--offline")
+        raise fail(msg) from None
 
     payload: dict[str, Any] = {
         "query": query,
@@ -115,6 +121,9 @@ def find_cmd(
             ["ref", "score", "snippet"],
             rows,
         )
-    console().print(
-        f"[dim]Tip: pass --json for full text & metadata, or --limit {max(50, limit * 2)} for more hits.[/dim]"
-    )
+    if limit > 0 and len(hits) >= limit:
+        console().print(
+            f"[dim]Tip: pass --json for full text & metadata, or --limit {max(50, limit * 2)} for more hits.[/dim]"
+        )
+    else:
+        console().print("[dim]Tip: pass --json for full text & metadata.[/dim]")

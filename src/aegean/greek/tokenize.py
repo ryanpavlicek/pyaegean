@@ -20,13 +20,14 @@ import unicodedata
 from ..core.model import SourceAlignment, Token, TokenKind
 from .sentence_segmentation import SegmentationResult, SegmenterLike, segment_text
 
-# Greek + Coptic (U+0370–03FF) minus its two punctuation code points, plus the
-# polytonic Extended Greek block (U+1F00–1FFF). U+037E GREEK QUESTION MARK and
-# U+0387 GREEK ANO TELEIA are canonical punctuation (NFC folds them to ";" and
-# "·"), so they must tokenize as PUNCT exactly like those lookalikes; a plain
-# U+0370–03FF span would glue them into WORD tokens. Combining marks
-# (U+0300–036F) are a separate class below.
-_LETTER = r"Ͱ-ͽͿ-ΆΈ-Ͽἀ-῿"
+# Greek + Coptic (U+0370–03FF) minus punctuation and spacing diacritics (U+037E,
+# U+0384, U+0385, U+0387), plus Greek Extended letters (U+1F00–1FFC minus spacing
+# diacritics U+1FBD, U+1FBF–1FC1, U+1FCD–1FCF, U+1FDD–1FDF, U+1FED–1FEF, U+1FFD–1FFE;
+# koronis U+1FBD remains in _APOS). Combining marks (U+0300–036F) sit in _MARK.
+_LETTER = (
+    r"\u0370-\u037d\u037f\u0386\u0388-\u03ff"
+    r"\u1f00-\u1fbc\u1fbe\u1fc2-\u1fcc\u1fd0-\u1fdb\u1fe0-\u1fec\u1ff2-\u1ffc"
+)
 _MARK = r"̀-ͯ"
 _APOS = r"'’᾽ʼ"  # straight ', right single quote, koronis, modifier
 # Milesian numeral sign. The trailing keraia U+0374 (e.g. δʹ = 4) sits in the
