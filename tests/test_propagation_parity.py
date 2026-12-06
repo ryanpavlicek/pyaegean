@@ -852,3 +852,207 @@ def test_every_caller_supplied_gold_reader_tolerates_a_byte_order_mark():
         "a caller-supplied gold fold is decoded without BOM tolerance, so a BOM'd file is "
         "reported as a malformed CoNLL-U row:\n  " + "\n  ".join(offenders)
     )
+
+
+# ── CLASS: every Greek query surface resolves ASCII Latin transliteration uniformly ──
+def test_greek_latin_transliteration_parity_across_all_query_surfaces(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every Greek search/lookup surface must resolve ASCII Latin transliteration ('logos' ->
+    'λόγος') cleanly offline, so adding a new query entry point cannot silently return 0 hits."""
+    import gzip
+    import importlib
+    import json
+
+    from aegean import greek
+    from aegean.greek import bible, koine, syntactic_search
+    from aegean.greek.bible import _lxx as lxx_mod
+    from aegean.greek.inflect import Inflector, disable_inflector
+    from aegean.greek.transliterate import clear_transliteration_cache
+    from aegean.search import search_text
+
+    inflect_mod = importlib.import_module("aegean.greek.inflect")
+
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+    monkeypatch.setattr(lxx_mod, "_LXX_CACHE", None)
+    monkeypatch.setattr(lxx_mod, "_LXX_CACHE_KEY", None)
+    clear_transliteration_cache()
+    greek.use_dodson()
+
+    # Seed minimal synthetic LXX in the exact lxx-corpus schema under cache_dir()
+    lxx_spec = aegean.data._REMOTE["lxx-corpus"]
+    lxx_path = aegean.data.on_disk_paths(lxx_spec, aegean.data.cache_dir())[0]
+    lxx_path.parent.mkdir(parents=True, exist_ok=True)
+    lxx_payload = {
+        "_meta": {"name": "Synthetic LXX", "license": "Public Domain"},
+        "books": {
+            "Gen": {
+                "verses": {
+                    "1.1": "Ἐν ἀρχῇ ἐποίησεν ὁ θεὸς τὸν οὐρανὸν καὶ τὴν γῆν",
+                    "4.23": "ἀκούσατέ μου τῶν λόγων καὶ ἐνωτίσασθε τοὺς λόγους μου",
+                }
+            }
+        },
+    }
+    lxx_path.write_bytes(gzip.compress(json.dumps(lxx_payload, ensure_ascii=False).encode("utf-8")))
+
+    # Seed minimal in-memory inflector for λόγος (form -> list of analysis dicts)
+    fake_inf = Inflector.from_lexicon(
+        {
+            "λόγου": [{"lemma": "λόγος", "pos": "NOUN", "case": "gen", "number": "sg"}],
+            "λόγοις": [{"lemma": "λόγος", "pos": "NOUN", "case": "dat", "number": "pl"}],
+        }
+    )
+    monkeypatch.setattr(inflect_mod, "_ACTIVE", fake_inf)
+    try:
+        # 1. Lexicon registry + Koine Dodson
+        assert greek.gloss("logos") and "word" in greek.gloss("logos").lower()
+        e = greek.entry("logos")
+        assert e is not None and e.headword == "λόγος"
+        assert koine.gloss_nt("logos") and "word" in koine.gloss_nt("logos").lower()
+
+        # 2. Unified search_text (Greek target)
+        st_hits = search_text("logos", "greek", limit=5, offline=True)
+        assert st_hits, "search_text('logos', 'greek') returned 0 hits"
+
+        # 3. Biblical NT + LXX + word_study + Strong's
+        nt_hits = bible.search_bible("logos", corpus="nt", limit=5, offline=True)
+        assert nt_hits and nt_hits[0].lemma == "λόγος"
+        lxx_hits = bible.search_bible("logos", corpus="lxx", limit=5, offline=True)
+        assert lxx_hits, "search_bible('logos', corpus='lxx') returned 0 hits"
+        ws = bible.word_study("logos", offline=True)
+        assert ws.lemma == "λόγος" and ws.total_occurrences > 0 and ws.lxx_total > 0
+        se = bible.strongs_entry("logos", allow_fetch=False)
+        assert se is not None and se.lemma == "λόγος"
+
+        # 4. Syntactic query + valency + inflector
+        sq = syntactic_search.parse_syntax_query("lemma=logos")
+        assert sq.lemma == "λόγος"
+        assert "λόγου" in inflect_mod.inflect("logos", case="gen", number="sg")
+    finally:
+        disable_inflector()
+        koine.disable_dodson()
+
+
+# ── CLASS: every biblical reference parser supports colon, dot, shorthand & cross-chapter ──
+def test_biblical_reference_format_parity_across_parsers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """NT, LXX, edition comparison, and library missing-asset detection must all agree on
+    colon ('1:1-3'), dot ('1.1-1.3'), shorthand ('1.1-3'), and multi-chapter ('1-3' / '1.30-2.2')."""
+    import gzip
+    import json
+
+    from aegean import library
+    from aegean.greek import bible
+    from aegean.greek.bible import _lxx as lxx_mod
+    from aegean.scripts.greek import nt as nt_mod
+
+    # 1. NT parser accepts colon, dot, shorthand, and cross-chapter shapes identically
+    assert nt_mod._parse_ref("1:1-5") == nt_mod._parse_ref("1.1-1.5") == nt_mod._parse_ref("1.1-5")
+    assert nt_mod._parse_ref("1:1-2:5") == nt_mod._parse_ref("1.1-2.5")
+    assert nt_mod._parse_ref("3:16") == nt_mod._parse_ref("3.16")
+
+    # 2. LXX parser handles dot full-range, colon, shorthand, and cross-chapter without truncation
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+    monkeypatch.setattr(lxx_mod, "_LXX_CACHE", None)
+    monkeypatch.setattr(lxx_mod, "_LXX_CACHE_KEY", None)
+    lxx_spec = aegean.data._REMOTE["lxx-corpus"]
+    lxx_path = aegean.data.on_disk_paths(lxx_spec, aegean.data.cache_dir())[0]
+    lxx_path.parent.mkdir(parents=True, exist_ok=True)
+    lxx_payload = {
+        "_meta": {"name": "Synthetic LXX", "license": "Public Domain"},
+        "books": {
+            "Gen": {
+                "verses": {
+                    "1.1": "Ἐν ἀρχῇ ἐποίησεν ὁ θεὸς",
+                    "1.2": "ἡ δὲ γῆ ἦν ἀόρατος",
+                    "1.3": "καὶ εἶπεν ὁ θεός",
+                    "1.30": "καὶ πᾶσι τοῖς θηρίοις",
+                    "1.31": "καὶ εἶδεν ὁ θεὸς",
+                    "2.1": "καὶ συνετελέσθησαν ὁ οὐρανός",
+                    "2.2": "καὶ συνετέλεσεν ὁ θεὸς",
+                }
+            }
+        },
+    }
+    lxx_path.write_bytes(gzip.compress(json.dumps(lxx_payload, ensure_ascii=False).encode("utf-8")))
+
+    c_colon = bible.load_lxx("Gen", "1:1-3", offline=True)
+    c_dot_full = bible.load_lxx("Gen", "1.1-1.3", offline=True)
+    c_dot_short = bible.load_lxx("Gen", "1.1-3", offline=True)
+    assert len(c_colon.documents[0].lines) == 3
+    assert len(c_dot_full.documents[0].lines) == 3
+    assert len(c_dot_short.documents[0].lines) == 3
+
+    c_cross = bible.load_lxx("Gen", "1.30-2.2", offline=True)
+    c_cross_colon = bible.load_lxx("Gen", "1:30-2:2", offline=True)
+    assert sum(len(d.lines) for d in c_cross.documents) == 4
+    assert sum(len(d.lines) for d in c_cross_colon.documents) == 4
+
+    # 3. library.missing_for_bible recognizes multi-chapter ranges extending past bundled ch. 1
+    empty_cache = tmp_path / "empty"
+    empty_cache.mkdir()
+    assert library.missing_for_bible(tab="interlinear", book="John", ref="1:1-5", root=empty_cache) == []
+    assert [i.id for i in library.missing_for_bible(tab="interlinear", book="John", ref="1-3", root=empty_cache)] == ["nt-corpus"]
+    assert [i.id for i in library.missing_for_bible(tab="interlinear", book="John", ref="1:1-2:5", root=empty_cache)] == ["nt-corpus"]
+
+
+# ── CLASS: TUI screen data/status Static widgets must disable Rich markup ──
+def test_tui_screen_data_static_widgets_disable_rich_markup() -> None:
+    """Every TUI Static widget displaying corpus/NLP/status data must set markup=False
+    (unless explicitly rendering Rich-styled chrome or escaped markup in review.py), so
+    Leiden brackets like '[/]' never crash Textual and '[unresolved]' tags are never stripped."""
+    import ast
+
+    # Static chrome / intentionally Rich-styled screens using rich.markup.escape on all data.
+    allowlisted_files = {"review.py"}
+    allowlisted_ids = {
+        "analysis-hint",
+        "console-prompt-mark",
+        "help-body",
+        "home-intro",
+        "home-corpora-title",
+        "home-keys",
+        "theme-title",
+        "theme-hint",
+    }
+
+    offenders: list[str] = []
+    screens_dir = _REPO_ROOT / "src" / "aegean" / "tui" / "screens"
+    for path in sorted(screens_dir.glob("*.py")):
+        if path.name in allowlisted_files:
+            continue
+        tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Call):
+                continue
+            fn = node.func
+            name = fn.id if isinstance(fn, ast.Name) else (fn.attr if isinstance(fn, ast.Attribute) else "")
+            if name != "Static":
+                continue
+            has_markup_false = any(
+                kw.arg == "markup"
+                and isinstance(kw.value, ast.Constant)
+                and kw.value.value is False
+                for kw in node.keywords
+            )
+            if has_markup_false:
+                continue
+            id_val = next(
+                (
+                    kw.value.value
+                    for kw in node.keywords
+                    if kw.arg == "id" and isinstance(kw.value, ast.Constant)
+                ),
+                None,
+            )
+            if id_val in allowlisted_ids:
+                continue
+            offenders.append(f"{path.name}:{node.lineno} (id={id_val!r})")
+
+    assert not offenders, (
+        "TUI Static widget(s) missing markup=False (risks Rich MarkupError on Leiden brackets "
+        "or silent tag stripping):\n  " + "\n  ".join(offenders)
+    )
+

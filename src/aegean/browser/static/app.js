@@ -5109,5 +5109,17 @@
     }
   }
 
+  if (typeof globalThis !== "undefined" && typeof globalThis.__PYAEGEAN_TEST_HOOK__ === "function") {
+    globalThis.__PYAEGEAN_TEST_HOOK__({
+      state,
+      apiGet,
+      apiPost,
+      openTarget,
+      selectToken,
+      esc,
+      safeHref,
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", init);
 })();

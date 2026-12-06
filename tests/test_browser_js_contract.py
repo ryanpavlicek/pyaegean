@@ -1,0 +1,276 @@
+"""Executable Node.js contract tests for the browser frontend (`app.js` + `index.html`).
+
+Executes the actual `src/aegean/browser/static/app.js` client code in Node.js against a
+live local `aegean browse` HTTP server on an ephemeral loopback port so real JS bugs
+(query serialization, fetch payloads, AbortController cancellation, autocomplete wiring,
+and word-cache bounds) cannot slip past syntax-only `node --check`.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from aegean.browser import _service as svc
+from aegean.browser._server import create_server
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_STATIC_DIR = _REPO_ROOT / "src" / "aegean" / "browser" / "static"
+_APP_JS = _STATIC_DIR / "app.js"
+_INDEX_HTML = _STATIC_DIR / "index.html"
+
+# Every user-facing search / filter input in index.html must be wired to live autocomplete.
+_EXPECTED_GREEK_AUTOCOMPLETE_IDS: tuple[str, ...] = (
+    "search-query-input",
+    "syntax-search-input",
+    "restore-text-input",
+    "sandbox-text",
+)
+_EXPECTED_CATALOG_AUTOCOMPLETE_IDS: tuple[str, ...] = (
+    "quick-jump-input",
+    "works-search-input",
+    "exp-works-search",
+    "exp-author-filter",
+    "exp-perseus-search",
+    "exp-comm-search",
+    "exp-ds-search",
+    "corpora-filter",
+    "library-filter",
+)
+
+
+def test_index_html_and_app_js_autocomplete_wiring_parity() -> None:
+    """All 13 browser search/filter inputs exist in index.html and are bound in app.js."""
+    html = _INDEX_HTML.read_text(encoding="utf-8")
+    js = _APP_JS.read_text(encoding="utf-8")
+
+    html_ids = set(re.findall(r'\bid="([^"]+)"', html))
+    for elem_id in _EXPECTED_GREEK_AUTOCOMPLETE_IDS:
+        assert elem_id in html_ids, f"missing input #{elem_id} in index.html"
+        assert f'attachGreekAutocomplete($("#{elem_id}")' in js, (
+            f"input #{elem_id} is not wired to attachGreekAutocomplete in app.js"
+        )
+    for elem_id in _EXPECTED_CATALOG_AUTOCOMPLETE_IDS:
+        assert elem_id in html_ids, f"missing input #{elem_id} in index.html"
+        assert f'attachCatalogAutocomplete($("#{elem_id}")' in js, (
+            f"input #{elem_id} is not wired to attachCatalogAutocomplete in app.js"
+        )
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node binary not available")
+def test_app_js_executes_against_live_browser_server(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Execute real app.js functions in Node.js against a live local HTTP server."""
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+    svc._CORPUS_CACHE.clear()
+    svc._clear_page_cache()
+
+    server = create_server(host="127.0.0.1", port=0, offline=True, open_browser=False)
+    port = server.port
+
+    node_script = r"""
+const fs = require("fs");
+const vm = require("vm");
+
+const baseUrl = process.argv[1];
+const appJsPath = process.argv[2];
+const code = fs.readFileSync(appJsPath, "utf8");
+
+function makeClassList() {
+  const s = new Set();
+  return {
+    add: (...xs) => xs.forEach((x) => s.add(x)),
+    remove: (...xs) => xs.forEach((x) => s.delete(x)),
+    toggle: (x, force) => (force === undefined ? (s.has(x) ? s.delete(x) : s.add(x)) : (force ? s.add(x) : s.delete(x))),
+    contains: (x) => s.has(x),
+  };
+}
+
+function makeElem(id) {
+  const listeners = new Map();
+  const el = {
+    id: id || "",
+    value: "",
+    textContent: "",
+    innerHTML: "",
+    checked: false,
+    disabled: false,
+    hidden: false,
+    open: false,
+    dataset: {},
+    style: {},
+    classList: makeClassList(),
+    children: [],
+    options: [],
+    selectedIndex: 0,
+    scrollTop: 0,
+    setAttribute: () => {},
+    getAttribute: () => null,
+    removeAttribute: () => {},
+    appendChild: (c) => { el.children.push(c); return c; },
+    replaceChildren: (...cs) => { el.children = [...cs]; },
+    insertAdjacentHTML: () => {},
+    remove: () => {},
+    focus: () => {},
+    blur: () => {},
+    scrollIntoView: () => {},
+    closest: () => null,
+    querySelector: (sel) => getBySel(sel),
+    querySelectorAll: () => [],
+    addEventListener: (ev, fn) => {
+      if (!listeners.has(ev)) listeners.set(ev, []);
+      listeners.get(ev).push(fn);
+    },
+    getBoundingClientRect: () => ({ left: 0, top: 0, bottom: 20, width: 200, height: 20 }),
+    selectionStart: 0,
+    selectionEnd: 0,
+    setSelectionRange: () => {},
+  };
+  return el;
+}
+
+const domCache = new Map();
+function getBySel(sel) {
+  if (!domCache.has(sel)) domCache.set(sel, makeElem(sel));
+  return domCache.get(sel);
+}
+
+const requestedUrls = [];
+const postedBodies = [];
+const origFetch = globalThis.fetch;
+
+async function testFetch(url, opts) {
+  const full = String(url).startsWith("http") ? String(url) : baseUrl + String(url);
+  requestedUrls.push(full);
+  if (opts && opts.body) {
+    try { postedBodies.push({ url: String(url), body: JSON.parse(opts.body) }); } catch (_) {}
+  }
+  return origFetch(full, opts);
+}
+
+let exported = null;
+const sandbox = {
+  console,
+  URL,
+  URLSearchParams,
+  AbortController,
+  Set,
+  Map,
+  Promise,
+  setTimeout,
+  clearTimeout,
+  requestAnimationFrame: (fn) => fn(),
+  fetch: testFetch,
+  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  navigator: { clipboard: { writeText: async () => {} } },
+  window: {
+    innerWidth: 1440,
+    innerHeight: 900,
+    scrollX: 0,
+    scrollY: 0,
+    addEventListener: () => {},
+    location: { origin: baseUrl, href: baseUrl + "/" },
+  },
+  document: {
+    documentElement: makeElem("html"),
+    body: makeElem("body"),
+    querySelector: (sel) => getBySel(sel),
+    querySelectorAll: () => [],
+    createElement: (tag) => makeElem(tag),
+    createDocumentFragment: () => makeElem("fragment"),
+    addEventListener: () => {},
+  },
+  __PYAEGEAN_TEST_HOOK__: (api) => { exported = api; },
+};
+sandbox.globalThis = sandbox;
+sandbox.self = sandbox;
+
+vm.runInNewContext(code, sandbox, { filename: appJsPath });
+
+(async () => {
+  if (!exported) throw new Error("app.js test hook did not register");
+
+  // 1. apiGet MUST serialize query params object into URL query string!
+  const catSug = await exported.apiGet("/api/catalog-suggest", { scope: "jump", q: "john", limit: "5" });
+  const catUrl = requestedUrls[requestedUrls.length - 1];
+  if (!catUrl.includes("scope=jump") || !catUrl.includes("q=john")) {
+    throw new Error("apiGet failed to serialize params object: " + catUrl);
+  }
+  if (!Array.isArray(catSug.suggestions) || catSug.suggestions.length === 0) {
+    throw new Error("catalog-suggest returned empty suggestions for 'john'");
+  }
+
+  // 2. apiGet on transliterate-suggest with params object returns Greek λόγος
+  const trSug = await exported.apiGet("/api/transliterate-suggest", { q: "logos", limit: "5" });
+  if (!Array.isArray(trSug.suggestions) || !trSug.suggestions.some((s) => s.greek === "λόγος")) {
+    throw new Error("transliterate-suggest did not return λόγος: " + JSON.stringify(trSug));
+  }
+
+  // 3. openTarget loads a real passage from live server and populates state.tokensById
+  await exported.openTarget("John 1:1-5", { doc: 0, edition: "nestle1904", offset: 0, limit: 100 });
+  if (!exported.state.doc || exported.state.orderedTokenIds.length === 0) {
+    throw new Error(
+      "openTarget failed to populate tokens from live server; canvas=" +
+      getBySel("#text-canvas").innerHTML +
+      " urls=" + JSON.stringify(requestedUrls)
+    );
+  }
+
+  // 4. selectToken posts lemma_source to /api/word and caches detail
+  const firstId = exported.state.orderedTokenIds[0];
+  await exported.selectToken(firstId, { scroll: false });
+  const wordPost = postedBodies.find((p) => p.url === "/api/word");
+  if (!wordPost || !("lemma_source" in wordPost.body)) {
+    throw new Error("selectToken did not forward lemma_source to /api/word");
+  }
+  if (exported.state.wordCache.size < 1) {
+    throw new Error("selectToken did not populate state.wordCache");
+  }
+
+  // 5. safeHref blocks javascript: XSS URLs and allows https://
+  if (exported.safeHref("javascript:alert(1)") !== "") {
+    throw new Error("safeHref failed to block javascript: URL");
+  }
+  if (!exported.safeHref("https://logeion.uchicago.edu/logos")) {
+    throw new Error("safeHref rejected valid https URL");
+  }
+
+  // 6. Rapid superseded openTarget does not throw unhandled AbortError
+  const p1 = exported.openTarget("John 1:1-5", { doc: 0, edition: "nestle1904", offset: 0, limit: 50 });
+  const p2 = exported.openTarget("John 1:1-3", { doc: 0, edition: "nestle1904", offset: 0, limit: 50 });
+  await Promise.all([p1, p2]);
+
+  console.log(JSON.stringify({
+    ok: true,
+    catalog_suggestions: catSug.suggestions.length,
+    translit_top: trSug.suggestions[0].greek,
+    tokens_loaded: exported.state.orderedTokenIds.length,
+    word_cache_size: exported.state.wordCache.size,
+  }));
+})().catch((err) => {
+  console.error(err && err.stack ? err.stack : String(err));
+  process.exit(1);
+});
+"""
+
+    try:
+        proc = subprocess.run(
+            ["node", "-e", node_script, f"http://127.0.0.1:{port}", str(_APP_JS)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        assert proc.returncode == 0, f"Node app.js contract failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+        payload = json.loads(proc.stdout.strip().splitlines()[-1])
+        assert payload["ok"] is True
+        assert payload["translit_top"] == "λόγος"
+        assert payload["tokens_loaded"] > 0
+        assert payload["word_cache_size"] >= 1
+    finally:
+        server.stop()
