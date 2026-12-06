@@ -73,16 +73,24 @@ The browser renders a three-pane scholarly reader:
      `@purpose_clause`), a custom structural query input
      (`upos=VERB > [deprel=obj]`), and search over either the **Active Document
      (parsed)** or a **Local `.db` / `.conllu` file**.
-   - **Library Manager tab:** unified local asset manager with live disk usage,
-     store path, **Datasets** vs. **Packs** segmented views, status pills
-     (`bundled`, `installed`, `available`), category filters, one-click
-     **Download** / **Install Pack** / **Open** / **Activate Lexicon**, and
-     two-click **Remove** (`POST /api/library/remove`) for cached files.
+   - **Library Manager tab & Collapsible Full-Width Library Explorer (`Explore Library` / `l`):**
+     click **Explore Library** in the topbar (or **Expand ⤢** in the sidebar) to
+     open a full-width overlay across six tabs: **Traditions & Collections** (9
+     scholarly shelves and all 8 open Greek collections with clickable spotlight
+     authors), **Authors & 3,844 Works** (1,414-author A–Z directory, collection
+     and period filters, token/title/author sorting, downloaded-only filter),
+     **Bible & Commentaries** (grouped 27-book NT and 56-book LXX grids plus 112
+     patristic commentaries filtered by Father or book), **Perseus & First1K**
+     (all 1,778 individually loadable works with source and A–Z filters), **All
+     Datasets** (shelf, category, status, license, and sort filters), and
+     **Curated Packs** (11 one-click packs with progress bars). Opening any text
+     or pressing `Esc` collapses the explorer back to the reader.
 
 2. **Center pane: Interactive Greek Text Reader**
    - **Interlinear & POS toggles:** inline word-by-word lemma, POS, and glosses
-     (Dodson, Extended Strong's, or active LSJ/Middle Liddell/Cunliffe/Autenrieth/Abbott-Smith
-     lexica), plus optional part-of-speech color coding.
+     (Dodson, Extended Strong's, or active LSJ, Middle Liddell, Cunliffe,
+     Autenrieth, Abbott-Smith, Thayer, Bétant, and Mather lexica), plus optional
+     part-of-speech color coding.
    - **Calibrated uncertainty toggle (`u`):** highlights tokens whose calibrated
      neural confidence falls below threshold so low-confidence predictions stand
      out during reading and annotation review.

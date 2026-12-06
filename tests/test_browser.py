@@ -235,6 +235,38 @@ def test_loopback_http_server_routes_and_security_guards() -> None:
             items_by_id["damos-corpus"]["can_download"]
             is (items_by_id["damos-corpus"]["status"] == "available")
         )
+        assert items_by_id["damos-corpus"]["shelf"] == "aegean"
+        assert items_by_id["damos-corpus"]["license_tier"] == "noncommercial"
+        assert items_by_id["nt-corpus"]["shelf"] == "biblical"
+        assert items_by_id["nt-corpus"]["license_tier"] == "permissive"
+        assert sum(s["total_count"] for s in lib["shelves"]) == len(lib["items"])
+
+        # Collapsible full-width Library Explorer HTML + API endpoints
+        st_idx, _, html_idx = _get(f"{srv.url}")
+        assert st_idx == 200 and b'id="library-explorer"' in html_idx and b'id="btn-explore-library"' in html_idx
+        assert b"openLibraryExplorer" in js and b"closeLibraryExplorer" in js
+
+        st_exp, _, raw_exp = _get(f"{srv.url}api/explorer")
+        exp = json.loads(raw_exp)
+        assert st_exp == 200
+        assert len(exp["collections"]) == 8
+        assert exp["authors"]["total"] > 1000
+        assert sum(len(g["books"]) for g in exp["bible"]["nt_groups"]) == 27
+        assert sum(len(g["books"]) for g in exp["bible"]["lxx_groups"]) == 56
+        assert exp["commentaries"]["total"] >= 112
+        assert exp["perseus_summary"]["total"] == 1778
+
+        st_col, _, raw_col = _get(f"{srv.url}api/collections?author=Plato&sort=tokens_desc&limit=5")
+        col_plato = json.loads(raw_col)
+        assert st_col == 200 and col_plato["total"] >= 30
+        toks = [int(w["tokens"]) for w in col_plato["works"]]
+        assert toks == sorted(toks, reverse=True)
+        assert all(w["author"] == "Plato" for w in col_plato["works"])
+
+        st_per, _, raw_per = _get(f"{srv.url}api/perseus-catalog?source=perseus&letter=P&limit=5")
+        per_p = json.loads(raw_per)
+        assert st_per == 200 and per_p["total"] > 50
+        assert all(w["source"] == "perseus" and w["author"].upper().startswith("P") for w in per_p["works"])
 
         # POST routes (valid loopback)
         st_an, raw_an = _post(f"{srv.url}api/analyze-text", {"text": "Ἐν ἀρχῇ ἦν ὁ λόγος."})

@@ -593,12 +593,17 @@ def collections_payload(
     collection: str | None = None,
     query: str | None = None,
     period: str | None = None,
+    author: str | None = None,
+    letter: str | None = None,
+    installed_only: bool = False,
+    sort: str = "default",
     limit: int = 60,
     offset: int = 0,
 ) -> dict[str, Any]:
     """Browse and filter all 3,844 open-licensed Greek library works offline."""
-    from ..scripts.greek._collections import collection_works
+    from ..scripts.greek._collections import collection_works, collections as greek_collections
 
+    col_meta = {str(c["id"]): c for c in greek_collections()}
     all_works = collection_works(
         collection or None,
         query=query or None,
@@ -606,10 +611,90 @@ def collections_payload(
     if period and period.strip():
         p_low = period.strip().lower()
         all_works = [w for w in all_works if p_low in str(w.get("period", "")).lower()]
+    if author and author.strip():
+        a_low = author.strip().lower()
+        all_works = [w for w in all_works if str(w.get("author", "")).strip().lower() == a_low]
+    if letter and letter.strip():
+        ltr = letter.strip().upper()[:1]
+        if ltr == "#":
+            all_works = [
+                w
+                for w in all_works
+                if not (str(w.get("author") or "").strip()[:1].upper().isalpha())
+            ]
+        else:
+            all_works = [
+                w
+                for w in all_works
+                if str(w.get("author") or "").strip()[:1].upper() == ltr
+            ]
+    if installed_only:
+        all_works = [
+            w for w in all_works if bool(col_meta.get(str(w.get("collection") or ""), {}).get("installed"))
+        ]
+
+    sort_key = (sort or "default").strip().lower()
+    if sort_key == "tokens_desc":
+        all_works = sorted(all_works, key=lambda w: (-int(w.get("tokens") or 0), str(w.get("author") or "").lower()))
+    elif sort_key == "author_asc":
+        all_works = sorted(all_works, key=lambda w: (str(w.get("author") or "").lower(), str(w.get("title") or "").lower()))
+    elif sort_key == "title_asc":
+        all_works = sorted(all_works, key=lambda w: (str(w.get("title") or "").lower(), str(w.get("author") or "").lower()))
+    elif sort_key == "period_asc":
+        all_works = sorted(all_works, key=lambda w: (str(w.get("period") or "").lower(), str(w.get("author") or "").lower()))
+
     total = len(all_works)
     safe_offset = max(0, offset)
     safe_limit = max(1, min(limit, 250))
-    page = all_works[safe_offset : safe_offset + safe_limit]
+    page_raw = all_works[safe_offset : safe_offset + safe_limit]
+    page: list[dict[str, Any]] = []
+    for w in page_raw:
+        item = dict(w)
+        cm = col_meta.get(str(w.get("collection") or ""), {})
+        item["installed"] = bool(cm.get("installed", False))
+        item["collection_title"] = str(cm.get("title") or w.get("collection") or "")
+        item["asset_name"] = str(cm.get("asset_name") or "")
+        page.append(item)
+    return {
+        "total": total,
+        "offset": safe_offset,
+        "limit": safe_limit,
+        "works": _json_safe(page),
+    }
+
+
+def perseus_catalog_payload(
+    *,
+    query: str | None = None,
+    source: str | None = None,
+    letter: str | None = None,
+    installed_only: bool = False,
+    limit: int = 60,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Browse and filter all 1,778 Perseus and First1KGreek works offline."""
+    from ..greek import list_fetched_works
+    from ..scripts.greek import perseus
+
+    fetched_ids = {str(w.get("id") or "").lower() for w in list_fetched_works()}
+    rows = perseus.catalog(query=query or None, source=source or None)
+    if letter and letter.strip():
+        ltr = letter.strip().upper()[:1]
+        if ltr == "#":
+            rows = [r for r in rows if not str(r.get("author") or "").strip()[:1].upper().isalpha()]
+        else:
+            rows = [r for r in rows if str(r.get("author") or "").strip()[:1].upper() == ltr]
+    if installed_only:
+        rows = [r for r in rows if str(r.get("id") or "").lower() in fetched_ids]
+
+    total = len(rows)
+    safe_offset = max(0, offset)
+    safe_limit = max(1, min(limit, 250))
+    page: list[dict[str, Any]] = []
+    for r in rows[safe_offset : safe_offset + safe_limit]:
+        item: dict[str, Any] = dict(r)
+        item["installed"] = str(r.get("id") or "").lower() in fetched_ids
+        page.append(item)
     return {
         "total": total,
         "offset": safe_offset,
@@ -2213,6 +2298,175 @@ _LIBRARY_CATEGORY_LABELS: tuple[tuple[str, str], ...] = (
     ("other", "Other"),
 )
 
+_NONCOMMERCIAL_RE = re.compile(r"\bNC\b|BY-NC|NONCOMMERCIAL", re.IGNORECASE)
+_SHAREALIKE_RE = re.compile(r"\bSA\b|BY-SA|SHAREALIKE", re.IGNORECASE)
+
+_SHELF_DEFS: tuple[dict[str, str], ...] = (
+    {
+        "id": "biblical",
+        "label": "Biblical & Second Temple",
+        "span": "3rd c. BCE – 1st c. CE",
+        "description": "Greek New Testament (9 editions, 13 early manuscripts), 56-book Septuagint (LXX), Strong's, and Pseudepigrapha.",
+        "accent": "accent",
+    },
+    {
+        "id": "patristics",
+        "label": "Church Fathers & Patristics",
+        "span": "2nd – 15th c. CE",
+        "description": "John Chrysostom, Early & Post-Nicene Fathers, Patrologia Graeca, and Open Apostolic Fathers.",
+        "accent": "indigo",
+    },
+    {
+        "id": "classical",
+        "label": "Archaic & Classical Greek",
+        "span": "8th – 4th c. BCE",
+        "description": "Homer, tragedians, historians, Plato, Aristotle, Attic orators, and Homer Multitext scholia.",
+        "accent": "olive",
+    },
+    {
+        "id": "hellenistic_imperial",
+        "label": "Hellenistic & Imperial Greek",
+        "span": "3rd c. BCE – 3rd c. CE",
+        "description": "Polybius, Philo, Plutarch, Galen, Lucian, Josephus, Epictetus, Pausanias, and fragmentary historians.",
+        "accent": "ochre",
+    },
+    {
+        "id": "late_antique_byzantine",
+        "label": "Late Antique & Byzantine",
+        "span": "4th – 15th c. CE",
+        "description": "Neoplatonists, Libanius, Procopius, Anna Comnena, Psellus, Suda, and Byzantine vernacular verse.",
+        "accent": "indigo",
+    },
+    {
+        "id": "epigraphy_papyri",
+        "label": "Epigraphy & Documentary Papyri",
+        "span": "7th c. BCE – Byzantine",
+        "description": "Seven regional Greek epigraphic archives (Sicily to Crimea) and 57,331 DDbDP documentary papyri.",
+        "accent": "ochre",
+    },
+    {
+        "id": "aegean",
+        "label": "Aegean Syllabic Scripts",
+        "span": "c. 1800 – 300 BCE",
+        "description": "Linear A (1,721 bundled + SigLA), Linear B (DAMOS ~5,900 tablets), Cypriot syllabary, and Cypro-Minoan.",
+        "accent": "accent",
+    },
+    {
+        "id": "lexica",
+        "label": "Lexica & Reference",
+        "span": "Homeric, Attic & Koine",
+        "description": "Eight hosted Greek dictionaries (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith, Thayer, Bétant, Mather) plus paradigms.",
+        "accent": "olive",
+    },
+    {
+        "id": "syntax_models",
+        "label": "Syntax DBs, Models & Benchmarks",
+        "span": "ONNX & Pre-parsed SQLite",
+        "description": "Pre-parsed NT/LXX/Classical syntactic databases, local ONNX models (parse, embed, restore), and evaluation folds.",
+        "accent": "indigo",
+    },
+)
+
+_SHELF_OVERRIDES: dict[str, str] = {
+    "nt-corpus": "biblical",
+    "nt-editions": "biblical",
+    "nt-witnesses": "biblical",
+    "strongs-greek": "biblical",
+    "lxx-corpus": "biblical",
+    "pseudepigrapha-corpus": "biblical",
+    "chrysostom-corpus": "patristics",
+    "church-fathers-early-corpus": "patristics",
+    "church-fathers-late-corpus": "patristics",
+    "patrologia-graeca-corpus": "patristics",
+    "apostolic-fathers-corpus": "patristics",
+    "greek": "classical",
+    "classical-greek-corpus": "classical",
+    "homer-scholia-corpus": "classical",
+    "hellenistic-greek-corpus": "hellenistic_imperial",
+    "imperial-greek-corpus": "hellenistic_imperial",
+    "late-antique-greek-corpus": "late_antique_byzantine",
+    "byzantine-lit-corpus": "late_antique_byzantine",
+    "byzantine-corpus": "late_antique_byzantine",
+    "isicily-corpus": "epigraphy_papyri",
+    "iip-corpus": "epigraphy_papyri",
+    "iospe-corpus": "epigraphy_papyri",
+    "igcyr-corpus": "epigraphy_papyri",
+    "aphrodisias-corpus": "epigraphy_papyri",
+    "crete-corpus": "epigraphy_papyri",
+    "edh-corpus": "epigraphy_papyri",
+    "ddbdp-corpus": "epigraphy_papyri",
+    "ddbdp-uris": "epigraphy_papyri",
+    "lineara": "aegean",
+    "linearb": "aegean",
+    "cypriot": "aegean",
+    "cyprominoan": "aegean",
+    "damos-corpus": "aegean",
+    "sigla-corpus": "aegean",
+    "lineara-images": "aegean",
+    "workbench-app": "aegean",
+    "linearb-corpus": "aegean",
+    "grc-paradigms": "lexica",
+    "nt-syntax-db": "syntax_models",
+    "lxx-syntax-db": "syntax_models",
+    "classical-core-syntax-db": "syntax_models",
+}
+
+_SHELF_LABEL_MAP: dict[str, str] = {s["id"]: s["label"] for s in _SHELF_DEFS}
+
+_NT_CANON_GROUPS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("Gospels", ("Matt", "Mark", "Luke", "John")),
+    ("History", ("Acts",)),
+    (
+        "Pauline Epistles",
+        (
+            "Rom",
+            "1Cor",
+            "2Cor",
+            "Gal",
+            "Eph",
+            "Phil",
+            "Col",
+            "1Thess",
+            "2Thess",
+            "1Tim",
+            "2Tim",
+            "Titus",
+            "Phlm",
+        ),
+    ),
+    ("General Epistles", ("Heb", "Jas", "1Pet", "2Pet", "1John", "2John", "3John", "Jude")),
+    ("Apocalypse", ("Rev",)),
+)
+
+
+def _dataset_shelf(ds_id: str, category: str) -> str:
+    if ds_id in _SHELF_OVERRIDES:
+        return _SHELF_OVERRIDES[ds_id]
+    if category == "lexicon":
+        return "lexica"
+    if category == "bible":
+        return "biblical"
+    if category == "patristics":
+        return "patristics"
+    if category == "byzantine":
+        return "late_antique_byzantine"
+    if category == "classical":
+        return "classical"
+    return "syntax_models"
+
+
+def _license_tier(license_text: str) -> str:
+    low = (license_text or "").strip()
+    if not low:
+        return "other"
+    if "bring-your-own" in low.lower() or "academic reference" in low.lower():
+        return "restricted"
+    if _NONCOMMERCIAL_RE.search(low):
+        return "noncommercial"
+    if _SHAREALIKE_RE.search(low):
+        return "sharealike"
+    return "permissive"
+
 
 def _format_bytes(n: int | None) -> str:
     """Format a byte count compactly for display in the browser UI."""
@@ -2227,7 +2481,7 @@ def _format_bytes(n: int | None) -> str:
 
 
 def library_payload() -> dict[str, Any]:
-    """Return local PyAegean Library Manager status (datasets, categories, and curated packs)."""
+    """Return local PyAegean Library Manager status (datasets, shelves, categories, and curated packs)."""
     from .. import library
     from ..greek import lexicons
 
@@ -2242,6 +2496,8 @@ def library_payload() -> dict[str, Any]:
 
     enriched_items: list[dict[str, Any]] = []
     cat_counts: dict[str, int] = {}
+    shelf_totals: dict[str, int] = {}
+    shelf_installed: dict[str, int] = {}
     available_count = 0
     for it in items:
         d = _json_safe(it)
@@ -2256,8 +2512,15 @@ def library_payload() -> dict[str, Any]:
         cat_counts[cat] = cat_counts.get(cat, 0) + 1
         if can_download:
             available_count += 1
+        shelf_id = _dataset_shelf(ds_id, cat)
+        shelf_totals[shelf_id] = shelf_totals.get(shelf_id, 0) + 1
+        if status in {"installed", "bundled"}:
+            shelf_installed[shelf_id] = shelf_installed.get(shelf_id, 0) + 1
         lex_id = lex_asset_to_id.get(ds_id)
         item_bytes = d.get("bytes")
+        d["shelf"] = shelf_id
+        d["shelf_label"] = _SHELF_LABEL_MAP.get(shelf_id, "Other")
+        d["license_tier"] = _license_tier(str(d.get("license") or ""))
         d["can_download"] = can_download
         d["byo_env_var"] = _env_url_var(ds_id) if (spec is not None and not has_download_url) else None
         d["can_open"] = bool(
@@ -2306,6 +2569,17 @@ def library_payload() -> dict[str, Any]:
         if cat_counts.get(cid, 0) > 0:
             categories.append({"id": cid, "label": label, "count": cat_counts[cid]})
 
+    shelves: list[dict[str, Any]] = []
+    for sdef in _SHELF_DEFS:
+        sid = sdef["id"]
+        shelves.append(
+            {
+                **sdef,
+                "total_count": shelf_totals.get(sid, 0),
+                "installed_count": shelf_installed.get(sid, 0),
+            }
+        )
+
     summary = {
         "store_path": str(raw_summary.get("store_path") or ""),
         "bundled_count": int(raw_summary.get("bundled_count") or 0),
@@ -2320,8 +2594,185 @@ def library_payload() -> dict[str, Any]:
     return {
         "summary": summary,
         "categories": categories,
+        "shelves": shelves,
         "items": enriched_items,
         "packs": enriched_packs,
+    }
+
+
+def explorer_overview_payload() -> dict[str, Any]:
+    """Return offline overview metadata powering the full-width collapsible Library Explorer."""
+    from ..greek import bible, list_fetched_works
+    from ..scripts.greek import perseus
+    from ..scripts.greek._collections import collection_works, collections as greek_collections
+
+    lib = library_payload()
+    item_by_id = {str(it.get("id") or ""): it for it in lib["items"]}
+
+    all_works = collection_works()
+    col_top_authors: dict[str, dict[str, int]] = {}
+    author_agg: dict[str, dict[str, Any]] = {}
+    period_counts: dict[str, int] = {}
+
+    for w in all_works:
+        cid = str(w.get("collection") or "")
+        author = str(w.get("author") or "Anonymous").strip() or "Anonymous"
+        period = str(w.get("period") or "Unspecified").strip() or "Unspecified"
+        tokens = int(w.get("tokens") or 0)
+
+        period_counts[period] = period_counts.get(period, 0) + 1
+        col_authors = col_top_authors.setdefault(cid, {})
+        col_authors[author] = col_authors.get(author, 0) + 1
+
+        entry = author_agg.get(author)
+        if entry is None:
+            ch = author[:1].upper()
+            entry = {
+                "name": author,
+                "works": 0,
+                "tokens": 0,
+                "collections": set(),
+                "periods": set(),
+                "letter": ch if ch.isalpha() else "#",
+            }
+            author_agg[author] = entry
+        entry["works"] += 1
+        entry["tokens"] += tokens
+        if cid:
+            entry["collections"].add(cid)
+        if period:
+            entry["periods"].add(period)
+
+    enriched_collections: list[dict[str, Any]] = []
+    for col in greek_collections():
+        cid = str(col["id"])
+        asset_name = str(col.get("asset_name") or f"{cid}-corpus")
+        ds_meta = item_by_id.get(asset_name, {})
+        top_a = sorted(col_top_authors.get(cid, {}).items(), key=lambda kv: (-kv[1], kv[0].lower()))[:8]
+        enriched_collections.append(
+            {
+                **col,
+                "size_display": ds_meta.get("size_display") or ds_meta.get("size_hint") or "",
+                "description": ds_meta.get("description") or "",
+                "license": ds_meta.get("license") or "",
+                "shelf": _dataset_shelf(asset_name, str(col.get("category") or "classical")),
+                "top_authors": [{"name": name, "works": cnt} for name, cnt in top_a],
+            }
+        )
+
+    authors_list: list[dict[str, Any]] = []
+    letter_counts: dict[str, int] = {}
+    for entry in author_agg.values():
+        ltr = str(entry["letter"])
+        letter_counts[ltr] = letter_counts.get(ltr, 0) + 1
+        authors_list.append(
+            {
+                "name": entry["name"],
+                "works": entry["works"],
+                "tokens": entry["tokens"],
+                "collections": sorted(entry["collections"]),
+                "periods": sorted(entry["periods"]),
+                "letter": ltr,
+            }
+        )
+    authors_by_works = sorted(authors_list, key=lambda a: (-int(a["works"]), -int(a["tokens"]), str(a["name"]).lower()))
+    authors_alpha = sorted(authors_list, key=lambda a: str(a["name"]).lower())
+
+    periods_sorted = [
+        {"period": p, "works": c}
+        for p, c in sorted(period_counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+    ]
+
+    # Bible book groupings
+    nt_books_raw = {str(b["name"]): b for b in bible.nt_books()}
+    nt_groups: list[dict[str, Any]] = []
+    for grp_name, book_names in _NT_CANON_GROUPS:
+        books_out: list[dict[str, Any]] = []
+        for bk in book_names:
+            meta = nt_books_raw.get(bk)
+            if meta is None:
+                continue
+            aliases = list(meta.get("aliases") or [])
+            display = str(aliases[0]).title() if aliases else bk
+            books_out.append(
+                {
+                    "name": bk,
+                    "label": display,
+                    "open_target": f"nt:{bk} 1:1-18" if bk == "John" else f"nt:{bk} 1",
+                }
+            )
+        nt_groups.append({"group": grp_name, "books": books_out})
+
+    lxx_groups_map: dict[str, list[dict[str, Any]]] = {}
+    for b in bible.lxx_books():
+        sec = str(b.get("section") or "Other")
+        lxx_groups_map.setdefault(sec, []).append(
+            {
+                "name": str(b["name"]),
+                "title": str(b.get("title") or b["name"]),
+                "work_id": str(b.get("work_id") or ""),
+                "open_target": f"lxx:{b['name']} 1",
+            }
+        )
+    lxx_groups = [{"group": sec, "books": bks} for sec, bks in lxx_groups_map.items()]
+
+    # Patristic commentaries
+    comm_raw = bible.patristic_commentaries()
+    comm_author_counts: dict[str, int] = {}
+    comm_book_counts: dict[str, int] = {}
+    comm_items: list[dict[str, Any]] = []
+    for c in comm_raw:
+        row = dict(c)
+        wid = str(row.get("work_id") or "")
+        row["cached"] = _is_commentary_cached(wid) if wid else False
+        auth = str(row.get("author") or "Unknown")
+        bk = str(row.get("book") or "")
+        comm_author_counts[auth] = comm_author_counts.get(auth, 0) + 1
+        if bk:
+            comm_book_counts[bk] = comm_book_counts.get(bk, 0) + 1
+        comm_items.append(row)
+
+    # Perseus / First1KGreek summary
+    p_all = perseus.catalog()
+    fetched_ids = {str(w.get("id") or "").lower() for w in list_fetched_works()}
+    p_perseus = sum(1 for r in p_all if r.get("source") == "perseus")
+    p_first1k = sum(1 for r in p_all if r.get("source") == "first1k")
+    p_fetched = sum(1 for r in p_all if str(r.get("id") or "").lower() in fetched_ids)
+
+    return {
+        "library": lib,
+        "collections": _json_safe(enriched_collections),
+        "authors": {
+            "total": len(authors_list),
+            "top": authors_by_works[:48],
+            "all": authors_alpha,
+            "letters": dict(sorted(letter_counts.items())),
+        },
+        "periods": periods_sorted,
+        "bible": {
+            "nt_groups": nt_groups,
+            "nt_editions": _json_safe(bible.nt_editions()),
+            "lxx_groups": lxx_groups,
+            "lxx_loaded": bible.lxx_loaded(),
+        },
+        "commentaries": {
+            "total": len(comm_items),
+            "items": _json_safe(comm_items),
+            "authors": [
+                {"name": a, "count": cnt}
+                for a, cnt in sorted(comm_author_counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+            ],
+            "books": [
+                {"book": bk, "count": cnt}
+                for bk, cnt in sorted(comm_book_counts.items(), key=lambda kv: (-kv[1], kv[0].lower()))
+            ],
+        },
+        "perseus_summary": {
+            "total": len(p_all),
+            "perseus": p_perseus,
+            "first1k": p_first1k,
+            "installed": p_fetched,
+        },
     }
 
 

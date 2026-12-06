@@ -35,6 +35,10 @@
     </form>
 
     <div class="topbar-right">
+      <button id="btn-explore-library" class="btn-subtle btn-explorer-toggle" type="button" title="Open collapsible full-width Library Explorer (l)" aria-expanded="false" aria-controls="library-explorer">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h3.5v10H2.5zM6 3h3.5v10H6zM9.5 3.5l3.5-.7 1.3 9.7-3.5.7z"/></svg>
+        <span>Explore Library</span>
+      </button>
       <button id="btn-sandbox" class="btn-subtle" type="button" title="Analyze custom Greek or Beta Code passage">Scratchpad</button>
       <button id="btn-engine" class="btn-engine" type="button" title="Configure NLP backend, reranker, and calibration">
         <span id="engine-dot" class="status-dot"></span>
@@ -74,6 +78,232 @@
       <button id="btn-close-engine" class="icon-btn-sm" type="button" aria-label="Close">✕</button>
     </div>
     <div id="engine-body" class="panel-body"></div>
+  </section>
+
+  <!-- Collapsible Full-Width Library Explorer -->
+  <section id="library-explorer" class="explorer-overlay hidden" role="region" aria-label="Full-width Library Explorer">
+    <div class="explorer-shell">
+      <div class="explorer-header">
+        <div class="explorer-title-block">
+          <h2 class="explorer-title">Library Explorer</h2>
+          <div id="explorer-summary-bar" class="explorer-summary-bar">Loading library catalog…</div>
+        </div>
+        <div class="explorer-header-actions">
+          <button id="btn-explorer-refresh" class="btn-subtle btn-sm" type="button" title="Refresh local cache status">Refresh</button>
+          <button id="btn-explorer-close" class="btn-primary btn-sm" type="button" title="Collapse Library Explorer and return to reader (Esc)">Collapse to Reader ✕</button>
+        </div>
+      </div>
+
+      <nav class="explorer-tabs" role="tablist" aria-label="Library Explorer views">
+        <button type="button" class="exp-tab active" data-exp-tab="traditions" role="tab" aria-selected="true">Traditions &amp; Collections</button>
+        <button type="button" class="exp-tab" data-exp-tab="works" role="tab" aria-selected="false">Authors &amp; 3,844 Works</button>
+        <button type="button" class="exp-tab" data-exp-tab="bible" role="tab" aria-selected="false">Bible &amp; Commentaries</button>
+        <button type="button" class="exp-tab" data-exp-tab="perseus" role="tab" aria-selected="false">Perseus &amp; First1K (1,778)</button>
+        <button type="button" class="exp-tab" data-exp-tab="datasets" role="tab" aria-selected="false">All Datasets</button>
+        <button type="button" class="exp-tab" data-exp-tab="packs" role="tab" aria-selected="false">Curated Packs</button>
+      </nav>
+
+      <div class="explorer-body">
+        <!-- Pane 1: Traditions & Scholarly Shelves + 8 Open Greek Collections -->
+        <div id="exp-pane-traditions" class="exp-pane active">
+          <div class="exp-section-head">
+            <div>
+              <h3>Browse by Tradition &amp; Shelf</h3>
+              <p class="muted-meta">Click any scholarly shelf to inspect its corpora, lexica, or databases, or jump straight into an open Greek collection below.</p>
+            </div>
+            <div class="exp-inline-actions">
+              <button id="btn-exp-clear-shelf" type="button" class="btn-subtle btn-sm hidden">Show All Shelves</button>
+            </div>
+          </div>
+          <div id="exp-shelves-grid" class="exp-shelves-grid"></div>
+
+          <div id="exp-shelf-detail" class="exp-shelf-detail hidden">
+            <div class="exp-section-head">
+              <div>
+                <h3 id="exp-shelf-detail-title"></h3>
+                <p id="exp-shelf-detail-desc" class="muted-meta"></p>
+              </div>
+              <button id="btn-exp-shelf-all-ds" type="button" class="btn-subtle btn-sm">Open in All Datasets →</button>
+            </div>
+            <div id="exp-shelf-detail-items" class="exp-card-grid"></div>
+          </div>
+
+          <div class="exp-section-head" style="margin-top:22px">
+            <div>
+              <h3>8 Open-Licensed Greek Literary Collections (3,844 Works · 64.35M Tokens)</h3>
+              <p class="muted-meta">Browse every work offline, click any spotlight author to filter their texts, or download a collection for instant local reading.</p>
+            </div>
+          </div>
+          <div id="exp-collections-grid" class="exp-collections-grid"></div>
+        </div>
+
+        <!-- Pane 2: Authors & 3,844 Works -->
+        <div id="exp-pane-works" class="exp-pane">
+          <div class="exp-filter-bar">
+            <input id="exp-works-search" class="sidebar-input exp-search-wide" type="search" placeholder="Search 3,844 works by author, title, work ID, or TLG…" />
+            <select id="exp-works-collection" class="toolbar-select" aria-label="Filter by collection">
+              <option value="">All 8 Collections</option>
+            </select>
+            <select id="exp-works-period" class="toolbar-select" aria-label="Filter by period">
+              <option value="">All Periods</option>
+            </select>
+            <select id="exp-works-sort" class="toolbar-select" aria-label="Sort works">
+              <option value="tokens_desc">Largest works first</option>
+              <option value="author_asc">Author (A–Z)</option>
+              <option value="title_asc">Title (A–Z)</option>
+              <option value="period_asc">Period</option>
+              <option value="default">Catalog order</option>
+            </select>
+            <label class="exp-check-pill">
+              <input id="exp-works-installed" type="checkbox" />
+              <span>Downloaded only</span>
+            </label>
+            <button id="btn-exp-works-reset" type="button" class="btn-subtle btn-sm">Reset</button>
+          </div>
+          <div id="exp-works-alpha" class="exp-alpha-bar" role="group" aria-label="Filter authors by initial letter"></div>
+          <div id="exp-works-active-chips" class="exp-active-chips hidden"></div>
+          <div class="exp-works-split">
+            <aside class="exp-author-rail" aria-label="Author directory">
+              <div class="exp-rail-head">
+                <span class="section-label" style="margin:0">Authors</span>
+                <span id="exp-authors-count" class="muted-meta"></span>
+              </div>
+              <input id="exp-author-filter" class="sidebar-input" type="search" placeholder="Filter 1,414 authors…" />
+              <div id="exp-authors-list" class="exp-authors-list"></div>
+            </aside>
+            <div class="exp-works-main">
+              <div class="exp-rail-head">
+                <span id="exp-works-meta" class="muted-meta">Loading works…</span>
+                <div class="pager-inline">
+                  <button id="btn-exp-works-prev" type="button" class="btn-subtle btn-sm">← Prev</button>
+                  <button id="btn-exp-works-next" type="button" class="btn-subtle btn-sm">Next →</button>
+                </div>
+              </div>
+              <div id="exp-works-grid" class="exp-works-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pane 3: Bible & Patristic Commentaries -->
+        <div id="exp-pane-bible" class="exp-pane">
+          <div class="exp-bible-columns">
+            <div class="exp-bible-block">
+              <div class="exp-section-head">
+                <div>
+                  <h3>Greek New Testament (27 Books · 9 Editions)</h3>
+                  <p class="muted-meta">Click any book to open chapter 1 directly in the reader.</p>
+                </div>
+                <select id="exp-nt-edition" class="toolbar-select" aria-label="New Testament edition"></select>
+              </div>
+              <div id="exp-nt-groups" class="exp-canon-groups"></div>
+            </div>
+
+            <div class="exp-bible-block">
+              <div class="exp-section-head">
+                <div>
+                  <h3>Septuagint / LXX (56 Books · Swete)</h3>
+                  <p class="muted-meta">Old Testament &amp; Deuterocanonical books grouped by section.</p>
+                </div>
+                <select id="exp-lxx-numbering" class="toolbar-select" aria-label="LXX Psalm numbering">
+                  <option value="lxx">LXX Numbering</option>
+                  <option value="mt">Masoretic (MT) Psalms</option>
+                </select>
+              </div>
+              <div id="exp-lxx-groups" class="exp-canon-groups"></div>
+            </div>
+          </div>
+
+          <div class="exp-section-head" style="margin-top:22px">
+            <div>
+              <h3>Patristic Biblical Commentaries (112 Series)</h3>
+              <p class="muted-meta">Filter by Church Father, Catena tradition, or biblical book and click Open to read the Greek commentary.</p>
+            </div>
+            <div class="exp-filter-inline">
+              <input id="exp-comm-search" class="sidebar-input" type="search" placeholder="Filter commentaries…" />
+              <select id="exp-comm-author" class="toolbar-select" aria-label="Filter by Father or tradition">
+                <option value="">All Fathers / Catenae</option>
+              </select>
+              <select id="exp-comm-book" class="toolbar-select" aria-label="Filter by biblical book">
+                <option value="">All Biblical Books</option>
+              </select>
+            </div>
+          </div>
+          <div id="exp-comm-meta" class="muted-meta" style="margin-bottom:8px"></div>
+          <div id="exp-comm-grid" class="exp-card-grid"></div>
+        </div>
+
+        <!-- Pane 4: Perseus & First1KGreek (1,778 individually loadable works) -->
+        <div id="exp-pane-perseus" class="exp-pane">
+          <div class="exp-filter-bar">
+            <input id="exp-perseus-search" class="sidebar-input exp-search-wide" type="search" placeholder="Search 1,778 Perseus &amp; First1KGreek works by author, title, or TLG ID…" />
+            <div id="exp-perseus-sources" class="lib-filter-pills" role="group" aria-label="Filter by catalog source">
+              <button type="button" class="lib-pill active" data-p-source="">All (1,778)</button>
+              <button type="button" class="lib-pill" data-p-source="perseus">Perseus</button>
+              <button type="button" class="lib-pill" data-p-source="first1k">First1KGreek</button>
+            </div>
+            <label class="exp-check-pill">
+              <input id="exp-perseus-installed" type="checkbox" />
+              <span>Fetched locally</span>
+            </label>
+          </div>
+          <div id="exp-perseus-alpha" class="exp-alpha-bar" role="group" aria-label="Filter Perseus authors by letter"></div>
+          <div class="exp-rail-head">
+            <span id="exp-perseus-meta" class="muted-meta">Loading Perseus &amp; First1KGreek catalog…</span>
+            <div class="pager-inline">
+              <button id="btn-exp-perseus-prev" type="button" class="btn-subtle btn-sm">← Prev</button>
+              <button id="btn-exp-perseus-next" type="button" class="btn-subtle btn-sm">Next →</button>
+            </div>
+          </div>
+          <div id="exp-perseus-grid" class="exp-works-grid"></div>
+        </div>
+
+        <!-- Pane 5: All Datasets & Advanced Filters -->
+        <div id="exp-pane-datasets" class="exp-pane">
+          <div class="exp-filter-bar">
+            <input id="exp-ds-search" class="sidebar-input exp-search-wide" type="search" placeholder="Filter datasets, corpora, lexica, models, licenses…" />
+            <select id="exp-ds-shelf" class="toolbar-select" aria-label="Filter by scholarly shelf">
+              <option value="all">All Shelves</option>
+            </select>
+            <select id="exp-ds-license" class="toolbar-select" aria-label="Filter by license">
+              <option value="all">All Licenses</option>
+              <option value="permissive">Permissive (PD / CC0 / CC-BY)</option>
+              <option value="sharealike">ShareAlike (CC BY-SA)</option>
+              <option value="noncommercial">NonCommercial (CC BY-NC)</option>
+              <option value="restricted">Bring-your-own / Reference</option>
+            </select>
+            <select id="exp-ds-sort" class="toolbar-select" aria-label="Sort datasets">
+              <option value="default">Default grouping</option>
+              <option value="status">Installed first</option>
+              <option value="title">Title (A–Z)</option>
+              <option value="size_desc">Largest on disk</option>
+            </select>
+          </div>
+          <div class="exp-pills-strip">
+            <div id="exp-ds-status-pills" class="lib-filter-pills" role="group" aria-label="Filter datasets by status">
+              <button type="button" class="lib-pill active" data-exp-status="all">All</button>
+              <button type="button" class="lib-pill" data-exp-status="installed">Installed</button>
+              <button type="button" class="lib-pill" data-exp-status="bundled">Bundled</button>
+              <button type="button" class="lib-pill" data-exp-status="available">Downloadable</button>
+              <button type="button" class="lib-pill" data-exp-status="byo">Bring-your-own</button>
+            </div>
+            <div id="exp-ds-cat-pills" class="lib-filter-pills" role="group" aria-label="Filter datasets by category"></div>
+          </div>
+          <div id="exp-ds-meta" class="muted-meta" style="margin-bottom:8px"></div>
+          <div id="exp-ds-grid" class="exp-card-grid"></div>
+        </div>
+
+        <!-- Pane 6: Curated Packs -->
+        <div id="exp-pane-packs" class="exp-pane">
+          <div class="exp-section-head">
+            <div>
+              <h3>Curated One-Click Packs (11)</h3>
+              <p class="muted-meta">Install a complete research suite in one click, or remove packs any time to reclaim disk space.</p>
+            </div>
+          </div>
+          <div id="exp-packs-grid" class="exp-packs-grid"></div>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- Main 3-Pane Scholarly Workspace -->
@@ -149,7 +379,10 @@
       <!-- Tab 3: Open Greek Collections (3,844 Works) -->
       <div id="nav-pane-works" class="nav-pane">
         <div class="pane-section">
-          <h3 class="section-label">Open Greek Library (3,844 Works)</h3>
+          <div class="section-row">
+            <h3 class="section-label">Open Greek Library (3,844 Works)</h3>
+            <button id="btn-expand-works" type="button" class="btn-subtle btn-sm" title="Expand full-width Author &amp; Works Explorer">Expand ⤢</button>
+          </div>
           <select id="works-collection-select" class="sidebar-select" aria-label="Collection">
             <option value="">All 8 Collections (3,844 works)</option>
           </select>
@@ -234,7 +467,10 @@
         <div class="pane-section">
           <div class="section-row">
             <h3 class="section-label">Local Library Manager</h3>
-            <button id="btn-refresh-library" type="button" class="btn-subtle btn-sm">Refresh</button>
+            <div class="section-row-actions">
+              <button id="btn-expand-library" type="button" class="btn-subtle btn-sm" title="Expand full-width Library Explorer">Expand ⤢</button>
+              <button id="btn-refresh-library" type="button" class="btn-subtle btn-sm">Refresh</button>
+            </div>
           </div>
           <div id="library-summary-card" class="lib-summary-card">
             <div id="library-summary" class="muted-meta">Checking local cache…</div>

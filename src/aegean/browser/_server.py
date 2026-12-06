@@ -249,10 +249,32 @@ def _make_handler(
                             collection=self._qs_first(qs, "collection") or None,
                             query=self._qs_first(qs, "q") or None,
                             period=self._qs_first(qs, "period") or None,
+                            author=self._qs_first(qs, "author") or None,
+                            letter=self._qs_first(qs, "letter") or None,
+                            installed_only=self._qs_bool(qs, "installed_only", False),
+                            sort=self._qs_first(qs, "sort", "default"),
                             limit=self._qs_int(qs, "limit", 60),
                             offset=self._qs_int(qs, "offset", 0),
                         ),
                     )
+                    return
+
+                if route == "/api/perseus-catalog":
+                    self._send_json(
+                        200,
+                        _service.perseus_catalog_payload(
+                            query=self._qs_first(qs, "q") or None,
+                            source=self._qs_first(qs, "source") or None,
+                            letter=self._qs_first(qs, "letter") or None,
+                            installed_only=self._qs_bool(qs, "installed_only", False),
+                            limit=self._qs_int(qs, "limit", 60),
+                            offset=self._qs_int(qs, "offset", 0),
+                        ),
+                    )
+                    return
+
+                if route == "/api/explorer":
+                    self._send_json(200, _service.explorer_overview_payload())
                     return
 
                 if route == "/api/open":
