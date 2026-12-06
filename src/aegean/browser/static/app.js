@@ -1037,12 +1037,18 @@
       .slice(0, 120)
       .map((it) => {
         const isOk = it.status === "installed" || it.status === "bundled";
+        const isByo = it.status === "available" && it.can_download === false;
         const key = `ds:${it.id}`;
         const confirming = pendingRemoveKey === key;
         const actions = [];
-        if (it.status === "available") {
+        if (it.status === "available" && it.can_download !== false) {
           actions.push(
             `<button type="button" class="btn-primary btn-sm" data-fetch-ds="${esc(it.id)}"${state.offline ? ' disabled title="Disabled in --offline mode"' : ""}>Download</button>`
+          );
+        } else if (isByo) {
+          const envHint = it.byo_env_var ? `Set ${it.byo_env_var}` : "Bring-your-own URL";
+          actions.push(
+            `<span class="muted-meta" title="${esc(it.description || "")}">${esc(envHint)}</span>`
           );
         }
         if (it.can_open && it.open_spec) {
@@ -1064,11 +1070,12 @@
             `<button type="button" class="${confirming ? "btn-danger-confirm" : "btn-danger-subtle"}" data-remove-ds="${esc(it.id)}">${confirming ? "Confirm remove?" : "Remove"}</button>`
           );
         }
+        const statusLabel = isByo ? "bring-your-own" : it.status;
         return `
         <div class="nav-item">
           <div class="nav-item-title">
             <span>${esc(it.id)}</span>
-            <span class="tag-badge ${isOk ? "ok" : ""}">${esc(it.status)}</span>
+            <span class="tag-badge ${isOk ? "ok" : ""}">${esc(statusLabel)}</span>
           </div>
           <div class="nav-item-sub">${esc(it.title)}</div>
           <div class="lib-item-meta">

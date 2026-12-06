@@ -228,6 +228,13 @@ def test_loopback_http_server_routes_and_security_guards() -> None:
         assert items_by_id["greek"]["can_remove"] is False
         assert items_by_id["lineara"]["can_open"] is False
         assert items_by_id["lsj-index"]["lexicon_id"] == "lsj"
+        assert items_by_id["linearb-corpus"]["can_download"] is False
+        assert items_by_id["linearb-corpus"]["byo_env_var"] == "PYAEGEAN_LINEARB_CORPUS_URL"
+        assert items_by_id["damos-corpus"]["byo_env_var"] is None
+        assert (
+            items_by_id["damos-corpus"]["can_download"]
+            is (items_by_id["damos-corpus"]["status"] == "available")
+        )
 
         # POST routes (valid loopback)
         st_an, raw_an = _post(f"{srv.url}api/analyze-text", {"text": "Ἐν ἀρχῇ ἦν ὁ λόγος."})

@@ -2238,6 +2238,8 @@ def library_payload() -> dict[str, Any]:
         active_lex = set(lexicons.active_lexica())
     lex_asset_to_id = {f"{info.id}-index": info.id for info in lexicons.lexica() if info.hosted}
 
+    from ..data import _REMOTE, _env_url_var, _resolve_url
+
     enriched_items: list[dict[str, Any]] = []
     cat_counts: dict[str, int] = {}
     available_count = 0
@@ -2247,11 +2249,17 @@ def library_payload() -> dict[str, Any]:
         kind = str(d.get("kind") or "")
         cat = str(d.get("category") or "other")
         open_spec = d.get("open_spec")
+        ds_id = str(d.get("id") or "")
+        spec = _REMOTE.get(ds_id) if kind == "dataset" else None
+        has_download_url = bool(_resolve_url(spec)) if spec is not None else True
+        can_download = bool(status == "available" and has_download_url)
         cat_counts[cat] = cat_counts.get(cat, 0) + 1
-        if status == "available":
+        if can_download:
             available_count += 1
-        lex_id = lex_asset_to_id.get(str(d.get("id") or ""))
+        lex_id = lex_asset_to_id.get(ds_id)
         item_bytes = d.get("bytes")
+        d["can_download"] = can_download
+        d["byo_env_var"] = _env_url_var(ds_id) if (spec is not None and not has_download_url) else None
         d["can_open"] = bool(
             open_spec
             and status in {"bundled", "installed"}

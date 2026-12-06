@@ -347,7 +347,7 @@ _DATASET_META: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...], str |
         "~337 KB",
     ),
     "linearb-corpus": (
-        "Bring-Your-Own Linear B Export Slot",
+        "Bring-Your-Own Linear B Export Slot (use damos-corpus for hosted Linear B)",
         "other",
         ("other",),
         (),
