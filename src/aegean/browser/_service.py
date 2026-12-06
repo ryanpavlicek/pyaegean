@@ -316,14 +316,33 @@ def _json_safe(obj: Any) -> Any:
 # ── Engine Status & Live Toggling ────────────────────────────────────────────
 
 def _is_neural_model_cached() -> bool:
-    """Return True if the neural grc-joint model bundle is already available locally."""
-    from ..data import _REMOTE, cache_dir, is_downloaded
+    """Return True if the current pinned grc-joint model bundle is cached locally."""
+    from ..data import (
+        _EMBEDDED_EXTRACT_STAMP,
+        _REMOTE,
+        _env_url_var,
+        cache_dir,
+        is_downloaded,
+    )
 
     env_path = os.environ.get("PYAEGEAN_GRC_JOINT_PATH", "").strip()
     if env_path and Path(env_path).exists():
         return True
     cdir = cache_dir()
-    return "grc-joint" in _REMOTE and is_downloaded(_REMOTE["grc-joint"], cdir)
+    spec = _REMOTE.get("grc-joint")
+    if spec is None or not is_downloaded(spec, cdir):
+        return False
+    expected_sha = "" if os.environ.get(_env_url_var("grc-joint")) else spec.sha256
+    if not expected_sha:
+        return True
+    target = cdir / "grc-joint"
+    for sp in (target / _EMBEDDED_EXTRACT_STAMP, cdir / "grc-joint.sha256"):
+        try:
+            if sp.exists() and sp.read_text(encoding="ascii").strip() == expected_sha:
+                return True
+        except (OSError, UnicodeError):
+            continue
+    return False
 
 
 def engine_status_payload() -> dict[str, Any]:
@@ -388,6 +407,12 @@ def configure_engine_payload(options: dict[str, Any], *, offline: bool = False) 
                 or bool(options.get("documentary_lemma_rescue"))
             )
             if needs_neural and joint.active() is None and not _is_neural_model_cached():
+                if (cache_dir() / "grc-joint").exists():
+                    raise PermissionError(
+                        "cached grc-joint neural model does not match the current grc-joint-v4 pin "
+                        "and cannot be refreshed in --offline mode; run "
+                        "`aegean data fetch grc-joint --force` when online"
+                    )
                 raise PermissionError(
                     "grc-joint neural model is not cached locally and cannot be downloaded in --offline mode; "
                     "run `aegean data fetch grc-joint` when online"

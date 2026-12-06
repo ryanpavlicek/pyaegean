@@ -1354,8 +1354,10 @@ def _fetch_and_extract(
         # An env-overridden URL disables sha enforcement (sha256==""), so trust the
         # existing extraction. A stamp that mismatches the pin means the archive was
         # re-pinned (e.g. a corpus rebuilt as -v2): fall through and re-fetch. A
-        # missing stamp is a pre-stamp (legacy) extraction: trust it, so upgrading
-        # does not needlessly re-download every unchanged heavy archive.
+        # missing stamp is a pre-stamp (legacy) extraction: trust it only for
+        # unchanged datasets without superseded history in _REMOTE_HISTORY so an
+        # outdated pre-stamp model or corpus (such as grc-joint-v3 after grc-joint-v4
+        # became default) is refreshed instead of served under the new pin.
         if not sha256:
             _LOG.debug("dataset %r already extracted at %s", name, target)
             return target
@@ -1370,7 +1372,8 @@ def _fetch_and_extract(
                 stamped = ""
         except (OSError, UnicodeError):
             stamped = ""  # an unreadable present stamp is not a legacy cache
-        if (not stamp_exists and stamped == "") or stamped == sha256:
+        allow_legacy_unstamped = (store == name) and (name not in _REMOTE_HISTORY)
+        if (allow_legacy_unstamped and not stamp_exists and stamped == "") or stamped == sha256:
             _LOG.debug("dataset %r already extracted at %s", name, target)
             return target
 

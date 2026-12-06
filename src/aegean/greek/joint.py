@@ -1367,13 +1367,47 @@ def _load_neural_backend(
         raise NeuralVariantError(
             f"neural runtime variant {variant!r} requires the exact enforced data-registry pin"
         )
+    dataset_name = selected.dataset
+    expected_sha = selected.asset_sha256
+
+    def _stamp_matches(path: Path) -> bool:
+        from ..data import _EMBEDDED_EXTRACT_STAMP, _extract_stamp
+
+        for sp in (path / _EMBEDDED_EXTRACT_STAMP, _extract_stamp(dataset_name)):
+            try:
+                if sp.exists() and sp.read_text(encoding="ascii").strip() == expected_sha:
+                    return True
+            except (OSError, UnicodeError):
+                continue
+        return False
+
     model_dir = fetch(selected.dataset, force=force)
-    candidate = _JointModel(
-        model_dir,
-        asset_sha256=asset["sha256"] or None,
-        asset_sha256_enforced=bool(asset["sha256_enforced"]),
-        runtime_variant=selected,
-    )
+    try:
+        candidate = _JointModel(
+            model_dir,
+            asset_sha256=asset["sha256"] or None,
+            asset_sha256_enforced=bool(asset["sha256_enforced"]),
+            runtime_variant=selected,
+        )
+    except ModelBundleError as exc:
+        if force or _stamp_matches(model_dir):
+            raise
+        from ..data import DataNotAvailableError
+
+        try:
+            model_dir = fetch(selected.dataset, force=True)
+        except DataNotAvailableError as fetch_exc:
+            raise DataNotAvailableError(
+                f"cached {selected.dataset!r} bundle at {model_dir} does not match the current "
+                f"{selected.model_id!r} pin ({exc}) and could not be refreshed automatically: "
+                f"{fetch_exc}. Run `aegean data fetch {selected.dataset} --force` when online."
+            ) from fetch_exc
+        candidate = _JointModel(
+            model_dir,
+            asset_sha256=asset["sha256"] or None,
+            asset_sha256_enforced=bool(asset["sha256_enforced"]),
+            runtime_variant=selected,
+        )
     if expected_receipt is not None:
         current = candidate._receipt(input_tokens=0, analyzed_tokens=0, truncated=False)
         if current is None:  # pragma: no cover - a real _JointModel always has a receipt
