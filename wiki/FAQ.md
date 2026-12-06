@@ -133,7 +133,7 @@ corpora by ID:
   (`byzantine`, `homer-scholia`).
 
 Inspect local status and install named packs with `aegean library` (the primary
-resource manager) or inspect the 52 raw remote pins with `aegean data`:
+resource manager) or inspect the 55 raw remote pins with `aegean data`:
 
 ```bash
 aegean library status     # installed vs available assets and disk usage
@@ -412,20 +412,27 @@ intact.
 
 ### I don't have a Greek keyboard
 
-Type ASCII **Beta Code** (TLG/Perseus convention) and convert it:
+Type either **phonetic Latin** (`logos`, `agape`, `anthropos`) or ASCII
+**Beta Code** (`mh=nin`, `qeo/s`). Greek lexicon lookups, Bible concordances,
+syntactic `lemma=`/`form=` queries, Greek corpus searches, and `aegean browse`
+resolve Latin and Beta Code inputs automatically:
 
 ```python
 from aegean import greek
+greek.latin_to_greek("anthropos")       # 'ανθροπος'
+greek.resolve_greek_query("logos")      # ('λόγος', True)
+greek.suggest_greek("agap", limit=3)    # ranked polytonic lemmas with glosses
 greek.betacode_to_unicode("mh=nin")     # 'μῆνιν'
 ```
 
 ```bash
-aegean greek betacode "mh=nin"
-# μῆνιν
+aegean greek transliterate "mh=nin"             # μῆνιν
+aegean greek transliterate "agap" --suggest     # ranked polytonic lemmas with glosses
+aegean bible search logos                       # resolves to λόγος automatically
 ```
 
-See [Greek NLP → Beta Code](Greek-NLP#normalization--beta-code) for the full
-character table.
+See [Greek NLP → Normalization & Beta Code](Greek-NLP#normalization--beta-code)
+for the Beta Code table and predictive transliteration API.
 
 ### My accents/breathings compare as unequal even though they look identical
 
@@ -489,8 +496,30 @@ local cache and work offline thereafter:
 - Optional assets: Linear A facsimile imagery (`data.fetch`) and the local
   multi-script browser workbench (`workbench-app-v2.1.0`).
 
-Use `aegean library` (or `aegean data`) to pre-fetch packs or individual
+Use `aegean setup` or `aegean library` to pre-fetch stages, packs, or individual
 datasets before working offline.
+
+### How do I download corpora, lexica, and models in one command?
+
+Use **`aegean setup`** (or `aegean.library.setup()` and `library.setup_plan()`
+in Python) to fetch hosted assets in smallest-first order. Interrupted runs
+resume cleanly, verified files are skipped, and unhosted bring-your-own slots
+(`linearb-corpus`) are skipped automatically:
+
+```bash
+aegean setup --dry-run                   # preview all 8 stages without downloading
+aegean setup --profile core              # 5 stages (~817 MB): lexica, Aegean, Biblical, models, syntax DBs
+aegean setup --profile scholar           # 7 stages (~1.3 GB): core + all literary, patristic, epigraphic & papyrus corpora
+aegean setup --profile all               # 8 stages (~1.6 GB): all 54 downloadable hosted assets
+aegean setup --profile all --exclude-nc  # skip NonCommercial and academic-only datasets
+```
+
+```python
+from aegean import library
+
+plan = library.setup_plan(profile="scholar", exclude_nc=True)
+result = library.setup(profile="core")
+```
 
 ### Do I need an API key?
 

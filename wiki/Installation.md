@@ -69,7 +69,7 @@ on macOS do not expand the square brackets:
 
 ```bash
 pip install "pyaegean[ai]"          # generative AI provider SDKs
-pip install "pyaegean[neural]"      # neural Greek pipeline, lemmatizer, and dense semantic encoder
+pip install "pyaegean[neural]"      # neural Greek pipeline, lemmatizer, semantic encoder, and lacuna restorer
 pip install "pyaegean[interop]"     # spaCy/Stanza, plus CLTK on Python 3.13+
 pip install "pyaegean[cli,interop]" # adapters plus interop CLI commands
 pip install "pyaegean[cli,viz]"     # combine extras with commas
@@ -81,7 +81,7 @@ Complete extras matrix:
 | Extra | Pulls in | What it adds |
 | --- | --- | --- |
 | `pyaegean[data]` | `pandas>=2.2.2` | DataFrame interop (`corpus.to_dataframe()`) |
-| `pyaegean[neural]` | `onnxruntime>=1.23`, `tokenizers>=0.20`, `numpy>=1.24` | neural Greek pipeline (`greek.use_neural_pipeline()`), lemmatizer (`greek.use_neural_lemmatizer()`), and dense semantic encoder (`greek.use_embedder()`), without PyTorch |
+| `pyaegean[neural]` | `onnxruntime>=1.23`, `tokenizers>=0.20`, `numpy>=1.24` | neural Greek pipeline (`greek.use_neural_pipeline()`), lemmatizer (`greek.use_neural_lemmatizer()`), dense semantic encoder (`greek.use_embedder()`), and exploratory lacuna restorer (`greek.use_restorer()`), without PyTorch |
 | `pyaegean[spacy]` | `spacy>=3.8.13` | loss-aware spaCy `Doc` import/export |
 | `pyaegean[stanza]` | `stanza>=1.13.0` | loss-aware Stanza `Document` import/export (installs Stanza's PyTorch runtime) |
 | `pyaegean[cltk]` | `cltk>=2.5.1` | CLTK `Doc` import/export and explicit `Process` integration (Python 3.13+) |

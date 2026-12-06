@@ -42,7 +42,7 @@ the currently open corpus or passage.
 
 | Option | Default | Effect |
 |---|---|---|
-| `target` (positional) | `John 1:1-18` | Initial corpus id (`greek`, `nt`, `lxx`, `isicily`, …), NT/LXX reference (`"John 1:1-18"`, `"Gen 1:1-5"`, `"MT Ps 23"`), Greek collection work id (`ogc002060`), *Patrologia Graeca* volume (`PG073`), or local file path. |
+| `target` (positional) | `John 1:1-18` | Initial corpus id (`greek`, `nt`, `lxx`, `isicily`, …), NT/LXX reference (`"John 1:1-18"`, `"Gen 1:1-5"`, `"MT Ps 23"`), English or Greek work title with optional locus range (`"Iliad"`, `"Iliad 1.1-10"`, `"Ἰλιάς"`, `"Republic"`), collection or CTS work id (`ogc002060`, `tlg0012.tlg001`), *Patrologia Graeca* volume (`PG073`), or local file path. |
 | `-p`, `--port INT` | `8765` | Local HTTP port. |
 | `--auto-port` / `--no-auto-port` | `--auto-port` | Pick the next free port automatically if `--port` is in use. |
 | `--no-browser` | off | Print the local URL without opening a system browser window. |
@@ -59,28 +59,42 @@ the currently open corpus or passage.
 The browser renders a three-pane scholarly reader:
 
 1. **Left sidebar: Corpus, Works, Search & Library Navigation**
-   - **Quick targets & corpora:** bundled and cached Greek corpora, NT/LXX
-     passage bar (with Masoretic/LXX Psalm mapping), and local text paste/upload.
+   - **Quick Jump, targets & corpora:** jump directly to NT/LXX passages
+     (`"John 1:1-18"`, `"Gen 1:1-5"`, `"MT Ps 23"` with Masoretic/LXX Psalm
+     mapping), English or Greek work titles with optional locus ranges
+     (`"Iliad"`, `"Iliad 1.1-10"`, `"Ἰλιάς"`, `"Republic"`), collection or CTS
+     IDs (`ogc001826`, `tlg0012.tlg001`), bundled or cached Greek corpora, and
+     local text paste/upload.
+   - **Universal predictive autocomplete (13 search and filter inputs):** all 13
+     search and filter bars provide offline floating autocomplete popovers (`Tab`
+     inserts the top match, `↑`/`↓` + `Enter` picks an item). Four Greek text
+     and lemma inputs (Search, `lemma=`/`form=` inside Syntax Search, Restore
+     Lacuna while preserving `[...]` Leiden brackets, and the Custom Passage
+     sandbox) use `/api/transliterate-suggest` for real-time Latin-to-Greek
+     transliteration (`logos` → `λόγος`, `anthr` → `ἄνθρωπος`, `agap` → `ἀγάπη`,
+     `hag` → `ἅγιος`) with English glosses; pressing `Enter` alone keeps raw
+     English or Latin text untouched, and lexical Greek searches on bare Latin
+     words auto-resolve to Greek with a banner. Nine catalog and filter bars
+     (Quick Jump, sidebar Works search, Library Explorer Works search, Author
+     filter, Perseus/First1K search, Commentaries search, Datasets search,
+     sidebar Corpora filter, and sidebar Library filter) use
+     `/api/catalog-suggest` for instant offline prefix matching across Bible
+     books, corpora, 3,844 collection works, 1,414 authors, 1,778 Perseus and
+     First1KGreek works, 112 patristic commentaries, and datasets.
    - **Collections & Catalog:** search across all 3,844 categorized Greek library
-     works (8 collections) and 1,778 Perseus/First1KGreek works.
+     works (8 collections, with English and Greek titles for 1,255 TLG-linked
+     works) and 1,778 Perseus/First1KGreek works.
    - **Search tab (Text, Hybrid/Semantic & Syntax / Constructions):** switch
      between **Lexical (FTS5)** diacritic-insensitive full-text search,
      **Hybrid (RRF)** and **Semantic (`grc-embed-v1`)** dense retrieval (accepting
      Greek paraphrases or English concepts when `[neural]` and `grc-embed` are
      installed), and structural dependency matching (**Syntax / Constructions**).
-     All Greek inputs (Search, `lemma=`/`form=` inside Syntax Search, Restore
-     Lacuna while preserving `[...]` Leiden brackets, and the Custom Passage
-     sandbox) offer **real-time predictive Latin-to-Greek autocomplete** as you
-     type (`logos` → `λόγος`, `anthr` → `ἄνθρωπος`, `agap` → `ἀγάπη`, `hag` →
-     `ἅγιος`) with English glosses: press `Tab` or `↑`/`↓` + `Enter` to insert
-     the exact polytonic Greek word, or press `Enter` alone to keep raw English
-     or Latin input untouched. Lexical Greek searches on bare Latin words also
-     auto-resolve to Greek with a clear banner. Syntactic search offers one-click
-     preset chips (`@genitive_absolute`, `@articular_infinitive`,
-     `@accusative_infinitive`, `@conditional_protasis`, `@purpose_clause`), a
-     custom structural query input (`lemma=logos` or `upos=VERB > [deprel=obj]`),
-     and search over either the **Active Document (parsed)**, pre-parsed canonical
-     syntactic databases, or a **Local `.db` / `.conllu` file**.
+     Syntactic search offers one-click preset chips (`@genitive_absolute`,
+     `@articular_infinitive`, `@accusative_infinitive`, `@conditional_protasis`,
+     `@purpose_clause`), a custom structural query input (`lemma=logos` or
+     `upos=VERB > [deprel=obj]`), and search over either the **Active Document
+     (parsed)**, pre-parsed canonical syntactic databases, or a **Local `.db` /
+     `.conllu` file**.
    - **Library Manager tab & Collapsible Full-Width Library Explorer (`Explore Library` / `l`):**
      click **Explore Library** in the topbar (or **Expand ⤢** in the sidebar) to
      open a full-width overlay across six tabs: **Traditions & Collections** (9
@@ -97,6 +111,12 @@ The browser renders a three-pane scholarly reader:
      the explorer back to the reader.
 
 2. **Center pane: Interactive Greek Text Reader**
+   - **Full-work upgrade banners for seed excerpts:** when viewing a bundled
+     excerpt from the seed `greek` corpus (Homer, Herodotus, Sappho, or John),
+     the reader displays an upgrade banner with one-click actions to open the
+     full text (from `classical-greek-corpus`, `homer-scholia`, or the NT
+     Reader). Featured cards on the landing shelf link directly to full works
+     whenever `classical-greek-corpus` is cached.
    - **Interlinear & POS toggles:** inline word-by-word lemma, POS, and glosses
      (Dodson, Extended Strong's, or active LSJ, Middle Liddell, Cunliffe,
      Autenrieth, Abbott-Smith, Thayer, Bétant, and Mather lexica), plus optional
@@ -146,12 +166,13 @@ The browser renders a three-pane scholarly reader:
      attribution or package them via **Export Research Bundle (.zip)**
      (`POST /api/annotations/export-bundle`).
    - **Lexicon & Strong's:** inspect Dodson glosses, Extended Strong's numbers
-     and root trees, and active multi-lexicon entries (LSJ, Abbott-Smith,
-     Cunliffe, Autenrieth, Middle Liddell) with **frame-narrowed LSJ and
-     Abbott-Smith senses** ranked against the token's syntactic valency context
-     (preserving full entries in original order). External Logeion links and an
-     on-demand **Load NT & LXX Concordance** action (`word_study`) keep word
-     clicks instant even on high-frequency particles.
+     and root trees, and active multi-lexicon entries (LSJ, Middle Liddell,
+     Cunliffe, Autenrieth, Bétant, Mather & Hewitt, Thayer, and Abbott-Smith)
+     with **frame-narrowed LSJ and Abbott-Smith senses** ranked against the
+     token's syntactic valency context (preserving full entries in original
+     order). External Logeion links and an on-demand **Load NT & LXX
+     Concordance** action (`word_study`) keep word clicks instant even on
+     high-frequency particles.
    - **Context & exploratory discourse panel:** patristic commentaries matched
      to the current Biblical book (112 Greek commentaries across Chrysostom,
      Cyril, Origen, *Catenae*, and *Patrologia Graeca*), classical work metadata
@@ -160,6 +181,30 @@ The browser renders a three-pane scholarly reader:
      hypotheses, pronoun anaphora links, and entity chains clearly labeled as
      exploratory.
    - **Stats:** token, lemma, and UPOS distributions for the open passage or document.
+
+---
+
+## Performance & bounded-memory neural reading
+
+When the neural pipeline (`--neural` or the live **Tools** menu toggle) is
+enabled, the browser keeps interactive latency and RAM usage bounded:
+
+- **Length-bucketed batched inference:** visible passage sentences run in
+  chunks of up to 8 sentences with `length_bucket=True`, keeping exact
+  token-level parity across equal-length buckets while speeding up CPU reads.
+- **Page caching and cancellation:** enriched pages are cached in memory and
+  invalidated automatically whenever NLP engines or active lexica change; rapid
+  navigation cancels superseded browser requests via `AbortController` so stale
+  pages finish promptly.
+- **Isolated lexicon lookups:** inline glosses and word-inspector dictionary
+  lookups probe active lexica directly without triggering single-token ONNX
+  runs on dictionary misses.
+- **Bounded ONNX Runtime memory defaults:** ONNX Runtime sessions disable the
+  non-shrinking CPU memory arena, static memory-pattern cache, and intra-op
+  worker busy-spinning by default, and cap unset default CPU intra-op threads
+  at 4. Override these defaults with `PYAEGEAN_ORT_CPU_MEM_ARENA=1` (opt back
+  into the CPU memory arena), `PYAEGEAN_ORT_INTRA_OP_THREADS=<N>` (explicit
+  thread count), or `PYAEGEAN_ORT_PROVIDERS` (provider selection).
 
 ---
 

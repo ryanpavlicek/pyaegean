@@ -457,7 +457,7 @@ prebuilt index to the local cache (noted on stderr); later runs stay offline.
 | `--neural-variant LABEL` | Runtime artifact for `--neural`: `default`, `fast`, `compact`, `balanced` (only `default` currently exists) | no extra download unless a separate artifact is released |
 | `grc-embed` (auto via `embed` / `parallels` / `index-semantic` / `find --mode semantic\|hybrid`) | dense semantic & cross-lingual bi-encoder (`grc-embed-v1`, `[neural]`, `greek.use_embedder()`) | ~115 MB tar.gz (110.1 MiB) |
 | `grc-restore` (auto via `restore`) | exploratory exact-length lacuna restorer (`grc-restore-v1`, `[neural]`, `greek.use_restorer()`) | ~134 MB tar.gz (128.1 MiB) |
-| `--lsj` | LSJ glossing (implied by `greek gloss`) | ~15 MB prebuilt index; ~270 MB source fallback |
+| `greek gloss --dict <id>` | dictionary glossing (`lsj` default, `middle-liddell`, `cunliffe`, `autenrieth`, `betant`, `mather`, `thayer`, `abbott-smith`, or bundled `dodson`) | ~130 KB–15 MB prebuilt index per fetched dictionary (`dodson` bundled offline; `lsj` ~15 MB index with ~270 MB source fallback) |
 
 ```bash
 # downloads the model once, then runs offline:

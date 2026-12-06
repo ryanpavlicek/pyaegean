@@ -208,10 +208,14 @@ Searches the Greek New Testament by lemma, surface form, Strong's number,
 Robinson morphology prefix, or English gloss, searches the 56-book Septuagint
 (accent- and case-insensitive), or searches both Testaments together
 (`--corpus both`). Passing an LXX book (`-b Gen`, `-b Ps`, `-b Eccl`) or
-`--section` selects Septuagint search automatically.
+`--section` selects Septuagint search automatically. Lemma and text queries also
+accept phonetic Latin (`logos`, `agape`, `anthropos`) and Beta Code (`mh=nin`),
+resolving them to Unicode Greek automatically.
 
 ```bash
 aegean bible search λόγος                              # NT lemma concordance
+aegean bible search logos                              # Latin input resolves to λόγος automatically
+aegean bible search agape -b Phlm --offline            # works offline on bundled samples too
 aegean bible search V-AAI --by morph --book John       # aorist active indicatives in John
 aegean bible search G26 --by strongs                   # every NT occurrence of G26
 aegean bible search grace --by gloss -n 15             # English gloss concordance

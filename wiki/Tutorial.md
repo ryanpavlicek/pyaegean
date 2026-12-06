@@ -237,10 +237,15 @@ from aegean import greek
 line = "ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ"
 ```
 
-> Without a Greek keyboard, type **Beta Code** and convert it:
+> Without a Greek keyboard, type either **phonetic Latin** (`logos`, `agape`,
+> `anthropos`) or **Beta Code** (`mh=nin`, `a)/ndra`):
+> `greek.latin_to_greek("anthropos")`, `greek.suggest_greek("agap")`, or
 > `greek.betacode_to_unicode("a)/ndra moi e)/nnepe ...")` (see
-> [Greek NLP → Beta Code](Greek-NLP#normalization--beta-code)). From the shell:
-> `aegean greek betacode "mh=nin"` prints `μῆνιν`.
+> [Greek NLP → Beta Code](Greek-NLP#normalization--beta-code)). From the shell,
+> `aegean greek transliterate "mh=nin"` prints `μῆνιν`, and
+> `aegean greek transliterate "agap" --suggest` lists ranked polytonic lemmas.
+> Greek lexicon, Bible, and syntax searches also accept Latin and Beta Code
+> queries directly.
 
 ### Split into words and syllables
 

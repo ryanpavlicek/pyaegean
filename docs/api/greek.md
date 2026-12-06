@@ -300,3 +300,65 @@ Ancient Greek character restorations for damaged inscriptions and documentary pa
   (`EXPLORATORY_RESTORATION_NOTE`) to mark neural proposals as ranked hypotheses
   conditioned on surrounding context and an exact character count.
 
+## Real-time Latin-to-Greek transliteration and predictive suggestions
+
+`aegean.greek.transliterate` (re-exported on `aegean.greek`) converts phonetic
+Latin (`logos`, `agape`, `anthropos`, `menis`) and TLG/Perseus Beta Code
+(`mh=nin`, `qeo/s`, `*a)qh/nh`) into Unicode Greek (NFC) and provides
+sub-millisecond offline prefix completion using the Python standard library.
+
+- **`latin_to_greek(text, *, mode="auto")`:** transliterates phonetic Latin or
+  Beta Code to NFC Greek (`mode` accepts `"auto"`, `"phonetic"`, or
+  `"betacode"`), preserving existing Greek letters and Leiden editorial brackets
+  (`[...]`, `<...>`).
+- **`suggest_greek(query, *, limit=8, include_installed=True, cache_root=None)`:**
+  returns ranked `list[GreekSuggestion]` candidates (`greek`, `lemma`, `gloss`,
+  `skeleton`, `source`, `exact`, `score`) via binary-search prefix matching over
+  a lazily cached phonetic-skeleton index. The index merges the bundled Dodson
+  lexicon and `lemmata.json` with any locally cached hosted lexica (LSJ, Middle
+  Liddell, Cunliffe, Autenrieth, Bétant, Mather & Hewitt, Thayer, Abbott-Smith,
+  and AGDT) without triggering network downloads.
+- **`resolve_greek_query(query, *, include_installed=True, cache_root=None)`:**
+  resolves an ASCII Latin or Beta Code search query into `(greek_text, changed)`
+  using exact lexicon matches first and phonetic transliteration as fallback.
+  Lexicon lookups (`aegean.greek.lexicons`, `koine`), biblical concordances
+  (`bible.search_bible`), syntactic queries (`lemma=` and `form=`), and Greek
+  corpus search (`aegean.search.search_text`) apply this automatically while
+  leaving Aegean syllabic corpora unchanged.
+- **`greek_phonetic_skeleton(text)`:** computes a vowel-length-agnostic ASCII
+  phonetic key (folding `ε`/`η` to `e`, `ο`/`ω` to `o`, accents, and sigma
+  variants) for consistent prefix lookup across Greek and Latin inputs.
+- **`clear_transliteration_cache()`:** clears the cached suggestion index so
+  newly installed local lexica are picked up in the same process.
+
+## Greek collection discovery, title lookup, and passage slicing
+
+The eight categorized Greek library collections (3,844 works across 1,414
+authors, 64.35M tokens) ship with an offline bundled index enriched with English
+and Greek titles and authors for 1,255 TLG-linked works:
+
+- **`collections()`** returns metadata and install status for all eight
+  collections (`chrysostom`, `church-fathers-early`, `church-fathers-late`,
+  `classical-greek`, `hellenistic-greek`, `imperial-greek`,
+  `late-antique-greek`, `byzantine-lit`).
+- **`collection_works(collection_id=None, *, author=None, query=None, limit=0)`**
+  searches offline across `work_id`, `tlg`, Latin OGC titles/authors (`Ilias`,
+  `Respublica`), English titles/authors (`"Iliad"`, `"Republic"`,
+  `"Nicomachean Ethics"`, `"Homer"`), and Greek titles (`"Ἰλιάς"`,
+  `"Πολιτεία"`).
+- **`resolve_collection_work(spec, *, collection_id=None)`** resolves an
+  `ogc...` ID, a TLG ID (`"tlg0012.tlg001"`), an English title (`"Iliad"`,
+  `"Republic"`, `"Nicomachean Ethics"`), a Greek title (`"Ἰλιάς"`), a Latin
+  title, or a `"collection:title"` specifier to one catalogued work (using an
+  `O(1)` index for exact IDs and titles).
+- **`load_collection_work(work_spec, *, collection_id=None, ref=None, offline=False, force=False)`**
+  and **`load_collection(collection_id, *, work=None, author=None, ref=None, offline=False, force=False)`**
+  load a single work or slice canonical passages via `ref=` (accepting a book
+  prefix such as `"1"`, a single locus such as `"1.1"`, or a range such as
+  `"1.1-5"` or `"1.1-50"` with dot or colon separators). For example,
+  `greek.load_collection_work("Iliad", ref="1.1-5")` returns lines 1 to 5 of
+  Book 1 directly from `classical-greek-corpus`. In the local visual browser
+  (`aegean browse` and `aegean.browser.document_payload`), Quick Jump also
+  parses inline title-and-ref strings such as `"Iliad 1.1-5"`.
+
+

@@ -1170,10 +1170,11 @@ print(bible.strongs_entry("G3056").gloss)
 aegean bible strongs λόγος        # Strong's / Dodson Koine gloss
 ```
 
-**Additional hosted dictionaries.** `greek.use_lexicon(id)` also activates
-`middle-liddell` (concise classical), `cunliffe` (Homeric), `autenrieth`
-(Homeric), `abbott-smith` (New Testament), or `lsj`, fetching a 0.1–15 MB index
-on first use:
+**Additional hosted dictionaries.** `greek.use_lexicon(id)` also activates all
+eight hosted prebuilt dictionary indexes on demand (`lsj`, `middle-liddell` for
+concise classical, `cunliffe` and `autenrieth` for Homeric, `betant` for
+Thucydides, `mather` for Xenophon's *Anabasis*, and `thayer` and `abbott-smith`
+for the New Testament), fetching a 0.1–15 MB index on first use:
 
 ```python
 greek.use_lexicon("cunliffe")

@@ -307,9 +307,10 @@ per token. See [Greek NLP](Greek-NLP).
 
 ### Gloss
 Short dictionary definition for a Greek lemma. pyaegean bundles the Koine
-Dodson lexicon offline and fetches five additional prebuilt dictionary indexes
-on demand (LSJ, Middle Liddell, Cunliffe, Autenrieth, and Abbott-Smith) via the
-dictionary registry, alongside Extended Strong's in `aegean.greek.bible`:
+Dodson lexicon offline and fetches eight additional prebuilt dictionary indexes
+on demand (LSJ, Middle Liddell, Cunliffe, Autenrieth, Bétant, Mather & Hewitt,
+Thayer, and Abbott-Smith) via the dictionary registry, alongside Extended
+Strong's in `aegean.greek.bible`:
 
 ```bash
 aegean greek gloss λόγος -d dodson

@@ -250,6 +250,43 @@ When a work appears in multiple digital editions or both collections, use
 greek.load_work("tlg0086.tlg005", source="first1k", edition="1st1K-grc1")
 ```
 
+### Categorized Greek collections: English, Greek, and TLG lookup with `ref`
+
+Across the 8 categorized Greek library collections (3,844 works across 1,414
+authors, 64.35M tokens), the bundled offline index links 1,255 works by TLG ID
+to their English and Greek titles and authors. `greek.collection_works()`,
+`greek.resolve_collection_work()`, `greek.load_collection()`, and
+`greek.load_collection_work()` accept English titles (`"Iliad"`, `"Republic"`,
+`"Nicomachean Ethics"`), Greek titles (`"Ἰλιάς"`, `"Πολιτεία"`), Latin OGC
+titles (`"Ilias"`, `"Respublica"`), OGC work IDs (`"ogc001826"`), and TLG IDs
+(`"tlg0012.tlg001"`):
+
+```python
+from aegean import greek
+
+# Resolve by English title, Greek title, or TLG ID (offline, O(1) for exact matches)
+greek.resolve_collection_work("Iliad")["work_id"]               # 'ogc001826'
+greek.resolve_collection_work("Republic")["work_id"]            # 'ogc002855'
+greek.resolve_collection_work("Nicomachean Ethics")["work_id"]  # 'ogc000448'
+greek.resolve_collection_work("Ἰλιάς")["work_id"]               # 'ogc001826'
+greek.resolve_collection_work("tlg0012.tlg001")["work_id"]      # 'ogc001826'
+
+# Search offline by English, Greek, or Latin author/title
+greek.collection_works(query="Republic", limit=3)
+
+# Load a single work or slice canonical loci/ranges with ref=
+iliad_opening = greek.load_collection_work("Iliad", ref="1.1-5")
+len(iliad_opening.documents[0].tokens)   # 35 (Homerus: Ilias 1.1-5)
+
+# Also works via load_collection(..., work=..., ref=...)
+greek.load_collection("classical-greek", work="Iliad", ref="1.1-50")
+```
+
+`ref=` accepts a single locus (`"1.1"`), a book prefix (`"1"`), or a range
+(`"1.1-5"`, `"1.1-50"`, `"1-2"`) with either dot or colon notation. In the local
+visual browser (`aegean browse`), Quick Jump parses inline title-and-reference
+strings directly, such as `"Iliad 1.1-5"` or `"Iliad 1.1-10"`.
+
 ---
 
 ## 4. Loading a work and addressing parts of it (`ref`)

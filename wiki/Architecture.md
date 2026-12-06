@@ -38,23 +38,26 @@ rather than strict import order. The script-agnostic core never imports a script
 plugin.
 
 ```
-L7  interfaces            cli (aegean CLI & REPL) · tui (aegean tui, including
-                          tui/screens/review.py + tui/_review_data.py) ·
-                          browser (aegean browse zero-dep Greek visual browser
-                          + _workspace scholarly proofing/diagram/parallels layer) ·
-                          mcp_server (aegean-mcp) · library (aegean.library
-                          pack/corpus/work/model manager); shared views in
-                          aegean._view keep surfaces aligned
+L7  interfaces            cli (aegean CLI, setup, & REPL) · tui (aegean tui,
+                          including tui/screens/review.py + tui/_review_data.py) ·
+                          browser (aegean browse zero-dep Greek visual browser,
+                          collapsible Library Explorer, /api/catalog-suggest &
+                          /api/transliterate-suggest, + _workspace scholarly
+                          proofing/diagram/parallels layer) · mcp_server
+                          (aegean-mcp) · library (aegean.library pack/corpus/work/
+                          model manager + _setup.py staged setup/setup_plan);
+                          shared views in aegean._view keep surfaces aligned
 L6  ai (aegean.ai)        provider-agnostic LLM clients + grounded capabilities
 L5  translate             hybrid: lexicon/morphology grounding -> LLM (+ eval.py
                           multi-register translation fidelity harness)
-L5  greek (aegean.greek)  Greek NLP pipeline (syntactic_search · constructions ·
-                          diagrams · discourse · embed [grc-embed-v1]) +
+L5  greek (aegean.greek)  Greek NLP pipeline (transliterate · syntactic_search ·
+                          constructions · diagrams · discourse · embed
+                          [grc-embed-v1] · restore [grc-restore-v1] · _ort) +
                           aegean.greek.bible (9 NT editions, 13 early witnesses,
                           Strong's, 56 LXX books, 112 commentaries)
 L4  io · bundle · geo     aegean.io (text/CSV/EpiDoc/CoNLL-U/interop/scholarly_export) ·
     · viz · data · cache  aegean.bundle (zero-dep portable research bundles) ·
-    · search · db         aegean.geo · aegean.viz · aegean.data (49 pinned remote
+    · search · db         aegean.geo · aegean.viz · aegean.data (55 pinned remote
                           assets) · aegean.cache · aegean.search (FTS5 +
                           semantic/hybrid RRF) · aegean.db (SQLite + lexical/
                           syntactic index-syntax + resumable jobs)
@@ -66,17 +69,20 @@ L1  core                  Corpus · Document · Token · Sign · SignInventory �
 ```
 
 The Greek layer (L5) hosts the opt-in backends and philology depth modules: the
-AGDT treebank (`treebank.py`), LSJ and multi-dictionary glossing (`lexicon.py`),
-dependency parser (`syntax.py`), POS tagger (`tagger.py`), lemmatizers
-(`lemmatizer.py`, `paradigms.py`, and the neural seq2seq backend
+AGDT treebank (`treebank.py`), LSJ and multi-dictionary glossing (`lexicon.py`,
+`lexicons.py`), pure-stdlib predictive Latin/Beta Code transliteration
+(`transliterate.py`), dependency parser (`syntax.py`), POS tagger (`tagger.py`),
+lemmatizers (`lemmatizer.py`, `paradigms.py`, and the neural seq2seq backend
 `neural_lemmatizer.py`), the neural joint pipeline (`joint.py`, with `mst.py`
-arc decoding, `udfeats.py` FEATS rendering, `_v4_codec.py`, `lemma_rerank.py`
-opt-in OOV lemma reranking, and `documentary.py` post-processing), the dense
-semantic bi-encoder (`embed.py`, powered by `grc-embed-v1` for cross-lingual
-retrieval and intertextual parallels), and zero-dependency philology modules
-(`syntactic_search.py`, `constructions.py`, `diagrams.py`, and exploratory
-`discourse.py`). These backends fetch and build their artifacts through L4
-`data`/`cache`, preserving downward layering. See [Greek NLP](Greek-NLP).
+arc decoding, `udfeats.py` FEATS rendering, `_v4_codec.py`, `_ort.py` shared
+bounded-memory ONNX Runtime session options, `lemma_rerank.py` opt-in OOV lemma
+reranking, and `documentary.py` post-processing), the dense semantic bi-encoder
+(`embed.py`, powered by `grc-embed-v1` for cross-lingual retrieval and
+intertextual parallels), the exploratory epigraphic and papyrological lacuna
+restorer (`restore.py`, powered by `grc-restore-v1`), and zero-dependency
+philology modules (`syntactic_search.py`, `constructions.py`, `diagrams.py`, and
+exploratory `discourse.py`). These backends fetch and build their artifacts
+through L4 `data`/`cache`, preserving downward layering. See [Greek NLP](Greek-NLP).
 
 `import aegean` loads zero third-party packages. pandas, lxml, provider SDKs,
 matplotlib, and Textual are lazy-imported inside the functions that need them

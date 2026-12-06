@@ -122,5 +122,5 @@ pip install pyaegean            # core + Linear A + Greek (zero heavy dependenci
 pip install "pyaegean[all]"     # bundled runtime extras, including neural (not Parquet/framework adapters)
 ```
 
-See the [README](https://github.com/ryanpavlicek/pyaegean#install) for the full extras
+See the [README](https://github.com/ryanpavlicek/pyaegean#optional-extras) for the full extras
 matrix and [Benchmarks](../benchmarks.md) for the Greek NLP accuracy numbers and protocol.

@@ -365,8 +365,8 @@ details.
 | English gloss only | `gloss("WA-NA-SA")` | shown in `bridge` output |
 | Full dictionary entry | `aegean.greek.use_lsj()`, `greek.gloss(lemma)` | `aegean greek gloss <lemma>` |
 | Compare with Greek by sound | `aegean.analysis.phonetic_compare(w, "cypriot", g, "greek")` | `aegean analyze compare ... --script-a cypriot` |
-| Syllabary frequency grid & gaps | `analysis.syllabary_profile(corpus)` | `aegean analyze syllabary cypriot` |
-| Greek-bridge coverage by reading status | `analysis.bridge_coverage(corpus)` | `aegean analyze bridge cypriot` |
+| Syllabary frequency grid & gaps | `aegean.scripts.cypriot.analysis.syllabary_profile(corpus)` | `aegean analyze syllabary cypriot` |
+| Greek-bridge coverage by reading status | `aegean.scripts.cypriot.analysis.bridge_coverage(corpus)` | `aegean analyze bridge cypriot` |
 | Load bundled corpus | `aegean.load("cypriot")` | `aegean info cypriot` / `aegean show cypriot <id>` |
 | Open in browser workbench | `aegean.io.to_workbench_bundle(corpus)` | `aegean workbench --corpus cypriot` |
 

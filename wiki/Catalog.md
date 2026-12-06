@@ -10,7 +10,7 @@ Directory of every corpus, collection, biblical text, patristic work, inscriptio
 
 | Category | Contents | Catalog page |
 | --- | --- | --- |
-| **Aegean Scripts, Epigraphy & Papyri** | 6 Aegean script corpora (`lineara`, `sigla`, `linearb`, `damos`, `cypriot`, `cyprominoan`), bundled Greek seed (`greek`), 7 Greek epigraphic corpora, DDbDP documentary papyri (57,331 texts), and 7 Greek lexica | [Aegean, Epigraphy & Papyri](Catalog-Aegean-and-Epigraphy) |
+| **Aegean Scripts, Epigraphy & Papyri** | 6 Aegean script corpora (`lineara`, `sigla`, `linearb`, `damos`, `cypriot`, `cyprominoan`), bundled Greek seed (`greek`), 7 Greek epigraphic corpora, DDbDP documentary papyri (57,331 texts), and 10 Greek lexica (bundled Dodson, Extended Strong's, and 8 hosted dictionaries: LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith, Thayer, Bétant, and Mather) | [Aegean, Epigraphy & Papyri](Catalog-Aegean-and-Epigraphy) |
 | **Biblical & Second Temple Greek** | 9 Greek NT editions, 27 NT books, 13 early manuscript witnesses (`01`–`05`, `032`, `P45`–`P75`), 56 Septuagint (LXX) books (incl. Ecclesiastes), and 44 Greek OT Pseudepigrapha works | [Biblical & Second Temple](Catalog-Biblical) |
 | **John Chrysostom** | 155 open-licensed Greek works (3,738,372 tokens): homilies, sermons, 26 biblical commentary series, treatises, and letters | [John Chrysostom](Catalog-Chrysostom) |
 | **Church Fathers & Patristics** | 432 Early & Nicene Fathers works (58 authors), 280 Post-Nicene & Eastern Fathers works (38 authors), 15 Open Apostolic Fathers, 33 *Patrologia Graeca* volumes, and 112 indexed patristic biblical commentaries | [Church Fathers & Patristics](Catalog-Church-Fathers) |

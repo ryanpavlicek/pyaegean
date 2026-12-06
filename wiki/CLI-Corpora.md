@@ -32,8 +32,9 @@ aegean library install church-fathers       # John Chrysostom (155) + Early/Late
 aegean library install damos Iliad          # install by alias, title, TLG/OGC ID, or author:<name>
 aegean library install author:Homer         # download every catalogued work by Homer
 aegean setup --dry-run                      # preview the 8-stage one-stop download sequence
-aegean setup --profile scholar              # staged download: lexica, Aegean, Biblical, models, syntax
-aegean library install --all                # same as `aegean setup` (all hosted downloadable datasets)
+aegean setup --profile core                 # 5 stages (~817 MB): lexica, Aegean, Biblical, core models, syntax DBs
+aegean setup --profile scholar              # 7 stages (~1.3 GB): core plus all literary, patristic, epigraphic & papyrus corpora
+aegean library install --all                # same as `aegean setup` (all 54 downloadable hosted datasets across 8 stages)
 aegean library remove damos                 # delete cached files and report reclaimed space
 aegean library remove biblical              # remove all datasets in a pack (bundled corpora stay intact)
 ```
@@ -50,13 +51,14 @@ aegean library remove biblical              # remove all datasets in a pack (bun
 | `literary` | `epic`, `scholia` | `homer-scholia-corpus`, `byzantine-corpus` | ~8.0 MB |
 | `lexica` | `dictionaries`, `lexicons` | `lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index`, `thayer-index`, `betant-index`, `mather-index` | ~21.9 MB |
 | `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~179 MB |
-| `syntax` | `syntax-dbs`, `syntactic` | `nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db` | ~317 MB |
+| `syntax` | `syntax-db`, `syntactic` | `nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db` | ~332 MB |
 
 The dense semantic bi-encoder `grc-embed` (`grc-embed-v1`, ~115 MB) and lacuna
 restorer `grc-restore` (`grc-restore-v1`, ~134 MB) install individually via
 `aegean library install grc-embed` / `grc-restore` or together via
-`aegean setup` (`--profile scholar` or `--profile all`). Pass `--exclude-nc` to
-`aegean setup` to skip NonCommercial / academic-only datasets.
+`aegean setup` (`--profile core`, `--profile scholar`, or `--profile all`). Pass
+`--exclude-nc` to `aegean setup` to skip NonCommercial and academic-only
+datasets.
 
 In Python, `aegean.library` exposes `summary()`, `list_packs()`, `list_items()`,
 `search()`, `install()`, `setup_plan()`, `setup()`, and `remove()`. In the TUI
@@ -936,7 +938,7 @@ aegean library install patristic      # Apostolic Fathers, OT Pseudepigrapha, Pa
 
 `aegean data versions --json` writes a SHA-256 reproducibility manifest covering
 bundled and fetched datasets. See [Data & Provenance](Data-and-Provenance) for
-the full 52-dataset table of sizes, build scripts, and licenses.
+the full 55-dataset table of sizes, build scripts, and licenses.
 
 ---
 

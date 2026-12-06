@@ -11,10 +11,12 @@ license-restricted assets download on demand into a permanent local store
 
 > **Managing downloads:** Manage packs, corpora, works, and models with
 > `aegean library` (`aegean library status`, `aegean library install biblical`,
-> `aegean library search Plato`, `aegean library remove damos`),
-> `aegean.library` in Python, or press `l` in `aegean tui`. Missing Biblical
-> texts and uninstalled corpora also provide one-click downloads in the TUI
-> screens (`b` and `c`).
+> `aegean library search Plato`, `aegean library remove damos`), download
+> staged profiles in one command with `aegean setup` (`--profile core|scholar|all`,
+> `--dry-run`, `--exclude-nc`), call `aegean.library` (`setup()`, `setup_plan()`,
+> `install()`) in Python, or press `l` in `aegean tui`. Missing Biblical texts
+> and uninstalled corpora also provide one-click downloads in the TUI screens
+> (`b` and `c`) and in `aegean browse` (**Explore Library**).
 
 ---
 
@@ -123,6 +125,36 @@ except data.DataNotAvailableError as e:
 ```
 
 Pass `fetch(name, force=True)` to re-download over an existing valid cache entry.
+
+---
+
+## One-stop staged setup (`aegean setup`)
+
+To pre-populate the local store without running individual `fetch()` calls,
+`aegean setup` (Python: `aegean.library.setup()` and
+`aegean.library.setup_plan()`) downloads hosted assets in eight smallest-first
+stages across three profiles, resuming interrupted runs, skipping verified cache
+entries, and skipping unhosted bring-your-own slots (`linearb-corpus`):
+
+| Profile | Stages | Datasets | Approx. size | Contents |
+|---|---|---|---|---|
+| `core` | 5 | 23 | ~817 MB | `lexica` (8 hosted dictionaries), `aegean` (`damos`, `sigla`), `biblical` (5 bundles), `models-core` (`grc-paradigms`, `agdt-derived`, `grc-joint`, `grc-embed`, `grc-restore`), and `syntax` (3 pre-parsed SQLite syntactic databases) |
+| `scholar` | 7 | 45 | ~1.3 GB | All `core` stages plus `corpora-literary` (13 literary, patristic, and Byzantine collections) and `corpora-documentary` (7 epigraphic corpora and the DDbDP papyri archive) |
+| `all` | 8 | 54 | ~1.6 GB | All `scholar` stages plus `extras` (GreTa seq2seq lemmatizer, Linear A imagery, workbench web app, and evaluation folds); `linearb-corpus` is skipped as bring-your-own |
+
+```bash
+aegean setup --dry-run                   # preview all 8 stages without fetching
+aegean setup --profile core              # lexica, Aegean, Biblical, core models, syntax DBs
+aegean setup --profile scholar           # core + all literary, patristic, epigraphic & papyrus corpora
+aegean setup --profile all --exclude-nc  # skip NonCommercial and academic-only datasets
+```
+
+```python
+from aegean import library
+
+plan = library.setup_plan(profile="scholar", exclude_nc=True)
+result = library.setup(profile="core", dry_run=True)
+```
 
 ---
 

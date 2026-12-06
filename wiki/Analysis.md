@@ -52,7 +52,7 @@ inscriptions) and the fetched `damos` Linear B corpus.
 | Tablet structure | `classify_structure`, `classify_corpus` | `aegean analyze structure` |
 | Scribal hands | `scribal_hands`, `hand_keyness`, `hand_profile` | `aegean analyze hands` / `aegean analyze hand` |
 | Document-type / dossier / metrology profile | `document_type_profile`, `account_dossiers`, `metrology_profile` | `aegean analyze dossiers` |
-| Cypriot syllabary grid & Greek-bridge coverage | `cypriot.analysis.syllabary_profile`, `bridge_coverage` | `aegean analyze syllabary` / `aegean analyze bridge` |
+| Cypriot syllabary grid & Greek-bridge coverage | `aegean.scripts.cypriot.analysis.syllabary_profile`, `aegean.scripts.cypriot.analysis.bridge_coverage` | `aegean analyze syllabary` / `aegean analyze bridge` |
 | Commodity / ideogram line stats | `line_cooccurrence_pmi`, `ideogram_group_exclusivity` | — |
 | Accounting balance | `balance_check`, `checkable_accounts` | `aegean balance` |
 | Sign-pattern search | `word_matches_sign_pattern` | `aegean search` |

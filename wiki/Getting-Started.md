@@ -115,9 +115,13 @@ third-party dependencies, ready for offline use. Optional Greek NLP backends
 `greek.use_neural_pipeline()`, the semantic embedder via
 `greek.use_embedder()`, and the exploratory lacuna restorer via
 `greek.use_restorer()`) and downloadable corpora fetch on demand into a
-local cache. Manage them with `aegean library` (or `aegean data`) after
-installing the CLI extra (`pip install "pyaegean[cli]"`), or see
-[Greek NLP](Greek-NLP) and [Data & Provenance](Data-and-Provenance).
+local cache. After installing the CLI extra (`pip install "pyaegean[cli]"`),
+manage individual packs with `aegean library` or download assets in smallest-first
+stages with `aegean setup` (`--profile core`, `--profile scholar`, or
+`--profile all`; preview with `--dry-run`, or pass `--exclude-nc` to skip
+NonCommercial datasets). In Python, use `aegean.library.setup_plan()` and
+`aegean.library.setup()`. See [Greek NLP](Greek-NLP) and
+[Data & Provenance](Data-and-Provenance).
 
 Check the installation:
 
@@ -183,7 +187,9 @@ Run these lines in Python or a notebook cell:
 ```python
 from aegean import greek
 
-# Type Greek in plain ASCII Beta Code:
+# Type Greek in phonetic Latin or ASCII Beta Code:
+greek.latin_to_greek("anthropos")            # 'ανθροπος'
+greek.resolve_greek_query("logos")           # ('λόγος', True)
 greek.betacode_to_unicode("mh=nin")          # 'μῆνιν'
 
 # Syllabify a word and inspect its accent:
@@ -283,9 +289,12 @@ aegean doctor                                  # verify extras, cache store, and
 aegean                                         # interactive shell with live tab prediction
 aegean tui                                     # 9-screen terminal UI (needs [tui])
 aegean browse "John 1:1-18"                    # local visual Greek reader and workbench
+aegean setup --dry-run                         # preview the 8-stage one-stop download plan
+aegean setup --profile core                    # download lexica, Aegean, Biblical, models, syntax DBs
 aegean library packs                           # view all 11 curated downloadable packs
 aegean library install biblical church-fathers # install Biblical + Church Fathers packs
 aegean greek collections chrysostom            # list all 155 John Chrysostom works offline
+aegean greek transliterate "agap" --suggest    # predictive polytonic Greek lemmas from Latin input
 aegean show lineara HT13                       # print one Linear A tablet line by line
 aegean balance lineara --strict                # check every stated KU-RO total
 aegean greek scan "ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ"
@@ -306,9 +315,11 @@ Windows Terminal. If accents appear as boxes or question marks in a legacy
 Windows console, switch to Windows Terminal, set `PYTHONUTF8=1`, or run
 `chcp 65001`. Aegean syllabic glyphs (`𐙂`, `𐀀`) require fonts covering those
 Unicode blocks; [Installation → Set up your terminal](Installation#set-up-your-terminal)
-lists the free Noto Sans fonts. You do not need a Greek keyboard: type ASCII
-[Beta Code](Greek-NLP#normalization--beta-code) and convert it with
-`greek.betacode_to_unicode(...)`.
+lists the free Noto Sans fonts. You do not need a Greek keyboard: type phonetic
+Latin (`logos`, `agape`, `anthropos`) or ASCII
+[Beta Code](Greek-NLP#normalization--beta-code) (`mh=nin`), convert with
+`greek.latin_to_greek(...)` or `greek.suggest_greek(...)`, or type Latin queries
+directly in Greek lexicon, Bible, syntax, and browser searches.
 
 ## Where to go next
 

@@ -45,6 +45,7 @@ upgrade accuracy behind the same function calls.
 | Stage | Python | CLI | Network? |
 | --- | --- | --- | --- |
 | Beta Code ↔ Unicode | `betacode_to_unicode` / `unicode_to_betacode` | `aegean greek betacode` | no |
+| Latin → Greek transliteration & suggestions | `latin_to_greek` / `suggest_greek` / `resolve_greek_query` | `aegean greek transliterate` | no |
 | Normalize (NFC, OCR repair) | `normalize` | `aegean greek normalize` | no |
 | Strip diacritics | `strip_diacritics` | `aegean greek strip` | no |
 | Tokenize / sentences | `tokenize` / `tokenize_aligned` / `tokenize_words` / `sentences` / `segment_text` / `segment_sentences` | `aegean greek tokenize` | no |
@@ -832,6 +833,47 @@ letters (converted only where phonologically valid), and orphaned combining
 marks (dropped). Pure Latin words remain unchanged, and default strict mode is
 unaffected. Pass `form=` / `--form` to select `NFC` (default), `NFD`, `NFKC`,
 or `NFKD`.
+
+### Real-time Latin-to-Greek transliteration and predictive suggestions
+
+`aegean.greek.transliterate` (re-exported on `aegean.greek`) converts phonetic
+Latin (`logos`, `agape`, `anthropos`, `menis`) and Beta Code (`mh=nin`,
+`qeo/s`) into Unicode Greek (NFC) and provides fast offline prefix suggestions
+using only the Python standard library. The suggestion index merges the bundled
+Dodson lexicon and `lemmata.json` with any locally cached hosted lexica (LSJ,
+Middle Liddell, Cunliffe, Autenrieth, Bétant, Mather & Hewitt, Thayer,
+Abbott-Smith, and AGDT) without triggering network fetches:
+
+```python
+from aegean import greek
+
+greek.latin_to_greek("anthropos")              # 'ανθροπος'
+greek.latin_to_greek("mh=nin")                 # 'μῆνιν'  (mode="auto" detects Beta Code)
+greek.resolve_greek_query("logos")             # ('λόγος', True)
+greek.resolve_greek_query("agape")             # ('ἀγάπη', True)
+greek.greek_phonetic_skeleton("ἄνθρωπος")      # 'anthropos'
+
+hits = greek.suggest_greek("agap", limit=3)    # list[GreekSuggestion]
+[(s.greek, s.gloss, s.source, s.exact) for s in hits[:2]]
+# [('ἀγάπη', 'love', 'dodson', False), ('ἀγαπάω', 'I love', 'dodson', False)]
+
+greek.clear_transliteration_cache()            # rebuild index after installing new lexica
+```
+
+Each `GreekSuggestion` carries `greek`, `lemma`, `gloss`, `skeleton`, `source`,
+`exact`, and `score`. Lexicon lookups (`greek.gloss`, `koine`), biblical
+concordances (`bible.search_bible`), syntactic queries (`lemma=` and `form=`),
+and Greek corpus searches (`aegean.search.search_text`) resolve ASCII Latin and
+Beta Code queries automatically while leaving Aegean syllabic scripts untouched.
+
+From the shell:
+
+```bash
+aegean greek transliterate "anthropos"             # ανθροπος
+aegean greek transliterate "mh=nin"                # μῆνιν
+aegean greek transliterate "agap" --suggest -n 5   # ranked polytonic Greek lemmas with glosses
+aegean greek transliterate "logos" --mode phonetic --json
+```
 
 ## Tokenization
 
@@ -1796,7 +1838,7 @@ confidence.
 ```bash
 aegean greek diagram --source treebank.conllu --mode arcs --theme print -o sentence.svg
 aegean greek diagram --source treebank.conllu --mode text
-aegean greek handout --source treebank.conllu --format latex --with-constructions -o handout.tex
+aegean greek handout treebank.conllu --format latex --with-constructions -o handout.tex
 ```
 
 ## Exploratory cross-sentence discourse tracking
