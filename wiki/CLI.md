@@ -10,7 +10,7 @@ a terminal, then return here.
 > flag on one page. This page walks through each command group with worked
 > examples.
 
-> **Available in v0.79.0.** All commands, flags, Greek library collections,
+> **Available in v0.80.0.** All commands, flags, Greek library collections,
 > Septuagint parity options, morpho-syntactic search, SVG diagrams, scholarly
 > handouts, dense semantic/hybrid search, intertextual parallels, research
 > bundle workflows, multi-script workbench controls, and TUI review options on
@@ -101,7 +101,7 @@ single quotes work too; on PowerShell, prefer double quotes.
 ## Command map
 
 ```bash
-aegean --version          # pyaegean 0.79.0
+aegean --version          # pyaegean 0.80.0
 ```
 
 | Group | Commands |
@@ -492,7 +492,7 @@ Full-screen Textual interface with nine screens:
 - `c` Corpus browser (inline downloads, reader with word cursor and line analysis)
 - `g` Greek workbench (Beta Code toggle, 10 meters, live pipeline/lexicon/IPA)
 - `b` Biblical Greek (6 tabs: Interlinear, Editions, Manuscripts, Word Study, Septuagint, Patristics)
-- `l` Library manager (11 packs, 52 datasets, 3,844 collection works, installed resources, filterable catalogue)
+- `l` Library manager (11 packs, 55 datasets, 3,844 collection works, installed resources, filterable catalogue)
 - `r` Annotation review (`ReviewScreen`: single CSVs, multi-reviewer conflict adjudication with `a`/`e`/`1`/`2`/`3`/`d`/`x`/`n`/`p`/`f`/`s`, or live corpus risk queues)
 - `w` Works library (~1,778 Perseus/First1KGreek works)
 - `d` Data store (`aegean doctor` + dataset fetch/remove)

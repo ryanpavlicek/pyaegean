@@ -4,6 +4,34 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.80.0 (2026-12-06)
+
+### Added
+
+- **Real-time predictive Latin-to-Greek transliteration (`aegean.greek.transliterate`, CLI, MCP, and `aegean browse`)**:
+  - Added pure-stdlib phonetic and Beta Code Greek conversion plus sub-millisecond prefix completion (`GreekSuggestion`, `greek_phonetic_skeleton`, `latin_to_greek`, `suggest_greek`, `resolve_greek_query`, `clear_transliteration_cache`) over the bundled Dodson lexicon and any cached lexica on disk, with zero network I/O.
+  - Wired automatic Latin-to-Greek query fallback into `aegean.greek.lexicons` (`gloss`, `entry`), `aegean.greek.koine` (`gloss_nt`, `lookup_nt`), `aegean.greek.bible.search_bible` (`lemma`/`text`), `aegean.greek.syntactic_search` (`lemma=`/`form=`), and `aegean.search.search_text` (Greek corpora only; Aegean syllabic corpora remain untouched).
+  - Added `aegean greek transliterate` (`--mode`, `--suggest`, `--limit`/`--top`, `--json`), MCP `greek_transliterate` (bringing `aegean-mcp` to 31 tools), and real-time predictive autocomplete popovers (`GET /api/transliterate-suggest`) across Search, Syntax (`lemma=`/`form=`), Restore Lacuna (preserving `[...]` Leiden brackets), and Sandbox inputs in `aegean browse`, plus a transparent lexical search auto-resolve banner.
+- **One-stop staged setup (`aegean setup`, `aegean library install --all`, `aegean.library.setup`, MCP, and `aegean browse`)**:
+  - Added `aegean._setup` and re-exported `SETUP_PROFILES`, `SETUP_STAGES`, `SetupStage`, `SetupStagePlan`, `SetupPlan`, `SetupResult`, `setup_plan()`, and `setup()` on `aegean.library` to download all 54 hosted downloadable assets in 8 predetermined stages (`lexica`, `aegean`, `biblical`, `models-core`, `syntax`, `corpora-literary`, `corpora-documentary`, `extras`), skipping verified files so interrupted runs resume cleanly and skipping bring-your-own slots (`linearb-corpus`) as `byo-manual`.
+  - Added top-level `aegean setup` (`--profile core|scholar|all`, `--exclude-nc`, `--dry-run`, `--force`, `--json`), `aegean library install --all`, read-only MCP `library_setup_plan`, and a **One-Stop Staged Setup** panel with live progress and cancellation inside `aegean browse` (`GET /api/setup/plan`).
+- **Collapsible full-width Library Explorer in `aegean browse`**:
+  - Added an expandable six-tab Library Explorer (**Traditions & Collections**, **Authors & 3,844 Works**, **Biblical & Commentaries**, **Perseus & First1K**, **All Datasets**, and **Curated Packs**) with multi-facet shelf, period, category, status, and license-tier filtering, clickable spotlight authors, A–Z strips, and instant passage opening.
+- **Three additional hosted Ancient Greek lexica (`grc-lexica-v2`) and canonical reference ranges**:
+  - Added SHA-256-pinned hosted indexes for Thayer's Greek-English Lexicon of the New Testament (`thayer-index`), Bétant's Lexicon Thucydideum (`betant-index`), and Mather's Glossary of the Greek New Testament (`mather-index`), expanding the registry to 55 hosted datasets and 9 lexica (8 hosted plus bundled Dodson).
+  - Added Stephanus and Bekker milestone range addressing and alphanumeric verse-line parsing across Perseus and First1KGreek literary work loaders.
+
+### Changed
+
+- **Benchmarks and documentation prose**:
+  - Placed plain-English metric definitions and headline numbers near the top of `docs/benchmarks.md`, tightened README benchmark summaries, and refreshed `NOTICE` digests in `review/review-manifest-v1.json`.
+
+### Fixed
+
+- **Stale unstamped `grc-joint-v3` cache refresh**: invalidated legacy unstamped `grc-joint-v3` local caches cleanly when upgrading to `grc-joint-v4`, eliminating silent neural pipeline load failures in `aegean browse` and Python sessions.
+- **Unhosted BYO dataset cards in `aegean browse`**: hid the broken Download button on unhosted bring-your-own slots such as `linearb-corpus` and displayed explicit import/DAMOS guidance instead.
+- **Negated NonCommercial license classification**: stripped negated clauses (such as `"zero NonCommercial"`) when classifying licenses in both `aegean._setup` and `aegean.browser._service`, keeping `classical-core-syntax-db` properly classified as CC BY-SA 4.0 under `--exclude-nc` and license-tier filters.
+
 ## 0.79.0 (2026-12-05)
 
 ### Added

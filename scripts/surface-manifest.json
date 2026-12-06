@@ -2448,7 +2448,7 @@
       "id": "library-search",
       "since": "0.67.0",
       "python_api": "aegean.library.search",
-      "summary": "Unified offline discovery across all 52 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, 5 lexica, and neural models.",
+      "summary": "Unified offline discovery across all 55 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, 8 hosted lexica, and neural models.",
       "surfaces": {
         "demo": {
           "status": "excluded",
