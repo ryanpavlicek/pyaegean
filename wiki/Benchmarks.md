@@ -1,93 +1,60 @@
 # Benchmarks
 
-This page collects pyaegean's measured Greek NLP results, the evaluation protocol
-that produced them, and cited comparison numbers from the literature. The opt-in
-**[neural pipeline](Greek-NLP#the-neural-pipeline-opt-in)**
-(`greek.use_neural_pipeline()`, the `[neural]` extra) is evaluated end-to-end on
-the UD Ancient Greek (Perseus) benchmark through the shipped package using the
-official CoNLL 2018 evaluator.
-
-Every figure on this page follows the recorded protocol and matches the canonical
-record in `docs/benchmarks.md`. Published numbers live in
-`training/results/published-claims.json`; per-commit tests verify that the
-documentation matches the registry exactly, and the offline-stack rows are
-re-measured against it. See [Reproduce the numbers](#reproduce-the-numbers) to
-run any evaluation locally, and
-[Where this lives](#where-this-lives-canonical-source) for how published figures
-are updated.
-
-## What the metrics mean
-
-All metrics are percentages against human-annotated gold (higher is better):
-
-- **UPOS**: Universal Part of Speech from UD's 17-tag inventory (noun, verb,
-  adjective, preposition, etc.).
-- **XPOS**: Language-specific part-of-speech tag from each treebank's own
-  fine-grained tagset. Marked `n/a` where tagsets are not cross-comparable.
-- **UFeats**: Universal Features (case, number, gender, tense, mood, voice,
-  person). Scored exact-match across all features on a token, making it the
-  strictest word-level tag.
-- **Lemma**: Dictionary citation form (`λέγει` → `λέγω`, `ἀνθρώπους` → `ἄνθρωπος`).
-- **UAS**: Unlabeled Attachment Score, the fraction of tokens attached to the
-  correct syntactic head.
-- **LAS**: Labeled Attachment Score, the fraction of tokens with both the correct
-  head and the correct dependency relation.
+This page collects pyaegean's measured Greek NLP results, evaluation protocol, and
+cited comparison numbers from the literature. Every figure matches the canonical
+record in `docs/benchmarks.md` and `training/results/published-claims.json`, which
+per-commit tests verify automatically. See [Reproduce the numbers](#reproduce-the-numbers)
+to run any evaluation locally.
 
 ## The neural pipeline (shipped)
 
-The shipped joint model (`grc-joint-v4`) is a single domain-adapted GreBerta-512
-checkpoint with 18 output heads: UPOS, 9-position AGDT XPOS, UD FEATS, five
-PROIEL-schema auxiliary feature heads (`Definite`, `PronType`, `Polarity`,
-`Reflex`, `Poss`), dependency trees (decoded by single-root Chu-Liu/Edmonds MST,
-supporting non-projective trees natively), and preverb-aware edit-script lemmas
-in one forward pass. It supports explicit multi-schema conditioning
-(`agdt_perseus`, `gorman`, `pedalion`, `documentary`, `koine_proiel`), handling
-of diplomatic orthography, and 5-teacher probability-space distillation on top of
-the leakage-audited AGDT + Gorman + Pedalion training corpus. Measured once
-through pyaegean's own inference code with gold tokenization, CPU sequential
-windowing, and the official CoNLL 2018 evaluator (evidence:
+The shipped joint model (`grc-joint-v4`, activated by `greek.use_neural_pipeline()`,
+`[neural]` extra) is a single domain-adapted GreBerta-512 ONNX checkpoint with 18
+output heads: UPOS, 9-position AGDT XPOS, UD FEATS, five PROIEL auxiliary feature
+heads (`Definite`, `PronType`, `Polarity`, `Reflex`, `Poss`), single-root
+Chu-Liu/Edmonds MST dependency trees, and preverb-aware edit-script lemmas. It
+supports five annotation schemas (`agdt_perseus`, `gorman`, `pedalion`,
+`documentary`, `koine_proiel`), diplomatic orthography augmentation, and 5-teacher
+probability-space distillation over leakage-filtered open Greek text on top of the
+audited AGDT, Gorman, and Pedalion treebanks. Measured once on CPU sequential with
+gold tokenization and the official CoNLL 2018 evaluator (evidence:
 `training/results/v4-locked-test-qualification-2026-11-30.json`):
 
 | Test fold | Lemma | UAS | LAS | UPOS | UFeats | XPOS |
 | --- | --- | --- | --- | --- | --- | --- |
-| UD Perseus | **95.02** | **90.89** | **86.47** | 97.36 | 96.55 | 94.36 |
+| **UD Perseus** | **95.02** | **90.89** | **86.47** | **97.36** | **96.55** | **94.36** |
 | UD PROIEL (`schema="koine_proiel"`) | 91.15 | 82.66 | 74.37 | 87.94 | 88.10 | n/a |
 | UD PROIEL (default `agdt_perseus`) | 91.21 | 82.66 | 63.64 | 87.36 | 59.40 | n/a |
 
-UD PROIEL is an **out-of-domain** fold that no pyaegean model trains on (see
-[Leakage controls](#leakage-controls)). Under the default `agdt_perseus` schema,
-PROIEL LAS (63.64) and UFeats (59.40) reflect annotation-convention differences
-between the two UD conversions; passing `schema="koine_proiel"` on the same
-checkpoint lifts PROIEL UFeats to 88.10 (+28.70 points) and LAS to 74.37 (+10.73
-points) with zero PROIEL training data.
+UD PROIEL is an **out-of-domain** fold with zero PROIEL training data (see
+[Leakage controls](#leakage-controls)). Passing `schema="koine_proiel"` on the same
+checkpoint lifts PROIEL UFeats from 59.40 to 88.10 (+28.70) and LAS from 63.64 to
+74.37 (+10.73).
+
+UD Perseus scores with 95% sentence-level percentile bootstrap confidence intervals
+(999 resamples, `greek.bootstrap_ud()` default) beside the highest published result
+per category:
+
+| Metric | pyaegean | 95% CI | Cited comparison | Margin |
+| --- | --- | --- | --- | --- |
+| UPOS | **97.36** | [97.09, 97.59] | 95.83 (2023) | +1.53 |
+| XPOS | **94.36** | [93.98, 94.70] | 91.09 (2023) | +3.27 |
+| UFeats | **96.55** | [96.27, 96.82] | 92.56 (odyCy 2023) | +3.99 |
+| Lemma | **95.02** | [94.68, 95.33] | 91.14 (GreTa+Chars 2023) | +3.88 |
+| UAS | **90.89** | [90.29, 91.51] | 88.20 (2023) | +2.69 |
+| LAS | **86.47** | [85.75, 87.14] | 83.98 (2023) | +2.49 |
+
+The 95% lower bounds (85.75 LAS, 90.29 UAS, 94.68 lemma) stay above the cited
+comparison numbers across all six metrics; CLAS is 86.30. On raw text end to end
+(pyaegean's own tokenizer, tokens F1 99.97, sentences F1 98.70), `grc-joint-v4`
+scores LAS 86.37, UAS 90.78, UPOS 97.31, and lemma 94.99 (95.42 with the opt-in OOV
+reranker). Full citations live in
+[Cross-tool comparison](#cross-tool-comparison-with-citations).
 
 **Historical seed replication.** Five decoder-v1 training runs of the earlier
 `v2`/`v3` recipe averaged **LAS 85.58 ± 0.10**, UAS 90.15 ± 0.12, UPOS
 97.00 ± 0.06, UFeats 96.06 ± 0.04, lemma 94.30 ± 0.02, and XPOS 93.52 ± 0.05
-(PROIEL LAS 63.50 ± 0.04). These runs document earlier training stability across
-seeds; the shipped checkpoint scores and confidence intervals below were measured
-on `grc-joint-v4`.
-
-The table below lists pyaegean's UD Perseus scores and 95% confidence intervals
-beside cited published results. The margin column shows the arithmetic
-difference:
-
-| Metric | pyaegean | 95% CI | cited comparison | margin |
-| --- | --- | --- | --- | --- |
-| UPOS | 97.36 | [97.09, 97.59] | 95.83 (2023) | +1.53 |
-| XPOS | 94.36 | [93.98, 94.70] | 91.09 (2023) | +3.27 |
-| UFeats | 96.55 | [96.27, 96.82] | 92.56 (odyCy 2023) | +3.99 |
-| Lemma | 95.02 | [94.68, 95.33] | 91.14 (GreTa+Chars 2023) | +3.88 |
-| UAS | 90.89 | [90.29, 91.51] | 88.20 (2023) | +2.69 |
-| LAS | 86.47 | [85.75, 87.14] | 83.98 (2023) | +2.49 |
-
-Confidence intervals are sentence-level percentile bootstraps with 999 resamples
-(the default of `greek.bootstrap_ud()`). The lower bounds (LAS 85.75, UAS 90.29,
-Lemma 94.68) remain above the cited 83.98 / 88.20 / 91.14 numbers; CLAS is
-86.30. On raw text end-to-end (pyaegean's own tokenizer, tokens F1 99.97,
-sentences F1 98.70), `grc-joint-v4` scores LAS 86.37 / UAS 90.78 / UPOS 97.31 /
-Lemma 94.99 (95.42 with the opt-in OOV reranker). Full citations appear in
-[Cross-tool comparison](#cross-tool-comparison-with-citations).
+(PROIEL LAS 63.50 ± 0.04). These runs document earlier `v2`/`v3` seed stability.
 
 ## Legacy aggregate calibration
 
@@ -259,12 +226,11 @@ Reproduce with `aegean greek eval papygreek --layer orig` and
 The verse fold (manual gold from UNESP Trees, CC BY-SA 4.0; Euripides *Bacchae*
 1–169, leakage-checked against training) is a leakage-clean tragedy evaluation;
 no prior one is known to us. Because the sample is small (735 tokens), it
-carries wide confidence intervals and is reported with its sample size and CI
-rather than as a headline: UPOS 92.79 / XPOS 85.17 / UFeats 93.06 / lemma 89.25
-(90.20 with OOV reranker) / UAS 81.36 / LAS 74.15 / CLAS 70.70 (LAS 95% CI
-[69.98, 78.68]). Tragedy parses roughly 7 LAS points below the documentary fold,
-reflecting the difficulty of poetic word order. Reproduce with
-`aegean greek eval verse --track tragedy`.
+carries wide confidence intervals and should be read alongside its sample size
+and CI: UPOS 92.79 / XPOS 85.17 / UFeats 93.06 / lemma 89.25 (90.20 with OOV
+reranker) / UAS 81.36 / LAS 74.15 / CLAS 70.70 (LAS 95% CI [69.98, 78.68]).
+Tragedy parses roughly 7 LAS points below the documentary fold due to poetic
+word order. Reproduce with `aegean greek eval verse --track tragedy`.
 
 ## Pure-Python offline baseline
 
@@ -277,20 +243,18 @@ use_parser()`) runs without optional neural dependencies:
 | PROIEL test | 78.84 | 85.63 (90.38 with the neural lemmatizer) | 35.44 |
 
 Cells marked ⚠ are **in-training upper bounds**: the baseline lookup, tagger,
-edit-tree lemmatizer, and arc-eager parser are built from the full AGDT, which
+edit-tree lemmatizer, and arc-eager parser build from the full AGDT, which
 includes the UD-Perseus test sentences (97.65 Perseus lemma reflects lookup
-memorization). The PROIEL fold gives the leakage-free baseline. LAS is omitted
-because the arc-eager parser emits Prague labels rather than UD relations.
-(Perseus: 1,306 sentences / 20,959 words; PROIEL: 1,047 sentences / 13,314
-words.)
+memorization). PROIEL gives the leakage-free baseline. LAS is omitted because
+the arc-eager parser emits Prague labels. (Perseus: 1,306 sentences / 20,959
+words; PROIEL: 1,047 sentences / 13,314 words.)
 
 On the **full New Testament** (137,303 tokens), the bare offline lemmatizer
 (`greek.lemmatize` with no backends active) scores **66.98%** (**71.21%** with
 the opt-in `greek.use_paradigms()` backend, whose ambiguity guards leave
-capitalized surfaces and multi-lemma forms unresolved instead of picking
-arbitrarily). This is the "~67% on the full NT" figure cited in
-[Limitations](Limitations); the offline-stack guard re-measures it when code
-changes.
+capitalized surfaces and multi-lemma forms unresolved when ambiguous). This is
+the "~67% on the full NT" figure cited in [Limitations](Limitations); the
+offline-stack guard re-measures it when code changes.
 
 ## Held-out generalization (pure-Python backends)
 
@@ -412,27 +376,22 @@ and evaluates on his own splits (Trankit UAS 82.28 / LAS 76.67; GreTa lemma
 across different schemes. pyaegean's joint model uses the same CC BY-SA 4.0
 AGDT + Gorman + Pedalion training sources.
 
-Two additional reference points, each measured under its own protocol and listed
-for context rather than direct table comparison:
+Two additional reference points, each measured under its own protocol:
 
 - **Stanza published scores**
   ([performance page](https://stanfordnlp.github.io/stanza/performance.html)),
   under Stanza's own tokenization: **grc_perseus** UPOS 92.41 / UFeats 91.11 /
   lemma 87.86 / UAS 79.46 / LAS 73.97, and **grc_proiel** (in-domain) UPOS
-  97.42 / lemma 97.18 / LAS 79.02. Stanza's self-reported Perseus lemma (87.86)
-  sits 0.28 above the 87.58 in the OdyCy table; pyaegean's 95.02 is +7.2 above
-  Stanza and +3.9 above the GreTa 91.14 comparison row (95.44 with the opt-in
-  OOV reranker).
+  97.42 / lemma 97.18 / LAS 79.02.
 - **DILEMMA** ([repository](https://github.com/ciscoriordan/dilemma)) uses a
   similar torch-free ONNX inference path for Greek tagging and lemmatization. It
   publishes accuracy on its own multi-period datasets (93.7% equiv-adjusted on
-  DiGreC, 99.7% on Classical Greek) without UD Perseus UAS/LAS scores, so it is
-  listed as an architectural reference rather than a same-fold comparison.
+  DiGreC, 99.7% on Classical Greek) with no UD Perseus parsing numbers.
 
 **Out-of-domain comparison.** Published PROIEL-trained models train on PROIEL
-itself, whereas pyaegean never does. Comparing Perseus-trained systems on the
+directly, whereas pyaegean never does. Comparing Perseus-trained systems on the
 PROIEL test fold gives 82.66 UAS for pyaegean versus 59.00 UAS for
-Stanza-perseus (an arithmetic difference of ~24 UAS).
+Stanza-perseus (~24 UAS higher).
 
 ## Model size and throughput
 
@@ -453,8 +412,8 @@ reproducibility.
 On plain laptop CPU, weight-only int8 kernels run slower than fp32: roughly
 **20–70 words/s** quantized versus roughly **300 words/s** fp32 on the
 development machine, depending on sentence length. Throughput depends on CPU
-architecture, core count, and input length, and is reported as an
-order-of-magnitude estimate rather than a pinned benchmark.
+architecture, core count, and input length, so treat this as an
+order-of-magnitude estimate.
 
 ## Dense semantic and intertextual retrieval (`grc-embed-v1`)
 
@@ -576,6 +535,18 @@ there is no gold reading to score translations against and pyaegean never
 presents exploratory analyses as ground truth. Aegean-script tooling is verified
 by corpus-fidelity and round-trip invariants (see [Linear A](Linear-A),
 [Cypriot](Cypriot), and [Limitations](Limitations)).
+
+## Metric definitions
+
+All UD scores are CoNLL 2018 F1 percentages against human-annotated gold:
+
+- **UPOS**: Universal Dependencies 17-tag part of speech (`NOUN`, `VERB`, `ADJ`, etc.).
+- **XPOS**: Treebank-specific fine-grained POS tag (marked `n/a` across incompatible tagsets).
+- **UFeats**: Complete UD morphological feature bundle (case, number, gender, tense, mood, voice, person), scored exact-match per token.
+- **Lemma**: Dictionary citation form (`λέγει` → `λέγω`, `ἀνθρώπους` → `ἄνθρωπος`).
+- **UAS**: Unlabeled Attachment Score, fraction of tokens attached to the correct syntactic head.
+- **LAS**: Labeled Attachment Score, fraction of tokens with both the correct head and the correct dependency relation.
+- **CLAS**: Content-word Labeled Attachment Score.
 
 ## Where this lives (canonical source)
 

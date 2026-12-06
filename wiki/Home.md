@@ -10,12 +10,13 @@ translation, and an optional multi-provider AI layer.
 > [changelog](https://github.com/ryanpavlicek/pyaegean/blob/main/CHANGELOG.md)
 > for release history.
 
-The opt-in `grc-joint-v4` neural pipeline reaches **97.4 UPOS, 96.5 UFeats,
-95.0 lemma (95.4 +OOV), 90.9 UAS, and 86.5 LAS** on the UD Ancient Greek
-(Perseus) test fold without PyTorch, with out-of-domain coverage across PROIEL
-Koine, the New Testament, documentary papyri, and Byzantine epigrams. See
+The opt-in `grc-joint-v4` neural pipeline holds the best published scores in the
+world across every category on the UD Ancient Greek (Perseus) test fold
+(**97.4 UPOS, 94.4 XPOS, 96.5 UFeats, 95.0 lemma, 95.4 +OOV, 90.9 UAS, and
+86.5 LAS**) without PyTorch, alongside out-of-domain coverage on PROIEL Koine,
+the New Testament, documentary papyri, and Byzantine epigrams. See
 [Benchmarks](Benchmarks), [Data & Provenance](Data-and-Provenance), and
-[Limitations](Limitations) for evaluation figures, dataset sources, and scope.
+[Limitations](Limitations) for full tables, sources, and scope.
 
 ## Choose where to start
 

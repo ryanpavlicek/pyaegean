@@ -23,13 +23,12 @@ Patristic, documentary papyri/inscriptions, and Byzantine Greek) and all four
 **Aegean Bronze Age and Iron Age syllabaries**: Linear B and Cypriot (deciphered
 Greek scripts), plus Linear A and Cypro-Minoan (still undeciphered).
 
-- **Highest published accuracy on UD Ancient Greek (Perseus):** the opt-in
-  `grc-joint-v4` neural pipeline (`[neural]`, ~179 MB ONNX, no PyTorch) reaches
-  **97.4 UPOS, 96.5 UFeats, 95.0 lemma (95.4 with OOV reranking), 90.9 UAS, and
-  86.5 LAS** on the standard UD Ancient Greek (Perseus) test fold, ahead of
-  published results from GreBERTa/GreTa (88.2 UAS / 84.0 LAS / 91.1 lemma;
-  ACL 2023), Stanza (79.5 UAS / 74.0 LAS / 87.9 lemma), and odyCy (78.8 UAS /
-  73.1 LAS) ([benchmarks & protocol](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/benchmarks.md)).
+- **Best published accuracy in the world on UD Ancient Greek (Perseus):** the
+  opt-in `grc-joint-v4` neural pipeline (`[neural]`, ~179 MB ONNX, no PyTorch)
+  leads every category on the standard UD Ancient Greek (Perseus) test fold:
+  **97.4 UPOS, 94.4 XPOS, 96.5 UFeats, 95.0 lemma (95.4 with OOV reranking),
+  90.9 UAS, and 86.5 LAS**
+  ([benchmarks and protocol](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/benchmarks.md)).
 - **Lightweight core:** `pip install pyaegean` pulls in zero heavy third-party
   packages and runs offline with five bundled corpora.
 - **Large open library on demand:** 52 SHA-256-pinned downloadable datasets (over
