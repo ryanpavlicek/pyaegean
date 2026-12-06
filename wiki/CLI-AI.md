@@ -162,7 +162,7 @@ pip install "pyaegean[mcp]"
 aegean-mcp                # serve the read/analysis tools over stdio
 ```
 
-It exposes **29 read/analysis tools** across corpora, library discovery,
+It exposes **31 read/analysis tools** across corpora, library discovery,
 Greek NLP, and Biblical, Septuagint, and Patristic Greek (see [MCP](MCP) for the
 complete tool table). Corpora and works are addressed by registry name or
 catalogue work id only, never by filesystem path, and domain misses return a

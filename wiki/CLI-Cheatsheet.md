@@ -54,17 +54,17 @@ For multi-million-word archives, use `aegean db search ddbdp "βασιλέως"`
 
 | Group | Commands |
 |---|---|
-| **(top level)** | `quickstart` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
-| **`library`** | `status` `packs` `list` `search` `info` `install` `remove` (11 packs, 30 corpora, 52 datasets, 3,844 collection works, ~1,778 Perseus/First1KGreek works, 112 commentaries, lexica, models) |
+| **(top level)** | `quickstart` `setup` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
+| **`library`** | `status` `packs` `list` `search` `info` `install` (`--all`) `remove` (11 packs, 30 corpora, 55 datasets, 3,844 collection works, ~1,778 Perseus/First1KGreek works, 112 commentaries, lexica, models) |
 | **`bundle`** | `create` `inspect` `verify` `extract` `hydrate` (deterministic, SHA-256-verified, NC-safe `.zip` research bundles) |
-| **`greek`** | `normalize` `betacode` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse` `constructions` `diagram` `discourse` `syntax-search` `valency` `handout` `embed` `parallels` `index-semantic` `restore` `gloss` `usage` `lexica` `lexicon-link` `rarity` `missing-forms` `pipeline` `stream` `explain` `annotation-profiles list` `annotation-profiles show` `interop export` `interop import` `interop report` `conllu inspect` `conllu export` `collections` `work` `works` `catalog` `eval` |
+| **`greek`** | `normalize` `betacode` `transliterate` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse` `constructions` `diagram` `discourse` `syntax-search` `valency` `handout` `embed` `parallels` `index-semantic` `restore` `gloss` `usage` `lexica` `lexicon-link` `rarity` `missing-forms` `pipeline` `stream` `explain` `annotation-profiles list` `annotation-profiles show` `interop export` `interop import` `interop report` `conllu inspect` `conllu export` `collections` `work` `works` `catalog` `eval` |
 | **`bible`** | `read` `compare` `witnesses` `strongs` `word-study` `search` `commentary` `books` `psalm` `status` `install` |
 | **`analyze`** | `distance` `align` `compare` `nearest` `assoc` `cooccur` `clusters` `structure` `hands` `hand` `dossiers` `syllabary` `bridge` |
 | **`data`** | `list` `fetch` `remove` `versions` `store` |
 | **`db`** | `build` `add` `search` `index` `index-syntax` `annotate` `job-status` |
 | **`review`** | `export` `apply` `merge` (annotation review round-trip, multi-reviewer merge) |
 | **`ai`** | `translate` `gloss` `summarize` `hypotheses` `ask` `extract` `eval` `providers` |
-| **`aegean-mcp`** | Separate console script serving 29 read/analysis tools over MCP stdio |
+| **`aegean-mcp`** | Separate console script serving 31 read/analysis tools over MCP stdio |
 
 ---
 
@@ -79,10 +79,11 @@ also take `-o/--output` (`.json`, `.csv`, or `.txt` by extension), printing
 | Command | Purpose | Key flags | Example |
 |---|---|---|---|
 | `quickstart` | Offline 8-step tour on bundled data | `--no-run` | `aegean quickstart` |
+| `setup` | One-stop staged downloader fetching hosted lexica, corpora, syntax DBs, and neural models in a predetermined 8-stage sequence | `--profile {all\|scholar\|core} --exclude-nc --dry-run --force --json` | `aegean setup --dry-run` |
 | `repl` | Interactive shell (also launched by bare `aegean` on a TTY): live inline ghost-text + dropdown prediction, persistent history, session corpus cache. Directives: `use CORPUS` (`use off`), `:examples`, `:help`, `:exit` | — | `aegean` (or `aegean repl`) |
 | `tui` | Full-screen Textual UI (`[tui]` extra) with 9 screens: Home (`h`), Corpus browser (`c`), Greek workbench (`g`), Biblical Greek (`b`), Library manager (`l`), Annotation review (`r`), Works (`w`), Data store (`d`), Command console (`:`), plus `v` to launch the visual Greek browser. See [TUI](TUI) | `-r/--review` `-c/--corpus` | `aegean tui --review a.csv --review b.csv --corpus nt` |
-| `browse` | Local zero-dependency Greek visual corpus browser (interlinear, parallel translations, scholarly workspace with SVG arcs/clauses, Smyth/BDF constructions, inline proofing, semantic/hybrid search, Intertextual Parallels drawer, Restore Lacuna drawer, grammar/lexicon/Strong's/commentaries inspector, Library Manager). See [Greek Visual Browser](Greek-Browser) | `-p/--port --auto-port --no-browser --neural --offline -e/--edition -d/--doc --host` | `aegean browse "John 1:1-18"` |
-| `library` | Manage 55 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 11 packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`, `syntax`) | `status` `packs` `list` `search` `info` `install` `remove` `--installed` `--available` `--all` `--json` | `aegean library install church-fathers` |
+| `browse` | Local zero-dependency Greek visual corpus browser (interlinear, parallel translations, scholarly workspace with SVG arcs/clauses, Smyth/BDF constructions, inline proofing, semantic/hybrid search, real-time Latin-to-Greek predictive autocomplete, Intertextual Parallels drawer, Restore Lacuna drawer, grammar/lexicon/Strong's/commentaries inspector, Library Manager + One-Stop Staged Setup). See [Greek Visual Browser](Greek-Browser) | `-p/--port --auto-port --no-browser --neural --offline -e/--edition -d/--doc --host` | `aegean browse "John 1:1-18"` |
+| `library` | Manage 55 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 11 packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`, `syntax`) | `status` `packs` `list` `search` `info` `install` `remove` `--installed` `--available` `--all` `--profile` `--exclude-nc` `--dry-run` `--json` | `aegean library install church-fathers` · `aegean library install --all` |
 | `doctor` | Offline environment check (versions, extras, data store, model bundles, analysis cache; exits `1` on issues) or `doctor corpus CORPUS` corpus-health report | `--deep` (`corpus`), `--json -o/--output` | `aegean doctor` · `aegean doctor corpus lineara --deep` |
 | `info` | Corpus counts, provenance, license, citation | `--json` | `aegean info lineara` |
 | `load` | Filter by metadata; list matches or export | `--site --period --scribe --support -o/--output --limit` | `aegean load lineara --site "Haghia Triada"` |
@@ -400,6 +401,7 @@ command accepts `--json`. Full prose: [Greek NLP](Greek-NLP).
 |---|---|---|---|
 | `normalize` | Unicode-normalize; `--lenient` repairs OCR/Beta Code | `--form --lenient` | `aegean greek normalize "λόγoς" --lenient` |
 | `betacode` | Beta Code → polytonic Greek (`--reverse` for reverse) | `--reverse` | `aegean greek betacode "mh=nin"` |
+| `transliterate` | Latin/phonetic or Beta Code → polytonic Greek, or ranked prefix completions with glosses | `--mode {auto\|phonetic\|betacode} --suggest --limit --json` | `aegean greek transliterate anthr --suggest` |
 | `strip` | Strip all diacritics | — | `aegean greek strip "μῆνιν"` |
 | `tokenize` | Words + punctuation, or named-policy sentences | `--sentences --sentence-policy {default\|prose\|verse\|inscription\|papyrus} --rich --json` | `aegean greek tokenize "ἐν ἀρχῇ ἦν ὁ λόγος." --sentences --sentence-policy prose` |
 | `syllabify` | Split word(s) into syllables | `--json` | `aegean greek syllabify εἰσφέρω` |
@@ -460,6 +462,8 @@ the legacy aggregate note.
 ```bash
 aegean greek betacode "mh=nin a)/eide qea/"      # μῆνιν ἄειδε θεά
 aegean greek betacode "μῆνιν" --reverse          # mh=nin
+aegean greek transliterate "en arche en ho logos" # εν αρχε εν ὁ λογος
+aegean greek transliterate anthr --suggest       # ranked completions: ἄνθρωπος, …
 aegean greek strip "μῆνιν"                       # μηνιν
 aegean greek syllabify εἰσφέρω                   # εἰσφέρω → εἰσ-φέ-ρω
 aegean greek accentuate λυε --recessive          # λύε
@@ -863,7 +867,7 @@ aegean ai translate "μῆνιν ἄειδε θεά" --verify --style concise --
 
 ## MCP server — `aegean-mcp`
 
-Separate console script (`[mcp]` extra) serving **29 read/analysis tools** over
+Separate console script (`[mcp]` extra) serving **31 read/analysis tools** over
 stdio across corpora, library discovery, Greek NLP, and Biblical/Septuagint/Patristic
 Greek. Corpora and works are addressed by registry name or catalogue work id
 only, never by filesystem path. Full reference: [MCP](MCP).

@@ -21,12 +21,15 @@ removing every resource pyaegean supports:
   works): Perseus ``canonical-greekLit``, ``First1KGreek``, and Open Greek Corpus.
 - **Greek patristic commentaries** (112): NT *Catenae*, Origen, *Patrologia Graeca*
   biblical commentary volumes, and John Chrysostom homilies.
-- **Lexica** (5): LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith.
+- **Lexica** (8): LSJ, Middle Liddell, Cunliffe, Autenrieth, Bétant, Mather,
+  Thayer, Abbott-Smith.
 - **Models & tables** (6): ``grc-joint``, ``grc-embed``, ``grc-restore``,
   ``grc-lemma-neural``, ``agdt-derived``, ``grc-paradigms``.
 - **Named packs** (11): ``biblical``, ``church-fathers``, ``patristic``,
   ``ancient-greek``, ``byzantine-pack``, ``aegean``, ``epigraphy``, ``literary``,
-  ``lexica``, ``neural``, ``syntax`` for one-command installation of related assets.
+  ``lexica``, ``neural``, ``syntax`` for one-command installation of related assets,
+  plus staged one-stop setup profiles (``core``, ``scholar``, ``all``) via
+  :func:`setup_plan` and :func:`setup`.
 
 No non-stdlib dependencies; lazily exported as ``aegean.library``.
 """
@@ -45,6 +48,12 @@ __all__ = [
     "PACKS",
     "PackStatus",
     "RemoveResult",
+    "SETUP_PROFILES",
+    "SETUP_STAGES",
+    "SetupPlan",
+    "SetupResult",
+    "SetupStage",
+    "SetupStagePlan",
     "format_size",
     "get_item",
     "get_pack",
@@ -56,6 +65,8 @@ __all__ = [
     "remove",
     "resolve_targets",
     "search",
+    "setup",
+    "setup_plan",
     "summary",
 ]
 
@@ -73,6 +84,16 @@ from ._library_meta import (  # noqa: E402, F401
     PackStatus,
     RemoveResult,
     format_size,
+)
+from ._setup import (  # noqa: E402, F401
+    SETUP_PROFILES,
+    SETUP_STAGES,
+    SetupPlan,
+    SetupResult,
+    SetupStage,
+    SetupStagePlan,
+    run_setup as setup,
+    setup_plan,
 )
 
 # ── Internal catalog builders ────────────────────────────────────────────────

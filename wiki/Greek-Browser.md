@@ -68,23 +68,33 @@ The browser renders a three-pane scholarly reader:
      **Hybrid (RRF)** and **Semantic (`grc-embed-v1`)** dense retrieval (accepting
      Greek paraphrases or English concepts when `[neural]` and `grc-embed` are
      installed), and structural dependency matching (**Syntax / Constructions**).
-     Syntactic search offers one-click preset chips (`@genitive_absolute`,
-     `@articular_infinitive`, `@accusative_infinitive`, `@conditional_protasis`,
-     `@purpose_clause`), a custom structural query input
-     (`upos=VERB > [deprel=obj]`), and search over either the **Active Document
-     (parsed)** or a **Local `.db` / `.conllu` file**.
+     All Greek inputs (Search, `lemma=`/`form=` inside Syntax Search, Restore
+     Lacuna while preserving `[...]` Leiden brackets, and the Custom Passage
+     sandbox) offer **real-time predictive Latin-to-Greek autocomplete** as you
+     type (`logos` → `λόγος`, `anthr` → `ἄνθρωπος`, `agap` → `ἀγάπη`, `hag` →
+     `ἅγιος`) with English glosses: press `Tab` or `↑`/`↓` + `Enter` to insert
+     the exact polytonic Greek word, or press `Enter` alone to keep raw English
+     or Latin input untouched. Lexical Greek searches on bare Latin words also
+     auto-resolve to Greek with a clear banner. Syntactic search offers one-click
+     preset chips (`@genitive_absolute`, `@articular_infinitive`,
+     `@accusative_infinitive`, `@conditional_protasis`, `@purpose_clause`), a
+     custom structural query input (`lemma=logos` or `upos=VERB > [deprel=obj]`),
+     and search over either the **Active Document (parsed)**, pre-parsed canonical
+     syntactic databases, or a **Local `.db` / `.conllu` file**.
    - **Library Manager tab & Collapsible Full-Width Library Explorer (`Explore Library` / `l`):**
      click **Explore Library** in the topbar (or **Expand ⤢** in the sidebar) to
      open a full-width overlay across six tabs: **Traditions & Collections** (9
      scholarly shelves and all 8 open Greek collections with clickable spotlight
      authors), **Authors & 3,844 Works** (1,414-author A–Z directory, collection
-     and period filters, token/title/author sorting, downloaded-only filter),
-     **Bible & Commentaries** (grouped 27-book NT and 56-book LXX grids plus 112
-     patristic commentaries filtered by Father or book), **Perseus & First1K**
-     (all 1,778 individually loadable works with source and A–Z filters), **All
-     Datasets** (shelf, category, status, license, and sort filters), and
-     **Curated Packs** (11 one-click packs with progress bars). Opening any text
-     or pressing `Esc` collapses the explorer back to the reader.
+     and period facets, installed-only toggle, and sorting), **Biblical &
+     Commentaries** (all 27 NT books across 9 editions, 56 LXX books, and 112
+     patristic commentaries), **Perseus & First1K** (1,778 CTS works with A–Z
+     author strip), **All Datasets** (multi-facet shelf, status, category, and
+     license-tier filters), and **Curated Packs** (a **One-Stop Staged Setup**
+     panel for downloading `Core`, `Scholar`, or `Install Everything` in
+     predetermined order with live progress and a NonCommercial filter, plus all
+     11 themed one-click packs). Opening any text or pressing `Esc` collapses
+     the explorer back to the reader.
 
 2. **Center pane: Interactive Greek Text Reader**
    - **Interlinear & POS toggles:** inline word-by-word lemma, POS, and glosses

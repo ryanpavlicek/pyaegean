@@ -277,6 +277,26 @@ def _make_handler(
                     self._send_json(200, _service.explorer_overview_payload())
                     return
 
+                if route == "/api/setup/plan":
+                    self._send_json(
+                        200,
+                        _service.setup_plan_payload(
+                            profile=self._qs_first(qs, "profile", "all"),
+                            exclude_nc=self._qs_bool(qs, "exclude_nc", False),
+                        ),
+                    )
+                    return
+
+                if route == "/api/transliterate-suggest":
+                    self._send_json(
+                        200,
+                        _service.transliterate_suggest_payload(
+                            self._qs_first(qs, "q", ""),
+                            limit=self._qs_int(qs, "limit", 8),
+                        ),
+                    )
+                    return
+
                 if route == "/api/open":
                     target = self._qs_first(qs, "target", initial_target)
                     self._send_json(

@@ -170,21 +170,40 @@ def _resolve(dictionary: str | None) -> list[Lexicon]:
 
 def gloss(word: str, *, dictionary: str | None = None) -> str | None:
     """A concise gloss for ``word`` from ``dictionary`` (or the first active lexicon
-    that has it). With no active lexicon, raises `LexiconNotLoadedError`."""
-    for lex in _resolve(dictionary):
+    that has it). Accepts Unicode Greek, Beta Code, or Latin transliteration
+    (e.g. ``'logos'``, ``'anthropos'``). With no active lexicon, raises `LexiconNotLoadedError`."""
+    lexes = _resolve(dictionary)
+    for lex in lexes:
         g = lex.gloss(word)
         if g is not None:
             return g
+    from .transliterate import resolve_greek_query
+
+    resolved, changed = resolve_greek_query(word)
+    if changed:
+        for lex in lexes:
+            g = lex.gloss(resolved)
+            if g is not None:
+                return g
     return None
 
 
 def entry(word: str, *, dictionary: str | None = None) -> LexEntry | None:
     """The full `LexEntry` for ``word`` from ``dictionary`` (or the first active
-    lexicon that has it)."""
-    for lex in _resolve(dictionary):
+    lexicon that has it). Accepts Unicode Greek, Beta Code, or Latin transliteration."""
+    lexes = _resolve(dictionary)
+    for lex in lexes:
         e = lex.lookup(word)
         if e is not None:
             return e
+    from .transliterate import resolve_greek_query
+
+    resolved, changed = resolve_greek_query(word)
+    if changed:
+        for lex in lexes:
+            e = lex.lookup(resolved)
+            if e is not None:
+                return e
     return None
 
 

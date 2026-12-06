@@ -2856,6 +2856,62 @@
           "note": "Reachable via the TUI command console (aegean greek restore) and the visual browser launched with v; no dedicated TUI screen."
         }
       }
+    },
+    {
+      "id": "greek-transliteration",
+      "since": "0.80.0",
+      "python_api": "aegean.greek.suggest_greek",
+      "summary": "Pure-stdlib phonetic and Beta Code Latin-to-Greek transliteration (latin_to_greek, greek_phonetic_skeleton, suggest_greek, resolve_greek_query) with real-time predictive polytonic Greek autocomplete across aegean browse, CLI (aegean greek transliterate), lexica, search, syntax queries, and MCP.",
+      "surfaces": {
+        "demo": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Interactive real-time predictive Latin-to-Greek autocomplete runs in the local visual browser (aegean browse), CLI, Python API, and MCP server."
+        },
+        "mcp": {
+          "status": "covered",
+          "where": "greek_transliterate",
+          "note": "Exposes phonetic/Beta Code transliteration and ranked predictive Greek lemma completions with English glosses."
+        },
+        "notebooks": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Documented in wiki/Greek-Browser.md, wiki/CLI.md, and wiki/MCP.md."
+        },
+        "tui": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Reachable via the TUI command console (aegean greek transliterate) and transparent Latin search fallback."
+        }
+      }
+    },
+    {
+      "id": "library-setup",
+      "since": "0.80.0",
+      "python_api": "aegean.library.setup",
+      "summary": "One-stop predetermined 8-stage downloader (core, scholar, and all profiles) covering all hosted lexica, Aegean corpora, Biblical bundles, neural models, pre-parsed syntactic databases, and Greek corpora with dry-run planning, NonCommercial license filtering, and BYO exclusion.",
+      "surfaces": {
+        "demo": {
+          "status": "excluded",
+          "reason": "needs-fetch",
+          "note": "The browser demo runs in Pyodide without a persistent local dataset cache."
+        },
+        "mcp": {
+          "status": "covered",
+          "where": "library_setup_plan",
+          "note": "Exposes the read-only staged setup plan (core/scholar/all) without mutating disk or triggering downloads."
+        },
+        "notebooks": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Documented as a one-command CLI workflow (aegean setup / aegean library install --all) in wiki/Installation.md and README.md."
+        },
+        "tui": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Reachable via the TUI command console (aegean setup) and the one-click One-Stop Staged Setup panel in aegean browse."
+        }
+      }
     }
   ]
 }

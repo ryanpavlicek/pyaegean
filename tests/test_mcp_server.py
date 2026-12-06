@@ -509,6 +509,35 @@ def test_biblical_mcp_tools_offline() -> None:
     assert "error" in m.biblical_lxx("NotABook", ref="1.1")
 
 
+def test_mcp_greek_transliterate_and_library_setup_plan() -> None:
+    direct = m.greek_transliterate("en arche en ho logos", suggest=False)
+    assert direct["greek"] == "εν αρχε εν ὁ λογος"
+    assert direct["suggestions"] == []
+
+    beta = m.greek_transliterate("mh=nin a)/eide qea/", suggest=False)
+    assert beta["greek"] == "μῆνιν ἄειδε θεά"
+
+    sugg = m.greek_transliterate("anthr", suggest=True, limit=5)
+    assert sugg["greek"] == "ανθρ"
+    assert sugg["suggestions"]
+    assert sugg["suggestions"][0]["greek"] == "ἄνθρωπος"
+    assert sugg["suggestions"][0]["gloss"]
+
+    bad_mode = m.greek_transliterate("logos", mode="bogus")
+    assert "error" in bad_mode
+
+    plan = m.library_setup_plan(profile="all", exclude_nc=True)
+    assert plan["profile"] == "all"
+    assert plan["exclude_nc"] is True
+    assert len(plan["stages"]) == 8
+    skipped_ids = {item["id"]: item["reason"] for item in plan["skipped_items"]}
+    assert skipped_ids["linearb-corpus"] == "byo-manual"
+    assert "classical-core-syntax-db" not in skipped_ids
+
+    bad_profile = m.library_setup_plan(profile="nonexistent")
+    assert "error" in bad_profile
+
+
 # ── the MCPServer layer ([mcp] extra) ────────────────────────────────────────
 
 
@@ -518,7 +547,7 @@ def test_build_server_registers_tools() -> None:
 
     server = m.build_server()
     assert server is not None
-    assert len(m.TOOLS) == 29  # the registered tool surface
+    assert len(m.TOOLS) == 31  # the registered tool surface
     tools = asyncio.run(server.list_tools())
     assert {t.name for t in tools} == {fn.__name__ for fn in m.TOOLS}
     # The SDK derives each description from the function docstring; an agent chooses a

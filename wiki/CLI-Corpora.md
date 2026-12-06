@@ -31,6 +31,9 @@ aegean library install biblical             # download all 5 Biblical & Koine Gr
 aegean library install church-fathers       # John Chrysostom (155) + Early/Late Fathers (712) + Apostolic Fathers (15)
 aegean library install damos Iliad          # install by alias, title, TLG/OGC ID, or author:<name>
 aegean library install author:Homer         # download every catalogued work by Homer
+aegean setup --dry-run                      # preview the 8-stage one-stop download sequence
+aegean setup --profile scholar              # staged download: lexica, Aegean, Biblical, models, syntax
+aegean library install --all                # same as `aegean setup` (all hosted downloadable datasets)
 aegean library remove damos                 # delete cached files and report reclaimed space
 aegean library remove biblical              # remove all datasets in a pack (bundled corpora stay intact)
 ```
@@ -47,12 +50,17 @@ aegean library remove biblical              # remove all datasets in a pack (bun
 | `literary` | `epic`, `scholia` | `homer-scholia-corpus`, `byzantine-corpus` | ~8.0 MB |
 | `lexica` | `dictionaries`, `lexicons` | `lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index`, `thayer-index`, `betant-index`, `mather-index` | ~21.9 MB |
 | `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~179 MB |
+| `syntax` | `syntax-dbs`, `syntactic` | `nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db` | ~317 MB |
 
-The dense semantic bi-encoder `grc-embed` (`grc-embed-v1`, ~115 MB) installs
-separately via `aegean library install grc-embed` or `aegean data fetch grc-embed`.
+The dense semantic bi-encoder `grc-embed` (`grc-embed-v1`, ~115 MB) and lacuna
+restorer `grc-restore` (`grc-restore-v1`, ~134 MB) install individually via
+`aegean library install grc-embed` / `grc-restore` or together via
+`aegean setup` (`--profile scholar` or `--profile all`). Pass `--exclude-nc` to
+`aegean setup` to skip NonCommercial / academic-only datasets.
 
 In Python, `aegean.library` exposes `summary()`, `list_packs()`, `list_items()`,
-`search()`, `install()`, and `remove()`. In the TUI (`aegean tui`), press `l`.
+`search()`, `install()`, `setup_plan()`, `setup()`, and `remove()`. In the TUI
+(`aegean tui`), press `l`.
 
 ---
 

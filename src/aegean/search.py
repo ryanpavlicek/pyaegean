@@ -1054,6 +1054,60 @@ def search_text(
         )
         return fuse_rrf(lex_hits, sem_hits, limit=limit)
 
+    _AEGEAN_SYLLABIC_TARGETS = frozenset(
+        {
+            "lineara",
+            "linear-a",
+            "la",
+            "sigla",
+            "sigla-corpus",
+            "linearb",
+            "linear-b",
+            "lb",
+            "damos",
+            "damos-corpus",
+            "linearb-corpus",
+            "cypriot",
+            "cypro",
+            "cypro-minoan",
+            "cyprominoan",
+            "cm",
+        }
+    )
+
+    def _run_lexical(query_str: str) -> list[SearchHit]:
+        return _search_text_lexical(
+            query_str,
+            t=t,
+            tl=tl,
+            limit=limit,
+            exact=exact,
+            book=book,
+            edition=edition,
+            offline=offline,
+        )
+
+    hits = _run_lexical(q)
+    if not hits and not exact and tl not in _AEGEAN_SYLLABIC_TARGETS:
+        from .greek.transliterate import resolve_greek_query
+
+        resolved_q, changed = resolve_greek_query(q)
+        if changed:
+            hits = _run_lexical(resolved_q)
+    return hits
+
+
+def _search_text_lexical(
+    q: str,
+    *,
+    t: str,
+    tl: str,
+    limit: int,
+    exact: bool,
+    book: str | None,
+    edition: str | None,
+    offline: bool,
+) -> list[SearchHit]:
     # 1. Local file path (.db/.sqlite/.json/.json.gz)
     p = Path(t)
     if p.exists() and p.is_file():
@@ -1222,7 +1276,7 @@ def search_text(
     close = suggest(t, candidates, n=2)
     hint = f" — did you mean {' or '.join(repr(c) for c in close)}?" if close else ""
     raise CorpusNotFound(
-        f"unknown search target {target!r}{hint}; pass a corpus id (nt, lxx, chrysostom, "
+        f"unknown search target {t!r}{hint}; pass a corpus id (nt, lxx, chrysostom, "
         "classical-greek, church-fathers-early, byzantine-lit, patrologia, isicily, ...), "
         "a PG volume (PG073), a work id (ogc002060, tlg0012.tlg001), or a .json/.db path"
     )

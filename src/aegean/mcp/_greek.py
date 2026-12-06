@@ -255,3 +255,32 @@ def koine_gloss(word: str) -> dict[str, Any]:
         "definition": entry.definition,
     }
 
+
+def greek_transliterate(
+    text: str,
+    mode: str = "auto",
+    suggest: bool = True,
+    limit: int = 8,
+) -> dict[str, Any]:
+    """Transliterate Latin or Beta Code Greek to polytonic Unicode Greek and return
+    ranked predictive Greek lemma completions with English glosses (pure stdlib, offline)."""
+    from ..greek import greek_phonetic_skeleton, latin_to_greek, suggest_greek
+
+    s = (text or "").strip()
+    if not s:
+        return {"error": "text must be non-empty (e.g. 'logos', 'anthropos', 'mh=nin')"}
+    try:
+        converted = latin_to_greek(s, mode=mode)  # type: ignore[arg-type]
+    except ValueError as exc:
+        return {"error": str(exc)}
+    suggestions = (
+        [item.to_dict() for item in suggest_greek(s, limit=limit)] if suggest else []
+    )
+    return {
+        "input": s,
+        "mode": mode,
+        "greek": converted,
+        "skeleton": greek_phonetic_skeleton(s),
+        "suggestions": suggestions,
+    }
+

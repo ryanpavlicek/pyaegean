@@ -47,3 +47,19 @@ def library_search(
         }
     except ValueError as exc:
         return {"error": str(exc)}
+
+
+def library_setup_plan(
+    profile: str = "all",
+    exclude_nc: bool = False,
+) -> dict[str, Any]:
+    """Inspect the predetermined staged download plan for one-stop setup (`core`, `scholar`,
+    or `all`), showing per-stage installed vs missing counts, estimated sizes, and any skipped
+    bring-your-own or NonCommercial items. Strictly read-only, never downloads."""
+    from .. import library as lib
+
+    try:
+        plan = lib.setup_plan(profile=profile, exclude_nc=exclude_nc)
+    except ValueError as exc:
+        return {"error": str(exc)}
+    return plan.to_dict()

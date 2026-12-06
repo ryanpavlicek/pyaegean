@@ -277,6 +277,65 @@ def betacode(
 
 
 @greek_app.command()
+def transliterate(
+    text: str = TEXT_ARG,
+    mode: str = typer.Option(
+        "auto",
+        "--mode",
+        "-m",
+        help="Conversion mode: auto (phonetic + Beta Code detection), phonetic, or betacode.",
+    ),
+    suggest: bool = typer.Option(
+        False,
+        "--suggest",
+        "-s",
+        help="Show ranked predictive polytonic Greek lemma completions with English glosses.",
+    ),
+    limit: int = typer.Option(
+        8,
+        "--limit",
+        "--top",
+        "-n",
+        help="Maximum predictive suggestions (with --suggest; 0 = all, up to 50).",
+    ),
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Convert Latin/Beta Code Greek to Unicode Greek, or show predictive Greek completions."""
+    from aegean import greek
+
+    s = read_text(text)
+    try:
+        converted = greek.latin_to_greek(s, mode=mode)  # type: ignore[arg-type]
+    except ValueError as exc:
+        raise fail(str(exc)) from None
+
+    if suggest or json_out:
+        eff_limit = 50 if limit <= 0 else limit
+        suggestions = greek.suggest_greek(s, limit=eff_limit) if (suggest or json_out) else []
+        if json_out:
+            emit_json(
+                {
+                    "input": s,
+                    "mode": mode,
+                    "greek": converted,
+                    "skeleton": greek.greek_phonetic_skeleton(s),
+                    "suggestions": [item.to_dict() for item in suggestions],
+                }
+            )
+            return
+        print(converted)
+        if suggestions:
+            rows = [
+                [it.greek, it.gloss or "—", it.source, "exact" if it.exact else "prefix"]
+                for it in suggestions
+            ]
+            table(f"Greek suggestions for {s!r}", ["greek", "gloss", "source", "match"], rows)
+        return
+
+    print(converted)
+
+
+@greek_app.command()
 def strip(text: str = TEXT_ARG) -> None:
     """Strip all diacritics (accents, breathings, subscripts)."""
     from aegean import greek

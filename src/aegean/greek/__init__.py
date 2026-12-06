@@ -375,6 +375,14 @@ from .normalize import (
     strip_diacritics,
     unicode_to_betacode,
 )
+from .transliterate import (
+    GreekSuggestion,
+    clear_transliteration_cache,
+    greek_phonetic_skeleton,
+    latin_to_greek,
+    resolve_greek_query,
+    suggest_greek,
+)
 from .koine import (
     DodsonEntry,
     DodsonNotLoadedError,
@@ -617,6 +625,12 @@ __all__ = [
     "strip_diacritics",
     "betacode_to_unicode",
     "unicode_to_betacode",
+    "GreekSuggestion",
+    "greek_phonetic_skeleton",
+    "latin_to_greek",
+    "suggest_greek",
+    "resolve_greek_query",
+    "clear_transliteration_cache",
     "pipeline",
     "pipeline_tokens",
     "TokenRecord",

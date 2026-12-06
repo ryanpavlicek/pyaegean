@@ -126,13 +126,36 @@ Complete extras matrix:
 ### Extras that add console commands
 
 Installing `[cli]` adds `aegean` to your PATH; installing `[mcp]` adds
-`aegean-mcp` (29 tools documented in [MCP Server](MCP)). Check immediately after
+`aegean-mcp` (31 tools documented in [MCP Server](MCP)). Check immediately after
 installation:
 
 ```bash
 pip install "pyaegean[cli]"
 aegean --version
 # pyaegean 0.79.0
+```
+
+### One-stop full setup (packages + all hosted assets)
+
+Python wheels on PyPI never bundle multi-hundred-megabyte models or corpora, so
+installing everything takes two commands:
+
+```bash
+pip install "pyaegean[all]"        # all Python runtime extras (CLI, TUI, MCP, AI, neural, viz, geo)
+aegean setup                       # download all 54 hosted assets in 8 predetermined stages (~1.6 GB)
+```
+
+`aegean setup` (also available as `aegean library install --all`, Python
+`aegean.library.setup()`, and the **One-Stop Staged Setup** panel inside
+`aegean browse` → **Explore Library** → **Curated Packs**) fetches assets
+smallest-first, skips already-verified files so interrupted runs resume cleanly,
+and automatically skips bring-your-own slots (`linearb-corpus`):
+
+```bash
+aegean setup --dry-run                   # preview all 8 stages and remaining counts
+aegean setup --profile core              # lexica + Aegean + Biblical + neural models + syntax DBs (~817 MB)
+aegean setup --profile scholar           # core + all literary, patristic, epigraphic & papyrus corpora (~1.3 GB)
+aegean setup --profile all --exclude-nc  # every commercial-safe hosted asset (skips CC BY-NC & academic-only)
 ```
 
 ## Verify

@@ -590,13 +590,13 @@ aegean data remove --all                   # clear all downloaded datasets
 ```
 
 The same local store is accessible over MCP (`aegean-mcp`, `[mcp]` extra), which
-exposes 29 read and analysis tools: `list_corpora`, `corpus_info`,
+exposes 31 read and analysis tools: `list_corpora`, `corpus_info`,
 `show_document`, `search_signs`, `search_text`, `balance_accounts`,
 `query_corpus`, `cite_corpus`, `geo_sites`, `data_status`, `library_status`,
-`library_search`, `corpus_diagnose`, `greek_pipeline`, `greek_scan`,
-`greek_catalog`, `greek_work`, `greek_gloss`, `greek_explain`, `koine_gloss`,
-`biblical_strongs`, `biblical_word_study`, `biblical_psalm`,
-`biblical_nomina_sacra`, `biblical_catalog`, `biblical_lxx`,
+`library_search`, `library_setup_plan`, `corpus_diagnose`, `greek_pipeline`,
+`greek_scan`, `greek_catalog`, `greek_work`, `greek_gloss`, `greek_explain`,
+`koine_gloss`, `greek_transliterate`, `biblical_strongs`, `biblical_word_study`,
+`biblical_psalm`, `biblical_nomina_sacra`, `biblical_catalog`, `biblical_lxx`,
 `biblical_compare_editions`, `biblical_witnesses`, and `biblical_commentary`.
 `data_status` and `library_status` report downloaded state, disk usage, and
 licenses read-only before an agent triggers a fetch; `cite_corpus` and

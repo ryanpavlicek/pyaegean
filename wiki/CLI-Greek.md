@@ -34,6 +34,8 @@ and always emits JSONL.
 ```bash
 aegean greek betacode "mh=nin a)/eide qea/"      # μῆνιν ἄειδε θεά
 aegean greek betacode "μῆνιν" --reverse          # mh=nin   (Unicode → Beta Code)
+aegean greek transliterate "en arche en ho logos" # εν αρχε εν ὁ λογος
+aegean greek transliterate anthr --suggest       # ranked polytonic Greek completions with glosses (ἄνθρωπος, …)
 aegean greek normalize "λόγoς kai" --lenient     # repairs OCR artifacts; warns on stderr
 aegean greek strip "μῆνιν"                       # μηνιν   (drop all diacritics)
 aegean greek tokenize "ἐν ἀρχῇ ἦν ὁ λόγος."      # one token per line (--sentences to split sentences)

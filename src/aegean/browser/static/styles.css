@@ -2606,6 +2606,218 @@ button {
   height: 100%;
   background: var(--olive);
   border-radius: 99px;
+  transition: width 160ms ease;
+}
+
+/* ── One-Stop Staged Setup Panel ────────────────────────────────────────── */
+
+.exp-setup-panel {
+  margin-bottom: 18px;
+  padding: 15px 18px;
+  border-radius: 12px;
+  background: var(--bg-sheet);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.exp-setup-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.exp-setup-head h3 {
+  margin: 0 0 3px;
+  font-size: 1.05rem;
+  font-weight: 650;
+  color: var(--ink-primary);
+}
+
+.exp-setup-head p {
+  margin: 0;
+}
+
+.exp-setup-profiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.exp-setup-profile-card {
+  padding: 11px 13px;
+  border-radius: 9px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.exp-setup-profile-card.featured {
+  border-color: var(--accent);
+  background: var(--bg-elevated);
+}
+
+.exp-setup-profile-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+
+.exp-setup-profile-desc {
+  font-size: 0.77rem;
+  color: var(--ink-secondary);
+  line-height: 1.38;
+  flex: 1 1 auto;
+}
+
+.exp-setup-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+}
+
+.exp-setup-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.exp-setup-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.exp-stage-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.73rem;
+  padding: 3px 9px;
+  border-radius: 99px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--ink-secondary);
+}
+
+.exp-stage-chip.done {
+  border-color: var(--olive);
+  color: var(--olive);
+  background: var(--bg-elevated);
+}
+
+.exp-stage-chip.running {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ── Real-Time Predictive Greek Transliteration Popover ─────────────────── */
+
+.greek-ac-popover {
+  position: fixed;
+  z-index: 2400;
+  min-width: 240px;
+  max-width: 380px;
+  background: var(--bg-sheet);
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  box-shadow: var(--shadow-lg);
+  overflow: hidden;
+  font-family: var(--font-ui);
+}
+
+.greek-ac-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  font-size: 0.71rem;
+  color: var(--ink-muted);
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--border);
+}
+
+.greek-ac-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  max-height: 250px;
+  overflow-y: auto;
+}
+
+.greek-ac-item {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 90ms ease;
+}
+
+.greek-ac-item:hover,
+.greek-ac-item.active {
+  background: var(--bg-selected);
+}
+
+.greek-ac-word {
+  font-family: var(--font-greek);
+  font-size: 0.98rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  white-space: nowrap;
+}
+
+.greek-ac-gloss {
+  font-size: 0.76rem;
+  color: var(--ink-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1 1 auto;
+}
+
+.greek-ac-tag {
+  font-size: 0.67rem;
+  color: var(--ink-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+
+.greek-ac-foot {
+  padding: 4px 10px;
+  font-size: 0.69rem;
+  color: var(--ink-muted);
+  border-top: 1px solid var(--border);
+  background: var(--bg-surface);
+}
+
+.search-translit-banner {
+  margin: 6px 0;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: var(--bg-selected);
+  border: 1px solid var(--border);
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
 }
 
 /* ── Responsive Breakpoints ─────────────────────────────────────────────── */

@@ -293,6 +293,13 @@ def search_bible(
     if not q:
         return []
 
+    if mode in ("lemma", "text"):
+        from ..transliterate import resolve_greek_query
+
+        resolved_q, changed = resolve_greek_query(q)
+        if changed:
+            q = resolved_q
+
     if scope_mode == "auto":
         scope_mode = "lxx" if _is_lxx_only_book(book) else "nt"
 

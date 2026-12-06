@@ -7,7 +7,7 @@ client) can browse corpora, run compound queries, reconcile Linear A accounts,
 scan Greek verse, gloss words, search Biblical and patristic texts, and load
 Greek works without writing Python.
 
-The server exposes **29 read-only tools** backed by the same code paths as the
+The server exposes **31 read-only tools** backed by the same code paths as the
 [CLI](CLI) and [TUI](TUI). No tool accepts a filesystem path or mutates a
 corpus, and domain misses return structured JSON errors instead of raw
 tracebacks.
@@ -69,7 +69,7 @@ command line:
 claude mcp add pyaegean -- aegean-mcp
 ```
 
-Once connected, the client discovers all 29 tools below.
+Once connected, the client discovers all 31 tools below.
 
 ## The tools
 
@@ -97,8 +97,9 @@ Greek.
 
 | Tool | Arguments | Purpose |
 | --- | --- | --- |
-| `library_status` | (none) | Read-only summary of all 5 bundled corpora, 52 hosted datasets, 11 themed packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`, `syntax`), 3,844 Greek collection works, cached works, and disk footprint. |
+| `library_status` | (none) | Read-only summary of all 5 bundled corpora, 55 hosted datasets, 11 themed packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`, `syntax`), 3,844 Greek collection works, cached works, and disk footprint. |
 | `library_search` | `query`, `category=None`, `installed_only=False`, `limit=25` | Offline read-only search across all corpora, Biblical bundles, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, and neural models. |
+| `library_setup_plan` | `profile="all"`, `exclude_nc=False` | Inspect the predetermined 8-stage setup plan (`core`, `scholar`, or `all`) with per-stage installed/missing counts, estimated sizes, and skipped BYO/NonCommercial items (strictly read-only). |
 
 `query_corpus` accepts a list of `where` rows. Each row is
 `{"field": ..., "value": ...}` with optional `"connector"` (`and`/`or`, default
@@ -124,8 +125,9 @@ metadata. See [Analysis](Analysis) for the full query engine specification.
 | `greek_scan` | `text`, `meter="hexameter"` | Scan a Greek verse line, reporting glyph pattern, feet, and caesura, or `scans: false` with the reason. |
 | `greek_catalog` | `query`, `author`, `title`, `source`, `limit=40`, `offset=0` | Search the bundled catalogue of 1,778 loadable Greek works (Perseus + First1KGreek) with bounded pagination (`total`, `has_more`, `next_offset`). |
 | `greek_work` | `work_id`, `ref=None`, `preview_lines=10` | Load a Greek work by catalogue id (for example `tlg0012.tlg001`, the Iliad), whole or one section, with a preview. |
-| `greek_gloss` | `word`, `dictionary="lsj"`, `full=False` | Gloss a Greek word from a registry dictionary (`lsj`, `middle-liddell`, `cunliffe`, `autenrieth`, `abbott-smith`, `thayer`, `betant`, `mather`, `dodson`). |
-| `koine_gloss` | `word` | Koine (NT) gloss via the bundled Dodson lexicon (offline, CC0). |
+| `greek_gloss` | `word`, `dictionary="lsj"`, `full=False` | Gloss a Greek word from a registry dictionary (`lsj`, `middle-liddell`, `cunliffe`, `autenrieth`, `abbott-smith`, `thayer`, `betant`, `mather`, `dodson`); accepts Unicode Greek, Beta Code, or Latin transliteration. |
+| `koine_gloss` | `word` | Koine (NT) gloss via the bundled Dodson lexicon (offline, CC0); accepts Unicode Greek, Beta Code, or Latin transliteration. |
+| `greek_transliterate` | `text`, `mode="auto"`, `suggest=True`, `limit=8` | Convert Latin or Beta Code Greek to Unicode Greek and return ranked predictive polytonic Greek lemma completions with English glosses (pure stdlib, offline). |
 | `greek_explain` | `text` | Plain-language explanation of each token's lemma evidence class (class-based, no confidence scores). |
 
 ### Biblical, Septuagint & Patristic Greek

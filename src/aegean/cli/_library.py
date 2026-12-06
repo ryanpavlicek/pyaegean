@@ -321,15 +321,127 @@ def info_cmd(
         c.print(f"  Remove:      aegean library remove {item.id}")
 
 
+def _run_staged_setup_cli(
+    *,
+    profile: str,
+    exclude_nc: bool,
+    force: bool,
+    dry_run: bool,
+    json_out: bool,
+) -> None:
+    from aegean.data import FetchAborted
+    from aegean.library import format_size, setup, setup_plan
+
+    try:
+        plan = setup_plan(profile=profile, exclude_nc=exclude_nc)
+    except ValueError as exc:
+        raise fail(str(exc)) from None
+
+    if dry_run:
+        if json_out:
+            emit_json(plan.to_dict())
+            return
+        c = console()
+        c.print(
+            f"[bold cyan]Staged setup plan[/bold cyan]  profile=[bold]{plan.profile}[/bold]  "
+            f"[dim]{plan.store_path}[/dim]"
+            + ("  [yellow](excluding NonCommercial/academic-only)[/yellow]" if plan.exclude_nc else "")
+        )
+        rows = [
+            [
+                f"{idx}/{len(plan.stages)}",
+                st.id,
+                st.title,
+                f"{len(st.installed_ids)}/{len(st.items)}",
+                str(len(st.missing_ids)),
+                st.size_hint,
+            ]
+            for idx, st in enumerate(plan.stages, start=1)
+        ]
+        table(
+            f"Stages ({plan.installed_count}/{plan.total_items} installed, {plan.missing_count} to download)",
+            ["step", "stage", "contents", "installed", "to fetch", "est. size"],
+            rows,
+        )
+        if plan.skipped_items:
+            skipped_str = ", ".join(f"{s['id']} ({s['reason']})" for s in plan.skipped_items)
+            c.print(f"[dim]Skipped: {skipped_str}[/dim]")
+        c.print(
+            f"[dim]Run without --dry-run to download: aegean setup --profile {plan.profile}"
+            + (" --exclude-nc" if plan.exclude_nc else "")
+            + "[/dim]"
+        )
+        return
+
+    def _on_progress(msg: str) -> None:
+        if not json_out:
+            print(msg, file=sys.stderr, flush=True)
+
+    try:
+        result = setup(
+            profile=profile,
+            exclude_nc=exclude_nc,
+            force=force,
+            dry_run=False,
+            progress=_on_progress,
+        )
+    except (LookupError, ValueError, FetchAborted) as exc:
+        raise fail(str(exc)) from None
+
+    if json_out:
+        emit_json(result.to_dict())
+        if result.failed:
+            raise typer.Exit(1)
+        return
+
+    c = console()
+    c.print(
+        f"[bold cyan]Setup complete[/bold cyan] (profile={result.profile}): "
+        f"[green]{len(result.installed)} installed[/green] "
+        f"({format_size(result.total_bytes_installed) or '0 B'}), "
+        f"[dim]{len(result.already_installed)} already installed[/dim], "
+        f"[dim]{len(result.skipped)} skipped[/dim]"
+        + (f", [red]{len(result.failed)} failed[/red]" if result.failed else "")
+    )
+    if result.skipped:
+        skipped_str = ", ".join(f"{s['id']} ({s['reason']})" for s in result.skipped)
+        c.print(f"[dim]Skipped: {skipped_str}[/dim]")
+    for r in result.failed:
+        c.print(f"[red]failed[/red] {r.id}: {r.error}")
+    if result.failed:
+        raise typer.Exit(1)
+
+
 @library_app.command("install")
 def install_cmd(
-    targets: list[str] = typer.Argument(
-        ...,
+    targets: list[str] | None = typer.Argument(
+        None,
         help=(
             "One or more packs, datasets, corpora, aliases, work IDs, titles, or author:<name> "
-            "(e.g. biblical, nt-editions, lxx, damos, Iliad, tlg0012.tlg001, author:Homer)."
+            "(e.g. biblical, nt-editions, lxx, damos, Iliad, tlg0012.tlg001, author:Homer). "
+            "Omit and pass --all for one-stop staged installation of all hosted assets."
         ),
         autocompletion=shell_complete_library_install_target,
+    ),
+    install_all: bool = typer.Option(
+        False,
+        "--all",
+        help="Download all hosted datasets in predetermined staged order (same as `aegean setup`).",
+    ),
+    profile: str = typer.Option(
+        "all",
+        "--profile",
+        help="Staged profile when using --all: core, scholar, or all.",
+    ),
+    exclude_nc: bool = typer.Option(
+        False,
+        "--exclude-nc",
+        help="With --all, skip NonCommercial and academic-only datasets.",
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="With --all, preview the staged download plan without downloading.",
     ),
     force: bool = typer.Option(False, "--force", help="Re-download even if already installed."),
     json_out: bool = JSON_OPT,
@@ -337,6 +449,21 @@ def install_cmd(
     """Download and install corpora, Biblical bundles, packs, literary works, lexica, or models."""
     from aegean.data import FetchAborted
     from aegean.library import format_size, install
+
+    if install_all:
+        if targets:
+            raise fail("do not combine explicit targets with --all")
+        _run_staged_setup_cli(
+            profile=profile,
+            exclude_nc=exclude_nc,
+            force=force,
+            dry_run=dry_run,
+            json_out=json_out,
+        )
+        return
+
+    if not targets:
+        raise fail("specify target(s) to install or pass --all (or run `aegean setup`)")
 
     def _on_progress(msg: str) -> None:
         if not json_out:
@@ -371,6 +498,45 @@ def install_cmd(
             c.print(f"[red]failed[/red] {r.id}: {r.error}")
     if failed:
         raise typer.Exit(1)
+
+
+def setup_cmd(
+    profile: str = typer.Option(
+        "all",
+        "--profile",
+        "-p",
+        help="Staged download profile: all (every hosted dataset), scholar (lexica + models + syntax + all Greek corpora), or core (lexica + Aegean + Biblical + neural models + syntax DBs).",
+    ),
+    exclude_nc: bool = typer.Option(
+        False,
+        "--exclude-nc",
+        help="Skip NonCommercial and academic-reference-only datasets.",
+    ),
+    dry_run: bool = typer.Option(
+        False,
+        "--dry-run",
+        help="Show the ordered staged download plan without fetching anything.",
+    ),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        help="Re-download items even if already installed.",
+    ),
+    json_out: bool = JSON_OPT,
+) -> None:
+    """One-stop staged downloader for all hosted pyaegean lexica, models, corpora, and syntax DBs."""
+    _run_staged_setup_cli(
+        profile=profile,
+        exclude_nc=exclude_nc,
+        force=force,
+        dry_run=dry_run,
+        json_out=json_out,
+    )
+
+
+def register_setup(app: typer.Typer) -> None:
+    """Register the top-level ``aegean setup`` command on the root Typer app."""
+    app.command("setup")(setup_cmd)
 
 
 @library_app.command("remove")

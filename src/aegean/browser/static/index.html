@@ -292,12 +292,34 @@
           <div id="exp-ds-grid" class="exp-card-grid"></div>
         </div>
 
-        <!-- Pane 6: Curated Packs -->
+        <!-- Pane 6: Curated Packs & One-Stop Staged Setup -->
         <div id="exp-pane-packs" class="exp-pane">
+          <div id="exp-setup-panel" class="exp-setup-panel">
+            <div class="exp-setup-head">
+              <div>
+                <h3>One-Stop Staged Setup</h3>
+                <p class="muted-meta">Download everything in a predetermined sequence (lexica → Aegean → Biblical → neural models → syntax DBs → corpora). Resumable and skips already-cached files.</p>
+              </div>
+              <label class="checkbox-inline">
+                <input id="exp-setup-exclude-nc" type="checkbox" />
+                <span>Exclude NonCommercial / academic-only</span>
+              </label>
+            </div>
+            <div id="exp-setup-profiles" class="exp-setup-profiles"></div>
+            <div id="exp-setup-progress" class="exp-setup-progress hidden">
+              <div class="exp-setup-progress-row">
+                <span id="exp-setup-status-text" class="muted-meta">Preparing staged setup…</span>
+                <button id="btn-exp-setup-stop" type="button" class="btn-subtle btn-sm">Stop after current item</button>
+              </div>
+              <div class="exp-progress-track"><div id="exp-setup-progress-fill" class="exp-progress-fill" style="width:0%"></div></div>
+            </div>
+            <div id="exp-setup-stages" class="exp-setup-stages"></div>
+          </div>
+
           <div class="exp-section-head">
             <div>
               <h3>Curated One-Click Packs (11)</h3>
-              <p class="muted-meta">Install a complete research suite in one click, or remove packs any time to reclaim disk space.</p>
+              <p class="muted-meta">Install a targeted research pack in one click, or remove packs any time to reclaim disk space.</p>
             </div>
           </div>
           <div id="exp-packs-grid" class="exp-packs-grid"></div>
@@ -407,7 +429,7 @@
           <div id="search-pane-fts">
             <h3 class="section-label">Cross-Corpus Greek Search</h3>
             <form id="search-form" class="stack-form">
-              <input id="search-query-input" class="sidebar-input" type="search" placeholder="Greek word or phrase (e.g. λόγος, φῶς)…" />
+              <input id="search-query-input" class="sidebar-input" type="search" autocomplete="off" placeholder="Greek or Latin (e.g. λόγος, logos, anthropos)…" />
               <div class="form-grid">
                 <select id="search-mode-select" class="sidebar-select" aria-label="Search retrieval mode">
                   <option value="lexical">Lexical (FTS5)</option>
@@ -429,6 +451,7 @@
               </select>
             </form>
             <div id="search-embed-hint" class="muted-meta hidden"></div>
+            <div id="search-translit-banner" class="search-translit-banner hidden"></div>
             <div id="search-meta" class="muted-meta"></div>
             <div id="search-results" class="item-list"></div>
           </div>
@@ -443,7 +466,7 @@
               <button type="button" class="lib-pill" data-syntax-preset="@purpose_clause">@purpose_clause</button>
             </div>
             <form id="syntax-search-form" class="stack-form">
-              <input id="syntax-search-input" class="sidebar-input mono" type="search" placeholder="@genitive_absolute or upos=VERB &gt; [deprel=obj]" />
+              <input id="syntax-search-input" class="sidebar-input mono" type="search" autocomplete="off" placeholder="@genitive_absolute or lemma=logos" />
               <div class="form-grid">
                 <select id="syntax-search-target" class="sidebar-select" aria-label="Syntax search target">
                   <option value="active">Active Document (parsed)</option>

@@ -90,8 +90,10 @@ __all__ = [
     "save_annotations_to_sqlite",
     "scan_lines_payload",
     "search_payload",
+    "setup_plan_payload",
     "syntax_patterns_payload",
     "syntax_search_payload",
+    "transliterate_suggest_payload",
     "word_study_payload",
 ]
 
@@ -2060,6 +2062,13 @@ def search_payload(
             "hits": out_hits,
         }
 
+    from ..greek.transliterate import resolve_greek_query
+
+    resolved_q, was_translit = resolve_greek_query(q)
+    translit_meta: dict[str, Any] = {}
+    if was_translit:
+        translit_meta = {"resolved_query": resolved_q, "transliterated_from": q}
+
     if target in ("bible", "both", "nt+lxx"):
         hits = bible.search_bible(q, corpus="both", limit=safe_limit, offline=offline)
         nt_names = {b["name"] for b in bible.nt_books()}
@@ -2086,6 +2095,7 @@ def search_payload(
             "mode": "lexical",
             "count": len(out_hits),
             "hits": out_hits,
+            **translit_meta,
         }
 
     shits = search_text(q, target, limit=safe_limit, offline=offline)
@@ -2122,6 +2132,29 @@ def search_payload(
             }
             for h in shits
         ],
+        **(translit_meta if shits else {}),
+    }
+
+
+def transliterate_suggest_payload(
+    query: str,
+    *,
+    limit: int = 8,
+) -> dict[str, Any]:
+    """Return real-time Latin/Beta Code → Greek transliteration and predictive lemma suggestions."""
+    from ..greek.transliterate import greek_phonetic_skeleton, latin_to_greek, suggest_greek
+
+    q = (query or "").strip()
+    safe_limit = max(1, min(int(limit), 20))
+    if not q:
+        return {"query": "", "converted": "", "skeleton": "", "suggestions": []}
+    converted = latin_to_greek(q, mode="auto")
+    suggestions = suggest_greek(q, limit=safe_limit)
+    return {
+        "query": q,
+        "converted": converted,
+        "skeleton": greek_phonetic_skeleton(q),
+        "suggestions": [s.to_dict() for s in suggestions],
     }
 
 
@@ -2298,7 +2331,6 @@ _LIBRARY_CATEGORY_LABELS: tuple[tuple[str, str], ...] = (
     ("other", "Other"),
 )
 
-_NONCOMMERCIAL_RE = re.compile(r"\bNC\b|BY-NC|NONCOMMERCIAL", re.IGNORECASE)
 _SHAREALIKE_RE = re.compile(r"\bSA\b|BY-SA|SHAREALIKE", re.IGNORECASE)
 
 _SHELF_DEFS: tuple[dict[str, str], ...] = (
@@ -2456,12 +2488,14 @@ def _dataset_shelf(ds_id: str, category: str) -> str:
 
 
 def _license_tier(license_text: str) -> str:
+    from .._setup import _is_noncommercial_license
+
     low = (license_text or "").strip()
     if not low:
         return "other"
     if "bring-your-own" in low.lower() or "academic reference" in low.lower():
         return "restricted"
-    if _NONCOMMERCIAL_RE.search(low):
+    if _is_noncommercial_license(low):
         return "noncommercial"
     if _SHAREALIKE_RE.search(low):
         return "sharealike"
@@ -2817,6 +2851,32 @@ def library_remove_payload(dataset: str) -> dict[str, Any]:
         "reclaimed_size": _format_bytes(reclaimed),
         "library": library_payload(),
     }
+
+
+def setup_plan_payload(
+    profile: str = "all",
+    *,
+    exclude_nc: bool = False,
+) -> dict[str, Any]:
+    """Return the predetermined staged setup plan (core/scholar/all) for one-click browser installs."""
+    from .. import library
+
+    plan = library.setup_plan(profile=profile, exclude_nc=exclude_nc)
+    payload = plan.to_dict()
+    profiles_summary: list[dict[str, Any]] = []
+    for p in library.SETUP_PROFILES:
+        pp = plan if p == plan.profile else library.setup_plan(profile=p, exclude_nc=exclude_nc)
+        profiles_summary.append(
+            {
+                "id": p,
+                "total_items": pp.total_items,
+                "installed_count": pp.installed_count,
+                "missing_count": pp.missing_count,
+                "stage_count": len(pp.stages),
+            }
+        )
+    payload["profiles"] = profiles_summary
+    return payload
 
 
 def _conllu_field(value: Any, *, allow_spaces: bool = False) -> str:

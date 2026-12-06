@@ -1529,6 +1529,15 @@ def _parse_nonneg_int(raw: str, key: str) -> int:
     return int(s)
 
 
+def _resolve_syntax_greek_value(val: str | tuple[str, ...]) -> str | tuple[str, ...]:
+    """Transliterate pure-ASCII Latin Greek values in ``lemma=`` / ``form=`` predicates."""
+    from .transliterate import resolve_greek_query
+
+    if isinstance(val, tuple):
+        return tuple(resolve_greek_query(item)[0] for item in val)
+    return resolve_greek_query(val)[0]
+
+
 def parse_syntax_query(query: str) -> SyntacticNode:
     """Parse a compact syntactic query string into a `SyntacticNode`.
 
@@ -1666,9 +1675,11 @@ def parse_syntax_query(query: str) -> SyntacticNode:
                     not_feats[raw_key] = _split_alternatives(raw_val)
             else:
                 if key_low == "lemma":
-                    lemma = _split_alternatives(raw_val)
+                    raw_lemma = _split_alternatives(raw_val)
+                    lemma = _resolve_syntax_greek_value(raw_lemma)
                 elif key_low == "form":
-                    form = _split_alternatives(raw_val)
+                    raw_form = _split_alternatives(raw_val)
+                    form = _resolve_syntax_greek_value(raw_form)
                 elif key_low == "upos":
                     upos = _split_alternatives(raw_val)
                 elif key_low == "deprel":

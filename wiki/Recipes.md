@@ -550,7 +550,7 @@ Sicily and Cyrenaica). To expose the toolkit to AI agents over MCP, install
 ```python
 from aegean.mcp_server import TOOLS
 print(len(TOOLS), "tools:", ", ".join(t.__name__ for t in TOOLS[:6]), "…")
-# 29 tools: list_corpora, corpus_info, show_document, search_signs, search_text, balance_accounts …
+# 31 tools: list_corpora, corpus_info, show_document, search_signs, search_text, balance_accounts …
 ```
 
 MCP tools accept registry and catalogue ids only (never arbitrary filesystem

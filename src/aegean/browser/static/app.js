@@ -456,11 +456,21 @@
     const mode = $("#search-mode-select") ? $("#search-mode-select").value : "lexical";
     if (!q) return;
     $("#search-meta").textContent = mode === "lexical" ? "Searching…" : `Searching (${mode})…`;
+    const trBanner = $("#search-translit-banner");
+    if (trBanner) trBanner.classList.add("hidden");
     try {
       const offlineFlag = state.offline ? "1" : "0";
       const data = await apiGet(
         `/api/search?q=${encodeURIComponent(q)}&target=${encodeURIComponent(target)}&mode=${encodeURIComponent(mode)}&limit=35&offline=${offlineFlag}`
       );
+      if (trBanner) {
+        if (data.transliterated_from && data.resolved_query) {
+          trBanner.innerHTML = `Searched Greek <strong class="greek-inline">${esc(data.resolved_query)}</strong> <span class="muted-meta">(from “${esc(data.transliterated_from)}”)</span>`;
+          trBanner.classList.remove("hidden");
+        } else {
+          trBanner.classList.add("hidden");
+        }
+      }
       const modeTag = data.mode && data.mode !== "lexical" ? ` · ${data.mode}` : "";
       $("#search-meta").textContent = `${data.count} hit${data.count === 1 ? "" : "s"} in ${data.target}${modeTag}`;
       const wrap = $("#search-results");
@@ -2069,6 +2079,172 @@
         runLibraryRemove(pid, btn);
       });
     });
+    loadExplorerSetupPlan();
+  }
+
+  let setupPlanData = null;
+  let setupRunning = false;
+  let setupStopRequested = false;
+
+  const SETUP_PROFILE_META = {
+    core: {
+      title: "Core Workbench",
+      est: "~817 MB",
+      desc: "All 8 Greek lexica, Aegean scripts, Biblical NT+LXX, core neural models (tagger/parser, embeddings, lacuna restorer), and pre-parsed syntax DBs.",
+    },
+    scholar: {
+      title: "Scholar Complete",
+      est: "~1.3 GB",
+      desc: "Everything in Core plus all 2,792+ Classical/Hellenistic/Imperial/Byzantine/Patristic works, 7 epigraphy corpora, and DDbDP documentary papyri.",
+    },
+    all: {
+      title: "Install Everything",
+      est: "~1.6 GB",
+      desc: "Every hosted downloadable dataset in PyAegean (all 8 predetermined stages; automatically skips bring-your-own slots).",
+      featured: true,
+    },
+  };
+
+  async function loadExplorerSetupPlan() {
+    const excludeNc = Boolean($("#exp-setup-exclude-nc") && $("#exp-setup-exclude-nc").checked);
+    try {
+      setupPlanData = await apiGet("/api/setup/plan", {
+        profile: "all",
+        exclude_nc: excludeNc ? "1" : "0",
+      });
+      renderExplorerSetupPanel();
+    } catch (err) {
+      const box = $("#exp-setup-profiles");
+      if (box) box.innerHTML = `<div class="muted-meta">Could not load setup plan: ${esc(err.message)}</div>`;
+    }
+  }
+
+  function renderExplorerSetupPanel(activeStageId = null) {
+    const profBox = $("#exp-setup-profiles");
+    const stageBox = $("#exp-setup-stages");
+    if (!profBox || !stageBox || !setupPlanData) return;
+
+    const profiles = setupPlanData.profiles || [];
+    profBox.innerHTML = profiles
+      .map((p) => {
+        const meta = SETUP_PROFILE_META[p.id] || { title: p.id, est: "", desc: "" };
+        const complete = p.missing_count === 0;
+        const btnLabel = complete
+          ? "Complete"
+          : p.installed_count > 0
+            ? `Download Remaining (${p.missing_count})`
+            : `${meta.title} (${meta.est})`;
+        return `
+          <div class="exp-setup-profile-card ${meta.featured ? "featured" : ""}">
+            <div class="exp-setup-profile-title">
+              <span>${esc(meta.title)}</span>
+              <span class="tag-badge ${complete ? "ok" : ""}">${p.installed_count}/${p.total_items}</span>
+            </div>
+            <div class="exp-setup-profile-desc">${esc(meta.desc)}</div>
+            <div class="lib-actions">
+              ${
+                complete
+                  ? `<span class="tag-badge ok">All ${p.total_items} installed</span>`
+                  : `<button type="button" class="${meta.featured ? "btn-primary" : "btn-subtle"} btn-sm" data-exp-setup-run="${esc(p.id)}"${state.offline || setupRunning ? " disabled" : ""}>${esc(btnLabel)}</button>`
+              }
+            </div>
+          </div>`;
+      })
+      .join("");
+
+    profBox.querySelectorAll("[data-exp-setup-run]").forEach((btn) => {
+      const prof = btn.dataset.expSetupRun;
+      btn.addEventListener("click", () => runStagedSetup(prof));
+    });
+
+    const stages = setupPlanData.stages || [];
+    stageBox.innerHTML = stages
+      .map((st, idx) => {
+        const done = (st.missing_ids || []).length === 0;
+        const running = activeStageId === st.id;
+        const cls = running ? "running" : done ? "done" : "";
+        return `<span class="exp-stage-chip ${cls}" title="${esc(st.description || "")}">${idx + 1}/${stages.length} ${esc(st.title)} · ${(st.installed_ids || []).length}/${(st.items || []).length}</span>`;
+      })
+      .join("");
+  }
+
+  async function runStagedSetup(profile) {
+    if (setupRunning || state.offline) return;
+    const excludeNc = Boolean($("#exp-setup-exclude-nc") && $("#exp-setup-exclude-nc").checked);
+    setupRunning = true;
+    setupStopRequested = false;
+
+    const progWrap = $("#exp-setup-progress");
+    const statusEl = $("#exp-setup-status-text");
+    const fillEl = $("#exp-setup-progress-fill");
+    const stopBtn = $("#btn-exp-setup-stop");
+    if (progWrap) progWrap.classList.remove("hidden");
+    if (stopBtn) stopBtn.disabled = false;
+
+    try {
+      const plan = await apiGet("/api/setup/plan", {
+        profile,
+        exclude_nc: excludeNc ? "1" : "0",
+      });
+      const queue = [];
+      (plan.stages || []).forEach((st, idx) => {
+        (st.missing_ids || []).forEach((id) => {
+          queue.push({ id, stageId: st.id, stageTitle: st.title, stageNum: idx + 1, stageTotal: (plan.stages || []).length });
+        });
+      });
+
+      if (queue.length === 0) {
+        showToast(`Profile "${profile}" is already completely installed.`);
+        return;
+      }
+
+      let doneCount = 0;
+      let failCount = 0;
+      for (const step of queue) {
+        if (setupStopRequested) {
+          if (statusEl) statusEl.textContent = `Stopped after ${doneCount}/${queue.length} items (progress is saved and resumable).`;
+          showToast(`Setup paused after ${doneCount} items — click again any time to resume.`, 4000);
+          break;
+        }
+        renderExplorerSetupPanel(step.stageId);
+        if (statusEl) {
+          statusEl.textContent = `Stage ${step.stageNum}/${step.stageTotal} (${step.stageTitle}) · Downloading ${step.id} (${doneCount + 1}/${queue.length})…`;
+        }
+        try {
+          const res = await apiPost("/api/library/fetch", { dataset: step.id });
+          if (res && res.library) {
+            cachedLibrary = res.library;
+            if (explorerData) explorerData.library = res.library;
+          }
+          if (res && res.failed && res.failed.length) {
+            failCount += res.failed.length;
+          }
+        } catch (_err) {
+          failCount += 1;
+        }
+        doneCount += 1;
+        if (fillEl) fillEl.style.width = `${Math.round((doneCount / queue.length) * 100)}%`;
+      }
+
+      if (!setupStopRequested) {
+        const msg =
+          failCount > 0
+            ? `Staged setup finished (${doneCount - failCount} installed, ${failCount} failed).`
+            : `Staged setup complete (${doneCount} assets installed for "${profile}").`;
+        if (statusEl) statusEl.textContent = msg;
+        showToast(msg, 4500);
+      }
+      await loadExplorerOverview();
+      renderLibraryAll();
+      await loadExplorerSetupPlan();
+    } catch (err) {
+      showToast(`Staged setup error: ${err.message}`, 4500);
+    } finally {
+      setupRunning = false;
+      setupStopRequested = false;
+      renderExplorerSetupPanel(null);
+      if (stopBtn) stopBtn.disabled = true;
+    }
   }
 
   function renderExplorerAll() {
@@ -4295,11 +4471,247 @@
       });
     }
 
+    if ($("#exp-setup-exclude-nc")) {
+      $("#exp-setup-exclude-nc").addEventListener("change", () => {
+        loadExplorerSetupPlan();
+      });
+    }
+    if ($("#btn-exp-setup-stop")) {
+      $("#btn-exp-setup-stop").addEventListener("click", () => {
+        setupStopRequested = true;
+        $("#btn-exp-setup-stop").disabled = true;
+        if ($("#exp-setup-status-text")) {
+          $("#exp-setup-status-text").textContent = "Stopping after current item finishes…";
+        }
+      });
+    }
+
+    // ── Real-Time Predictive Latin → Greek Autocomplete ────────────────────
+    const acCache = new Map();
+    const acPopover = document.createElement("div");
+    acPopover.id = "greek-ac-popover";
+    acPopover.className = "greek-ac-popover hidden";
+    acPopover.setAttribute("role", "listbox");
+    document.body.appendChild(acPopover);
+
+    let acTarget = null;
+    let acSpan = null;
+    let acItems = [];
+    let acActiveIdx = -1;
+    let acTimer = null;
+    let acReqId = 0;
+
+    function hideGreekAc() {
+      acPopover.classList.add("hidden");
+      acItems = [];
+      acActiveIdx = -1;
+      acSpan = null;
+    }
+
+    function extractTokenAtCursor(el, mode) {
+      const val = el.value || "";
+      const pos = typeof el.selectionStart === "number" ? el.selectionStart : val.length;
+      if (mode === "syntax") {
+        // Trigger only inside lemma=<token> or form=<token> values
+        const before = val.slice(0, pos);
+        const m = before.match(/(?:^|[\s\[|&])(?:lemma|form)=([A-Za-z'’*\/\\=()|+\u0370-\u03FF\u1F00-\u1FFF-]*)$/);
+        if (!m) return null;
+        const raw = m[1];
+        const pipeIdx = raw.lastIndexOf("|");
+        const token = pipeIdx >= 0 ? raw.slice(pipeIdx + 1) : raw;
+        const start = pos - token.length;
+        return { token, start, end: pos };
+      }
+      // Skip when cursor is inside Leiden brackets [...]
+      const leftText = val.slice(0, pos);
+      const lastOpen = leftText.lastIndexOf("[");
+      const lastClose = leftText.lastIndexOf("]");
+      if (lastOpen > lastClose) return null;
+
+      let start = pos;
+      while (start > 0 && /[A-Za-z'’*\/\\=()|+\u0370-\u03FF\u1F00-\u1FFF\u0113\u014D\u00EA\u00F4]/.test(val[start - 1])) {
+        start -= 1;
+      }
+      let end = pos;
+      while (end < val.length && /[A-Za-z'’*\/\\=()|+\u0370-\u03FF\u1F00-\u1FFF\u0113\u014D\u00EA\u00F4]/.test(val[end])) {
+        end += 1;
+      }
+      const token = val.slice(start, end);
+      return { token, start, end };
+    }
+
+    function shouldSuggestToken(token, mode) {
+      if (!token || token.length < 2 || token.length > 36) return false;
+      // Ignore catalog/reference tokens like tlg0012, PG073, G3056, @genitive_absolute
+      if (/^(?:tlg|stoa|ogc|pg|g)\d/i.test(token) || /\d/.test(token)) return false;
+      if (token.startsWith("@")) return false;
+      // Must contain at least one Latin or Greek letter
+      return /[A-Za-z\u0370-\u03FF\u1F00-\u1FFF]/.test(token);
+    }
+
+    function positionGreekAc(el) {
+      const rect = el.getBoundingClientRect();
+      const vw = window.innerWidth || 1200;
+      const vh = window.innerHeight || 800;
+      const width = Math.min(360, Math.max(250, rect.width));
+      let left = rect.left;
+      if (left + width > vw - 12) left = Math.max(12, vw - width - 12);
+      const spaceBelow = vh - rect.bottom;
+      const top = spaceBelow > 220 ? rect.bottom + 4 : Math.max(12, rect.top - 260);
+      acPopover.style.left = `${Math.round(left)}px`;
+      acPopover.style.top = `${Math.round(top)}px`;
+      acPopover.style.width = `${Math.round(width)}px`;
+    }
+
+    function applyGreekSuggestion(idx) {
+      if (!acTarget || !acSpan || idx < 0 || idx >= acItems.length) return;
+      const picked = acItems[idx];
+      const val = acTarget.value || "";
+      const before = val.slice(0, acSpan.start);
+      const after = val.slice(acSpan.end);
+      const nextVal = before + picked.greek + after;
+      const nextPos = before.length + picked.greek.length;
+      acTarget.value = nextVal;
+      try {
+        acTarget.setSelectionRange(nextPos, nextPos);
+      } catch (_) {}
+      acTarget.focus();
+      hideGreekAc();
+    }
+
+    function renderGreekAc(el, token, payload) {
+      const suggs = Array.isArray(payload.suggestions) ? payload.suggestions : [];
+      const conv = (payload.converted || "").trim();
+      const items = suggs.map((s) => ({
+        greek: s.greek,
+        gloss: s.gloss || "",
+        tag: s.exact ? "exact" : s.source || "lemma",
+      }));
+      if (conv && conv !== token && !items.some((it) => it.greek === conv)) {
+        items.push({ greek: conv, gloss: "phonetic transliteration", tag: "phonetic" });
+      }
+      if (!items.length) {
+        hideGreekAc();
+        return;
+      }
+      acItems = items;
+      acActiveIdx = -1;
+      acPopover.innerHTML = `
+        <div class="greek-ac-head">
+          <span>Greek predictive transliteration</span>
+          <span class="mono">${esc(token)}</span>
+        </div>
+        <ul class="greek-ac-list">
+          ${items
+            .map(
+              (it, i) => `
+            <li class="greek-ac-item" data-ac-idx="${i}" role="option">
+              <span class="greek-ac-word">${esc(it.greek)}</span>
+              <span class="greek-ac-gloss">${esc(it.gloss)}</span>
+              <span class="greek-ac-tag">${esc(it.tag)}</span>
+            </li>`
+            )
+            .join("")}
+        </ul>
+        <div class="greek-ac-foot">Tab inserts top · ↑↓ + Enter chooses · Enter alone keeps raw text</div>`;
+      acPopover.querySelectorAll("[data-ac-idx]").forEach((row) => {
+        row.addEventListener("mousedown", (ev) => {
+          ev.preventDefault();
+          applyGreekSuggestion(Number(row.dataset.acIdx));
+        });
+      });
+      positionGreekAc(el);
+      acPopover.classList.remove("hidden");
+    }
+
+    function updateAcHighlight() {
+      acPopover.querySelectorAll("[data-ac-idx]").forEach((row) => {
+        const idx = Number(row.dataset.acIdx);
+        row.classList.toggle("active", idx === acActiveIdx);
+        if (idx === acActiveIdx) row.scrollIntoView({ block: "nearest" });
+      });
+    }
+
+    function attachGreekAutocomplete(el, opts = {}) {
+      if (!el) return;
+      const mode = opts.mode || "word";
+      el.addEventListener("input", () => {
+        if (opts.isDisabled && opts.isDisabled()) {
+          hideGreekAc();
+          return;
+        }
+        const span = extractTokenAtCursor(el, mode);
+        if (!span || !shouldSuggestToken(span.token, mode)) {
+          hideGreekAc();
+          return;
+        }
+        acTarget = el;
+        acSpan = span;
+        const tok = span.token;
+        if (acCache.has(tok)) {
+          renderGreekAc(el, tok, acCache.get(tok));
+          return;
+        }
+        if (acTimer) clearTimeout(acTimer);
+        const myReq = ++acReqId;
+        acTimer = setTimeout(async () => {
+          try {
+            const data = await apiGet("/api/transliterate-suggest", { q: tok, limit: 8 });
+            if (acCache.size > 200) acCache.clear();
+            acCache.set(tok, data);
+            if (myReq !== acReqId || document.activeElement !== el) return;
+            renderGreekAc(el, tok, data);
+          } catch (_) {
+            hideGreekAc();
+          }
+        }, 70);
+      });
+
+      el.addEventListener("keydown", (ev) => {
+        if (acPopover.classList.contains("hidden") || acTarget !== el || !acItems.length) return;
+        if (ev.key === "ArrowDown") {
+          ev.preventDefault();
+          acActiveIdx = (acActiveIdx + 1) % acItems.length;
+          updateAcHighlight();
+        } else if (ev.key === "ArrowUp") {
+          ev.preventDefault();
+          acActiveIdx = acActiveIdx <= 0 ? acItems.length - 1 : acActiveIdx - 1;
+          updateAcHighlight();
+        } else if (ev.key === "Tab") {
+          ev.preventDefault();
+          applyGreekSuggestion(acActiveIdx >= 0 ? acActiveIdx : 0);
+        } else if (ev.key === "Enter" && acActiveIdx >= 0) {
+          ev.preventDefault();
+          applyGreekSuggestion(acActiveIdx);
+        } else if (ev.key === "Escape") {
+          ev.preventDefault();
+          hideGreekAc();
+        }
+      });
+
+      el.addEventListener("blur", () => {
+        setTimeout(() => {
+          if (acTarget === el) hideGreekAc();
+        }, 120);
+      });
+    }
+
+    attachGreekAutocomplete($("#search-query-input"), { mode: "word" });
+    attachGreekAutocomplete($("#syntax-search-input"), { mode: "syntax" });
+    attachGreekAutocomplete($("#restore-text-input"), { mode: "word" });
+    attachGreekAutocomplete($("#sandbox-text"), {
+      mode: "word",
+      isDisabled: () => Boolean($("#sandbox-betacode") && $("#sandbox-betacode").checked),
+    });
+
     // Keyboard shortcuts (non-intrusive when typing in inputs/textareas)
     document.addEventListener("keydown", (e) => {
       const tag = (document.activeElement && document.activeElement.tagName) || "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") {
-        if (e.key === "Escape") document.activeElement.blur();
+        if (e.key === "Escape") {
+          hideGreekAc();
+          document.activeElement.blur();
+        }
         return;
       }
       if (e.key === "Escape") {

@@ -8,10 +8,11 @@ use pyaegean without writing Python:
   ``search_signs``, ``search_text`` (diacritic-insensitive SQLite FTS5 across corpora,
   LXX, NT editions, and Patrologia Graeca), ``balance_accounts``, ``query_corpus``,
   ``cite_corpus``, ``geo_sites``, ``corpus_diagnose``, and ``data_status``;
-* library: ``library_status`` (all 55 datasets + 11 packs + disk footprint) and
-  ``library_search`` (search corpora, works, commentaries, lexica, and models);
+* library: ``library_status`` (all 55 datasets + 11 packs + disk footprint),
+  ``library_search`` (search corpora, works, commentaries, lexica, and models), and
+  ``library_setup_plan`` (read-only staged setup plan for ``core`` / ``scholar`` / ``all``);
 * Greek NLP: ``greek_pipeline``, ``greek_explain``, ``greek_scan``, ``greek_catalog``,
-  ``greek_work``, ``greek_gloss``, and ``koine_gloss``;
+  ``greek_work``, ``greek_gloss``, ``koine_gloss``, and ``greek_transliterate``;
 * Biblical, Septuagint & Patristic Greek: ``biblical_strongs``, ``biblical_word_study``,
   ``biblical_psalm``, ``biblical_nomina_sacra``, ``biblical_catalog``, ``biblical_lxx``,
   ``biblical_compare_editions``, ``biblical_witnesses``, and ``biblical_commentary``.
@@ -66,11 +67,13 @@ from .mcp._greek import (
     greek_gloss,
     greek_pipeline,
     greek_scan,
+    greek_transliterate,
     greek_work,
     koine_gloss,
 )
 from .mcp._library import (
     library_search,
+    library_setup_plan,
     library_status,
 )
 
@@ -90,6 +93,7 @@ __all__ = [
     "data_status",
     "library_status",
     "library_search",
+    "library_setup_plan",
     "greek_pipeline",
     "greek_explain",
     "greek_scan",
@@ -97,6 +101,7 @@ __all__ = [
     "greek_work",
     "greek_gloss",
     "koine_gloss",
+    "greek_transliterate",
     "corpus_diagnose",
     "biblical_strongs",
     "biblical_word_study",
@@ -123,6 +128,7 @@ TOOLS = (
     data_status,
     library_status,
     library_search,
+    library_setup_plan,
     greek_pipeline,
     greek_explain,
     greek_scan,
@@ -130,6 +136,7 @@ TOOLS = (
     greek_work,
     greek_gloss,
     koine_gloss,
+    greek_transliterate,
     corpus_diagnose,
     biblical_strongs,
     biblical_word_study,

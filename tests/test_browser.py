@@ -344,3 +344,76 @@ def test_cli_browse_and_tui_browser_integration() -> None:
     finally:
         app.on_unmount()
         assert app._browser_server is None
+
+
+def test_browser_transliteration_and_staged_setup_endpoints() -> None:
+    """Live HTTP verification for /api/transliterate-suggest, Latin search auto-resolve, and /api/setup/plan."""
+
+    def _get(url: str) -> tuple[int, bytes]:
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            return (resp.status, resp.read())
+
+    with create_server("John 1:1-5", port=0, offline=True, open_browser=False) as srv:
+        # 1. Static HTML/JS surface carries predictive autocomplete and staged setup panel
+        st_html, raw_html = _get(srv.url)
+        assert st_html == 200
+        html_text = raw_html.decode("utf-8")
+        assert 'id="search-translit-banner"' in html_text
+        assert 'id="exp-setup-panel"' in html_text
+
+        st_js, raw_js = _get(f"{srv.url}app.js")
+        assert st_js == 200
+        js_text = raw_js.decode("utf-8")
+        assert "attachGreekAutocomplete" in js_text
+        assert "runStagedSetup" in js_text
+
+        # 2. Predictive transliteration suggestions endpoint
+        st_tr, raw_tr = _get(f"{srv.url}api/transliterate-suggest?q=anthr&limit=5")
+        assert st_tr == 200
+        tr = json.loads(raw_tr)
+        assert tr["query"] == "anthr"
+        assert tr["suggestions"]
+        assert tr["suggestions"][0]["greek"] == "ἄνθρωπος"
+        assert tr["suggestions"][0]["gloss"]
+
+        # Blank or punctuation-only queries safely return empty suggestions
+        st_tr_empty, raw_tr_empty = _get(f"{srv.url}api/transliterate-suggest?q=!!!&limit=5")
+        assert st_tr_empty == 200 and json.loads(raw_tr_empty)["suggestions"] == []
+
+        # 3. Lexical search auto-resolves ASCII Latin Greek queries with transparent banner fields
+        st_srch, raw_srch = _get(f"{srv.url}api/search?q=logos&target=bible&offline=1&limit=5")
+        assert st_srch == 200
+        srch = json.loads(raw_srch)
+        assert srch["transliterated_from"] == "logos"
+        assert srch["resolved_query"] == "λόγος"
+        assert srch["count"] >= 1
+
+        # 4. Staged setup plan endpoint (all/core + exclude_nc + invalid profile 400)
+        st_plan, raw_plan = _get(f"{srv.url}api/setup/plan?profile=all&exclude_nc=1")
+        assert st_plan == 200
+        plan = json.loads(raw_plan)
+        assert plan["profile"] == "all"
+        assert plan["exclude_nc"] is True
+        assert len(plan["stages"]) == 8
+        skipped_by_id = {entry["id"]: entry["reason"] for entry in plan["skipped_items"]}
+        assert skipped_by_id["linearb-corpus"] == "byo-manual"
+        assert "classical-core-syntax-db" not in skipped_by_id
+
+        st_core, raw_core = _get(f"{srv.url}api/setup/plan?profile=core")
+        assert st_core == 200
+        core_plan = json.loads(raw_core)
+        assert core_plan["profile"] == "core"
+        assert len(core_plan["stages"]) == 5
+
+        with pytest.raises(urllib.error.HTTPError) as bad_prof:
+            _get(f"{srv.url}api/setup/plan?profile=does-not-exist")
+        assert bad_prof.value.code == 400
+
+        # 5. Library license-tier classification handles negated NonCommercial strings properly
+        st_lib, raw_lib = _get(f"{srv.url}api/library")
+        assert st_lib == 200
+        lib = json.loads(raw_lib)
+        by_id = {ds["id"]: ds for ds in lib["items"]}
+        assert by_id["classical-core-syntax-db"]["license_tier"] == "sharealike"
+        assert by_id["damos-corpus"]["license_tier"] == "noncommercial"
+

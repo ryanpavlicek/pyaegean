@@ -8,14 +8,16 @@ The command tree mirrors the public API:
   ``export``, ``combine``, ``import``, ``geo``, ``sign``, ``bridge``, ``plot``,
   plus ``cache`` (the opt-in analysis cache), ``doctor`` (the offline
   environment check), ``quickstart`` (the guided first five minutes),
-  ``tui`` (the interactive terminal UI, the ``[tui]`` extra),
-  ``browse`` (serve the local Greek visual corpus browser),
+  ``setup`` (one-stop staged downloader for hosted corpora, lexica, models,
+  and syntax databases), ``tui`` (the interactive terminal UI, the ``[tui]``
+  extra), ``browse`` (serve the local Greek visual corpus browser),
   ``workbench`` (serve the Linear A Workbench locally), and ``repl`` (the
   interactive shell);
 - ``aegean library …``: unified corpus, Biblical bundle, Greek literary work,
   commentary, lexicon, model, and pack manager (``status``, ``packs``, ``list``,
-  ``search``, ``info``, ``install``, ``remove``);
-- ``aegean greek …``: the full Greek NLP pipeline (normalize → … → parse,
+  ``search``, ``info``, ``install``, ``remove``; ``install --all`` runs staged
+  setup);
+- ``aegean greek …``: the full Greek NLP pipeline (transliterate, normalize → … → parse,
   plus ``pipeline`` and the ``eval`` reproductions), with ``--neural`` /
   ``--treebank`` / … flags standing in for the ``use_*()`` activations;
 - ``aegean bible …``: Biblical & Koine Greek specialist tools (``read``,
@@ -110,7 +112,7 @@ def _build_app() -> Any:
     from ._data import data_app
     from ._db import db_app
     from ._greek import greek_app
-    from ._library import library_app
+    from ._library import library_app, register_setup
     from ._review import review_app
 
     app = typer.Typer(
@@ -121,8 +123,8 @@ def _build_app() -> Any:
             "for the interactive shell; every data-producing command takes --json."
         ),
         epilog=(
-            "Start with: aegean (or aegean repl) · aegean quickstart · aegean info lineara · "
-            "aegean library · aegean find λόγος nt — docs: https://github.com/ryanpavlicek/pyaegean/wiki"
+            "Start with: aegean (or aegean repl) · aegean setup --dry-run · aegean quickstart · "
+            "aegean info lineara · aegean library · aegean find λόγος nt — docs: https://github.com/ryanpavlicek/pyaegean/wiki"
         ),
         context_settings={"help_option_names": ["-h", "--help"]},
     )
@@ -154,6 +156,7 @@ def _build_app() -> Any:
     _search.register(app)
     _doctor.register(app)
     _quickstart.register(app)
+    register_setup(app)
     _repl.register(app)
     _tui.register(app)
     _viz.register(app)

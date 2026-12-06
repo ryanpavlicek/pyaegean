@@ -163,13 +163,29 @@ def _require() -> DodsonLexicon:
 
 
 def gloss_nt(word: str) -> str | None:
-    """Brief Koine gloss for a word (lemmatized on a miss); requires `use_dodson`."""
-    return _require().gloss(word)
+    """Brief Koine gloss for a word (lemmatized on a miss); requires `use_dodson`.
+    Accepts Unicode Greek, Beta Code, or Latin transliteration."""
+    lex = _require()
+    g = lex.gloss(word)
+    if g is not None:
+        return g
+    from .transliterate import resolve_greek_query
+
+    resolved, changed = resolve_greek_query(word)
+    return lex.gloss(resolved) if changed else None
 
 
 def lookup_nt(word: str) -> DodsonEntry | None:
-    """Full Dodson entry for a word; requires `use_dodson`. ``None`` if unknown."""
-    return _require().lookup(word)
+    """Full Dodson entry for a word; requires `use_dodson`. ``None`` if unknown.
+    Accepts Unicode Greek, Beta Code, or Latin transliteration."""
+    lex = _require()
+    e = lex.lookup(word)
+    if e is not None:
+        return e
+    from .transliterate import resolve_greek_query
+
+    resolved, changed = resolve_greek_query(word)
+    return lex.lookup(resolved) if changed else None
 
 
 def gloss_strongs(strongs: str | int) -> str | None:

@@ -277,8 +277,10 @@ def test_cli_find_and_predictive_completion(tmp_path: Path) -> None:
 
 
 def test_new_mcp_parity_tools_and_path_security() -> None:
-    assert len(m.TOOLS) == 29
+    assert len(m.TOOLS) == 31
     assert "biblical_lxx" in m.__all__
+    assert "greek_transliterate" in m.__all__
+    assert "library_setup_plan" in m.__all__
 
     # Library status & search (read-only)
     st = m.library_status()
