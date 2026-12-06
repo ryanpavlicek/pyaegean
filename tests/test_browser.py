@@ -503,3 +503,141 @@ def test_browser_iliad_discovery_quick_jump_and_sample_upgrade(
     svc._CORPUS_CACHE.clear()
 
 
+def test_browser_catalog_suggest_and_predictive_wiring() -> None:
+    """Live HTTP /api/catalog-suggest across all 7 scopes plus JS apiGet query-param & UI autocomplete guards."""
+    import re
+    import shutil
+    import subprocess
+    import urllib.parse
+
+    def _get(url: str) -> tuple[int, bytes]:
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            return (resp.status, resp.read())
+
+    with create_server("John 1:1-5", port=0, offline=True, open_browser=False) as srv:
+        # 1. Live HTTP /api/catalog-suggest across all 7 scopes
+        cases = [
+            ("jump", "ili", "ogc001826", "Iliad"),
+            ("jump", "matthew", "Matt 1:1-18", "Matt 1:1-18"),
+            ("jump", "gen", "Gen 1:1-10", "Gen 1:1-10"),
+            ("jump", "politeia", "ogc002855", "Republic"),
+            ("works", "iliad", "ogc001826", "Iliad"),
+            ("works", "odysseia", "ogc001827", "Odyssey"),
+            ("authors", "homer", None, "Homerus"),
+            ("perseus", "iliad", "tlg0012.tlg001", "Iliad"),
+            ("perseus", "politeia", "tlg0059.tlg030", "Republic"),
+            ("commentaries", "chrys", None, "John Chrysostom"),
+            ("corpora", "classical", None, "classical-greek"),
+            ("datasets", "lsj", None, "lsj-index"),
+        ]
+        for scope, q, expected_target, expected_match in cases:
+            qs = urllib.parse.urlencode({"q": q, "scope": scope, "limit": 5})
+            st, raw = _get(f"{srv.url}api/catalog-suggest?{qs}")
+            assert st == 200, (scope, q)
+            data = json.loads(raw)
+            assert data["scope"] == scope
+            suggs = data["suggestions"]
+            assert suggs, f"Empty suggestions for scope={scope!r}, q={q!r}"
+            top = suggs[0]
+            if expected_target is not None:
+                assert top.get("open_target") == expected_target, (scope, q, top)
+            assert expected_match in f"{top.get('value', '')} {top.get('label', '')}", (scope, q, top)
+
+        # Corpora suggestions must match actual Greek corpus IDs rendered by renderCorporaList
+        st_cat, raw_cat = _get(f"{srv.url}api/catalog")
+        assert st_cat == 200
+        corpus_ids = {c["id"] for c in json.loads(raw_cat)["corpora"]}
+        st_cs, raw_cs = _get(f"{srv.url}api/catalog-suggest?q=classical&scope=corpora&limit=8")
+        assert st_cs == 200
+        for row in json.loads(raw_cs)["suggestions"]:
+            assert row["value"] in corpus_ids, row
+
+        # Empty and unknown scopes safely return empty lists
+        for qs in ("q=&scope=jump", "q=iliad&scope=nonexistent", "q=%20%20&scope=works"):
+            st_e, raw_e = _get(f"{srv.url}api/catalog-suggest?{qs}")
+            assert st_e == 200 and json.loads(raw_e)["suggestions"] == []
+
+        # 2. Static HTML/JS/CSS wiring guards (regressions from 0.80.0)
+        st_html, raw_html = _get(srv.url)
+        st_js, raw_js = _get(f"{srv.url}app.js")
+        st_css, raw_css = _get(f"{srv.url}styles.css")
+        assert st_html == 200 and st_js == 200 and st_css == 200
+        html_text = raw_html.decode("utf-8")
+        js_text = raw_js.decode("utf-8")
+        css_text = raw_css.decode("utf-8")
+
+        # apiGet MUST accept and serialize query params via URLSearchParams
+        assert "async function apiGet(url, params)" in js_text
+        assert "new URLSearchParams()" in js_text
+        assert "renderLibrary()" not in js_text
+
+        # All 4 Greek inputs + all 9 catalog/filter bars must be wired
+        for sel in (
+            "#search-query-input",
+            "#syntax-search-input",
+            "#restore-text-input",
+            "#sandbox-text",
+        ):
+            assert f'attachGreekAutocomplete($("{sel}")' in js_text, sel
+
+        for sel in (
+            "#quick-jump-input",
+            "#works-search-input",
+            "#exp-works-search",
+            "#exp-author-filter",
+            "#exp-perseus-search",
+            "#exp-comm-search",
+            "#exp-ds-search",
+            "#corpora-filter",
+            "#library-filter",
+        ):
+            assert f'attachCatalogAutocomplete($("{sel}")' in js_text, sel
+            el_id = sel[1:]
+            tag_m = re.search(rf'<input\b[^>]*id="{re.escape(el_id)}"[^>]*>', html_text, re.S)
+            assert tag_m and 'autocomplete="off"' in tag_m.group(0), el_id
+
+        # No undefined CSS custom properties without fallback
+        defined_vars = set(re.findall(r"(--[a-zA-Z0-9_-]+)\s*:", css_text))
+        used_vars = re.findall(r"var\((--[a-zA-Z0-9_-]+)(?:\s*,\s*([^)]+))?\)", css_text)
+        missing_vars = sorted({name for name, fb in used_vars if name not in defined_vars and not fb})
+        assert missing_vars == [], f"Undefined CSS vars without fallback: {missing_vars}"
+        assert ".greek-ac-label" in css_text
+
+    # 3. Real Node.js execution check for apiGet query-param serialization when node is installed
+    node_bin = shutil.which("node")
+    if node_bin:
+        probe = r"""
+const fs = require("fs");
+const js = fs.readFileSync(process.argv[1], "utf8");
+const m = js.match(/async function apiGet\(url, params\)\s*\{[\s\S]*?\n  \}/);
+if (!m) throw new Error("apiGet(url, params) missing");
+const urls = [];
+global.fetch = async (u) => {
+  urls.push(u);
+  return { ok: true, status: 200, json: async () => ({ ok: true }) };
+};
+const apiGet = eval("(" + m[0] + ")");
+(async () => {
+  await apiGet("/api/transliterate-suggest", { q: "logos", limit: 8 });
+  await apiGet("/api/catalog-suggest", { q: "iliad", scope: "works", limit: 8 });
+  await apiGet("/api/setup/plan", { profile: "core", exclude_nc: "1" });
+  await apiGet("/api/open?target=Iliad", { doc: 0, empty: "", skip: null });
+  await apiGet("/api/config");
+  const want = [
+    "/api/transliterate-suggest?q=logos&limit=8",
+    "/api/catalog-suggest?q=iliad&scope=works&limit=8",
+    "/api/setup/plan?profile=core&exclude_nc=1",
+    "/api/open?target=Iliad&doc=0",
+    "/api/config",
+  ];
+  if (JSON.stringify(urls) !== JSON.stringify(want)) {
+    throw new Error("URL mismatch: " + JSON.stringify(urls));
+  }
+})().catch((e) => { console.error(e); process.exit(1); });
+"""
+        app_js_path = str(Path(__file__).resolve().parents[1] / "src" / "aegean" / "browser" / "static" / "app.js")
+        proc = subprocess.run([node_bin, "-e", probe, app_js_path], capture_output=True, text=True, check=False)
+        assert proc.returncode == 0, proc.stderr
+
+
+

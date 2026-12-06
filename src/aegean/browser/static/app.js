@@ -78,8 +78,17 @@
     toastTimer = setTimeout(() => el.classList.add("hidden"), ms);
   }
 
-  async function apiGet(url) {
-    const res = await fetch(url, { headers: { Accept: "application/json" } });
+  async function apiGet(url, params) {
+    let fullUrl = url;
+    if (params && typeof params === "object") {
+      const qs = new URLSearchParams();
+      for (const [k, v] of Object.entries(params)) {
+        if (v !== undefined && v !== null && v !== "") qs.set(k, String(v));
+      }
+      const qstr = qs.toString();
+      if (qstr) fullUrl += (fullUrl.includes("?") ? "&" : "?") + qstr;
+    }
+    const res = await fetch(fullUrl, { headers: { Accept: "application/json" } });
     const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
     return data;
@@ -4550,7 +4559,7 @@
       });
     }
 
-    // ── Real-Time Predictive Latin → Greek Autocomplete ────────────────────
+    // ── Real-Time Predictive Autocomplete (Greek Transliteration + Search/Filter Bars) ──
     const acCache = new Map();
     const acPopover = document.createElement("div");
     acPopover.id = "greek-ac-popover";
@@ -4558,33 +4567,53 @@
     acPopover.setAttribute("role", "listbox");
     document.body.appendChild(acPopover);
 
+    const SYNTAX_PATTERNS_AC = [
+      { value: "@genitive_absolute", label: "@genitive_absolute", sub: "Genitive participle + genitive subject", tag: "pattern" },
+      { value: "@articular_infinitive", label: "@articular_infinitive", sub: "Neuter article + infinitive clause", tag: "pattern" },
+      { value: "@accusative_infinitive", label: "@accusative_infinitive", sub: "Indirect statement (AcI)", tag: "pattern" },
+      { value: "@periphrastic", label: "@periphrastic", sub: "εἰμί + participle periphrasis", tag: "pattern" },
+      { value: "@conditional_protasis", label: "@conditional_protasis", sub: "εἰ / ἐάν conditional clause", tag: "pattern" },
+      { value: "@purpose_clause", label: "@purpose_clause", sub: "ἵνα / ὅπως / ὡς final clause", tag: "pattern" },
+      { value: "@indirect_statement_hoti", label: "@indirect_statement_hoti", sub: "ὅτι / ὡς declarative clause", tag: "pattern" },
+      { value: "@dative_instrumental", label: "@dative_instrumental", sub: "Dative of means / instrument", tag: "pattern" },
+      { value: "@verb_with_preposition", label: "@verb_with_preposition", sub: "Verb governing oblique preposition", tag: "pattern" },
+    ];
+
     let acTarget = null;
     let acSpan = null;
     let acItems = [];
     let acActiveIdx = -1;
     let acTimer = null;
     let acReqId = 0;
+    let acApplyFn = null;
 
     function hideGreekAc() {
       acPopover.classList.add("hidden");
       acItems = [];
       acActiveIdx = -1;
       acSpan = null;
+      acApplyFn = null;
     }
 
     function extractTokenAtCursor(el, mode) {
       const val = el.value || "";
       const pos = typeof el.selectionStart === "number" ? el.selectionStart : val.length;
       if (mode === "syntax") {
-        // Trigger only inside lemma=<token> or form=<token> values
         const before = val.slice(0, pos);
+        // Trigger on @named_pattern prefixes
+        const mp = before.match(/(?:^|\s)(@[A-Za-z_]*)$/);
+        if (mp) {
+          const token = mp[1];
+          return { token, start: pos - token.length, end: pos, kind: "pattern" };
+        }
+        // Trigger inside lemma=<token> or form=<token> values
         const m = before.match(/(?:^|[\s\[|&])(?:lemma|form)=([A-Za-z'’*\/\\=()|+\u0370-\u03FF\u1F00-\u1FFF-]*)$/);
         if (!m) return null;
         const raw = m[1];
         const pipeIdx = raw.lastIndexOf("|");
         const token = pipeIdx >= 0 ? raw.slice(pipeIdx + 1) : raw;
         const start = pos - token.length;
-        return { token, start, end: pos };
+        return { token, start, end: pos, kind: "greek" };
       }
       // Skip when cursor is inside Leiden brackets [...]
       const leftText = val.slice(0, pos);
@@ -4601,11 +4630,13 @@
         end += 1;
       }
       const token = val.slice(start, end);
-      return { token, start, end };
+      return { token, start, end, kind: "greek" };
     }
 
     function shouldSuggestToken(token, mode) {
-      if (!token || token.length < 2 || token.length > 36) return false;
+      if (!token || token.length > 36) return false;
+      if (mode === "syntax" && token.startsWith("@")) return true;
+      if (token.length < 2) return false;
       // Ignore catalog/reference tokens like tlg0012, PG073, G3056, @genitive_absolute
       if (/^(?:tlg|stoa|ogc|pg|g)\d/i.test(token) || /\d/.test(token)) return false;
       if (token.startsWith("@")) return false;
@@ -4617,7 +4648,7 @@
       const rect = el.getBoundingClientRect();
       const vw = window.innerWidth || 1200;
       const vh = window.innerHeight || 800;
-      const width = Math.min(360, Math.max(250, rect.width));
+      const width = Math.min(420, Math.max(260, rect.width));
       let left = rect.left;
       if (left + width > vw - 12) left = Math.max(12, vw - width - 12);
       const spaceBelow = vh - rect.bottom;
@@ -4627,14 +4658,23 @@
       acPopover.style.width = `${Math.round(width)}px`;
     }
 
-    function applyGreekSuggestion(idx) {
-      if (!acTarget || !acSpan || idx < 0 || idx >= acItems.length) return;
+    function applyAcSuggestion(idx) {
+      if (!acTarget || idx < 0 || idx >= acItems.length) return;
       const picked = acItems[idx];
+      if (typeof acApplyFn === "function") {
+        const fn = acApplyFn;
+        const targetEl = acTarget;
+        hideGreekAc();
+        fn(picked, targetEl);
+        return;
+      }
+      if (!acSpan) return;
       const val = acTarget.value || "";
       const before = val.slice(0, acSpan.start);
       const after = val.slice(acSpan.end);
-      const nextVal = before + picked.greek + after;
-      const nextPos = before.length + picked.greek.length;
+      const insertText = picked.insert != null ? picked.insert : picked.greek || picked.value || "";
+      const nextVal = before + insertText + after;
+      const nextPos = before.length + insertText.length;
       acTarget.value = nextVal;
       try {
         acTarget.setSelectionRange(nextPos, nextPos);
@@ -4643,49 +4683,67 @@
       hideGreekAc();
     }
 
-    function renderGreekAc(el, token, payload) {
-      const suggs = Array.isArray(payload.suggestions) ? payload.suggestions : [];
-      const conv = (payload.converted || "").trim();
-      const items = suggs.map((s) => ({
-        greek: s.greek,
-        gloss: s.gloss || "",
-        tag: s.exact ? "exact" : s.source || "lemma",
-      }));
-      if (conv && conv !== token && !items.some((it) => it.greek === conv)) {
-        items.push({ greek: conv, gloss: "phonetic transliteration", tag: "phonetic" });
-      }
+    function renderAcPopover(el, { headerTitle, headerBadge, footerText, items, isGreek, onApply }) {
       if (!items.length) {
         hideGreekAc();
         return;
       }
       acItems = items;
       acActiveIdx = -1;
+      acApplyFn = onApply || null;
       acPopover.innerHTML = `
         <div class="greek-ac-head">
-          <span>Greek predictive transliteration</span>
-          <span class="mono">${esc(token)}</span>
+          <span>${esc(headerTitle)}</span>
+          <span class="mono">${esc(headerBadge)}</span>
         </div>
         <ul class="greek-ac-list">
           ${items
             .map(
               (it, i) => `
             <li class="greek-ac-item" data-ac-idx="${i}" role="option">
-              <span class="greek-ac-word">${esc(it.greek)}</span>
-              <span class="greek-ac-gloss">${esc(it.gloss)}</span>
-              <span class="greek-ac-tag">${esc(it.tag)}</span>
+              <span class="${isGreek ? "greek-ac-word" : "greek-ac-label"}">${esc(it.label || it.greek || it.value || "")}</span>
+              <span class="greek-ac-gloss">${esc(it.sub || it.gloss || "")}</span>
+              <span class="greek-ac-tag">${esc(it.tag || "")}</span>
             </li>`
             )
             .join("")}
         </ul>
-        <div class="greek-ac-foot">Tab inserts top · ↑↓ + Enter chooses · Enter alone keeps raw text</div>`;
+        <div class="greek-ac-foot">${esc(footerText || "Tab inserts top · ↑↓ + Enter chooses · Enter alone keeps raw text")}</div>`;
       acPopover.querySelectorAll("[data-ac-idx]").forEach((row) => {
         row.addEventListener("mousedown", (ev) => {
           ev.preventDefault();
-          applyGreekSuggestion(Number(row.dataset.acIdx));
+          applyAcSuggestion(Number(row.dataset.acIdx));
         });
       });
       positionGreekAc(el);
       acPopover.classList.remove("hidden");
+    }
+
+    function renderGreekAc(el, token, payload) {
+      const suggs = Array.isArray(payload.suggestions) ? payload.suggestions : [];
+      const conv = (payload.converted || "").trim();
+      const items = suggs.map((s) => ({
+        greek: s.greek,
+        label: s.greek,
+        insert: s.greek,
+        gloss: s.gloss || "",
+        tag: s.exact ? "exact" : s.source || "lemma",
+      }));
+      if (conv && conv !== token && !items.some((it) => it.greek === conv)) {
+        items.push({
+          greek: conv,
+          label: conv,
+          insert: conv,
+          gloss: "phonetic transliteration",
+          tag: "phonetic",
+        });
+      }
+      renderAcPopover(el, {
+        headerTitle: "Greek predictive transliteration",
+        headerBadge: token,
+        items,
+        isGreek: true,
+      });
     }
 
     function updateAcHighlight() {
@@ -4694,6 +4752,43 @@
         row.classList.toggle("active", idx === acActiveIdx);
         if (idx === acActiveIdx) row.scrollIntoView({ block: "nearest" });
       });
+    }
+
+    function bindAcKeys(el) {
+      el.addEventListener("keydown", (ev) => {
+        if (acPopover.classList.contains("hidden") || acTarget !== el || !acItems.length) return;
+        if (ev.key === "ArrowDown") {
+          ev.preventDefault();
+          acActiveIdx = (acActiveIdx + 1) % acItems.length;
+          updateAcHighlight();
+        } else if (ev.key === "ArrowUp") {
+          ev.preventDefault();
+          acActiveIdx = acActiveIdx <= 0 ? acItems.length - 1 : acActiveIdx - 1;
+          updateAcHighlight();
+        } else if (ev.key === "Tab") {
+          ev.preventDefault();
+          applyAcSuggestion(acActiveIdx >= 0 ? acActiveIdx : 0);
+        } else if (ev.key === "Enter" && acActiveIdx >= 0) {
+          ev.preventDefault();
+          applyAcSuggestion(acActiveIdx);
+        } else if (ev.key === "Enter") {
+          hideGreekAc();
+        } else if (ev.key === "Escape") {
+          ev.preventDefault();
+          hideGreekAc();
+        }
+      });
+
+      el.addEventListener("blur", () => {
+        setTimeout(() => {
+          if (acTarget === el) hideGreekAc();
+        }, 120);
+      });
+    }
+
+    window.addEventListener("resize", hideGreekAc);
+    if ($(".explorer-body")) {
+      $(".explorer-body").addEventListener("scroll", hideGreekAc, { passive: true });
     }
 
     function attachGreekAutocomplete(el, opts = {}) {
@@ -4712,8 +4807,20 @@
         acTarget = el;
         acSpan = span;
         const tok = span.token;
-        if (acCache.has(tok)) {
-          renderGreekAc(el, tok, acCache.get(tok));
+        if (span.kind === "pattern") {
+          const low = tok.toLowerCase();
+          const matched = SYNTAX_PATTERNS_AC.filter((p) => p.value.toLowerCase().startsWith(low));
+          renderAcPopover(el, {
+            headerTitle: "Named syntactic patterns",
+            headerBadge: tok,
+            items: matched.map((p) => ({ ...p, insert: p.value })),
+            isGreek: false,
+          });
+          return;
+        }
+        const cacheKey = `grc:${tok}`;
+        if (acCache.has(cacheKey)) {
+          renderGreekAc(el, tok, acCache.get(cacheKey));
           return;
         }
         if (acTimer) clearTimeout(acTimer);
@@ -4721,51 +4828,184 @@
         acTimer = setTimeout(async () => {
           try {
             const data = await apiGet("/api/transliterate-suggest", { q: tok, limit: 8 });
-            if (acCache.size > 200) acCache.clear();
-            acCache.set(tok, data);
+            if (acCache.size > 250) acCache.clear();
+            acCache.set(cacheKey, data);
             if (myReq !== acReqId || document.activeElement !== el) return;
             renderGreekAc(el, tok, data);
           } catch (_) {
             hideGreekAc();
           }
-        }, 70);
+        }, 65);
       });
-
-      el.addEventListener("keydown", (ev) => {
-        if (acPopover.classList.contains("hidden") || acTarget !== el || !acItems.length) return;
-        if (ev.key === "ArrowDown") {
-          ev.preventDefault();
-          acActiveIdx = (acActiveIdx + 1) % acItems.length;
-          updateAcHighlight();
-        } else if (ev.key === "ArrowUp") {
-          ev.preventDefault();
-          acActiveIdx = acActiveIdx <= 0 ? acItems.length - 1 : acActiveIdx - 1;
-          updateAcHighlight();
-        } else if (ev.key === "Tab") {
-          ev.preventDefault();
-          applyGreekSuggestion(acActiveIdx >= 0 ? acActiveIdx : 0);
-        } else if (ev.key === "Enter" && acActiveIdx >= 0) {
-          ev.preventDefault();
-          applyGreekSuggestion(acActiveIdx);
-        } else if (ev.key === "Escape") {
-          ev.preventDefault();
-          hideGreekAc();
-        }
-      });
-
-      el.addEventListener("blur", () => {
-        setTimeout(() => {
-          if (acTarget === el) hideGreekAc();
-        }, 120);
-      });
+      bindAcKeys(el);
     }
 
+    function attachCatalogAutocomplete(el, opts = {}) {
+      if (!el) return;
+      const scope = opts.scope || "jump";
+      const minLen = opts.minLen || 2;
+      const title = opts.title || "Predictive suggestions";
+      const footer = opts.footer || "Tab inserts top · ↑↓ + Enter chooses · Click to select";
+
+      function showItems(q, data) {
+        const rows = Array.isArray(data && data.suggestions) ? data.suggestions : [];
+        renderAcPopover(el, {
+          headerTitle: title,
+          headerBadge: q,
+          footerText: footer,
+          items: rows.map((r) => ({
+            ...r,
+            insert: r.value || r.label || "",
+          })),
+          isGreek: false,
+          onApply: (picked, targetEl) => {
+            if (typeof opts.onPick === "function") {
+              opts.onPick(picked, targetEl);
+              return;
+            }
+            targetEl.value = picked.value || picked.label || "";
+            targetEl.focus();
+          },
+        });
+      }
+
+      el.addEventListener("input", () => {
+        const q = (el.value || "").trim();
+        if (q.length < minLen) {
+          if (acTarget === el) hideGreekAc();
+          return;
+        }
+        acTarget = el;
+        acSpan = { token: q, start: 0, end: el.value.length };
+        const cacheKey = `cat:${scope}:${q.toLowerCase()}`;
+        if (acCache.has(cacheKey)) {
+          showItems(q, acCache.get(cacheKey));
+          return;
+        }
+        if (acTimer) clearTimeout(acTimer);
+        const myReq = ++acReqId;
+        acTimer = setTimeout(async () => {
+          try {
+            const data = await apiGet("/api/catalog-suggest", { q, scope, limit: 8 });
+            if (acCache.size > 250) acCache.clear();
+            acCache.set(cacheKey, data);
+            if (myReq !== acReqId || document.activeElement !== el) return;
+            showItems(q, data);
+          } catch (_) {
+            if (acTarget === el) hideGreekAc();
+          }
+        }, 70);
+      });
+      bindAcKeys(el);
+    }
+
+    // Greek text & lemma inputs -> real-time Latin/Beta Code -> Greek predictive transliteration
     attachGreekAutocomplete($("#search-query-input"), { mode: "word" });
     attachGreekAutocomplete($("#syntax-search-input"), { mode: "syntax" });
     attachGreekAutocomplete($("#restore-text-input"), { mode: "word" });
     attachGreekAutocomplete($("#sandbox-text"), {
       mode: "word",
       isDisabled: () => Boolean($("#sandbox-betacode") && $("#sandbox-betacode").checked),
+    });
+
+    // Quick Jump, search & filter bars -> real-time predictive catalog completions
+    attachCatalogAutocomplete($("#quick-jump-input"), {
+      scope: "jump",
+      title: "Quick Jump — Bible, Corpora & Works",
+      footer: "Tab / Enter / Click opens selected text",
+      onPick: (picked, inputEl) => {
+        const target = picked.open_target || picked.value || "";
+        inputEl.value = picked.value || target;
+        if (target) openTarget(target, { doc: 0 });
+      },
+    });
+    attachCatalogAutocomplete($("#works-search-input"), {
+      scope: "works",
+      title: "Open Greek Library Works",
+      onPick: (picked, inputEl) => {
+        if (picked.open_target) {
+          inputEl.value = picked.value || picked.label || "";
+          openTarget(picked.open_target, { doc: 0 });
+        } else {
+          inputEl.value = picked.value || "";
+          state.worksOffset = 0;
+          loadWorksPage();
+        }
+      },
+    });
+    attachCatalogAutocomplete($("#exp-works-search"), {
+      scope: "works",
+      title: "Open Greek Library Works (3,844)",
+      onPick: (picked, inputEl) => {
+        const val = picked.value || "";
+        inputEl.value = val;
+        expWorksState.query = val;
+        expWorksState.offset = 0;
+        loadExplorerWorks();
+      },
+    });
+    attachCatalogAutocomplete($("#exp-author-filter"), {
+      scope: "authors",
+      title: "Ancient & Patristic Authors (1,414)",
+      onPick: (picked, inputEl) => {
+        const val = picked.value || "";
+        inputEl.value = val;
+        expWorksState.letter = "";
+        expWorksState.authorSearch = val;
+        expWorksState.author = val;
+        expWorksState.offset = 0;
+        renderExplorerAuthorsRail();
+        loadExplorerWorks();
+      },
+    });
+    attachCatalogAutocomplete($("#exp-perseus-search"), {
+      scope: "perseus",
+      title: "Perseus & First1KGreek Works (1,778)",
+      onPick: (picked, inputEl) => {
+        const val = picked.value || "";
+        inputEl.value = val;
+        expPerseusState.query = val;
+        expPerseusState.offset = 0;
+        loadExplorerPerseus();
+      },
+    });
+    attachCatalogAutocomplete($("#exp-comm-search"), {
+      scope: "commentaries",
+      title: "Greek Patristic Commentaries (112)",
+      onPick: (picked, inputEl) => {
+        const val = picked.value || "";
+        inputEl.value = val;
+        expCommState.query = val;
+        renderExplorerCommentaries();
+      },
+    });
+    attachCatalogAutocomplete($("#exp-ds-search"), {
+      scope: "datasets",
+      title: "Datasets, Corpora, Lexica & Models",
+      onPick: (picked, inputEl) => {
+        const val = picked.value || "";
+        inputEl.value = val;
+        expDsState.query = val;
+        renderExplorerDatasets();
+      },
+    });
+    attachCatalogAutocomplete($("#corpora-filter"), {
+      scope: "corpora",
+      title: "Greek Corpora",
+      onPick: (picked, inputEl) => {
+        const val = picked.value || "";
+        inputEl.value = val;
+        renderCorporaList(val);
+      },
+    });
+    attachCatalogAutocomplete($("#library-filter"), {
+      scope: "datasets",
+      title: "Library Datasets, Lexica & Models",
+      onPick: (picked, inputEl) => {
+        const val = picked.value || "";
+        inputEl.value = val;
+        renderLibraryItems(val);
+      },
     });
 
     // Keyboard shortcuts (non-intrusive when typing in inputs/textareas)

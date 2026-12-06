@@ -72,6 +72,7 @@ __all__ = [
     "bible_psalm_payload",
     "bible_witnesses_payload",
     "catalog_payload",
+    "catalog_suggest_payload",
     "collections_payload",
     "configure_engine_payload",
     "diagram_payload",
@@ -2445,6 +2446,387 @@ def transliterate_suggest_payload(
         "skeleton": greek_phonetic_skeleton(q),
         "suggestions": [s.to_dict() for s in suggestions],
     }
+
+
+def _fold_suggest_text(text: str) -> str:
+    nfd = unicodedata.normalize("NFD", text or "")
+    return "".join(ch for ch in nfd if unicodedata.category(ch) != "Mn").lower().replace("ς", "σ")
+
+
+_SUGGEST_WORKS_INDEX: list[tuple[dict[str, Any], str, str, str, str, str, str, int]] | None = None
+_SUGGEST_AUTHORS_INDEX: list[tuple[str, str, str, str, int]] | None = None
+_SUGGEST_PERSEUS_INDEX: list[tuple[dict[str, Any], str, str, str, str]] | None = None
+
+
+def _suggest_works_index() -> list[tuple[dict[str, Any], str, str, str, str, str, str, int]]:
+    """Build and cache pre-folded static metadata for the 3,844 bundled OGC works."""
+    global _SUGGEST_WORKS_INDEX
+    if _SUGGEST_WORKS_INDEX is not None:
+        return _SUGGEST_WORKS_INDEX
+    from ..scripts.greek._collections import collection_works
+
+    rows: list[tuple[dict[str, Any], str, str, str, str, str, str, int]] = []
+    for w in collection_works():
+        en_t = _fold_suggest_text(str(w.get("english_title") or ""))
+        lat_t = _fold_suggest_text(str(w.get("title") or ""))
+        grk_t = _fold_suggest_text(str(w.get("greek_title") or ""))
+        en_a = _fold_suggest_text(str(w.get("english_author") or ""))
+        lat_a = _fold_suggest_text(str(w.get("author") or ""))
+        hay = " ".join(
+            part
+            for part in (
+                _fold_suggest_text(str(w.get("work_id") or "")),
+                _fold_suggest_text(str(w.get("tlg") or "")),
+                en_a,
+                lat_a,
+                en_t,
+                lat_t,
+                grk_t,
+            )
+            if part
+        )
+        rows.append((w, en_t, lat_t, grk_t, en_a, lat_a, hay, int(w.get("tokens") or 0)))
+    _SUGGEST_WORKS_INDEX = rows
+    return rows
+
+
+def _suggest_authors_index() -> list[tuple[str, str, str, str, int]]:
+    """Build and cache pre-folded author counts for the 1,414 OGC authors."""
+    global _SUGGEST_AUTHORS_INDEX
+    if _SUGGEST_AUTHORS_INDEX is not None:
+        return _SUGGEST_AUTHORS_INDEX
+    counts: dict[str, tuple[int, str]] = {}
+    for w, *_ in _suggest_works_index():
+        a = str(w.get("author") or "").strip()
+        ea = str(w.get("english_author") or "").strip()
+        if not a:
+            continue
+        prev_n, prev_ea = counts.get(a, (0, ea))
+        counts[a] = (prev_n + 1, prev_ea or ea)
+    rows = [(a, ea, _fold_suggest_text(a), _fold_suggest_text(ea), n) for a, (n, ea) in counts.items()]
+    _SUGGEST_AUTHORS_INDEX = rows
+    return rows
+
+
+def _suggest_perseus_index() -> list[tuple[dict[str, Any], str, str, str, str]]:
+    """Build and cache pre-folded static metadata for the 1,778 Perseus/First1K works."""
+    global _SUGGEST_PERSEUS_INDEX
+    if _SUGGEST_PERSEUS_INDEX is not None:
+        return _SUGGEST_PERSEUS_INDEX
+    from ..scripts.greek import perseus as _perseus_mod
+
+    rows: list[tuple[dict[str, Any], str, str, str, str]] = []
+    for row in _perseus_mod.catalog():
+        rid = _fold_suggest_text(str(row.get("id") or ""))
+        ra = _fold_suggest_text(str(row.get("author") or ""))
+        rt = _fold_suggest_text(str(row.get("title") or ""))
+        rg = _fold_suggest_text(str(row.get("greek_title") or ""))
+        rows.append((row, rid, ra, rt, rg))
+    _SUGGEST_PERSEUS_INDEX = rows
+    return rows
+
+
+def catalog_suggest_payload(
+    query: str,
+    *,
+    scope: str = "jump",
+    limit: int = 8,
+) -> dict[str, Any]:
+    """Return fast offline predictive suggestions for browser search, Quick Jump, and filter bars."""
+    from ..core.catalog import CORPORA
+    from ..greek import bible
+    from ..greek.transliterate import latin_to_greek
+    from ..library import list_items
+
+    q = (query or "").strip()
+    sc = (scope or "jump").strip().lower()
+    safe_limit = max(1, min(int(limit), 15))
+    if not q:
+        return {"query": "", "scope": sc, "suggestions": []}
+
+    _f = _fold_suggest_text
+
+    def _nt_label(book: dict[str, Any]) -> str:
+        aliases = book.get("aliases") or []
+        raw = str(aliases[0]) if aliases else str(book.get("name") or "")
+        m = re.match(r"^([1-3])([a-z])(.*)$", raw.lower())
+        if m:
+            return f"{m.group(1)} {m.group(2).upper()}{m.group(3)}"
+        return raw.capitalize() if raw else str(book.get("name") or "")
+
+    q_fold = _f(q)
+    q_parts = [p for p in q_fold.split() if p]
+    q_grk = latin_to_greek(q, mode="auto") if (q.isascii() and len(q) >= 3 and q.isalpha()) else ""
+    q_grk_fold = _f(q_grk) if q_grk else ""
+
+    scored: list[tuple[int, int, dict[str, Any]]] = []
+    seen: set[str] = set()
+
+    def _add(score: int, tie: int, item: dict[str, Any]) -> None:
+        key = f"{item.get('value', '')}|{item.get('open_target', '')}".lower()
+        if key in seen:
+            return
+        seen.add(key)
+        scored.append((score, tie, item))
+
+    def _match_and_score_works(*, exact_bonus: int, tag_mode: str) -> None:
+        for w, en_t, lat_t, grk_t, en_a, lat_a, hay, toks in _suggest_works_index():
+            matched_latin = all(p in hay for p in q_parts)
+            matched_grk = bool(q_grk_fold and grk_t and q_grk_fold in grk_t)
+            if not matched_latin and not matched_grk:
+                continue
+            if q_fold in {en_t, lat_t, grk_t} or (matched_grk and q_grk_fold == grk_t):
+                s = exact_bonus
+            elif (
+                en_t.startswith(q_fold)
+                or lat_t.startswith(q_fold)
+                or grk_t.startswith(q_fold)
+                or (matched_grk and grk_t.startswith(q_grk_fold))
+            ):
+                s = 98
+            elif en_a.startswith(q_fold) or lat_a.startswith(q_fold):
+                s = 88
+            else:
+                s = 70
+            en_title = str(w.get("english_title") or "")
+            en_author = str(w.get("english_author") or "")
+            lat_title = str(w.get("title") or "")
+            lat_author = str(w.get("author") or "")
+            grk_title = str(w.get("greek_title") or "")
+            disp_a = en_author or lat_author
+            disp_t = f"{en_title} ({lat_title})" if en_title else lat_title
+            if tag_mode == "jump":
+                sub = f"{w['work_id']} · {toks:,} tok · {w['collection']}"
+                tag = "work"
+            else:
+                sub = f"{w['work_id']} · {toks:,} tok{(' · ' + grk_title) if grk_title else ''}"
+                tag = str(w["collection"])
+            _add(
+                s,
+                -toks,
+                {
+                    "value": en_title or lat_title or str(w["work_id"]),
+                    "label": f"{disp_a} — {disp_t}".strip(" —"),
+                    "sub": sub,
+                    "tag": tag,
+                    "open_target": str(w["work_id"]),
+                },
+            )
+
+    if sc == "jump":
+        # 1. NT books
+        for b in bible.nt_books():
+            bname = str(b.get("name") or "")
+            btitle = _nt_label(b)
+            aliases = [_f(str(a)) for a in (b.get("aliases") or [])]
+            fn, ft = _f(bname), _f(btitle)
+            if (
+                fn.startswith(q_fold)
+                or ft.startswith(q_fold)
+                or any(a.startswith(q_fold) for a in aliases)
+            ):
+                exact = fn == q_fold or ft == q_fold or q_fold in aliases
+                _add(
+                    112 if exact else 95,
+                    0,
+                    {
+                        "value": f"{bname} 1:1-18",
+                        "label": f"{btitle} 1",
+                        "sub": "Greek New Testament",
+                        "tag": "NT",
+                        "open_target": f"{bname} 1:1-18",
+                    },
+                )
+        # 2. LXX books
+        for lb in bible.lxx_books():
+            lname = str(lb.get("name") or "")
+            ltitle = str(lb.get("title") or lname)
+            aliases = [_f(str(a)) for a in (lb.get("aliases") or [])]
+            fn, ft = _f(lname), _f(ltitle)
+            if (
+                fn.startswith(q_fold)
+                or ft.startswith(q_fold)
+                or any(a.startswith(q_fold) for a in aliases)
+            ):
+                exact = fn == q_fold or ft == q_fold or q_fold in aliases
+                _add(
+                    110 if exact else 92,
+                    0,
+                    {
+                        "value": f"{lname} 1:1-10",
+                        "label": f"{ltitle} 1",
+                        "sub": "Greek Septuagint (LXX)",
+                        "tag": "LXX",
+                        "open_target": f"{lname} 1:1-10",
+                    },
+                )
+        # 3. Registered Greek corpora
+        for cspec in CORPORA:
+            if cspec.script_id != "greek":
+                continue
+            cid = cspec.id
+            ctitle = cspec.title
+            fc, ft = _f(cid), _f(ctitle)
+            if fc.startswith(q_fold) or ft.startswith(q_fold) or q_fold in fc or q_fold in ft:
+                sc_val = 105 if fc == q_fold else (90 if fc.startswith(q_fold) else 72)
+                _add(
+                    sc_val,
+                    0,
+                    {
+                        "value": cid,
+                        "label": ctitle,
+                        "sub": cid,
+                        "tag": "corpus",
+                        "open_target": cid,
+                    },
+                )
+        # 4. Open Greek works (English, Latin, Greek titles & authors)
+        _match_and_score_works(exact_bonus=115, tag_mode="jump")
+
+    elif sc == "works":
+        _match_and_score_works(exact_bonus=110, tag_mode="works")
+
+    elif sc == "authors":
+        for a, ea, fa, fea, n_works in _suggest_authors_index():
+            if q_fold in fa or (fea and q_fold in fea):
+                if fa == q_fold or (fea and fea == q_fold):
+                    s = 115
+                elif fa.startswith(q_fold) or (fea and fea.startswith(q_fold)):
+                    s = 100
+                elif any(tok.startswith(q_fold) for tok in fa.split()) or (
+                    fea and any(tok.startswith(q_fold) for tok in fea.split())
+                ):
+                    s = 88
+                else:
+                    s = 72
+                _add(
+                    s,
+                    -n_works,
+                    {
+                        "value": a,
+                        "label": f"{ea} ({a})" if ea else a,
+                        "sub": f"{n_works} work{'s' if n_works != 1 else ''}",
+                        "tag": "author",
+                    },
+                )
+
+    elif sc == "perseus":
+        for row, rid, ra, rt, rg in _suggest_perseus_index():
+            hay = f"{rid} {ra} {rt} {rg}"
+            matched_latin = all(p in hay for p in q_parts)
+            matched_grk = bool(q_grk_fold and rg and q_grk_fold in rg)
+            if not matched_latin and not matched_grk:
+                continue
+            if rt == q_fold or (matched_grk and rg == q_grk_fold):
+                s = 110
+            elif rt.startswith(q_fold) or ra.startswith(q_fold) or (matched_grk and rg.startswith(q_grk_fold)):
+                s = 95
+            else:
+                s = 72
+            raw_id = str(row.get("id") or "")
+            raw_a = str(row.get("author") or "")
+            raw_t = str(row.get("title") or "")
+            raw_g = str(row.get("greek_title") or "")
+            _add(
+                s,
+                0,
+                {
+                    "value": raw_t or raw_id,
+                    "label": f"{raw_a} — {raw_t}".strip(" —"),
+                    "sub": f"{raw_id}{(' · ' + raw_g) if raw_g and raw_g != raw_t else ''}",
+                    "tag": str(row.get("source") or "perseus"),
+                    "open_target": raw_id,
+                },
+            )
+
+    elif sc == "commentaries":
+        for c in bible.patristic_commentaries():
+            c_title = str(c.get("title") or "")
+            c_auth = str(c.get("author") or "")
+            c_book = str(c.get("book") or "")
+            c_wid = str(c.get("work_id") or "")
+            c_kind = str(c.get("kind") or "commentary")
+            fa, fb = _f(c_auth), _f(c_book)
+            hay = _f(f"{c_auth} {c_book} {c_title} {c_wid}")
+            if q_fold in hay:
+                if fa.startswith(q_fold) or fb.startswith(q_fold):
+                    s = 105
+                elif any(tok.startswith(q_fold) for tok in fa.split()):
+                    s = 95
+                else:
+                    s = 72
+                _add(
+                    s,
+                    0,
+                    {
+                        "value": c_title,
+                        "label": f"{c_auth} on {c_book}",
+                        "sub": c_title,
+                        "tag": c_kind,
+                        "open_target": c_wid,
+                    },
+                )
+
+    elif sc == "corpora":
+        for cspec in CORPORA:
+            if cspec.script_id != "greek":
+                continue
+            cid = cspec.id
+            ctitle = cspec.title
+            ccat = cspec.category
+            cblurb = cspec.blurb
+            fc, ft, fcat = _f(cid), _f(ctitle), _f(ccat)
+            if fc == q_fold or ft == q_fold:
+                s = 110
+            elif fc.startswith(q_fold) or ft.startswith(q_fold) or fcat.startswith(q_fold):
+                s = 95
+            elif q_fold in fc or q_fold in ft or q_fold in fcat or q_fold in _f(cblurb):
+                s = 72
+            else:
+                continue
+            _add(
+                s,
+                0,
+                {
+                    "value": cid,
+                    "label": ctitle,
+                    "sub": cid,
+                    "tag": ccat,
+                },
+            )
+
+    elif sc == "datasets":
+        for it in list_items(include_works=False):
+            fid, ft = _f(it.id), _f(it.title)
+            f_aliases = [_f(a) for a in it.aliases]
+            if fid == q_fold or q_fold in f_aliases:
+                s = 110
+            elif fid.startswith(q_fold) or ft.startswith(q_fold) or any(a.startswith(q_fold) for a in f_aliases):
+                s = 95
+            elif (
+                q_fold in fid
+                or q_fold in ft
+                or q_fold in _f(it.category)
+                or q_fold in _f(it.description)
+                or q_fold in _f(it.license)
+            ):
+                s = 72
+            else:
+                continue
+            _add(
+                s,
+                0,
+                {
+                    "value": it.id,
+                    "label": it.title,
+                    "sub": f"{it.id} · {it.status}",
+                    "tag": it.category,
+                },
+            )
+
+    scored.sort(key=lambda t: (-t[0], t[1], str(t[2].get("label") or "").lower()))
+    suggestions = [item for _, _, item in scored[:safe_limit]]
+    return {"query": q, "scope": sc, "suggestions": _json_safe(suggestions)}
 
 
 def parallels_payload(

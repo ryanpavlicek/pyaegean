@@ -297,6 +297,17 @@ def _make_handler(
                     )
                     return
 
+                if route == "/api/catalog-suggest":
+                    self._send_json(
+                        200,
+                        _service.catalog_suggest_payload(
+                            self._qs_first(qs, "q", ""),
+                            scope=self._qs_first(qs, "scope", "jump"),
+                            limit=self._qs_int(qs, "limit", 8),
+                        ),
+                    )
+                    return
+
                 if route == "/api/open":
                     target = self._qs_first(qs, "target", initial_target)
                     self._send_json(

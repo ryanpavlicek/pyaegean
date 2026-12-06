@@ -140,7 +140,7 @@
         <!-- Pane 2: Authors & 3,844 Works -->
         <div id="exp-pane-works" class="exp-pane">
           <div class="exp-filter-bar">
-            <input id="exp-works-search" class="sidebar-input exp-search-wide" type="search" placeholder="Search 3,844 works by author, title, work ID, or TLG…" />
+            <input id="exp-works-search" class="sidebar-input exp-search-wide" type="search" autocomplete="off" placeholder="Search 3,844 works by author, title, work ID, or TLG…" />
             <select id="exp-works-collection" class="toolbar-select" aria-label="Filter by collection">
               <option value="">All 8 Collections</option>
             </select>
@@ -168,7 +168,7 @@
                 <span class="section-label" style="margin:0">Authors</span>
                 <span id="exp-authors-count" class="muted-meta"></span>
               </div>
-              <input id="exp-author-filter" class="sidebar-input" type="search" placeholder="Filter 1,414 authors…" />
+              <input id="exp-author-filter" class="sidebar-input" type="search" autocomplete="off" placeholder="Filter 1,414 authors…" />
               <div id="exp-authors-list" class="exp-authors-list"></div>
             </aside>
             <div class="exp-works-main">
@@ -219,7 +219,7 @@
               <p class="muted-meta">Filter by Church Father, Catena tradition, or biblical book and click Open to read the Greek commentary.</p>
             </div>
             <div class="exp-filter-inline">
-              <input id="exp-comm-search" class="sidebar-input" type="search" placeholder="Filter commentaries…" />
+              <input id="exp-comm-search" class="sidebar-input" type="search" autocomplete="off" placeholder="Filter commentaries…" />
               <select id="exp-comm-author" class="toolbar-select" aria-label="Filter by Father or tradition">
                 <option value="">All Fathers / Catenae</option>
               </select>
@@ -235,7 +235,7 @@
         <!-- Pane 4: Perseus & First1KGreek (1,778 individually loadable works) -->
         <div id="exp-pane-perseus" class="exp-pane">
           <div class="exp-filter-bar">
-            <input id="exp-perseus-search" class="sidebar-input exp-search-wide" type="search" placeholder="Search 1,778 Perseus &amp; First1KGreek works by author, title, or TLG ID…" />
+            <input id="exp-perseus-search" class="sidebar-input exp-search-wide" type="search" autocomplete="off" placeholder="Search 1,778 Perseus &amp; First1KGreek works by author, title, or TLG ID…" />
             <div id="exp-perseus-sources" class="lib-filter-pills" role="group" aria-label="Filter by catalog source">
               <button type="button" class="lib-pill active" data-p-source="">All (1,778)</button>
               <button type="button" class="lib-pill" data-p-source="perseus">Perseus</button>
@@ -260,7 +260,7 @@
         <!-- Pane 5: All Datasets & Advanced Filters -->
         <div id="exp-pane-datasets" class="exp-pane">
           <div class="exp-filter-bar">
-            <input id="exp-ds-search" class="sidebar-input exp-search-wide" type="search" placeholder="Filter datasets, corpora, lexica, models, licenses…" />
+            <input id="exp-ds-search" class="sidebar-input exp-search-wide" type="search" autocomplete="off" placeholder="Filter datasets, corpora, lexica, models, licenses…" />
             <select id="exp-ds-shelf" class="toolbar-select" aria-label="Filter by scholarly shelf">
               <option value="all">All Shelves</option>
             </select>
@@ -351,7 +351,7 @@
             <h3 class="section-label">Greek Corpora</h3>
             <span id="corpora-count" class="muted-meta"></span>
           </div>
-          <input id="corpora-filter" class="sidebar-input" type="search" placeholder="Filter corpora…" />
+          <input id="corpora-filter" class="sidebar-input" type="search" autocomplete="off" placeholder="Filter corpora…" />
           <div id="corpora-list" class="item-list"></div>
         </div>
       </div>
@@ -408,7 +408,7 @@
           <select id="works-collection-select" class="sidebar-select" aria-label="Collection">
             <option value="">All 8 Collections (3,844 works)</option>
           </select>
-          <input id="works-search-input" class="sidebar-input" type="search" placeholder="Author, English/Latin title, or TLG (e.g. Iliad, Homer, Plato, Chrysostom)…" />
+          <input id="works-search-input" class="sidebar-input" type="search" autocomplete="off" placeholder="Author, English/Latin title, or TLG (e.g. Iliad, Homer, Plato, Chrysostom)…" />
           <div id="works-meta" class="muted-meta"></div>
           <div id="works-list" class="item-list"></div>
           <div class="pager-row">
@@ -506,7 +506,7 @@
 
           <!-- Datasets Sub-view -->
           <div id="lib-pane-datasets">
-            <input id="library-filter" class="sidebar-input" type="search" placeholder="Filter datasets, lexica, models…" />
+            <input id="library-filter" class="sidebar-input" type="search" autocomplete="off" placeholder="Filter datasets, lexica, models…" />
             <div id="library-status-pills" class="lib-filter-pills" role="group" aria-label="Filter by status">
               <button type="button" class="lib-pill active" data-lib-status="all">All</button>
               <button type="button" class="lib-pill" data-lib-status="installed">Installed</button>
@@ -661,7 +661,7 @@
           <strong>EXPLORATORY:</strong> Outputs are probabilistic length-constrained hypotheses (1–20 chars), never attested ancient readings. Mark missing letters with ASCII dots (<code>[.......]</code>) or an explicit count (<code>[..7..]</code>); use <code>[…]</code> for other unspecified context gaps.
         </div>
         <form id="restore-form" class="restore-input-row">
-          <input id="restore-text-input" class="sidebar-input greek-inline" type="text" placeholder="ἔδοξεν τῇ βουλῇ [.......] δήμῳ Ἀθηναίων" aria-label="Leiden-bracketed Greek lacuna text" />
+          <input id="restore-text-input" class="sidebar-input greek-inline" type="text" autocomplete="off" placeholder="ἔδοξεν τῇ βουλῇ [.......] δήμῳ Ἀθηναίων" aria-label="Leiden-bracketed Greek lacuna text" />
         </form>
         <div id="restore-meta" class="muted-meta"></div>
         <div id="restore-results" class="restore-results"></div>

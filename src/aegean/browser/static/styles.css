@@ -2732,11 +2732,11 @@ button {
   position: fixed;
   z-index: 2400;
   min-width: 240px;
-  max-width: 380px;
+  max-width: 420px;
   background: var(--bg-sheet);
   border: 1px solid var(--border-strong);
   border-radius: 9px;
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-md);
   overflow: hidden;
   font-family: var(--font-ui);
 }
@@ -2783,6 +2783,17 @@ button {
   font-weight: 600;
   color: var(--ink-primary);
   white-space: nowrap;
+}
+
+.greek-ac-label {
+  font-family: var(--font-ui);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 62%;
 }
 
 .greek-ac-gloss {
@@ -2862,7 +2873,7 @@ button {
   border-radius: var(--radius-md, 8px);
   border: 1px solid rgba(154, 52, 18, 0.28);
   background: rgba(154, 52, 18, 0.06);
-  color: var(--ink);
+  color: var(--ink-primary);
   font-size: 0.87rem;
 }
 
