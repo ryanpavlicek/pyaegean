@@ -340,6 +340,7 @@ def _make_handler(
                             feats=self._qs_first(qs, "feats") or None,
                             robinson=self._qs_first(qs, "robinson") or None,
                             strongs=self._qs_first(qs, "strongs") or None,
+                            lemma_source=self._qs_first(qs, "lemma_source") or None,
                             sentence_text=self._qs_first(qs, "sentence") or None,
                             token_index=tok_idx,
                             book=self._qs_first(qs, "book") or None,
@@ -510,6 +511,12 @@ def _make_handler(
                 self._send_error_json(403, str(exc), kind=kind)
             except (ValueError, KeyError) as exc:
                 self._send_error_json(400, str(exc), kind=type(exc).__name__)
+            except FileNotFoundError as exc:
+                msg = str(exc)
+                code = 503 if "not installed" in msg.lower() or "cache" in msg.lower() else 404
+                self._send_error_json(code, msg, kind="DataNotAvailableError" if code == 503 else "FileNotFoundError")
+            except _service.RequestSupersededError:
+                self._send_error_json(499, "request superseded by a newer navigation", kind="RequestSuperseded")
             except Exception as exc:
                 ename = type(exc).__name__
                 if ename in (
@@ -649,6 +656,7 @@ def _make_handler(
                             feats=str(body.get("feats") or "") or None,
                             robinson=str(body.get("robinson") or "") or None,
                             strongs=str(body.get("strongs") or "") or None,
+                            lemma_source=str(body.get("lemma_source") or "") or None,
                             sentence_text=str(body.get("sentence") or body.get("sentence_text") or "") or None,
                             sentence_tokens=sent_tokens_opt,
                             token_index=tok_idx,
@@ -976,7 +984,9 @@ def _make_handler(
                 )
                 self._send_error_json(403, str(exc), kind=kind)
             except FileNotFoundError as exc:
-                self._send_error_json(404, str(exc), kind="FileNotFoundError")
+                msg = str(exc)
+                code = 503 if "not installed" in msg.lower() or "cache" in msg.lower() else 404
+                self._send_error_json(code, msg, kind="DataNotAvailableError" if code == 503 else "FileNotFoundError")
             except (ValueError, KeyError, TypeError) as exc:
                 self._send_error_json(400, str(exc), kind=type(exc).__name__)
             except Exception as exc:

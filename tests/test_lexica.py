@@ -79,3 +79,66 @@ def test_lexentry_str():
     assert e is not None
     assert str(e).startswith(e.headword)
     assert "dodson" in str(e)
+
+
+def test_multi_lexicon_direct_probe_and_single_lemmatize(monkeypatch):
+    """Multi-lexicon lookup probes LSJ/Dodson/IndexLexicon directly before calling lemmatize() once."""
+    import importlib
+
+    lem_mod = importlib.import_module("aegean.greek.lemmatize")
+    lsj_mod = importlib.import_module("aegean.greek.lexicon")
+    from aegean.greek.lexindex import IndexLexicon
+
+    # Build lightweight in-memory LSJ + IndexLexicon alongside Dodson
+    lsj_data = {
+        "μῆνις": {
+            "hw": "μῆνις",
+            "key": "mh=nis",
+            "lead": "ιος, ἡ",
+            "senses": [{"n": "A", "l": 1, "t": "wrath, especially of the gods"}],
+            "short": "wrath, especially of the gods",
+        }
+    }
+    monkeypatch.setattr(lsj_mod, "_ACTIVE", lsj_mod.LSJLexicon(lsj_data))
+    greek.use_dodson()
+    idx_lex = IndexLexicon(
+        lexmod.LexiconInfo(
+            id="autenrieth",
+            name="Autenrieth",
+            scope="Homeric",
+            license="CC-BY-SA-3.0",
+            source="Perseus",
+            hosted=True,
+        ),
+        {"θεά": {"hw": "θεά", "def": "goddess"}},
+    )
+    lexmod._ACTIVE["autenrieth"] = idx_lex
+
+    calls: list[str] = []
+    real_lemmatize = lem_mod.lemmatize
+
+    def _counting_lemmatize(word: str) -> str:
+        calls.append(word)
+        return real_lemmatize(word)
+
+    monkeypatch.setattr(lem_mod, "lemmatize", _counting_lemmatize)
+
+    # Direct hit in LSJ (dict -> LSJEntry conversion) invokes zero lemmatize calls
+    e_lsj = greek.entry("μῆνις")
+    assert e_lsj is not None
+    assert e_lsj.lexicon == "lsj"
+    assert e_lsj.headword == "μῆνις"
+    assert "wrath" in e_lsj.gloss
+    assert calls == []
+
+    # Direct hit in Dodson / IndexLexicon invokes zero lemmatize calls
+    e_dod = greek.entry("λόγος")
+    assert e_dod is not None and e_dod.lexicon == "dodson"
+    e_aut = greek.entry("θεά")
+    assert e_aut is not None and e_aut.lexicon == "autenrieth" and "goddess" in e_aut.gloss
+    assert calls == []
+
+    # Unknown word across 3 active lexica invokes lemmatize() AT MOST ONCE (never 3x)
+    assert greek.entry("ἀνύπαρκτοςλέξις") is None
+    assert len(calls) == 1
+

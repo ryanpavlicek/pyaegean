@@ -247,10 +247,12 @@ class _JointModel:
         # The manifest and every listed member are validated before ONNX Runtime parses
         # model bytes. A corrupt or incompatible bundle therefore fails at activation,
         # never after producing a partially configured analysis.
+        validated_sidecars: dict[str, Any] = {}
         self.manifest = ModelBundleManifest.load(
             model_dir,
             asset_sha256=asset_sha256,
             asset_sha256_enforced=asset_sha256_enforced,
+            _sidecars=validated_sidecars,
         )
         self.runtime_variant = runtime_variant
         if runtime_variant is not None:
@@ -328,7 +330,9 @@ class _JointModel:
                 "could not load the model's tokenizer.json — usually an outdated "
                 "tokenizers package: pip install 'tokenizers>=0.20'"
             ) from e
-        spec = json.loads((model_dir / "labels.json").read_text(encoding="utf-8"))
+        spec = validated_sidecars.get("labels") or json.loads(
+            (model_dir / "labels.json").read_text(encoding="utf-8")
+        )
         maps: dict[str, dict[str, int]] = spec["maps"]
         self.inv = {h: {i: lab for lab, i in m.items()} for h, m in maps.items()}
         raw_trained = spec.get("trained_schema_ids")
@@ -347,11 +351,14 @@ class _JointModel:
             }
         else:
             self._proiel_extra_heads = {}
-        scripts: list[str] = json.loads(
+        scripts: list[str] = validated_sidecars.get("scripts") or json.loads(
             (model_dir / "lemma-scripts.json").read_text(encoding="utf-8")
         )
         self.trees = [json.loads(k) for k in scripts]
-        lookup = json.loads((model_dir / "lemma-lookup.json").read_text(encoding="utf-8"))
+        lookup = validated_sidecars.get("lookup") or json.loads(
+            (model_dir / "lemma-lookup.json").read_text(encoding="utf-8")
+        )
+        validated_sidecars.clear()
         self.lookup_form: dict[str, str] = lookup["form"]
         self.lookup_form_upos: dict[str, str] = lookup["form_upos"]
         self.lookup_lower: dict[str, str] = lookup["form_lower"]
@@ -732,6 +739,8 @@ class _JointModel:
                     input_tokens=0, analyzed_tokens=0, truncated=False, context=context
                 ),
             )
+        if any(not w.strip() for w in forms):
+            raise ValueError("neural analysis requires non-empty token strings")
         schema_kw: dict[str, Any] = {"schema": schema} if schema is not None else {}
         if mode == "windowed":
             lengths, reusable = self._measure_for_window(forms)
@@ -801,6 +810,8 @@ class _JointModel:
         calibration = None if context is None else context.get("legacy")
         edit_capture = _TOP_LEMMA_EDIT_STATE.get()
         norm = [_prep.normalize_tokens(words) for words in sentences]
+        if any(not w.strip() for forms in norm for w in forms):
+            raise ValueError("neural analysis requires non-empty token strings")
         out: list[SentenceAnalysis] = [
             SentenceAnalysis(
                 (), (), (), (), (), (), (), (), analyzed=(),
@@ -1468,10 +1479,13 @@ def use_neural_pipeline(
 def disable_neural_pipeline() -> None:
     """Deactivate the neural pipeline; every function falls back to its prior cascade."""
     global _ACTIVE
+    import gc
+
     from .runtime import GreekPipeline, _set_default_pipeline
 
     _ACTIVE = _UNSET
     _set_default_pipeline(GreekPipeline())
+    gc.collect()
 
 
 def active() -> _JointModel | None:

@@ -54,7 +54,8 @@ _OGC_ID_RE = re.compile(r"^ogc\d{4,}$", re.IGNORECASE)
 
 _INDEX_CACHE: dict[str, Any] | None = None
 _TLG_ALIASES_CACHE: dict[str, tuple[str, str, str]] | None = None
-_BUNDLE_CACHE_MAXSIZE: int = 2
+_RESOLVE_INDEX_CACHE: tuple[dict[str, list[Any]], dict[str, list[list[Any]]]] | None = None
+_BUNDLE_CACHE_MAXSIZE: int = 1
 _BUNDLE_CACHE: OrderedDict[tuple[str, int, int], dict[str, Any]] = OrderedDict()
 
 
@@ -274,6 +275,41 @@ def collection_works(
     return out
 
 
+def _resolve_index() -> tuple[dict[str, list[Any]], dict[str, list[list[Any]]]]:
+    """Precompute O(1) exact work_id/TLG and folded title lookup maps over the 3,844 bundled works."""
+    global _RESOLVE_INDEX_CACHE
+    if _RESOLVE_INDEX_CACHE is not None:
+        return _RESOLVE_INDEX_CACHE
+    idx = _load_index()
+    by_id: dict[str, list[Any]] = {}
+    by_title: dict[str, list[list[Any]]] = {}
+    for row in idx.get("works", ()):
+        wid = str(row[0]).lower()
+        if wid:
+            by_id.setdefault(wid, row)
+        tlg = str(row[4] or "").lower()
+        if tlg:
+            by_id.setdefault(tlg, row)
+        en_auth, en_title, grk_title = _row_aliases(row)
+        cands = {_fold(str(row[3]))}
+        if en_title:
+            cands.add(_fold(en_title))
+        if grk_title:
+            cands.add(_fold(grk_title))
+        auth_forms = [str(row[2])] + ([en_auth] if en_auth else [])
+        title_forms = [str(row[3])] + ([en_title] if en_title else [])
+        for a in auth_forms:
+            for t in title_forms:
+                if a and t:
+                    cands.add(_fold(f"{a} {t}"))
+                    cands.add(_fold(f"{a}, {t}"))
+        for key in cands:
+            if key:
+                by_title.setdefault(key, []).append(row)
+    _RESOLVE_INDEX_CACHE = (by_id, by_title)
+    return _RESOLVE_INDEX_CACHE
+
+
 def resolve_collection_work(
     spec: str,
     *,
@@ -292,40 +328,21 @@ def resolve_collection_work(
             col_filter = h_clean
             raw = tail.strip()
 
-    idx = _load_index()
-    works = idx.get("works", ())
+    by_id, by_title = _resolve_index()
     raw_low = raw.lower()
     raw_fold = _fold(raw)
 
-    # 1. Exact work_id (ogc002060) or TLG ID (tlg2062.tlg152)
-    for row in works:
-        if col_filter and row[1] != col_filter:
-            continue
-        if str(row[0]).lower() == raw_low or (row[4] and str(row[4]).lower() == raw_low):
-            return _row_to_dict(row)
+    # 1. Exact work_id (ogc002060) or TLG ID (tlg2062.tlg152) in O(1)
+    id_row = by_id.get(raw_low)
+    if id_row is not None and (not col_filter or id_row[1] == col_filter):
+        return _row_to_dict(id_row)
 
-    # 2. Exact title match (Latin OGC title, English title, Greek title, or "Author Title")
-    exact_title: list[list[Any]] = []
-    for row in works:
-        if col_filter and row[1] != col_filter:
-            continue
-        en_auth, en_title, grk_title = _row_aliases(row)
-        candidates = {_fold(str(row[3]))}
-        if en_title:
-            candidates.add(_fold(en_title))
-        if grk_title:
-            candidates.add(_fold(grk_title))
-        auth_forms = [str(row[2])] + ([en_auth] if en_auth else [])
-        title_forms = [str(row[3])] + ([en_title] if en_title else [])
-        for a in auth_forms:
-            for t in title_forms:
-                if a and t:
-                    candidates.add(_fold(f"{a} {t}"))
-                    candidates.add(_fold(f"{a}, {t}"))
-        if raw_fold in candidates:
-            exact_title.append(row)
-    if len(exact_title) == 1:
-        return _row_to_dict(exact_title[0])
+    # 2. Exact title match (Latin OGC title, English title, Greek title, or "Author Title") in O(1)
+    exact_rows = by_title.get(raw_fold, ())
+    if col_filter:
+        exact_rows = [r for r in exact_rows if r[1] == col_filter]
+    if len(exact_rows) == 1:
+        return _row_to_dict(exact_rows[0])
 
     # 3. Substring / multi-term match across author + title + English/Greek aliases + work_id + tlg
     hits = collection_works(col_filter, query=raw)

@@ -25,6 +25,8 @@ __all__ = [
 
 _ENV = "PYAEGEAN_ORT_PROVIDERS"
 _INTRA_OP_ENV = "PYAEGEAN_ORT_INTRA_OP_THREADS"
+_CPU_MEM_ARENA_ENV = "PYAEGEAN_ORT_CPU_MEM_ARENA"
+_DEFAULT_MAX_INTRA_OP_THREADS = 4
 
 # Auto-detect preference order. TensorrtExecutionProvider is deliberately absent:
 # CUDA wheels list it even when no usable TensorRT install exists, so it is only
@@ -36,9 +38,9 @@ _CPU = "CPUExecutionProvider"
 def resolve_intra_op_threads() -> int | None:
     """Optional positive integer override for ONNX Runtime ``intra_op_num_threads``.
 
-    Returns ``None`` when ``PYAEGEAN_ORT_INTRA_OP_THREADS`` is unset or blank, leaving
-    ONNX Runtime's default thread policy untouched. A non-integer or non-positive value
-    raises ``ValueError`` naming the environment variable.
+    Returns ``None`` when ``PYAEGEAN_ORT_INTRA_OP_THREADS`` is unset or blank, letting
+    `configure_session_options` apply its bounded default. A non-integer or non-positive
+    value raises ``ValueError`` naming the environment variable.
     """
     raw = os.environ.get(_INTRA_OP_ENV)
     if raw is None or not raw.strip():
@@ -55,12 +57,38 @@ def resolve_intra_op_threads() -> int | None:
     return value
 
 
+def _cpu_mem_arena_enabled() -> bool:
+    raw = os.environ.get(_CPU_MEM_ARENA_ENV)
+    if raw is None:
+        return False
+    return raw.strip().lower() in {"1", "true", "yes", "on"}
+
+
 def configure_session_options(opts: Any) -> Any:
-    """Apply shared ONNX Runtime session options (log severity and optional thread count)."""
+    """Apply shared ONNX Runtime session options for bounded memory and responsive CPU usage.
+
+    Disables ONNX Runtime's non-shrinking CPU BFC memory arena and static memory-pattern
+    cache by default (set ``PYAEGEAN_ORT_CPU_MEM_ARENA=1`` to opt back in), disables
+    busy-spinning on intra-op worker threads, and caps unset default CPU threads at 4 so
+    interactive sessions stay responsive without ballooning RSS across variable-length
+    sentences. Explicit ``PYAEGEAN_ORT_INTRA_OP_THREADS`` overrides are always honored.
+    """
     opts.log_severity_level = 3
+    use_arena = _cpu_mem_arena_enabled()
+    opts.enable_cpu_mem_arena = use_arena
+    opts.enable_mem_pattern = use_arena
+    add_cfg = getattr(opts, "add_session_config_entry", None)
+    if callable(add_cfg):
+        try:
+            add_cfg("session.intra_op.allow_spinning", "0")
+        except Exception:
+            pass
     threads = resolve_intra_op_threads()
     if threads is not None:
         opts.intra_op_num_threads = threads
+    else:
+        cpu_n = os.cpu_count() or 1
+        opts.intra_op_num_threads = max(1, min(_DEFAULT_MAX_INTRA_OP_THREADS, cpu_n))
     return opts
 
 

@@ -567,8 +567,9 @@ def test_browser_catalog_suggest_and_predictive_wiring() -> None:
         css_text = raw_css.decode("utf-8")
 
         # apiGet MUST accept and serialize query params via URLSearchParams
-        assert "async function apiGet(url, params)" in js_text
+        assert "async function apiGet(url, params" in js_text
         assert "new URLSearchParams()" in js_text
+        assert "AbortController" in js_text
         assert "renderLibrary()" not in js_text
 
         # All 4 Greek inputs + all 9 catalog/filter bars must be wired
@@ -603,13 +604,18 @@ def test_browser_catalog_suggest_and_predictive_wiring() -> None:
         assert missing_vars == [], f"Undefined CSS vars without fallback: {missing_vars}"
         assert ".greek-ac-label" in css_text
 
+        # Invalid psalm conversion direction returns HTTP 400 (never silently falls back to mt_to_lxx)
+        with pytest.raises(urllib.error.HTTPError) as bad_dir:
+            _get(f"{srv.url}api/bible/psalm?number=23&direction=bogus")
+        assert bad_dir.value.code == 400
+
     # 3. Real Node.js execution check for apiGet query-param serialization when node is installed
     node_bin = shutil.which("node")
     if node_bin:
         probe = r"""
 const fs = require("fs");
 const js = fs.readFileSync(process.argv[1], "utf8");
-const m = js.match(/async function apiGet\(url, params\)\s*\{[\s\S]*?\n  \}/);
+const m = js.match(/async function apiGet\(url, params(?:, [A-Za-z0-9_]+)?\)\s*\{[\s\S]*?\n  \}/);
 if (!m) throw new Error("apiGet(url, params) missing");
 const urls = [];
 global.fetch = async (u) => {
@@ -638,6 +644,84 @@ const apiGet = eval("(" + m[0] + ")");
         app_js_path = str(Path(__file__).resolve().parents[1] / "src" / "aegean" / "browser" / "static" / "app.js")
         proc = subprocess.run([node_bin, "-e", probe, app_js_path], capture_output=True, text=True, check=False)
         assert proc.returncode == 0, proc.stderr
+
+
+def test_browser_neural_efficiency_and_ort_memory_guards(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify Wave 1 memory/CPU guards: ORT arena off, zero neural gloss calls, static word explanation, literary sentence grouping."""
+    from types import SimpleNamespace
+
+    from aegean.browser import _service as svc
+    from aegean.greek import _ort, joint
+
+    # 1. ORT session options disable non-shrinking CPU arena & spin-waiting by default
+    monkeypatch.delenv(_ort._CPU_MEM_ARENA_ENV, raising=False)
+    monkeypatch.delenv(_ort._INTRA_OP_ENV, raising=False)
+    entries: dict[str, str] = {}
+    opts = SimpleNamespace(
+        log_severity_level=0,
+        enable_cpu_mem_arena=True,
+        enable_mem_pattern=True,
+        intra_op_num_threads=0,
+        add_session_config_entry=lambda k, v: entries.__setitem__(k, v),
+    )
+    _ort.configure_session_options(opts)
+    assert opts.enable_cpu_mem_arena is False
+    assert opts.enable_mem_pattern is False
+    assert entries.get("session.intra_op.allow_spinning") == "0"
+    assert 1 <= opts.intra_op_num_threads <= 4
+
+    # 2. _short_gloss and analyze_word_payload(lemma_source=...) never invoke an active neural backend
+    class _ForbiddenNeuralStub:
+        def analyze(self, *_args: object, **_kwargs: object) -> object:
+            raise AssertionError("neural backend must NOT be called during dictionary gloss or static word click")
+
+        def analyze_batch(self, *_args: object, **_kwargs: object) -> object:
+            raise AssertionError("neural backend must NOT be called during dictionary gloss or static word click")
+
+    prev_active = joint._ACTIVE
+    joint._ACTIVE = _ForbiddenNeuralStub()  # type: ignore[assignment]
+    try:
+        # Rare non-Koine word missing from Dodson must not hit neural lemmatizer
+        gloss, sid = svc._short_gloss("Πηληϊάδεω", "Πηληϊάδης", None)
+        assert isinstance(gloss, str) and isinstance(sid, str)
+
+        # Clicking a word with known lemma_source must derive explanation statically without calling neural
+        detail = svc.analyze_word_payload(
+            "Πηληϊάδεω",
+            lemma="Πηληϊάδης",
+            upos="PROPN",
+            lemma_source="neural_edit",
+            sentence_text="μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος",
+            include_study=False,
+        )
+        assert detail["explanation"] is not None
+        assert detail["explanation"]["lemma_source"] == "neural_edit"
+        assert "edit-script" in detail["explanation"]["note"]
+    finally:
+        joint._ACTIVE = prev_active
+
+    # 3. Literary (non-biblical) line refs do not shatter enjambed sentences mid-clause
+    lit_tokens = [
+        {"text": "μῆνιν", "line_no": 1, "ref": "1.1", "annotations": {}},
+        {"text": "ἄειδε", "line_no": 1, "ref": "1.1", "annotations": {}},
+        {"text": "θεὰ", "line_no": 1, "ref": "1.1", "annotations": {}},
+        {"text": "Πηληϊάδεω", "line_no": 2, "ref": "1.2", "annotations": {}},
+        {"text": "Ἀχιλῆος.", "line_no": 2, "ref": "1.2", "annotations": {}},
+    ]
+    _, lit_sents = svc._enrich_tokens_and_sentences(lit_tokens, is_biblical=False)
+    assert len(lit_sents) == 1
+    assert len(lit_sents[0]["tokens"]) == 5
+
+    # Biblical verses still break cleanly on verse ref boundaries
+    bib_tokens = [
+        {"text": "Ἐν", "line_no": 1, "ref": "John.1.1", "annotations": {}},
+        {"text": "ἀρχῇ", "line_no": 1, "ref": "John.1.1", "annotations": {}},
+        {"text": "οὗτος", "line_no": 2, "ref": "John.1.2", "annotations": {}},
+        {"text": "ἦν", "line_no": 2, "ref": "John.1.2", "annotations": {}},
+    ]
+    _, bib_sents = svc._enrich_tokens_and_sentences(bib_tokens, is_biblical=True)
+    assert len(bib_sents) == 2
+
 
 
 

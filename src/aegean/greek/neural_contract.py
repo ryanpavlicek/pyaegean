@@ -186,7 +186,11 @@ def _validate_files(model_dir: Path, files: Mapping[str, tuple[int, str]]) -> No
             )
 
 
-def _validate_labels(model_dir: Path) -> tuple[tuple[str, ...], int, tuple[str, ...]]:
+def _validate_labels(
+    model_dir: Path,
+    *,
+    loaded_sidecars: dict[str, Any] | None = None,
+) -> tuple[tuple[str, ...], int, tuple[str, ...]]:
     labels = _json_object(model_dir / "labels.json")
     try:
         validate_parser_feature_spec(labels)
@@ -245,6 +249,10 @@ def _validate_labels(model_dir: Path) -> tuple[tuple[str, ...], int, tuple[str, 
         raise ModelBundleError(
             "lemma-lookup.json must contain object maps form/form_upos/form_lower"
         )
+    if loaded_sidecars is not None:
+        loaded_sidecars["labels"] = labels
+        loaded_sidecars["scripts"] = scripts
+        loaded_sidecars["lookup"] = lookup
     return tuple(heads), n_scripts, expected_outputs
 
 
@@ -546,6 +554,7 @@ class ModelBundleManifest:
         *,
         asset_sha256: str | None = None,
         asset_sha256_enforced: bool = False,
+        _sidecars: dict[str, Any] | None = None,
     ) -> "ModelBundleManifest":
         """Load and fully validate a model directory before runtime activation.
 
@@ -617,7 +626,9 @@ class ModelBundleManifest:
             )
 
         _validate_files(root, files)
-        label_heads, _n_scripts, expected_outputs = _validate_labels(root)
+        label_heads, _n_scripts, expected_outputs = _validate_labels(
+            root, loaded_sidecars=_sidecars
+        )
         max_subwords, tokenizer_revision, special_policy = _tokenizer_contract(root)
         if source_schema == _SCHEMA_VERSION:
             if output_heads != expected_outputs:

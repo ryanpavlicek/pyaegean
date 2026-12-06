@@ -78,7 +78,7 @@
     toastTimer = setTimeout(() => el.classList.add("hidden"), ms);
   }
 
-  async function apiGet(url, params) {
+  async function apiGet(url, params, fetchOpts) {
     let fullUrl = url;
     if (params && typeof params === "object") {
       const qs = new URLSearchParams();
@@ -88,18 +88,22 @@
       const qstr = qs.toString();
       if (qstr) fullUrl += (fullUrl.includes("?") ? "&" : "?") + qstr;
     }
-    const res = await fetch(fullUrl, { headers: { Accept: "application/json" } });
+    const opts = { headers: { Accept: "application/json" } };
+    if (fetchOpts && fetchOpts.signal) opts.signal = fetchOpts.signal;
+    const res = await fetch(fullUrl, opts);
     const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
     return data;
   }
 
-  async function apiPost(url, body) {
-    const res = await fetch(url, {
+  async function apiPost(url, body, fetchOpts) {
+    const opts = {
       method: "POST",
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify(body),
-    });
+    };
+    if (fetchOpts && fetchOpts.signal) opts.signal = fetchOpts.signal;
+    const res = await fetch(url, opts);
     const data = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
     if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
     return data;
@@ -2305,7 +2309,16 @@
 
   // ── Document Loading & Reading Canvas Rendering ──────────────────────────
 
+  let openAbort = null;
+  let wordAbort = null;
+
   async function openTarget(target, opts = {}) {
+    if (openAbort) {
+      try { openAbort.abort(); } catch (_) {}
+    }
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    openAbort = ctrl;
+
     const params = {
       target: target || state.currentParams.target,
       doc: opts.doc ?? 0,
@@ -2331,9 +2344,12 @@
       limit: String(params.limit),
     });
     try {
-      const data = await apiGet(`/api/open?${qs}`);
+      const data = await apiGet(`/api/open?${qs}`, null, ctrl ? { signal: ctrl.signal } : undefined);
+      if (openAbort !== ctrl) return;
       renderDocument(data);
     } catch (err) {
+      if (err && err.name === "AbortError") return;
+      if (openAbort !== ctrl) return;
       $("#doc-title").textContent = "Could not load text";
       $("#doc-subtitle").textContent = "";
       $("#text-canvas").innerHTML = `<div class="empty-state"><p><strong>${esc(err.message)}</strong></p><p class="muted-meta">Check that the passage reference is valid or download the corpus from the Library tab.</p></div>`;
@@ -2683,6 +2699,7 @@
       feats: tok.feats || "",
       robinson: tok.robinson || "",
       strongs: tok.strongs || "",
+      lemma_source: tok.lemma_source || "",
       sentence: sent ? sent.text : "",
       sentence_tokens: sentTokensPayload,
       token_index: tok.sentence_token_index != null ? tok.sentence_token_index + 1 : null,
@@ -2690,14 +2707,24 @@
       book: (state.doc && state.doc.context && state.doc.context.book) || "",
       include_study: false,
     };
+    if (wordAbort) {
+      try { wordAbort.abort(); } catch (_) {}
+    }
+    const wCtrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    wordAbort = wCtrl;
     try {
-      const detail = await apiPost("/api/word", wordReqBody);
+      const detail = await apiPost("/api/word", wordReqBody, wCtrl ? { signal: wCtrl.signal } : undefined);
+      if (state.wordCache.size >= 200) {
+        const oldest = state.wordCache.keys().next().value;
+        if (oldest !== undefined) state.wordCache.delete(oldest);
+      }
       state.wordCache.set(cacheKey, detail);
       if (state.selectedTokenId === tokId) {
         renderGrammarTab(tok, detail, sent);
         renderLexiconTab(tok, detail);
       }
     } catch (err) {
+      if (err && err.name === "AbortError") return;
       $("#insp-pane-lexicon").innerHTML = `<div class="empty-state"><p class="muted-meta">${esc(err.message)}</p></div>`;
     }
   }

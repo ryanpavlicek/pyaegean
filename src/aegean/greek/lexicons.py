@@ -8,7 +8,7 @@ lexicon. ``lexicon_link`` builds a Logeion deep-link for the dictionaries pyaege
 does not host.
 
 Each hosted lexicon is fetch-to-cache (sha256-pinned, never bundled) and license-gated;
-the deep-link layer covers the rest (Autenrieth, Slater, Montanari, DGE, Bailly, ...),
+the deep-link layer covers the rest (Slater, Montanari, DGE, Bailly, ...),
 which Logeion aggregates.
 """
 
@@ -168,42 +168,119 @@ def _resolve(dictionary: str | None) -> list[Lexicon]:
     return ordered
 
 
+def _direct_lookup(lex: Lexicon, word: str) -> LexEntry | None:
+    """Direct dictionary probe without invoking the lemmatizer (when supported)."""
+    if isinstance(lex, _LSJAdapter):
+        b = lex._b
+        hit = b._probe(word) if callable(getattr(b, "_probe", None)) else None
+        if hit is not None:
+            entry_obj = lexicon._dict_to_entry(hit)
+            return LexEntry(
+                headword=entry_obj.headword,
+                gloss=entry_obj.short,
+                body=str(entry_obj),
+                lexicon="lsj",
+            )
+        return None
+    if isinstance(lex, _DodsonAdapter):
+        hit_d = lex._b._probe(word)
+        if hit_d is not None:
+            return LexEntry(
+                headword=hit_d.lemma,
+                gloss=hit_d.gloss,
+                body=hit_d.definition or hit_d.gloss,
+                lexicon="dodson",
+            )
+        return None
+    probe = getattr(lex, "_probe", None)
+    if callable(probe):
+        rec = probe(word)
+        if rec is None:
+            return None
+        from .lexindex import concise
+
+        return LexEntry(
+            headword=rec["hw"],
+            gloss=concise(rec["def"]),
+            body=rec["def"],
+            lexicon=lex.info.id,
+        )
+    return None
+
+
+def _supports_direct_probe(lex: Lexicon) -> bool:
+    if isinstance(lex, _DodsonAdapter):
+        return callable(getattr(lex._b, "_probe", None))
+    if isinstance(lex, _LSJAdapter):
+        return callable(getattr(lex._b, "_probe", None))
+    return callable(getattr(lex, "_probe", None))
+
+
+def _ambiguous_set(lex: Lexicon) -> dict[str, tuple[str, ...]] | None:
+    if isinstance(lex, _LSJAdapter):
+        return getattr(lex._b, "_ambiguous", None)
+    return getattr(lex, "_ambiguous", None)
+
+
+def _lookup_across(lexes: list[Lexicon], word: str) -> LexEntry | None:
+    """Probe all active lexica directly before invoking lemmatize() at most once."""
+    if len(lexes) == 1 and not _supports_direct_probe(lexes[0]):
+        return lexes[0].lookup(word)
+
+    # Pass 1: fast O(1) direct probe across every active lexicon (zero lemmatize calls)
+    unprobed: list[Lexicon] = []
+    for lex in lexes:
+        if _supports_direct_probe(lex):
+            hit = _direct_lookup(lex, word)
+            if hit is not None:
+                return hit
+        else:
+            unprobed.append(lex)
+
+    # Pass 2: custom lexica without _probe
+    for lex in unprobed:
+        hit = lex.lookup(word)
+        if hit is not None:
+            return hit
+
+    # Pass 3: compute lemma ONCE (never N times for N lexica) and re-probe
+    if word and word.strip():
+        from .lemmatize import lemmatize as _lemmatize
+        from .lexindex import _ambiguous_key
+
+        lemma = _lemmatize(word)
+        if lemma and lemma != word:
+            for lex in lexes:
+                if _supports_direct_probe(lex):
+                    amb = _ambiguous_set(lex)
+                    if amb is not None and _ambiguous_key(word, amb):
+                        continue
+                    hit = _direct_lookup(lex, lemma)
+                    if hit is not None:
+                        return hit
+    return None
+
+
 def gloss(word: str, *, dictionary: str | None = None) -> str | None:
     """A concise gloss for ``word`` from ``dictionary`` (or the first active lexicon
     that has it). Accepts Unicode Greek, Beta Code, or Latin transliteration
     (e.g. ``'logos'``, ``'anthropos'``). With no active lexicon, raises `LexiconNotLoadedError`."""
-    lexes = _resolve(dictionary)
-    for lex in lexes:
-        g = lex.gloss(word)
-        if g is not None:
-            return g
-    from .transliterate import resolve_greek_query
-
-    resolved, changed = resolve_greek_query(word)
-    if changed:
-        for lex in lexes:
-            g = lex.gloss(resolved)
-            if g is not None:
-                return g
-    return None
+    e = entry(word, dictionary=dictionary)
+    return None if e is None else f"{e.headword}: {e.gloss}"
 
 
 def entry(word: str, *, dictionary: str | None = None) -> LexEntry | None:
     """The full `LexEntry` for ``word`` from ``dictionary`` (or the first active
     lexicon that has it). Accepts Unicode Greek, Beta Code, or Latin transliteration."""
     lexes = _resolve(dictionary)
-    for lex in lexes:
-        e = lex.lookup(word)
-        if e is not None:
-            return e
+    hit = _lookup_across(lexes, word)
+    if hit is not None:
+        return hit
     from .transliterate import resolve_greek_query
 
     resolved, changed = resolve_greek_query(word)
     if changed:
-        for lex in lexes:
-            e = lex.lookup(resolved)
-            if e is not None:
-                return e
+        return _lookup_across(lexes, resolved)
     return None
 
 
@@ -216,7 +293,7 @@ _LINKS = {
 def lexicon_link(word: str, *, service: str = "logeion", lemmatize: bool = True) -> str:
     """A deep-link to ``word`` in an online dictionary aggregator (Logeion by default).
 
-    Covers the lexica pyaegean does not host (Autenrieth, Slater, Montanari, DGE,
+    Covers additional lexica beyond the locally hosted indexes (Slater, Montanari, DGE,
     Bailly, ...): Logeion aggregates them. ``lemmatize`` (default) links the lemma."""
     template = _LINKS.get(service)
     if template is None:
