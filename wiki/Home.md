@@ -116,6 +116,9 @@ changes and completed work. Only open tracks remain below.
 
 ### Current priorities
 
+- [ ] **Pre-parsed canonical syntax databases (next waves):** expand beyond the first three
+  pre-parsed SQLite databases (`syntax-db-v1`: NT, LXX, and 37 core Classical Greek works) to
+  Apostolic Fathers, Patristic, Hellenistic, and Imperial Greek authors.
 - [ ] **Expand adjudicated Greek gold:** adjudicate passages from the two archived full
   tragedy treebanks (*Philoctetes* and *Iphigenia in Tauris*) to broaden held-out verse
   evaluation beyond Euripides' *Bacchae*.
@@ -123,13 +126,18 @@ changes and completed work. Only open tracks remain below.
 
 ### Later tracks
 
+- [ ] **More Aegean syllabic data:** broader open Linear B and Cypro-Minoan corpora as
+  open-licensed editions become available, alongside deeper cross-script structural analysis
+  and explicit null baselines.
+- [ ] **Runtime model variants:** offer calibrated `fast`, `compact`, and `balanced` ONNX
+  variants via quantization-aware training or distillation once candidate artifacts pass
+  cross-domain accuracy and measured size, latency, and memory gates.
 - [ ] **Parse-grounded local Ancient Greek translation and philology model:** build an optional,
   locally runnable translation and grammatical-commentary model grounded on `grc-joint-v4` parses,
   lexicon senses, and semantic translation memory, targeting untranslated patristic, documentary,
   and technical Greek.
-- [ ] **Runtime model variants:** offer calibrated `fast`, `compact`, and `balanced` ONNX
-  variants via quantization-aware training or distillation once candidate artifacts pass
-  cross-domain accuracy and measured size, latency, and memory gates.
+- [ ] **1.0 API stability:** finalize public schemas, deprecation guarantees, and documentation
+  ahead of `1.0.0`.
 
 ## For specialists
 

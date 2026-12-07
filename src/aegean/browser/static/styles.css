@@ -950,6 +950,38 @@ button {
   vertical-align: baseline;
 }
 
+@media (min-width: 980px) {
+  .reading-sheet.side-by-side-on .text-canvas,
+  .reading-sheet.side-by-side-on .translation-banner,
+  .reading-sheet.side-by-side-on .provenance-footer {
+    max-width: 1120px;
+  }
+
+  .reading-sheet.side-by-side-on .verse-block.has-translation {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+    column-gap: 24px;
+    align-items: start;
+  }
+
+  .reading-sheet.side-by-side-on .verse-block.has-translation .verse-header {
+    grid-column: 1 / -1;
+  }
+
+  .reading-sheet.side-by-side-on .verse-block.has-translation .token-flow {
+    grid-column: 1;
+  }
+
+  .reading-sheet.side-by-side-on .verse-block.has-translation .verse-translation {
+    grid-column: 2;
+    margin-top: 0;
+    padding-top: 0;
+    padding-left: 18px;
+    border-top: none;
+    border-left: 1px solid var(--border);
+  }
+}
+
 .provenance-footer {
   max-width: 820px;
   margin: 24px auto 0;

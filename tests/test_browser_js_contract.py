@@ -14,10 +14,32 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from typing import Any
+
 import pytest
 
 from aegean.browser import _service as svc
 from aegean.browser._server import create_server
+from aegean.greek import koine as greek_koine
+from aegean.greek import lexicon as greek_lsj
+from aegean.greek import lexicons as greek_lexicons
+
+
+@pytest.fixture(autouse=True)
+def _isolate_browser_js_lexicon_state() -> Any:
+    saved_active = dict(greek_lexicons._ACTIVE)
+    saved_lsj = greek_lsj._ACTIVE
+    saved_dodson = greek_koine._ACTIVE
+    saved_overrides = dict(svc._MANUAL_LEXICON_OVERRIDES)
+    try:
+        yield
+    finally:
+        greek_lexicons._ACTIVE.clear()
+        greek_lexicons._ACTIVE.update(saved_active)
+        greek_lsj._ACTIVE = saved_lsj
+        greek_koine._ACTIVE = saved_dodson
+        svc._MANUAL_LEXICON_OVERRIDES.clear()
+        svc._MANUAL_LEXICON_OVERRIDES.update(saved_overrides)
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 _STATIC_DIR = _REPO_ROOT / "src" / "aegean" / "browser" / "static"
@@ -337,6 +359,20 @@ vm.runInNewContext(code, sandbox, { filename: appJsPath });
   const idxHosted = lexPane.innerHTML.indexOf('data-card="hosted-lexica"');
   if (!(idxStrongs > 0 && idxHosted > idxStrongs)) {
     throw new Error("Biblical renderLexiconTab should place Strong's before Hosted Greek Dictionaries");
+  }
+
+  // 11. Side-by-Side two-column translation layout toggle
+  const sheet = getBySel("#reading-sheet");
+  exported.state.showTranslation = true;
+  exported.state.showSideBySide = true;
+  exported.syncReadingClasses();
+  if (!sheet.classList.contains("side-by-side-on")) {
+    throw new Error("syncReadingClasses failed to add side-by-side-on");
+  }
+  exported.state.showTranslation = false;
+  exported.syncReadingClasses();
+  if (sheet.classList.contains("side-by-side-on")) {
+    throw new Error("syncReadingClasses should remove side-by-side-on when showTranslation is false");
   }
 
   console.log(JSON.stringify({

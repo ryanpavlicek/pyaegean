@@ -104,6 +104,51 @@ CLASSICAL_CORE_WORKS: tuple[tuple[str, str, str], ...] = (
     ("ogc001071", "Demosthenes", "Philippica 1"),
 )
 
+# Wave 2: Curated 16 flagship Early & Nicene Patristic + Chrysostom works (100% PD / CC BY-SA 4.0,
+# zero NonCommercial; tuple = (collection_asset, work_id, author, title)).
+PATRISTIC_CORE_WORKS: tuple[tuple[str, str, str, str], ...] = (
+    ("church-fathers-early-corpus", "ogc002136", "Justinus Martyr", "Apologia I"),
+    ("church-fathers-early-corpus", "ogc002137", "Justinus Martyr", "Apologia Secunda"),
+    ("church-fathers-early-corpus", "ogc002138", "Justinus Martyr", "Dialogus cum Tryphone"),
+    ("church-fathers-early-corpus", "ogc000800", "Clemens Alexandrinus", "Protrepticus"),
+    ("church-fathers-early-corpus", "ogc000802", "Clemens Alexandrinus", "Stromata"),
+    ("church-fathers-early-corpus", "ogc002632", "Origenes", "Contra Celsum"),
+    ("church-fathers-early-corpus", "ogc001320", "Eusebius", "Historia Ecclesiastica"),
+    ("church-fathers-early-corpus", "ogc000508", "Athanasius", "De Incarnatione Verbi"),
+    ("church-fathers-early-corpus", "ogc000574", "Athanasius", "Vita Antonii"),
+    ("church-fathers-early-corpus", "ogc000553", "Athanasius", "Orationes Tres Contra Arianos"),
+    ("church-fathers-early-corpus", "ogc000634", "Basilius", "Homiliae In Hexaemeron"),
+    ("church-fathers-early-corpus", "ogc001556", "Gregorius Nazianzenus", "Oratio 27 (Theologica I)"),
+    ("church-fathers-early-corpus", "ogc001557", "Gregorius Nazianzenus", "Oratio 2 (Apologetica)"),
+    ("church-fathers-early-corpus", "ogc001644", "Gregorius Nyssenus", "In Canticum Canticorum"),
+    ("chrysostom-corpus", "ogc001990", "Joannes Chrysostomus", "De Sacerdotio (Lib. 1-6)"),
+    ("chrysostom-corpus", "ogc002058", "Joannes Chrysostomus", "In Joannem (Homiliae 1-88)"),
+)
+
+# Wave 2: Curated 19 flagship Hellenistic & Imperial Greek works (100% PD / CC BY-SA 4.0,
+# zero NonCommercial; tuple = (collection_asset, work_id, author, title)).
+HELLENISTIC_IMPERIAL_WORKS: tuple[tuple[str, str, str, str], ...] = (
+    ("hellenistic-greek-corpus", "ogc003010", "Polybius", "Histories"),
+    ("hellenistic-greek-corpus", "ogc000306", "Apollonius Rhodius", "Argonautica"),
+    ("hellenistic-greek-corpus", "ogc003428", "Theocritus", "Idyllia"),
+    ("hellenistic-greek-corpus", "ogc001247", "Euclides", "Elementa"),
+    ("hellenistic-greek-corpus", "ogc002761", "Philo Judaeus", "De Vita Mosis (Lib. I-II)"),
+    ("hellenistic-greek-corpus", "ogc002764", "Philo Judaeus", "Legum Allegoriae (Lib. I-III)"),
+    ("imperial-greek-corpus", "ogc001366", "Flavius Josephus", "Bellum Judaicum"),
+    ("imperial-greek-corpus", "ogc002870", "Plutarchus", "Alexander"),
+    ("imperial-greek-corpus", "ogc002882", "Plutarchus", "Caesar"),
+    ("imperial-greek-corpus", "ogc002976", "Plutarchus", "Pericles"),
+    ("imperial-greek-corpus", "ogc002997", "Plutarchus", "Theseus"),
+    ("imperial-greek-corpus", "ogc002993", "Plutarchus", "Solon"),
+    ("imperial-greek-corpus", "ogc002954", "Plutarchus", "Demosthenes"),
+    ("imperial-greek-corpus", "ogc001211", "Epictetus", "Dissertationes"),
+    ("imperial-greek-corpus", "ogc001213", "Epictetus", "Enchiridion"),
+    ("imperial-greek-corpus", "ogc002406", "Marcus Aurelius", "Ad Se Ipsum (Meditations)"),
+    ("imperial-greek-corpus", "ogc002335", "Lucianus", "Verae Historiae"),
+    ("imperial-greek-corpus", "ogc002692", "Pausanias", "Graeciae Descriptio"),
+    ("imperial-greek-corpus", "ogc002862", "Plotinus", "Enneades"),
+)
+
 _SENTENCE_END_PUNCT: frozenset[str] = frozenset({".", ";", "\u037e", "?", "!"})
 _CLAUSE_PUNCT: frozenset[str] = frozenset({",", "\u00b7", "\u0387", ":"})
 _LEAD_PUNCT_RE = re.compile(r'^([("\[\u00ab\u201c\u2018\u2014]+)(.+)$')
@@ -423,12 +468,150 @@ def _load_classical_core_documents(*, limit_docs: int = 0) -> tuple[list[Documen
     return docs, prov, src_sha
 
 
+_NONCOMMERCIAL_RE = re.compile(r"\bNC\b|BY-NC|NONCOMMERCIAL", re.IGNORECASE)
+
+
+def _assert_permissive_license(label: str, license_text: str) -> None:
+    if _NONCOMMERCIAL_RE.search(license_text or ""):
+        raise ValueError(f"NonCommercial license rejected for {label}: {license_text!r}")
+
+
+def _load_apostolic_fathers_documents(*, limit_docs: int = 0) -> tuple[list[Document], Provenance, str]:
+    """Load all 15 Open Apostolic Fathers + 44 Greek OT Pseudepigrapha works (59 works, ~236K tok)."""
+    import aegean
+
+    af_path = data.fetch("apostolic-fathers-corpus")
+    ps_path = data.fetch("pseudepigrapha-corpus")
+    combined_sha = hashlib.sha256(
+        f"apostolic-fathers:{_sha256_file(af_path)}|pseudepigrapha:{_sha256_file(ps_path)}".encode("utf-8")
+    ).hexdigest()
+
+    af_corpus = aegean.open("apostolic-fathers")
+    ps_corpus = aegean.open("pseudepigrapha")
+    _assert_permissive_license("apostolic-fathers", af_corpus.provenance.license)
+    _assert_permissive_license("pseudepigrapha", ps_corpus.provenance.license)
+
+    docs: list[Document] = []
+    seen_ids: set[str] = set()
+    for tag, src_label, corp in (
+        ("apostolic-fathers", "source=apostolic-fathers-corpus (Open Apostolic Fathers, CC BY-SA 4.0)", af_corpus),
+        ("pseudepigrapha", "source=pseudepigrapha-corpus (Online Critical Pseudepigrapha, CC BY 4.0)", ps_corpus),
+    ):
+        for doc in corp.documents:
+            if doc.id in seen_ids:
+                raise ValueError(f"Duplicate document id {doc.id!r} across apostolic-fathers/pseudepigrapha")
+            seen_ids.add(doc.id)
+            notes = tuple(doc.meta.notes) + (f"collection={tag}", src_label, "schema=koine_proiel")
+            docs.append(replace(doc, meta=replace(doc.meta, notes=notes)))
+            if limit_docs > 0 and len(docs) >= limit_docs:
+                break
+        if limit_docs > 0 and len(docs) >= limit_docs:
+            break
+
+    prov = Provenance(
+        source="Apostolic Fathers (15 works, Open Apostolic Fathers) + Greek OT Pseudepigrapha (44 works, Online Critical Pseudepigrapha) pre-parsed with grc-joint-v4 (koine_proiel)",
+        license="CC BY-SA 4.0 (derived grc-joint-v4 parses & Open Apostolic Fathers CC BY-SA 4.0; Online Critical Pseudepigrapha CC BY 4.0; zero NonCommercial)",
+        url="https://github.com/ryanpavlicek/pyaegean",
+        data_version="apostolic-fathers-syntax-db-v1",
+        notes=(
+            "59 early Christian and Second Temple Jewish Greek works (15 Apostolic Fathers + 44 Greek OT Pseudepigrapha); "
+            "pre-parsed with grc-joint-v4 (schema=koine_proiel), bundled OOV lemma reranker (weighted_top10), "
+            "and Schema-2 calibration registry (literary).",
+        ),
+    )
+    return docs, prov, combined_sha
+
+
+def _load_multi_collection_works(
+    specs: tuple[tuple[str, str, str, str], ...],
+    *,
+    limit_docs: int,
+    prov: Provenance,
+) -> tuple[list[Document], Provenance, str]:
+    """Load curated works spanning multiple open-greek-corpus collection archives with zero-NC check."""
+    selected = specs[:limit_docs] if limit_docs > 0 else specs
+    needed_assets = sorted({asset for asset, _, _, _ in selected})
+    bundles: dict[str, dict[str, Any]] = {}
+    sha_parts: list[str] = []
+
+    for asset in needed_assets:
+        p = data.fetch(asset)
+        sha_parts.append(f"{asset}:{_sha256_file(p)}")
+        with gzip.open(p, "rt", encoding="utf-8") as fh:
+            bundles[asset] = json.load(fh)
+
+    combined_sha = hashlib.sha256("|".join(sha_parts).encode("utf-8")).hexdigest()
+    docs: list[Document] = []
+    for asset, wid, author_label, title_label in selected:
+        works_map = bundles[asset].get("works", {})
+        entry = works_map.get(wid)
+        if entry is None:
+            raise KeyError(f"canonical work {wid!r} ({author_label}: {title_label}) missing from {asset}")
+        info = entry.get("_info", {}) if isinstance(entry, dict) else {}
+        _assert_permissive_license(f"{asset}:{wid}", str(info.get("license", "")))
+        docs.append(_work_entry_to_doc(wid, entry))
+    return docs, prov, combined_sha
+
+
+def _load_patristic_core_documents(*, limit_docs: int = 0) -> tuple[list[Document], Provenance, str]:
+    """Load the 16 curated Early & Nicene Patristic + Chrysostom works (~1.00M tokens, PD / CC BY-SA 4.0)."""
+    prov = Provenance(
+        source="Core Patristic Greek Canon (16 works: Justin Martyr, Clement of Alexandria, Origen, Eusebius, Athanasius, Basil, Gregory of Nazianzus, Gregory of Nyssa, John Chrysostom) pre-parsed with grc-joint-v4 (koine_proiel)",
+        license="CC BY-SA 4.0 (derived grc-joint-v4 parses & Open Greek Corpus CC BY-SA 4.0 / Public Domain editions; zero NonCommercial)",
+        url="https://github.com/ryanpavlicek/pyaegean",
+        data_version="patristic-core-syntax-db-v1",
+        notes=(
+            "Curated 16 flagship Early & Nicene Patristic and Chrysostom works from church-fathers-early-corpus "
+            "and chrysostom-corpus (100% PD / CC BY-SA 4.0, zero NonCommercial); pre-parsed with grc-joint-v4 "
+            "(schema=koine_proiel), bundled OOV lemma reranker (weighted_top10), and Schema-2 calibration registry (literary).",
+        ),
+    )
+    return _load_multi_collection_works(PATRISTIC_CORE_WORKS, limit_docs=limit_docs, prov=prov)
+
+
+def _load_hellenistic_imperial_documents(*, limit_docs: int = 0) -> tuple[list[Document], Provenance, str]:
+    """Load the 19 curated Hellenistic & Imperial Greek works (~1.33M tokens, 100% CC BY-SA 4.0 not-ocr)."""
+    prov = Provenance(
+        source="Hellenistic & Imperial Greek Canon (19 works: Polybius, Apollonius Rhodius, Theocritus, Euclid, Philo, Josephus, Plutarch Lives, Epictetus, Marcus Aurelius, Lucian, Pausanias, Plotinus) pre-parsed with grc-joint-v4 (agdt_perseus)",
+        license="CC BY-SA 4.0 (derived grc-joint-v4 parses & Perseus / First1KGreek editions via Open Greek Corpus; zero NonCommercial)",
+        url="https://github.com/ryanpavlicek/pyaegean",
+        data_version="hellenistic-imperial-syntax-db-v1",
+        notes=(
+            "Curated 19 flagship Hellenistic and Imperial Greek works from hellenistic-greek-corpus and "
+            "imperial-greek-corpus (100% CC BY-SA 4.0, zero OCR, zero NonCommercial); pre-parsed with grc-joint-v4 "
+            "(schema=agdt_perseus), bundled OOV lemma reranker (weighted_top10), and Schema-2 calibration registry (literary).",
+        ),
+    )
+    return _load_multi_collection_works(HELLENISTIC_IMPERIAL_WORKS, limit_docs=limit_docs, prov=prov)
+
+
 def _segment_doc_sentences(doc: Document, max_tokens: int = _MAX_SENT_TOKENS) -> list[list[int]]:
-    """Split a document's token indices into natural sentences on punctuation (capped safely)."""
+    """Split a document's token indices into natural sentences on punctuation (or verse lines if unpunctuated)."""
     toks = doc.tokens
     if not toks:
         return []
-    sents: list[list[int]] = []
+    has_sent_punct = any(
+        t.kind is TokenKind.PUNCT and t.text.strip() in _SENTENCE_END_PUNCT for t in toks
+    )
+    if not has_sent_punct and doc.lines:
+        # Unpunctuated verse/section corpora (e.g., Apostolic Fathers, Pseudepigrapha):
+        # treat each verse/line as a sentence unit, chunking any single long line cleanly.
+        sents: list[list[int]] = []
+        covered: set[int] = set()
+        for line_idxs in doc.lines:
+            clean = [i for i in line_idxs if 0 <= i < len(toks)]
+            if not clean:
+                continue
+            covered.update(clean)
+            if len(clean) <= max_tokens:
+                sents.append(clean)
+            else:
+                for start in range(0, len(clean), max_tokens):
+                    sents.append(clean[start : start + max_tokens])
+        if len(covered) == len(toks):
+            return sents
+
+    sents = []
     cur: list[int] = []
     last_clause_break: int | None = None
     last_line_break: int | None = None
@@ -727,8 +910,29 @@ def build_one(
         db_name = "classical-core-syntax.db"
         source_dataset = "classical-greek-corpus"
         docs, prov, src_sha = _load_classical_core_documents(limit_docs=limit_docs)
+    elif corpus_key == "apostolic-fathers":
+        schema = "koine_proiel"
+        dataset_name = "apostolic-fathers-syntax-db"
+        db_name = "apostolic-fathers-syntax.db"
+        source_dataset = "apostolic-fathers-corpus+pseudepigrapha-corpus"
+        docs, prov, src_sha = _load_apostolic_fathers_documents(limit_docs=limit_docs)
+    elif corpus_key == "patristic-core":
+        schema = "koine_proiel"
+        dataset_name = "patristic-core-syntax-db"
+        db_name = "patristic-core-syntax.db"
+        source_dataset = "church-fathers-early-corpus+chrysostom-corpus"
+        docs, prov, src_sha = _load_patristic_core_documents(limit_docs=limit_docs)
+    elif corpus_key == "hellenistic-imperial":
+        schema = "agdt_perseus"
+        dataset_name = "hellenistic-imperial-syntax-db"
+        db_name = "hellenistic-imperial-syntax.db"
+        source_dataset = "hellenistic-greek-corpus+imperial-greek-corpus"
+        docs, prov, src_sha = _load_hellenistic_imperial_documents(limit_docs=limit_docs)
     else:
-        raise ValueError(f"unknown corpus key {corpus_key!r}; choose nt, lxx, or classical-core")
+        raise ValueError(
+            f"unknown corpus key {corpus_key!r}; choose nt, lxx, classical-core, "
+            "apostolic-fathers, patristic-core, or hellenistic-imperial"
+        )
 
     parity_info: dict[str, Any] = {"checked": False}
     if verify_parity and docs:
@@ -828,6 +1032,18 @@ def build_one(
             {"work_id": wid, "author": auth, "title": title}
             for wid, auth, title in (CLASSICAL_CORE_WORKS[:limit_docs] if limit_docs > 0 else CLASSICAL_CORE_WORKS)
         ]
+    elif corpus_key == "patristic-core":
+        manifest["works"] = [
+            {"collection": asset, "work_id": wid, "author": auth, "title": title}
+            for asset, wid, auth, title in (PATRISTIC_CORE_WORKS[:limit_docs] if limit_docs > 0 else PATRISTIC_CORE_WORKS)
+        ]
+    elif corpus_key == "hellenistic-imperial":
+        manifest["works"] = [
+            {"collection": asset, "work_id": wid, "author": auth, "title": title}
+            for asset, wid, auth, title in (
+                HELLENISTIC_IMPERIAL_WORKS[:limit_docs] if limit_docs > 0 else HELLENISTIC_IMPERIAL_WORKS
+            )
+        ]
 
     manifest_path = work_dir / "manifest.json"
     manifest_path.write_text(
@@ -859,7 +1075,14 @@ def main() -> None:
     parser.add_argument(
         "--corpora",
         nargs="+",
-        choices=("nt", "lxx", "classical-core"),
+        choices=(
+            "nt",
+            "lxx",
+            "classical-core",
+            "apostolic-fathers",
+            "patristic-core",
+            "hellenistic-imperial",
+        ),
         default=["nt", "lxx", "classical-core"],
         help="Which canonical pre-parsed syntactic databases to build.",
     )

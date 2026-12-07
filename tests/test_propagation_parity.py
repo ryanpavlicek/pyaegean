@@ -872,8 +872,12 @@ def test_greek_latin_transliteration_parity_across_all_query_surfaces(
     from aegean.search import search_text
 
     inflect_mod = importlib.import_module("aegean.greek.inflect")
+    lex_mod = importlib.import_module("aegean.greek.lexicons")
+    lsj_mod = importlib.import_module("aegean.greek.lexicon")
 
     monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+    monkeypatch.setattr(lex_mod, "_ACTIVE", {})
+    monkeypatch.setattr(lsj_mod, "_ACTIVE", None)
     monkeypatch.setattr(lxx_mod, "_LXX_CACHE", None)
     monkeypatch.setattr(lxx_mod, "_LXX_CACHE_KEY", None)
     clear_transliteration_cache()

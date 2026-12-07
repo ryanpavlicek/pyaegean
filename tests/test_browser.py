@@ -27,7 +27,29 @@ from aegean.browser import (
     search_payload,
     word_study_payload,
 )
+from aegean.browser import _service as browser_service
 from aegean.browser._service import decode_robinson, decode_xpos
+from aegean.greek import koine as greek_koine
+from aegean.greek import lexicon as greek_lsj
+from aegean.greek import lexicons as greek_lexicons
+
+
+@pytest.fixture(autouse=True)
+def _isolate_browser_lexicon_state() -> Any:
+    """Restore process-global lexicon registry and override state after every browser test."""
+    saved_active = dict(greek_lexicons._ACTIVE)
+    saved_lsj = greek_lsj._ACTIVE
+    saved_dodson = greek_koine._ACTIVE
+    saved_overrides = dict(browser_service._MANUAL_LEXICON_OVERRIDES)
+    try:
+        yield
+    finally:
+        greek_lexicons._ACTIVE.clear()
+        greek_lexicons._ACTIVE.update(saved_active)
+        greek_lsj._ACTIVE = saved_lsj
+        greek_koine._ACTIVE = saved_dodson
+        browser_service._MANUAL_LEXICON_OVERRIDES.clear()
+        browser_service._MANUAL_LEXICON_OVERRIDES.update(saved_overrides)
 
 
 def test_morphology_decoders() -> None:

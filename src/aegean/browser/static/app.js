@@ -20,6 +20,7 @@
     customTranslation: null,
     showInterlinear: true,
     showTranslation: true,
+    showSideBySide: false,
     showPosColors: false,
     showUncertainty: false,
     showSyntax: false,
@@ -150,10 +151,13 @@
   function syncReadingClasses() {
     const sheet = $("#reading-sheet");
     sheet.classList.toggle("interlinear-on", state.showInterlinear);
+    sheet.classList.toggle("side-by-side-on", Boolean(state.showSideBySide && state.showTranslation));
     sheet.classList.toggle("pos-colors-on", state.showPosColors);
     sheet.classList.toggle("uncertainty-on", state.showUncertainty);
     $("#toggle-interlinear").classList.toggle("active", state.showInterlinear);
     $("#toggle-translation").classList.toggle("active", state.showTranslation);
+    const sbsBtn = $("#toggle-side-by-side");
+    if (sbsBtn) sbsBtn.classList.toggle("active", Boolean(state.showSideBySide && state.showTranslation));
     $("#toggle-pos-colors").classList.toggle("active", state.showPosColors);
     const uncBtn = $("#toggle-uncertainty");
     if (uncBtn) uncBtn.classList.toggle("active", state.showUncertainty);
@@ -2497,7 +2501,7 @@
 
     for (const blk of doc.blocks || []) {
       const section = document.createElement("section");
-      section.className = "verse-block";
+      section.className = blk.translation ? "verse-block has-translation" : "verse-block";
 
       if (blk.ref) {
         const hdr = document.createElement("div");
@@ -4498,6 +4502,14 @@
       state.showTranslation = !state.showTranslation;
       syncReadingClasses();
     });
+    if ($("#toggle-side-by-side")) {
+      $("#toggle-side-by-side").addEventListener("click", () => {
+        state.showSideBySide = !state.showSideBySide;
+        if (state.showSideBySide && !state.showTranslation) state.showTranslation = true;
+        try { localStorage.setItem("aegean-browser-side-by-side", state.showSideBySide ? "1" : "0"); } catch (_) {}
+        syncReadingClasses();
+      });
+    }
     $("#toggle-pos-colors").addEventListener("click", () => {
       state.showPosColors = !state.showPosColors;
       syncReadingClasses();
@@ -5168,6 +5180,11 @@
       } else if (e.key === "t") {
         state.showTranslation = !state.showTranslation;
         syncReadingClasses();
+      } else if (e.key === "c") {
+        state.showSideBySide = !state.showSideBySide;
+        if (state.showSideBySide && !state.showTranslation) state.showTranslation = true;
+        try { localStorage.setItem("aegean-browser-side-by-side", state.showSideBySide ? "1" : "0"); } catch (_) {}
+        syncReadingClasses();
       } else if (e.key === "u") {
         state.showUncertainty = !state.showUncertainty;
         syncReadingClasses();
@@ -5198,6 +5215,8 @@
       if (savedTheme === "dark" || savedTheme === "light") applyTheme(savedTheme);
       const savedReviewer = localStorage.getItem("aegean-browser-reviewer");
       if (savedReviewer && savedReviewer.trim()) state.reviewerName = savedReviewer.trim();
+      const savedSbs = localStorage.getItem("aegean-browser-side-by-side");
+      if (savedSbs === "1") state.showSideBySide = true;
     } catch (_) {}
     applyFontSize();
     bindEvents();
@@ -5224,6 +5243,7 @@
       apiPost,
       openTarget,
       selectToken,
+      syncReadingClasses,
       renderTranslationVisibility,
       renderLexiconTab,
       esc,

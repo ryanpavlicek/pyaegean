@@ -148,10 +148,11 @@ The browser renders a three-pane scholarly reader:
      Septuagint with native LXX Psalm numbering, and 584 Perseus Classical Greek
      works including Homer's *Iliad* and *Odyssey*, Herodotus, Thucydides,
      Plato, Aristotle, Sophocles, Euripides, and Xenophon) with range labels
-     (such as `1.1–4`) and source/license attribution. When a passage lacks a
-     cached translation, toggling **Translation** displays an explicit banner
-     with a one-click Download button and `+ Custom Translation` shortcut. Also
-     compare across 9 Greek NT editions (`compare_editions`) and 13 early
+     (such as `1.1–4`), a **Side-by-Side** (`c`) two-column toggle for reading
+     Greek on the left and English on the right, and source/license attribution.
+     When a passage lacks a cached translation, toggling **Translation**
+     displays an explicit banner with a one-click Download button and `+ Custom
+     Translation` shortcut. Also compare across 9 Greek NT editions (`compare_editions`) and 13 early
      manuscript witnesses (`01`–`05`, `032`, `P45`–`P75`).
    - **Hover & click highlighting:** hovering over a token highlights the word
      and, when parsed, its syntactic head and dependents; clicking pins the word
