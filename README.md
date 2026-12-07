@@ -69,7 +69,7 @@ from their source editions.
 
 - **Web demo (no install):** run the core toolkit in your browser at **[pyaegean.xyz/demo](https://pyaegean.xyz/demo/)**.
 - **Notebooks:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb) or try the 5-minute offline quickstart in [`notebooks/quickstart-offline.ipynb`](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb).
-- **Local visual workbench:** run `aegean browse "John 1:1-18"` (or `aegean.browser.serve("John 1:1-18")` with zero extras) to open the local Greek reader, lexicon inspector, syntax diagrams, and Library Manager in your browser.
+- **Local visual workbench:** run `aegean browse "Iliad 1.1-5"` or `aegean browse "John 1:1-18"` (or `aegean.browser.serve("John 1:1-18")` with zero extras) to open the local Greek reader, lexicon inspector, syntax diagrams, and Library Explorer in your browser.
 - **Guided walkthroughs:** follow **[Getting Started](https://github.com/ryanpavlicek/pyaegean/wiki/Getting-Started)** (no programming background assumed), **[Tutorial](https://github.com/ryanpavlicek/pyaegean/wiki/Tutorial)**, or the **[CLI Cheatsheet](https://github.com/ryanpavlicek/pyaegean/wiki/CLI-Cheatsheet)**.
 
 ### Optional extras
@@ -82,7 +82,7 @@ from their source editions.
 | `pip install "pyaegean[neural]"` | Local CPU/GPU ONNX models for parsing, semantic search, and lacuna restoration (no PyTorch) |
 | `pip install "pyaegean[ai]"` | Grounded translation and analysis via Anthropic, OpenAI, Grok, Gemini, OpenRouter, or local Ollama / llama.cpp |
 | `pip install "pyaegean[geo]"` | Find-site mapping to GeoDataFrames (`aegean.geo`, 144 Pleiades-aligned sites) |
-| `pip install "pyaegean[mcp]"` | `aegean-mcp` Model Context Protocol server |
+| `pip install "pyaegean[mcp]"` | `aegean-mcp` Model Context Protocol server (31 tools) |
 | `pip install "pyaegean[interop]"` | Loss-aware spaCy, Stanza, and CLTK adapters (combine with `[cli]` for interop commands) |
 | `pip install "pyaegean[all]"` | Bundled runtime extras, including neural (excludes Parquet, interactive plots, and framework adapters) |
 
@@ -95,15 +95,15 @@ from their source editions.
 - Deciphered scripts transliterate and bridge into Greek (`po-me → ποιμήν`, `pa-si-le-u-se → βασιλεύς`), alongside `KU-RO` / `to-so` accounting checks, wildcard sign search (`KU-*-RO`), phonetic alignment, clustering, and collocation statistics. See [Linear A](https://github.com/ryanpavlicek/pyaegean/wiki/Linear-A), [Linear B](https://github.com/ryanpavlicek/pyaegean/wiki/Linear-B), [Cypriot](https://github.com/ryanpavlicek/pyaegean/wiki/Cypriot), [Cypro-Minoan](https://github.com/ryanpavlicek/pyaegean/wiki/Cypro-Minoan), and [Analysis](https://github.com/ryanpavlicek/pyaegean/wiki/Analysis).
 
 ### Ancient Greek, Biblical, and Epigraphic library
-- **Literary library:** offline catalog of 1,778 Perseus/First1KGreek works (`greek.catalog`), plus 8 open-licensed Greek collections spanning the 8th c. BCE to 1453 CE (3,844 works, 64.35M tokens, from Homer and Plato to John Chrysostom, Church Fathers, and Byzantine historians).
+- **Literary library:** offline catalog of 1,778 Perseus/First1KGreek works (`greek.catalog`), plus 8 open-licensed Greek collections spanning the 8th c. BCE to 1453 CE (3,844 works, 64.35M tokens, from Homer and Plato to John Chrysostom, Church Fathers, and Byzantine historians), searchable by English title, Greek title, or TLG ID (`"Iliad 1.1-5"`, `"Republic"`, `"tlg0012.tlg001"`).
 - **Biblical & Patristic suite (`aegean.greek.bible` / `aegean bible`):** 9 Greek New Testament editions with word-level collation, 13 early 2nd–5th c. CE manuscripts, Extended Strong's (11,142 entries + root trees), the complete 56-book Septuagint (LXX), and 112 Greek patristic commentary series.
 - **Inscriptions, papyri & lexica:** on-demand epigraphic archives (I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias, Crete, EDH), DDbDP documentary papyri (SQLite FTS), *Patrologia Graeca*, Apostolic Fathers, Pseudepigrapha, Byzantine vernacular texts, Homer Multitext *Iliad* & *Scholia*, and 9 lexica (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith, Thayer, Bétant, Mather, Dodson).
 - **Unified Library Manager & one-stop setup (`aegean library` / `aegean setup`):** inspect, search, install 11 curated packs or individual works, or fetch everything in a predetermined staged sequence (`aegean setup`, `aegean library install --all`, or the browser One-Stop Staged Setup panel) with optional NonCommercial filtering. See [Corpus Catalog](https://github.com/ryanpavlicek/pyaegean/wiki/Catalog) and [Data & Provenance](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance).
 
 ### Greek NLP and philology workbench
-- **Text, phonology & metre:** Beta Code ↔ Unicode, real-time predictive Latin-to-Greek transliteration (`logos → λόγος`, `anthr → ἄνθρωπος`) across search, lexica, syntax queries, CLI, and browser inputs, source-preserving tokenization and sentence policies, syllabification, accentuation, reconstructed Attic/Koine IPA, and quantitative metrical scansion (including hexameter with ambiguity reporting).
+- **Text, phonology & metre:** Beta Code ↔ Unicode, real-time predictive Latin-to-Greek transliteration (`logos → λόγος`, `anthr → ἄνθρωπος`) across search, lexica, syntax queries, CLI, and all 13 browser search/filter inputs, source-preserving tokenization and sentence policies, syllabification, accentuation, reconstructed Attic/Koine IPA, and quantitative metrical scansion (including hexameter with ambiguity reporting).
 - **Syntax, constructions & diagrams:** morpho-syntactic corpus search (including opt-in pre-parsed SQLite syntax databases for NT, LXX, and 37 core Classical Greek works), cross-register verb valency profiling, 23 Smyth/BDF grammatical constructions, frame-based LSJ/Abbott-Smith sense narrowing, pure-Python interactive SVG dependency and clause-indentation diagrams, and exploratory cross-sentence pro-drop/anaphora tracking.
-- **Bring your own text, proof & export:** import plain text, folders, CSV, or EpiDoc (`aegean import`), review annotations in spreadsheets, TUI, or `aegean browse`, save edits to SQLite or verified `.zip` research bundles (`aegean.bundle`), and export to EpiDoc, CoNLL-U, CSV, Parquet, RDF, or zero-dependency **LaTeX, Markdown, Word (`.docx`), and BibTeX** handouts. See [Greek NLP](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-NLP) and [Greek Visual Browser](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-Browser).
+- **Bring your own text, proof & export:** import plain text, folders, CSV, or EpiDoc (`aegean import`), review annotations in spreadsheets, TUI, or `aegean browse` (with bounded-memory batched neural reading), save edits to SQLite or verified `.zip` research bundles (`aegean.bundle`), and export to EpiDoc, CoNLL-U, CSV, Parquet, RDF, or zero-dependency **LaTeX, Markdown, Word (`.docx`), and BibTeX** handouts. See [Greek NLP](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-NLP) and [Greek Visual Browser](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-Browser).
 
 ### Optional neural models (torch-free ONNX)
 All three models install via `pip install "pyaegean[neural]"`, download on demand into your local cache, and run on CPU (or GPU via ONNX Runtime) without PyTorch:
@@ -141,8 +141,7 @@ map, limitations, and discrepancy form.
 ## Roadmap
 
 The [changelog](https://github.com/ryanpavlicek/pyaegean/blob/main/CHANGELOG.md) records released
-changes and completed work awaiting release. Current priorities come first, followed by
-later tracks in dependency order.
+changes and completed work. Only open tracks remain below.
 
 ### Current priorities
 
@@ -150,21 +149,16 @@ later tracks in dependency order.
   tragedy treebanks (*Philoctetes* and *Iphigenia in Tauris*) to broaden held-out verse
   evaluation beyond Euripides' *Bacchae*.
   [Greek development sources](https://github.com/ryanpavlicek/pyaegean/tree/main/training/sources/greek-development-v1)
-- [ ] **Run live translation fidelity comparisons:** evaluate grounding and clause-checking options
-  across providers on unseen passages using `aegean.translate.evaluate_translation_fidelity`,
-  measuring both corrections and regressions before changing defaults.
 
-### Following those foundations
+### Later tracks
 
 - [ ] **Parse-grounded local Ancient Greek translation and philology model:** build an optional,
   locally runnable translation and grammatical-commentary model grounded on `grc-joint-v4` parses,
   lexicon senses, and semantic translation memory, targeting untranslated patristic, documentary,
   and technical Greek.
-- [ ] **Expanded lexical resources:** add additional license-clean dictionaries
-  and domain-specific lexica where upstream terms allow clean redistribution.
 - [ ] **Runtime model variants:** offer calibrated `fast`, `compact`, and `balanced` ONNX
-  variants only when candidate artifacts pass cross-domain accuracy and measured size, latency,
-  and memory requirements.
+  variants via quantization-aware training or distillation once candidate artifacts pass
+  cross-domain accuracy and measured size, latency, and memory gates.
 
 ## About the author
 

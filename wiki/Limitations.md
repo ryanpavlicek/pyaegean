@@ -193,6 +193,8 @@ Fetched assets and why they stay outside the wheel:
 | `lxx` | Septuagint (56 books, 592,436 tokens) | CC BY-SA 4.0 | Size (Genesis 1 and LXX Psalm 22 sample bundled offline) |
 | `patrologia` | *Patrologia Graeca* (33 CGPG volumes, 6.79M words, OCR) | CC BY 4.0 | Size (~23.5 MB download) |
 | 8 Greek library collections (`chrysostom`, `classical-greek`, …) | 3,844 open Greek works across 1,414 authors (64.35M tokens) | PD / CC BY 4.0 / CC BY-SA 4.0 | Size (bundled offline index only) |
+| Pre-parsed syntactic databases (`nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db`) | 2.17M pre-parsed tokens across NT, LXX, and 37 core Classical works | CC0 / CC BY-SA 4.0 | Size (~27–205 MB downloads) |
+| 8 hosted Greek lexica (`lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index`, `thayer-index`, `betant-index`, `mather-index`) | Full dictionary indices (Dodson bundled offline) | PD / CC BY-SA 4.0 | Size |
 | UD / PROIEL folds | Evaluation treebanks | CC BY-NC-SA | NonCommercial; evaluation only |
 | Neural model (`grc-joint-v4`) | Joint multi-schema tagger, parser, lemmatizer | CC BY-SA 4.0 | Size (~179 MB); `[neural]` extra |
 | Dense semantic encoder (`grc-embed` / `grc-embed-v1`) | Cross-lingual and intertextual Greek embedding model | CC BY-SA 4.0 | Size (~115 MB); `[neural]` extra |
@@ -220,7 +222,7 @@ Open work is tracked on the [roadmap](Home#roadmap).
 | 128 of 144 gazetteer find-sites carry Pleiades IDs; the remaining 16 are mostly minor findspots, peak sanctuaries, or modern place-names absent from Pleiades. | Coordinates checked weekly by `scripts/check_gazetteer.py`; unaligned sites listed in `docs/pleiades-candidates.md`. |
 | Syllabification exceptions list dictionary headwords; inflected compounds fall back to phonotactic rules. | One-line, test-enforced additions via [CONTRIBUTING](https://github.com/ryanpavlicek/pyaegean/blob/main/CONTRIBUTING.md). |
 | Dense semantic search and intertextual parallels (`grc-embed-v1`) require `[neural]`, a ~115 MB download, and `float16` vector sidecars under `PYAEGEAN_CACHE/embed/`. Pure dense retrieval trails diacritic-folded lexical search on verbatim Greek quotations and rare n-grams. | Use `mode="hybrid"` (Reciprocal Rank Fusion with FTS5) for Greek-to-Greek search; see [Benchmarks](Benchmarks#dense-semantic-and-intertextual-retrieval-grc-embed-v1). |
-| Syntactic search, grammatical construction recognition (`recognize_constructions`), SVG diagrams, and valency-frame sense narrowing (`narrow_lexicon_senses`) operate over parsed tokens rather than raw unparsed text. | Activate `use_neural_pipeline()` (or load a parsed CoNLL-U / SQLite corpus) first; `narrow_lexicon_senses()` is a reading aid rather than automated word-sense disambiguation and leaves full entries intact. |
+| Syntactic search, grammatical construction recognition (`recognize_constructions`), SVG diagrams, and valency-frame sense narrowing (`narrow_lexicon_senses`) operate over parsed tokens rather than raw unparsed text. | Pre-parsed SQLite syntax databases (`nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db`) are available on demand via `aegean library install syntax`; for other texts activate `use_neural_pipeline()` or load a parsed CoNLL-U / SQLite corpus. `narrow_lexicon_senses()` is a reading aid rather than automated word-sense disambiguation and leaves full entries intact. |
 | Cross-sentence pro-drop subject recovery and pronoun anaphora tracking (`greek.track_discourse`) are heuristic analyses over parsed text. | Always tagged `exploratory=True`; treat links and entity chains as hypotheses rather than verified philological ground truth. |
 | Epigraphic and papyrological lacuna restoration (`grc-restore-v1`) requires `[neural]`, a ~134 MB download, and an exact target character length (1 to 20 NFC characters); damaged contexts with ambiguous or unknown span lengths require trying multiple lengths. | Always tagged `exploratory=True`; every proposal is a ranked philological hypothesis requiring specialist verification against parallels, letter traces, and stoichedon spacing. See [Benchmarks](Benchmarks#exploratory-epigraphic-and-papyrological-lacuna-restoration-grc-restore-v1). |
 
@@ -350,10 +352,12 @@ These choices are intentional architectural boundaries:
   [`aegean browse`](Greek-Browser) (`aegean.browser`) serves a zero-dependency
   scholarly workspace for Greek texts (interlinear glosses, parallel editions,
   SVG syntax diagrams, Smyth/BDF constructions, semantic/hybrid search,
-  intertextual parallels, inline proofing, lexica, commentaries, and Library
-  Manager), and the [CLI](CLI) and [TUI](TUI) cover terminal workflows without
-  writing Python. (An optional companion viewer for the Aegean syllabic scripts
-  is also available via `aegean workbench`.)
+  intertextual parallels, exploratory lacuna restoration, universal predictive
+  autocomplete, inline proofing, lexica, commentaries, Library Explorer, and
+  One-Stop Staged Setup), and the [CLI](CLI) (including `aegean setup`) and
+  [TUI](TUI) cover terminal workflows without writing Python. (An optional
+  companion viewer for the Aegean syllabic scripts is also available via
+  `aegean workbench`.)
 
 ---
 

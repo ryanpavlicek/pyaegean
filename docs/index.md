@@ -77,29 +77,36 @@ the core pipeline client-side.
 
 Key capabilities across the toolkit:
 
-- **Corpora and critical editions:** 8 categorized open-licensed Ancient, Classical,
+- **Corpora, lexica, and critical editions:** 8 categorized open-licensed Ancient, Classical,
   Patristic, and Byzantine Greek collections (3,844 works across 1,414 authors, 64.35M tokens,
   8th c. BCE–1453 CE, including the complete open Greek corpus of John Chrysostom), 56-book
   Septuagint (LXX) parity (Ecclesiastes, inline references, Masoretic Psalm numbering, and
   automatic offline interlinear), 9 collated Greek NT editions, 13 early manuscripts, 112
-  patristic commentaries, 7 Greek inscription corpora, and 57,331 DDbDP documentary papyri.
+  patristic commentaries, 7 Greek inscription corpora, 57,331 DDbDP documentary papyri, and
+  9 Ancient Greek lexica (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith, Thayer,
+  Bétant, Mather, and bundled Dodson).
 - **Neural Greek NLP and philology depth:** the multi-schema `grc-joint-v4` GreBerta-512
   18-head model (`agdt_perseus`, `koine_proiel`, `documentary`, `gorman`, `pedalion`) with
-  preverb-aware lemmatization, Schema-2 calibration, and OOV reranking; morpho-syntactic
-  corpus search and cross-register verb valency profiling; 23 deterministic Smyth/BDF
-  grammatical constructions and frame-based LSJ/Abbott-Smith sense narrowing; zero-dependency
-  SVG dependency and clause-indentation diagrams; exploratory cross-sentence pro-drop and
-  anaphora discourse tracking; and zero-dependency LaTeX, Markdown, OOXML DOCX, and BibTeX
-  scholarly handout exports.
-- **Interactive workspace, review, and interoperability:** the local zero-dependency Greek
+  preverb-aware lemmatization, Schema-2 calibration, and OOV reranking; real-time predictive
+  Latin-to-Greek transliteration (`aegean.greek.transliterate`); morpho-syntactic corpus search
+  (including opt-in pre-parsed SQLite syntax databases for NT, LXX, and 37 core Classical Greek
+  works) and cross-register verb valency profiling; 23 deterministic Smyth/BDF grammatical
+  constructions and frame-based LSJ/Abbott-Smith sense narrowing; zero-dependency SVG
+  dependency and clause-indentation diagrams; exploratory cross-sentence pro-drop and anaphora
+  discourse tracking; and zero-dependency LaTeX, Markdown, OOXML DOCX, and BibTeX scholarly
+  handout exports.
+- **Interactive workspace, setup, review, and interoperability:** the local zero-dependency Greek
   visual corpus browser and scholarly workspace ([`aegean.browser`](api/browser.md) /
-  `aegean browse`), interactive annotation review in `aegean tui` (`r` / `aegean tui --review`),
-  portable SHA-256-verified research bundles (`aegean.bundle`), named sentence policies
-  (`prose`, `verse`, `inscription`, `papyrus`), compact editable review spreadsheets with
-  calibrated-risk prioritization, resumable SQLite annotation jobs (`aegean db annotate`),
-  lossless CoNLL-U preservation, optional [interoperability adapters](interoperability.md)
-  for spaCy, Stanza, and CLTK, contextual dictionary grounding for AI translation, and the
-  multi-register `evaluate_translation_fidelity` harness.
+  `aegean browse`) with universal predictive autocomplete across all 13 search and filter inputs,
+  English/Greek title lookup, bounded-memory batched neural reading, and a collapsible 6-tab
+  Library Explorer; one-stop 8-stage library setup (`aegean setup`); interactive annotation
+  review in `aegean tui` (`r` / `aegean tui --review`); portable SHA-256-verified research
+  bundles (`aegean.bundle`); named sentence policies (`prose`, `verse`, `inscription`, `papyrus`);
+  compact editable review spreadsheets with calibrated-risk prioritization; resumable SQLite
+  annotation jobs (`aegean db annotate`); lossless CoNLL-U preservation; optional
+  [interoperability adapters](interoperability.md) for spaCy, Stanza, and CLTK; contextual
+  dictionary grounding for AI translation; and the multi-register
+  `evaluate_translation_fidelity` harness.
 - **Dense semantic retrieval and intertextual discovery:** the opt-in `grc-embed-v1`
   GreBerta-512 Matryoshka bi-encoder (`greek.use_embedder()`), hybrid Reciprocal Rank Fusion
   search (`mode="semantic"|"hybrid"`), `greek.find_parallels()` with shared-stem highlighting,
@@ -178,10 +185,10 @@ The core is zero-dependency; everything heavier is an opt-in extra:
 | `pip install pyaegean` | Core + Linear A + Greek (zero heavy dependencies) |
 | `pip install "pyaegean[cli]"` | The `aegean` command line |
 | `pip install "pyaegean[tui]"` | The `aegean tui` full-screen terminal UI |
-| `pip install "pyaegean[neural]"` | The neural Greek pipeline, lemmatizer, and semantic encoder (onnxruntime; no torch) |
+| `pip install "pyaegean[neural]"` | The neural Greek pipeline, lemmatizer, semantic encoder, and exploratory lacuna restorer (onnxruntime; no torch) |
 | `pip install "pyaegean[interop]"` | spaCy/Stanza adapters plus CLTK on Python 3.13+; Stanza installs PyTorch |
 | `pip install "pyaegean[ai]"` | Anthropic / OpenAI / Grok / Gemini / OpenRouter clients, plus a local no-key option |
-| `pip install "pyaegean[mcp]"` | The `aegean-mcp` Model Context Protocol server (for agents) |
+| `pip install "pyaegean[mcp]"` | The `aegean-mcp` Model Context Protocol server (31 tools) |
 | `pip install "pyaegean[all]"` | The bundled runtime stack, including neural; excludes Parquet, `viz-interactive`, and the separate framework adapters |
 
 Large assets (corpora, models, lexica) are never bundled: they fetch to a local cache,
