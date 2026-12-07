@@ -6,9 +6,9 @@ from typing import Any
 
 
 def library_status() -> dict[str, Any]:
-    """Inspect the unified pyaegean library: bundled vs installed corpora, 11 themed packs
+    """Inspect the unified pyaegean library: bundled vs installed corpora, 12 themed packs
     (biblical, church-fathers, patristic, ancient-greek, byzantine-pack, aegean, epigraphy,
-    literary, lexica, neural, syntax), 3,844 categorized Greek collection works, cached Perseus/
+    literary, lexica, translations, neural, syntax), 3,844 categorized Greek collection works, cached Perseus/
     First1KGreek works, and total disk footprint. Strictly read-only, never downloads."""
     from .. import library as lib
 
@@ -24,7 +24,7 @@ def library_search(
     installed_only: bool = False,
     limit: int = 25,
 ) -> dict[str, Any]:
-    """Search across all 55 hosted datasets, 5 bundled corpora, 3,844 categorized Greek
+    """Search across all 58 hosted datasets, 5 bundled corpora, 3,844 categorized Greek
     collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries,
     8 hosted lexica, and neural models by ID, author, title, or alias. Offline, strictly read-only."""
     from .. import library as lib

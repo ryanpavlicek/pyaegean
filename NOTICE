@@ -487,6 +487,23 @@ Homer Multitext Project (Venetus A Iliad & Scholia) — homer-scholia-corpus (pr
   aegean.load("homer-scholia"). NonCommercial obligations pass to the user; never bundled in
   the Apache-2.0 wheel. Cite the Homer Multitext Project (Center for Hellenic Studies).
 
+Open Parallel English Translations — nt-translations, lxx-translations, classical-translations (project-hosted, fetched on demand, NOT bundled)
+  World English Bible (WEB) New Testament — nt-translations:
+    Public Domain via eBible.org / BibleNLP/ebible (eng-engwebp, 27 books / 7,948 verses,
+    unaltered text; "World English Bible" is a trademark of eBible.org).
+  Updated Brenton English Septuagint — lxx-translations:
+    Translation by Sir Lancelot C. L. Brenton (1851; 2020 spelling and formatting update
+    dedicated to the Public Domain under CC0-1.0 by Adam Boyd, supplemented with Brenton
+    LXX2012 Public Domain text for Nehemiah and Daniel via eBible.org / BibleNLP/ebible,
+    54 books / 27,650 verses).
+  Perseus Classical Greek English Translations — classical-translations:
+    Perseus Digital Library (PerseusDL/canonical-greekLit, Tufts University), strictly
+    filtered to TEI XML editions verified under CC BY-SA 4.0 (584 works / 79,179 passages,
+    including A. T. Murray, A. D. Godley, Charles Foster Smith, Paul Shorey, Harris Rackham,
+    Richard Jebb, and Carleton L. Brownson). Built reproducibly by scripts/build_translations.py
+    and fetched on demand via aegean library install translations; never bundled in the
+    Apache-2.0 wheel. ShareAlike attribution passes to the user.
+
 Greek development source archives (repository-only under training/sources/greek-development-v1/; NOT bundled in wheels or sdists)
   Digital Hill treebank sample (tragedy-diagnostic/):
     Euripides, Suppliants 447-449, annotated by Marcel Mernitz, from DigitalHill/treebank-data

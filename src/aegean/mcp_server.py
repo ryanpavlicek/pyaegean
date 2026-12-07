@@ -8,7 +8,7 @@ use pyaegean without writing Python:
   ``search_signs``, ``search_text`` (diacritic-insensitive SQLite FTS5 across corpora,
   LXX, NT editions, and Patrologia Graeca), ``balance_accounts``, ``query_corpus``,
   ``cite_corpus``, ``geo_sites``, ``corpus_diagnose``, and ``data_status``;
-* library: ``library_status`` (all 55 datasets + 11 packs + disk footprint),
+* library: ``library_status`` (all 58 datasets + 12 packs + disk footprint),
   ``library_search`` (search corpora, works, commentaries, lexica, and models), and
   ``library_setup_plan`` (read-only staged setup plan for ``core`` / ``scholar`` / ``all``);
 * Greek NLP: ``greek_pipeline``, ``greek_explain``, ``greek_scan``, ``greek_catalog``,

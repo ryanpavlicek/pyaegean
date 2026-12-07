@@ -22,11 +22,18 @@ from pathlib import Path
 from typing import Any
 
 from . import _workspace
-from ._translations import lookup_doc_translation, lookup_verse_translations
+from ._translations import (
+    clear_translation_caches,
+    lookup_classical_translations,
+    lookup_doc_translation,
+    lookup_verse_translations,
+    translation_availability_hint,
+)
 
 import copy
 
 _NLP_STATE_LOCK = threading.RLock()
+_MANUAL_LEXICON_OVERRIDES: dict[str, bool] = {}
 _CORPUS_CACHE_LOCK = threading.RLock()
 _CORPUS_CACHE: OrderedDict[tuple[Any, ...], Any] = OrderedDict()
 _CORPUS_CACHE_MAX = 4
@@ -110,6 +117,8 @@ __all__ = [
     "catalog_suggest_payload",
     "collections_payload",
     "configure_engine_payload",
+    "deactivate_lexicon_payload",
+    "recommended_lexica_for_context",
     "diagram_payload",
     "discourse_payload",
     "document_payload",
@@ -903,8 +912,320 @@ def _try_parse_bible_target(
         return None
 
 
-def _short_gloss(surface: str, lemma: str, existing: str | None) -> tuple[str, str]:
-    """Return ``(concise_gloss, strongs_id)`` using existing annotations, active lexica, or offline Strong's/Dodson.
+_GREEK_WORD_RE = re.compile(r"[\u0370-\u03ff\u1f00-\u1fff]+")
+_LATIN_WORD_RE = re.compile(r"\b[A-Za-z]{2,}\b")
+_GLOSS_JUNK_ONLY_RE = re.compile(
+    r"^(?:I|II|III|IV|V|VI|VII|VIII|IX|X|trans|intrans|intr|mid|med|subst|adj|adv|"
+    r"prep|conj|pple|fut|aor|aor2|pf|perf|plpf|impf|ipf|pres|imp|inf|opt|subj|ind|"
+    r"nom|gen|dat|acc|voc|sg|pl|du|masc|fem|neut|poet|ep|ion|att|dor|"
+    r"aeol|hom|cf|vid|al|etc|freq|esp|met|lit|fig|prop|opp|absol|abs|"
+    r"comp|superl|dim|contr|redup|fr|of|in|on|to|the|and|or|later|"
+    r"used|as|with|for|by|from|also|see|hence|orig|"
+    r"il|od|hes|hdt|thuc|xen|ar|"
+    r"soph|eur|aesch|dem|arist|pind|ap|ael|them|jul|ig|lat|gr|sc|ie|eg|ss|ll|bk|"
+    r"ch|st|nt|lxx|mt|hb|cat|cod|astr|vett|val|paul)$",
+    re.I,
+)
+_CITE_CUT_RE = re.compile(
+    r"(?:[,;:\s]+(?:(?:Il|Od|Hes|Hdt|Thuc|Xen|Soph|Eur|Aesch|Arist|Dem|Pind|Pl|"
+    r"Plut|Hipp|Gal|Strab|Polyb|Luc|Paus|Athen|Ael|Them|Jul|Vett|Paul|Cat|AP|IG|POxy|"
+    r"BGU|LXX|NT|Hom|Attic|Ionic|Doric|Epic|Lat)\.\s*[A-Za-z0-9().,]*|"
+    r"cf\.\s+|etc\.|freq\.\s+|esp\.\s+|properly\s+of\b|properly\s+designating\b|"
+    r"often\s+in\s+|usually\s+of\b|commonly\s+in\b|\b[IVX]+\.\s+(?:trans|intrans|pass|mid))|"
+    r"—\s*[IVX1-9]+\.\s*|—\s*\([0-9]+\)\s*)"
+)
+_LEADING_HEAD_COLON_RE = re.compile(
+    r"^[†*.\s]*[\u0370-\u03ff\u1f00-\u1fff][^:]{0,520}:(?:—|\s)*"
+)
+_LEADING_CUNLIFFE_SENSE_RE = re.compile(
+    r"^[†*.\s]*[\u0370-\u03ff\u1f00-\u1fff][^:]{0,240}?(?:\.\s+|\s+)(?:1|I)\s+(?=[A-Z])"
+)
+_LEADING_ML_PREFIX_RE = re.compile(
+    r"^(?:"
+    r"From\s+[^,]+(?:,\s*[^,]+)*?(?:cf\.\s+[\u0370-\u03ff\u1f00-\u1fff]+\s*)|"
+    r"compare\s+the\s+morphological\s+problems\s+with\s+[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*|"
+    r"from\s+Root\s+!?[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*|"
+    r"(?:masc|fem|neut)\.\s+of\s+[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*|"
+    r"[†*.\s]*[\u0370-\u03ff\u1f00-\u1fff][\u0370-\u03ff\u1f00-\u1fff,\s.*()\[\]\-–—0-9]*"
+    r"(?:(?:Doric|Ionic|Attic|Epic|Aeolic|gen|dat|acc|nom|fut|aor2?|pf|perf|mid|pass|act|part|pple|pres|impf|inf)\.?[\s,]*of\s+[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*)?"
+    r"(?:used\s+as\s+(?:adj|adv|subst|noun)\.?\s*)?|"
+    r"in\s+local\s+sense,?\s*|"
+    r"(?:(?:I+|1)\.?\s+)?(?:(?:trans|intrans|intr|pass|mid|med|act|absol|abs)\.?,?\s+)+"
+    r")+",
+    re.I,
+)
+_TLG_NOTE_RE = re.compile(r"\btlg\d{4}\.tlg\d{3}\b", re.I)
+
+
+def _extract_tlg_id(
+    context: Mapping[str, Any] | None = None,
+    *,
+    doc: Any = None,
+    target: str = "",
+    doc_id: str = "",
+) -> str:
+    """Extract canonical lowercase ``tlgXXXX.tlgYYY`` identifier when present."""
+    if context:
+        direct = str(context.get("tlg_id") or context.get("tlg") or "").strip()
+        if _TLG_NOTE_RE.fullmatch(direct):
+            return direct.lower()
+        wm = context.get("work_meta")
+        if isinstance(wm, Mapping):
+            wm_tlg = str(wm.get("tlg_id") or wm.get("tlg") or "").strip()
+            if _TLG_NOTE_RE.fullmatch(wm_tlg):
+                return wm_tlg.lower()
+    if doc is not None and getattr(doc, "meta", None) is not None:
+        for note in getattr(doc.meta, "notes", ()) or ():
+            m = _TLG_NOTE_RE.search(str(note))
+            if m:
+                return m.group(0).lower()
+    for cand in (target, doc_id):
+        m = _TLG_NOTE_RE.search(str(cand or ""))
+        if m:
+            return m.group(0).lower()
+    return ""
+
+
+def recommended_lexica_for_context(
+    context: Mapping[str, Any] | None = None,
+    *,
+    title: str = "",
+    doc_id: str = "",
+    target: str = "",
+) -> tuple[str, tuple[str, ...]]:
+    """Return ``(profile_label, preferred_lexicon_ids)`` suited to a Greek text's register/author.
+
+    Pure stdlib; never performs network I/O or mutates global lexicon state.
+    """
+    ctx = context or {}
+    tlg_id = _extract_tlg_id(ctx, target=target, doc_id=doc_id)
+    raw_wm = ctx.get("work_meta")
+    wm: Mapping[str, Any] = raw_wm if isinstance(raw_wm, Mapping) else {}
+    collection = str(wm.get("collection") or ctx.get("collection") or "").strip().lower()
+    author = " ".join(
+        str(x or "")
+        for x in (wm.get("author"), wm.get("english_author"), ctx.get("author"))
+    ).lower()
+    title_blob = " ".join(
+        str(x or "")
+        for x in (title, wm.get("title"), wm.get("english_title"), doc_id, target)
+    ).lower()
+    testament = str(ctx.get("testament") or "").strip().lower()
+    is_biblical = bool(ctx.get("is_biblical"))
+    target_low = (target or "").strip().lower().removesuffix("-corpus")
+
+    # 1. Biblical: New Testament / Apostolic Fathers
+    if testament == "nt" or target_low in ("nt", "apostolic-fathers") or "john-1.1" in doc_id.lower():
+        return (
+            "New Testament & Koine",
+            ("thayer", "abbott-smith", "dodson", "middle-liddell", "lsj"),
+        )
+
+    # 2. Biblical: Septuagint (LXX) / Second Temple Pseudepigrapha
+    if testament == "lxx" or target_low in ("lxx", "pseudepigrapha"):
+        return (
+            "Septuagint (LXX) & Hellenistic",
+            ("abbott-smith", "thayer", "middle-liddell", "lsj", "dodson"),
+        )
+
+    # 3. Homeric & Archaic Epic (Homer, Homeric Hymns, Hesiod, Homer Multitext)
+    if (
+        tlg_id.startswith(("tlg0012.", "tlg0013.", "tlg0020."))
+        or target_low == "homer-scholia"
+        or any(k in author or k in title_blob for k in ("homer", "iliad", "ilias", "odyssey", "odyssea", "hesiod"))
+    ):
+        return (
+            "Homeric & Epic Greek",
+            ("autenrieth", "cunliffe", "middle-liddell", "lsj"),
+        )
+
+    # 4. Thucydides (Bétant Lexicon Thucydideum)
+    if tlg_id.startswith("tlg0003.") or "thucydid" in author or "peloponnesian" in title_blob:
+        return (
+            "Thucydides",
+            ("betant", "middle-liddell", "lsj"),
+        )
+
+    # 5. Xenophon (Mather & Hewitt Anabasis vocabulary + classical)
+    if tlg_id.startswith("tlg0032.") or "xenophon" in author:
+        return (
+            "Xenophon",
+            ("mather", "middle-liddell", "lsj"),
+        )
+
+    # 6. Patristic / Church Fathers / Patrologia Graeca
+    if (
+        collection in ("chrysostom", "church-fathers-early", "church-fathers-late")
+        or target_low in ("chrysostom", "church-fathers-early", "church-fathers-late", "patrologia", "patrologia-graeca")
+    ):
+        return (
+            "Patristic Greek",
+            ("middle-liddell", "lsj", "abbott-smith", "thayer"),
+        )
+
+    # 7. Generic Biblical fallback if flagged biblical without testament
+    if is_biblical:
+        return (
+            "Biblical & Koine Greek",
+            ("thayer", "abbott-smith", "dodson", "middle-liddell", "lsj"),
+        )
+
+    # 8. Classical, Hellenistic, Imperial, Late Antique, Byzantine, Epigraphy & Papyri
+    return (
+        "Classical & Literary Greek",
+        ("middle-liddell", "lsj"),
+    )
+
+
+def _auto_activate_cached_lexica(
+    preferred: Sequence[str],
+    *,
+    is_biblical: bool = False,
+) -> list[str]:
+    """Auto-activate already-cached lexica matching ``preferred`` with zero network I/O.
+
+    Respects explicit manual deactivations stored in ``_MANUAL_LEXICON_OVERRIDES``.
+    Returns the list of lexicon IDs newly activated by this call.
+    """
+    from ..data import _REMOTE, cache_dir, is_downloaded
+    from ..greek import bible, lexicons
+
+    activated: list[str] = []
+    cdir = cache_dir()
+    with _NLP_STATE_LOCK:
+        currently_active = set(lexicons.active_lexica())
+        for lid in preferred:
+            if _MANUAL_LEXICON_OVERRIDES.get(lid) is False:
+                continue
+            if lid in currently_active:
+                continue
+            if lid == "dodson":
+                try:
+                    lexicons.use_lexicon("dodson")
+                    currently_active.add("dodson")
+                    activated.append("dodson")
+                except Exception:
+                    pass
+                continue
+            spec = _REMOTE.get(f"{lid}-index")
+            cached = (spec is not None and is_downloaded(spec, cdir)) or (
+                cdir / f"{lid}-index.json.gz"
+            ).is_file()
+            if not cached:
+                continue
+            try:
+                lexicons.use_lexicon(lid, build=False)
+                currently_active.add(lid)
+                activated.append(lid)
+            except Exception:
+                pass
+
+        if (
+            is_biblical
+            and _MANUAL_LEXICON_OVERRIDES.get("strongs-greek") is not False
+            and not bible.strongs_loaded()
+        ):
+            s_spec = _REMOTE.get("strongs-greek")
+            if s_spec is not None and is_downloaded(s_spec, cdir):
+                try:
+                    bible.use_strongs(fetch=False)
+                    activated.append("strongs-greek")
+                except Exception:
+                    pass
+    return activated
+
+
+def _clean_concise_gloss(raw: str, headword: str = "", lex_id: str = "") -> str:
+    """Extract a clean, concise English interlinear gloss from a dictionary snippet.
+
+    Returns ``""`` when ``raw`` contains only Greek headwords, morphological notes,
+    or bare grammatical tags (such as ``"trans.,"``) so callers fall through to the
+    next lexicon or entry body.
+    """
+    s = " ".join((raw or "").replace("\x00", " ").strip().split())
+    if not s:
+        return ""
+
+    # 1. Strip Cunliffe sense-1 preamble first ("ἄλγος τό. 1 Pain, distress: ἀ. ἱκάνει...")
+    #    so step 2 does not mistake the example-introducing colon for a headword colon.
+    m_cun = _LEADING_CUNLIFFE_SENSE_RE.match(s)
+    if m_cun and len(s) > m_cun.end():
+        s = s[m_cun.end() :].strip()
+
+    # 2. Strip Autenrieth / LSJ headword-colon prefix ("ἀείδω (...), fut. ...: sing—I. trans.")
+    if ":" in s:
+        m_hc = _LEADING_HEAD_COLON_RE.match(s)
+        if m_hc and len(s) > m_hc.end():
+            after = s[m_hc.end() :].strip()
+            if after and _LATIN_WORD_RE.search(after):
+                s = after
+
+    # 3. Strip Middle Liddell / LSJ etymology, Greek headwords, and bare voice/transitivity tags
+    s = _LEADING_ML_PREFIX_RE.sub("", s).strip()
+    s = re.sub(r"^(?:[A-Z]|[IVX]+|\d+)\)\s+", "", s).strip()
+    s = re.sub(r"^(?:i\.\s*e\.|e\.\s*g\.|lit\.|prop\.)\s+", "", s, flags=re.I).strip()
+
+    # Remove inline bracketed etymology at start ("[metrical variant ...]")
+    while s.startswith("[") and "]" in s:
+        s = s.split("]", 1)[1].strip()
+
+    # Cut at first Greek quotation/citation/abbreviation tail
+    m_cut = _CITE_CUT_RE.search(s)
+    if m_cut and m_cut.start() >= 3:
+        s = s[: m_cut.start()].strip()
+
+    # Cut at inline colon introducing Greek examples ("Wrath, ire : μῆνιν ἄειδε...")
+    if ":" in s:
+        left, _, right = s.partition(":")
+        if _GREEK_WORD_RE.search(right) and _LATIN_WORD_RE.search(left):
+            s = left.strip()
+
+    # Cut trailing Greek phrase if preceded by solid English gloss
+    m_gr = _GREEK_WORD_RE.search(s)
+    if m_gr and m_gr.start() >= 4:
+        before_gr = s[: m_gr.start()].rstrip(" ,;:—–-(")
+        if _LATIN_WORD_RE.search(before_gr):
+            s = before_gr
+
+    # Clean dangling punctuation and normalize quotes
+    s = re.sub(r",?\s*i\.\s*e\.?,?\s*", ", ", s, flags=re.I)
+    s = s.replace("‘", "").replace("’", "'").replace("“", "").replace("”", "")
+    s = re.sub(r",\s*,+", ", ", s)
+    s = re.sub(r"\s+", " ", s).strip(" ,;:—–-.'\"`()")
+    if not s:
+        return ""
+
+    # Reject pure grammatical/citation noise with no real English gloss word
+    en_words = _LATIN_WORD_RE.findall(s)
+    meaningful = [w for w in en_words if not _GLOSS_JUNK_ONLY_RE.fullmatch(w)]
+    if not meaningful:
+        return ""
+
+    # Trim cleanly on a word/clause boundary to <= 52 chars
+    if len(s) > 52:
+        cut = s[:52]
+        for sep in ("; ", ", "):
+            idx = cut.rfind(sep)
+            if idx >= 14:
+                cut = cut[:idx]
+                break
+        else:
+            sp = cut.rfind(" ")
+            if sp >= 14:
+                cut = cut[:sp]
+        s = cut.rstrip(" ,;:—–-(")
+    return s
+
+
+def _short_gloss(
+    surface: str,
+    lemma: str,
+    existing: str | None,
+    *,
+    preferred_lexica: Sequence[str] = (),
+    is_biblical: bool = False,
+) -> tuple[str, str]:
+    """Return ``(concise_gloss, strongs_id)`` using annotations, work-ordered lexica, or offline Strong's.
 
     Binds the zero-ONNX offline cascade around dictionary lookups because ``lemma`` has
     already been computed in full sentence context; otherwise a dictionary miss while
@@ -923,18 +1244,35 @@ def _short_gloss(surface: str, lemma: str, existing: str | None) -> tuple[str, s
                 strongs_id = ent.strongs
             return (gloss[:64], strongs_id)
 
-        # Active hosted lexica (LSJ, Cunliffe, Abbott-Smith, Dodson, etc.) take priority when loaded
-        if lexicons.active_lexica():
-            for cand in (lemma, surface):
-                if not cand:
-                    continue
-                try:
-                    g = lexicons.gloss(cand)
-                    if g:
+        active_set = set(lexicons.active_lexica())
+        if active_set:
+            ordered_ids = [lid for lid in preferred_lexica if lid in active_set]
+            for lid in lexicons.active_lexica():
+                if lid not in ordered_ids:
+                    ordered_ids.append(lid)
+
+            fallback_raw = ""
+            for lid in ordered_ids:
+                for cand in (lemma, surface):
+                    if not cand:
+                        continue
+                    try:
+                        hit = lexicons.entry(cand, dictionary=lid)
+                    except Exception:
+                        hit = None
+                    if hit is None:
+                        continue
+                    cleaned = _clean_concise_gloss(hit.gloss or "", hit.headword, lid)
+                    if not cleaned and hit.body and hit.body != hit.gloss:
+                        cleaned = _clean_concise_gloss(hit.body[:650], hit.headword, lid)
+                    if cleaned:
                         ent = strongs_entry(lemma or surface, allow_fetch=False)
-                        return (g.strip()[:64], ent.strongs if ent else "")
-                except Exception:
-                    pass
+                        return (cleaned, ent.strongs if ent else "")
+                    if not fallback_raw and hit.gloss:
+                        fallback_raw = hit.gloss.strip()[:56]
+            if fallback_raw:
+                ent = strongs_entry(lemma or surface, allow_fetch=False)
+                return (fallback_raw, ent.strongs if ent else "")
 
         ent = strongs_entry(lemma or surface, allow_fetch=False)
         if ent is None and lemma and surface and _fold(lemma) != _fold(surface):
@@ -949,6 +1287,7 @@ def _enrich_tokens_and_sentences(
     *,
     prefer_gold: bool = False,
     is_biblical: bool = False,
+    preferred_lexica: Sequence[str] = (),
     cancel_gen: int | None = None,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """Run active Greek NLP pipeline (neural when active, else baseline + gold) over tokens.
@@ -1182,7 +1521,11 @@ def _enrich_tokens_and_sentences(
                 cache_key = (lookup_surface, lemma)
                 if cache_key not in gloss_cache:
                     gloss_cache[cache_key] = _short_gloss(
-                        lookup_surface, lemma, gold_gloss or None
+                        lookup_surface,
+                        lemma,
+                        gold_gloss or None,
+                        preferred_lexica=preferred_lexica,
+                        is_biblical=is_biblical,
                     )
                 gloss_val, resolved_strongs = gloss_cache[cache_key]
                 raw_strongs = gold_strongs or resolved_strongs
@@ -1287,23 +1630,49 @@ def _build_reader_payload(
     cancel_gen: int | None = None,
 ) -> dict[str, Any]:
     """Assemble the unified Reader JSON payload shared by corpus, Bible, and scratchpad views."""
+    from ..greek import lexicons as _lex_mod
+
+    is_biblical_ctx = bool(context.get("is_biblical"))
+    tlg_id = _extract_tlg_id(context, target=target, doc_id=doc_id)
+    if tlg_id and not context.get("tlg_id"):
+        context["tlg_id"] = tlg_id
+
+    lex_label, preferred_lexica = recommended_lexica_for_context(
+        context, title=title, doc_id=doc_id, target=target
+    )
+    auto_activated = _auto_activate_cached_lexica(
+        preferred_lexica, is_biblical=is_biblical_ctx
+    )
+    context["lexicon_profile"] = {
+        "label": lex_label,
+        "recommended": list(preferred_lexica),
+        "auto_activated": auto_activated,
+        "active": list(_lex_mod.active_lexica()),
+    }
+
     enriched, sentences = _enrich_tokens_and_sentences(
         raw_tokens,
         prefer_gold=prefer_gold,
-        is_biblical=bool(context.get("is_biblical")),
+        is_biblical=is_biblical_ctx,
+        preferred_lexica=preferred_lexica,
         cancel_gen=cancel_gen,
     )
     calibration_summary = _workspace.attach_uncertainty_fields(enriched, sentences)
     constructions_count = sum(len(s.get("constructions") or []) for s in sentences)
     warnings = list(dict.fromkeys(str(s["warning"]) for s in sentences if s.get("warning")))
 
-    # Resolve parallel translations (custom > verse-level NT/LXX > doc.translations / sample table)
+    # Resolve parallel translations:
+    # custom > NT/LXX cached or landmark > Classical SQLite > doc.translations / sample table
     translation_info: dict[str, Any] = {
         "available": False,
         "source": "",
         "license": "",
         "document_text": "",
         "by_ref": {},
+        "range_labels": {},
+        "downloadable_asset": "",
+        "downloadable_label": "",
+        "reason": "",
     }
     if custom_translation and custom_translation.strip():
         translation_info = {
@@ -1312,19 +1681,41 @@ def _build_reader_payload(
             "license": "Local session",
             "document_text": custom_translation.strip(),
             "by_ref": {},
+            "range_labels": {},
+            "downloadable_asset": "",
+            "downloadable_label": "",
+            "reason": "",
         }
     else:
         refs_in_page = list(dict.fromkeys(str(t["ref"]) for t in enriched if t.get("ref")))
         is_lxx = context.get("testament") == "lxx"
         is_nt = context.get("testament") == "nt"
-        v_trans = lookup_verse_translations(refs_in_page, is_lxx=is_lxx) if (is_nt or is_lxx) else None
-        if v_trans is not None and v_trans.by_ref:
+        v_trans = (
+            lookup_verse_translations(refs_in_page, is_lxx=is_lxx)
+            if (is_nt or is_lxx)
+            else None
+        )
+        c_trans = (
+            lookup_classical_translations(tlg_id, refs_in_page)
+            if (v_trans is None and tlg_id and refs_in_page)
+            else None
+        )
+        picked_ref_trans = v_trans if (v_trans is not None and v_trans.by_ref) else c_trans
+        if picked_ref_trans is not None and picked_ref_trans.by_ref:
             translation_info = {
                 "available": True,
-                "source": v_trans.source,
-                "license": v_trans.license,
-                "document_text": " ".join(v_trans.by_ref[r] for r in refs_in_page if r in v_trans.by_ref),
-                "by_ref": dict(v_trans.by_ref),
+                "source": picked_ref_trans.source,
+                "license": picked_ref_trans.license,
+                "document_text": " ".join(
+                    picked_ref_trans.by_ref[r]
+                    for r in refs_in_page
+                    if r in picked_ref_trans.by_ref
+                ),
+                "by_ref": dict(picked_ref_trans.by_ref),
+                "range_labels": dict(picked_ref_trans.range_labels or {}),
+                "downloadable_asset": "",
+                "downloadable_label": "",
+                "reason": "",
             }
         else:
             d_trans = lookup_doc_translation(doc_id, doc_translations)
@@ -1335,7 +1726,22 @@ def _build_reader_payload(
                     "license": d_trans.license,
                     "document_text": d_trans.document_text,
                     "by_ref": {},
+                    "range_labels": {},
+                    "downloadable_asset": "",
+                    "downloadable_label": "",
+                    "reason": "",
                 }
+            else:
+                hint = translation_availability_hint(
+                    is_nt=is_nt, is_lxx=is_lxx, tlg_id=tlg_id
+                )
+                translation_info["downloadable_asset"] = str(
+                    hint.get("downloadable_asset") or ""
+                )
+                translation_info["downloadable_label"] = str(
+                    hint.get("downloadable_label") or ""
+                )
+                translation_info["reason"] = str(hint.get("reason") or "")
 
     # Build display blocks (grouped by verse ref for Biblical texts, or by line/paragraph for literary)
     blocks: list[dict[str, Any]] = []
@@ -1351,6 +1757,7 @@ def _build_reader_payload(
             by_ref_toks[r].append(t)
             if t.get("mt_ref"):
                 by_ref_mt[r] = str(t["mt_ref"])
+        range_labels = translation_info.get("range_labels") or {}
         for r in by_ref_order:
             blocks.append(
                 {
@@ -1358,6 +1765,7 @@ def _build_reader_payload(
                     "ref": r,
                     "mt_ref": by_ref_mt.get(r),
                     "translation": translation_info["by_ref"].get(r, ""),
+                    "translation_range": range_labels.get(r, ""),
                     "tokens": by_ref_toks[r],
                 }
             )
@@ -1480,29 +1888,39 @@ def document_payload(
     cache_root = str(cache_dir().resolve())
     open_gen = _next_open_gen()
     fstat_top = _file_stat_sig(raw_target)
+    from ..data import _REMOTE as _DATA_REMOTE_CHK, is_downloaded as _is_dl_chk
+
+    c_root_chk = cache_dir()
     greek_upgrade_sig: tuple[bool, bool] | None = None
     if raw_target.lower() == "greek":
-        from ..data import _REMOTE as _DATA_REMOTE_CHK, is_downloaded as _is_dl_chk
-
-        c_root_chk = cache_dir()
         greek_upgrade_sig = (
             _is_dl_chk(_DATA_REMOTE_CHK["classical-greek-corpus"], c_root_chk),
             _is_dl_chk(_DATA_REMOTE_CHK["homer-scholia-corpus"], c_root_chk),
         )
-    page_cache_key = (
-        cache_root,
-        raw_target,
-        int(doc_index),
-        ref,
-        edition,
-        numbering,
-        safe_limit,
-        safe_offset,
-        bool(offline),
-        fstat_top,
-        _engine_cache_sig(),
-        greek_upgrade_sig,
+    trans_cache_sig = (
+        _is_dl_chk(_DATA_REMOTE_CHK["nt-translations"], c_root_chk),
+        _is_dl_chk(_DATA_REMOTE_CHK["lxx-translations"], c_root_chk),
+        _is_dl_chk(_DATA_REMOTE_CHK["classical-translations"], c_root_chk),
     )
+
+    def _make_page_cache_key() -> tuple[Any, ...]:
+        return (
+            cache_root,
+            raw_target,
+            int(doc_index),
+            ref,
+            edition,
+            numbering,
+            safe_limit,
+            safe_offset,
+            bool(offline),
+            fstat_top,
+            _engine_cache_sig(),
+            greek_upgrade_sig,
+            trans_cache_sig,
+        )
+
+    page_cache_key = _make_page_cache_key()
     with _PAGE_CACHE_LOCK:
         cached_page = _PAGE_CACHE.get(page_cache_key)
         if cached_page is not None:
@@ -1889,6 +2307,10 @@ def document_payload(
             "notes": list(corpus.provenance.notes),
         }
 
+    doc_tlg = _extract_tlg_id(context, doc=doc, target=raw_target, doc_id=doc.id)
+    if doc_tlg:
+        context["tlg_id"] = doc_tlg
+
     result = _build_reader_payload(
         title=title,
         subtitle=subtitle,
@@ -1907,9 +2329,10 @@ def document_payload(
         prefer_gold=prefer_gold,
         cancel_gen=open_gen,
     )
+    post_cache_key = _make_page_cache_key()
     with _PAGE_CACHE_LOCK:
-        _PAGE_CACHE[page_cache_key] = copy.deepcopy(result)
-        _PAGE_CACHE.move_to_end(page_cache_key)
+        _PAGE_CACHE[post_cache_key] = copy.deepcopy(result)
+        _PAGE_CACHE.move_to_end(post_cache_key)
         while len(_PAGE_CACHE) > _PAGE_CACHE_MAX:
             _PAGE_CACHE.popitem(last=False)
     return result
@@ -2003,6 +2426,8 @@ def analyze_word_payload(
     zero_based_index: int | None = None,
     book: str | None = None,
     include_study: bool = True,
+    preferred_lexica: Sequence[str] | None = None,
+    is_biblical: bool = False,
 ) -> dict[str, Any]:
     """Return deep linguistic, grammatical, lexical, etymological, and concordance data for one word."""
     from ..greek import (
@@ -2085,7 +2510,16 @@ def analyze_word_payload(
                     roots_tree = None
 
             # 4. Multi-dictionary entries across all active hosted lexica + valency sense narrowing
-            active_lex_ids = list(lexicons.active_lexica())
+            pref_list = [
+                str(x).strip().lower()
+                for x in (preferred_lexica or ())
+                if str(x).strip()
+            ]
+            raw_active = list(lexicons.active_lexica())
+            active_lex_ids = [lid for lid in pref_list if lid in raw_active]
+            for lid in raw_active:
+                if lid not in active_lex_ids:
+                    active_lex_ids.append(lid)
             lex_entries: list[dict[str, Any]] = []
             raw_lex_objects: list[Any] = []
             lsj_backend = lexicon.active()
@@ -2279,6 +2713,12 @@ def analyze_word_payload(
             except Exception:
                 linked_commentaries = []
 
+        all_lex_infos = list(lexicons.lexica())
+        pref_rank = {lid: i for i, lid in enumerate(pref_list)}
+        ordered_avail = sorted(
+            all_lex_infos,
+            key=lambda info: (pref_rank.get(info.id, len(pref_rank)), info.id),
+        )
         return {
             "surface": word,
             "folded": _fold(lookup_word),
@@ -2301,9 +2741,11 @@ def analyze_word_payload(
             "valency_context": valency_context,
             "narrowed_lexicon_entries": narrowed_lexicon_entries,
             "active_lexica": active_lex_ids,
+            "preferred_lexica": pref_list,
+            "is_biblical": bool(is_biblical),
             "available_lexica": [
                 {"id": info.id, "name": info.name, "scope": info.scope, "hosted": info.hosted}
-                for info in lexicons.lexica()
+                for info in ordered_avail
             ],
             "external_links": external_links,
             "word_study": study_summary,
@@ -2554,13 +2996,15 @@ def search_payload(
 
     from ..greek.transliterate import resolve_greek_query
 
-    resolved_q, was_translit = resolve_greek_query(q)
+    resolved_q, was_translit = resolve_greek_query(
+        q, include_installed=_translit_installed_ready()
+    )
     translit_meta: dict[str, Any] = {}
     if was_translit:
         translit_meta = {"resolved_query": resolved_q, "transliterated_from": q}
 
     if target in ("bible", "both", "nt+lxx"):
-        hits = bible.search_bible(q, corpus="both", limit=safe_limit, offline=offline)
+        hits = bible.search_bible(resolved_q, corpus="both", limit=safe_limit, offline=offline)
         nt_names = {b["name"] for b in bible.nt_books()}
         out_hits = []
         for h in hits:
@@ -2588,7 +3032,7 @@ def search_payload(
             **translit_meta,
         }
 
-    shits = search_text(q, target, limit=safe_limit, offline=offline)
+    shits = search_text(resolved_q, target, limit=safe_limit, offline=offline)
     doc_index_by_id: dict[str, int] = {}
     if shits:
         try:
@@ -2626,24 +3070,65 @@ def search_payload(
     }
 
 
+_TRANSLIT_WARM_LOCK = threading.Lock()
+_TRANSLIT_WARMING_KEYS: set[Any] = set()
+
+
+def _maybe_warm_installed_translit(key: Any) -> None:
+    """Warm the full installed-lexicon transliteration index once in a daemon thread."""
+    from ..greek import transliterate as _tr
+
+    with _TRANSLIT_WARM_LOCK:
+        if key in _TRANSLIT_WARMING_KEYS:
+            return
+        _TRANSLIT_WARMING_KEYS.add(key)
+
+    def _run() -> None:
+        try:
+            _tr._get_index(True, None)
+        except Exception:
+            pass
+        finally:
+            with _TRANSLIT_WARM_LOCK:
+                _TRANSLIT_WARMING_KEYS.discard(key)
+
+    threading.Thread(target=_run, name="aegean-translit-warm", daemon=True).start()
+
+
+def _translit_installed_ready() -> bool:
+    """Return True if the installed-lexicon transliteration index is warm; else warm async."""
+    from ..greek import transliterate as _tr
+
+    inst_key = _tr._cache_key(True, None)
+    if not inst_key[0]:
+        return False
+    with _tr._INDEX_LOCK:
+        if inst_key in _tr._INDEX_CACHE:
+            return True
+    _maybe_warm_installed_translit(inst_key)
+    return False
+
+
 def transliterate_suggest_payload(
     query: str,
     *,
     limit: int = 8,
 ) -> dict[str, Any]:
     """Return real-time Latin/Beta Code → Greek transliteration and predictive lemma suggestions."""
-    from ..greek.transliterate import greek_phonetic_skeleton, latin_to_greek, suggest_greek
+    from ..greek import transliterate as _tr
 
     q = (query or "").strip()
     safe_limit = max(1, min(int(limit), 20))
     if not q:
         return {"query": "", "converted": "", "skeleton": "", "suggestions": []}
-    converted = latin_to_greek(q, mode="auto")
-    suggestions = suggest_greek(q, limit=safe_limit)
+    converted = _tr.latin_to_greek(q, mode="auto")
+    suggestions = _tr.suggest_greek(
+        q, limit=safe_limit, include_installed=_translit_installed_ready()
+    )
     return {
         "query": q,
         "converted": converted,
-        "skeleton": greek_phonetic_skeleton(q),
+        "skeleton": _tr.greek_phonetic_skeleton(q),
         "suggestions": [s.to_dict() for s in suggestions],
     }
 
@@ -3148,6 +3633,8 @@ def activate_lexicon_payload(lexicon_id: str, *, offline: bool = False) -> dict[
     from ..greek import bible, lexicons
 
     lid = (lexicon_id or "").strip().lower()
+    if not lid:
+        raise ValueError("lexicon id must be non-empty")
     with _NLP_STATE_LOCK:
         if lid in ("strongs", "strongs-greek"):
             if offline and not bible.strongs_loaded():
@@ -3156,6 +3643,7 @@ def activate_lexicon_payload(lexicon_id: str, *, offline: bool = False) -> dict[
                     "run `aegean data fetch strongs-greek` when online"
                 )
             count = bible.use_strongs(fetch=not offline)
+            _MANUAL_LEXICON_OVERRIDES["strongs-greek"] = True
             _clear_page_cache()
             return {
                 "id": "strongs-greek",
@@ -3179,10 +3667,40 @@ def activate_lexicon_payload(lexicon_id: str, *, offline: bool = False) -> dict[
             lexicons.use_lexicon(lid, build=False)
         else:
             lexicons.use_lexicon(lid)
+        _MANUAL_LEXICON_OVERRIDES[lid] = True
         _clear_page_cache()
         return {
             "id": lid,
             "status": "active",
+            "engine": engine_status_payload(),
+        }
+
+
+def deactivate_lexicon_payload(lexicon_id: str) -> dict[str, Any]:
+    """Deactivate a Greek dictionary and record the manual override against auto-activation."""
+    from ..greek import lexicons
+
+    lid = (lexicon_id or "").strip().lower()
+    if not lid:
+        raise ValueError("lexicon id must be non-empty")
+    with _NLP_STATE_LOCK:
+        if lid in ("strongs", "strongs-greek"):
+            _MANUAL_LEXICON_OVERRIDES["strongs-greek"] = False
+            _clear_page_cache()
+            return {
+                "id": "strongs-greek",
+                "status": "inactive",
+                "engine": engine_status_payload(),
+            }
+        known = {item.id for item in lexicons.lexica()}
+        if lid not in known:
+            raise KeyError(f"unknown lexicon {lid!r}; see greek.lexica()")
+        lexicons.disable_lexicon(lid)
+        _MANUAL_LEXICON_OVERRIDES[lid] = False
+        _clear_page_cache()
+        return {
+            "id": lid,
+            "status": "inactive",
             "engine": engine_status_payload(),
         }
 
@@ -3691,6 +4209,7 @@ def library_fetch_payload(dataset: str) -> dict[str, Any]:
     if not name:
         raise ValueError("dataset or pack name must be non-empty")
     results = library.install([name])
+    clear_translation_caches()
     _clear_corpus_cache()
     serialized = [_json_safe(r) for r in results]
     failed = [r for r in serialized if r.get("status") == "failed"]
@@ -3712,6 +4231,7 @@ def library_remove_payload(dataset: str) -> dict[str, Any]:
     if not name:
         raise ValueError("dataset or pack name must be non-empty")
     results = library.remove([name])
+    clear_translation_caches()
     _clear_corpus_cache()
     serialized = [_json_safe(r) for r in results]
     removed = [r for r in serialized if r.get("status") == "removed"]

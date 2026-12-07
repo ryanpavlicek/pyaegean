@@ -273,6 +273,7 @@ class LSJLexicon:
 
         self._data = data
         self._levelled, self._stripped, self._ambiguous = _lookup_maps(data)
+        self._source_path: Path | None = None
 
     @classmethod
     def load(cls, path: Path | str | None = None) -> "LSJLexicon":
@@ -282,7 +283,9 @@ class LSJLexicon:
                 f"no LSJ index at {p}; call build_index() (or use_lsj()) first"
             )
         data: dict[str, dict[str, Any]] = load_gzip_json(p)
-        return cls(data)
+        inst = cls(data)
+        inst._source_path = p.resolve()
+        return inst
 
     def __len__(self) -> int:
         return len(self._data)

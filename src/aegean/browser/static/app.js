@@ -180,24 +180,73 @@
     if (!doc) return;
     const custom = state.customTranslation;
     const tr = doc.translation || {};
-    const hasVerseTrans = doc.blocks.some((b) => b.translation);
+    const hasVerseTrans = Array.isArray(doc.blocks) && doc.blocks.some((b) => b.translation);
     $$(".verse-translation").forEach((el) => {
       el.classList.toggle("hidden", !state.showTranslation);
     });
 
     if (!state.showTranslation) {
       banner.classList.add("hidden");
+      banner.classList.remove("is-compact", "is-unavailable");
       return;
     }
 
     if (custom) {
+      banner.classList.remove("is-compact", "is-unavailable");
       banner.innerHTML = `<div class="translation-banner-label">Custom Parallel Translation</div><p class="translation-banner-text">${esc(custom).replace(/\n/g, "<br/>")}</p>`;
       banner.classList.remove("hidden");
-    } else if (tr.available && tr.document_text && !hasVerseTrans) {
+    } else if (tr.available && hasVerseTrans) {
+      banner.classList.add("is-compact");
+      banner.classList.remove("is-unavailable");
+      const meta = [tr.source, tr.license ? `(${tr.license})` : ""].filter(Boolean).join(" ");
+      banner.innerHTML = `<div class="translation-banner-label" style="margin-bottom:0">Parallel Translation · ${esc(meta || "Cached English edition")}</div>`;
+      banner.classList.remove("hidden");
+    } else if (tr.available && tr.document_text) {
+      banner.classList.remove("is-compact", "is-unavailable");
       banner.innerHTML = `<div class="translation-banner-label">Parallel Translation · ${esc(tr.source)} (${esc(tr.license)})</div><p class="translation-banner-text">${esc(tr.document_text).replace(/\n/g, "<br/>")}</p>`;
       banner.classList.remove("hidden");
     } else {
-      banner.classList.add("hidden");
+      banner.classList.remove("is-compact");
+      banner.classList.add("is-unavailable");
+      const reason = tr.reason || "No parallel English translation is currently loaded for this passage.";
+      const asset = tr.downloadable_asset || "";
+      const dlLabel = tr.downloadable_label || asset;
+      const dlBtnHtml = asset
+        ? (state.offline
+            ? `<button type="button" class="btn-subtle btn-sm" disabled title="Downloads are disabled in --offline mode">Offline: run aegean library install ${esc(asset)}</button>`
+            : `<button type="button" id="btn-download-trans" class="btn-primary btn-sm" data-download-trans="${esc(asset)}">Download ${esc(dlLabel)}</button>`)
+        : "";
+      banner.innerHTML = `
+        <div class="translation-banner-label">Parallel Translation Unavailable</div>
+        <p class="translation-banner-text">${esc(reason)}</p>
+        <div class="translation-banner-actions">
+          ${dlBtnHtml}
+          <button type="button" id="btn-banner-custom-trans" class="btn-subtle btn-sm">+ Custom Translation</button>
+        </div>`;
+      banner.classList.remove("hidden");
+      const dlBtn = banner.querySelector("#btn-download-trans");
+      if (dlBtn) {
+        dlBtn.addEventListener("click", async () => {
+          dlBtn.disabled = true;
+          dlBtn.textContent = `Downloading ${dlLabel}…`;
+          try {
+            await apiPost("/api/library/fetch", { dataset: asset });
+            showToast(`Installed ${dlLabel} parallel translations.`);
+            await reloadCurrentDocument();
+          } catch (err) {
+            showToast(`Translation download failed: ${err.message}`, 5000);
+            dlBtn.disabled = false;
+            dlBtn.textContent = `Download ${dlLabel}`;
+          }
+        });
+      }
+      const customBtn = banner.querySelector("#btn-banner-custom-trans");
+      if (customBtn) {
+        customBtn.addEventListener("click", () => {
+          $("#custom-trans-input").value = state.customTranslation || "";
+          $("#trans-modal").classList.remove("hidden");
+        });
+      }
     }
   }
 
@@ -2500,7 +2549,11 @@
       if (blk.translation) {
         const trP = document.createElement("p");
         trP.className = "verse-translation";
-        trP.textContent = blk.translation;
+        if (blk.translation_range) {
+          trP.innerHTML = `<span class="tag-badge translation-range-tag">${esc(blk.translation_range)}</span> ${esc(blk.translation)}`;
+        } else {
+          trP.textContent = blk.translation;
+        }
         section.appendChild(trP);
       }
       frag.appendChild(section);
@@ -2679,8 +2732,14 @@
     // Immediate render from token payload while deep /api/word enriches
     renderGrammarTab(tok, null, sent);
 
+    const docCtx = (state.doc && state.doc.context) || {};
+    const lexProf = docCtx.lexicon_profile || {};
+    const prefLex = Array.isArray(lexProf.recommended) ? lexProf.recommended : [];
+    const activeLex = Array.isArray(lexProf.active) ? lexProf.active : [];
+    const isBiblical = Boolean(docCtx.is_biblical);
+
     const tokIdxStr = tok.sentence_token_index != null ? String(tok.sentence_token_index) : "";
-    const cacheKey = `${state.editRevision}|${tok.text}|${tok.lemma}|${tok.upos}|${tok.feats}|${tok.strongs}|${tokIdxStr}|${sent ? sent.text : ""}`;
+    const cacheKey = `${state.editRevision}|${isBiblical ? "1" : "0"}|${prefLex.join(",")}|${activeLex.join(",")}|${tok.text}|${tok.lemma}|${tok.upos}|${tok.feats}|${tok.strongs}|${tokIdxStr}|${sent ? sent.text : ""}`;
     if (state.wordCache.has(cacheKey)) {
       const detail = state.wordCache.get(cacheKey);
       renderGrammarTab(tok, detail, sent);
@@ -2688,7 +2747,7 @@
       return;
     }
 
-    $("#insp-pane-lexicon").innerHTML = `<div class="empty-state"><p class="muted-meta">Looking up lexica &amp; Strong's for <span class="greek-inline">${esc(tok.lemma || tok.text)}</span>…</p></div>`;
+    $("#insp-pane-lexicon").innerHTML = `<div class="empty-state"><p class="muted-meta">Looking up lexica for <span class="greek-inline">${esc(tok.lemma || tok.text)}</span>…</p></div>`;
 
     const sentTokensPayload = sent ? buildSentenceTokensForApi(sent) : null;
     const wordReqBody = {
@@ -2704,8 +2763,10 @@
       sentence_tokens: sentTokensPayload,
       token_index: tok.sentence_token_index != null ? tok.sentence_token_index + 1 : null,
       sentence_token_index: tok.sentence_token_index != null ? tok.sentence_token_index : null,
-      book: (state.doc && state.doc.context && state.doc.context.book) || "",
+      book: docCtx.book || "",
       include_study: false,
+      preferred_lexica: prefLex,
+      is_biblical: isBiblical,
     };
     if (wordAbort) {
       try { wordAbort.abort(); } catch (_) {}
@@ -3150,6 +3211,57 @@
     const st = detail.strongs;
     const ws = detail.word_study;
     const activeSet = new Set(detail.active_lexica || []);
+    const docCtx = (state.doc && state.doc.context) || {};
+    const lexProf = docCtx.lexicon_profile || null;
+    const isBiblical = Boolean(detail.is_biblical || docCtx.is_biblical);
+    const heroGloss =
+      (isBiblical ? (st && st.gloss) : (tok && tok.gloss)) ||
+      (st && st.gloss) ||
+      (tok && tok.gloss) ||
+      "";
+
+    const strongsCardHtml = st
+      ? `<div class="insp-card" data-card="strongs">
+          <h3>Strong's Greek Lexicon</h3>
+          <p style="margin:0 0 8px;font-size:0.84rem;line-height:1.55">${esc(st.definition || st.strongs_def || st.gloss)}</p>
+          ${st.derivation ? `<div class="muted-meta"><strong>Derivation:</strong> ${esc(st.derivation)}</div>` : ""}
+          ${st.kjv_def ? `<div class="muted-meta" style="margin-top:4px"><strong>KJV Usage:</strong> ${esc(st.kjv_def)}</div>` : ""}
+          ${
+            st.hebrew && st.hebrew.length
+              ? `<div class="badge-row" style="margin-top:6px"><span class="muted-meta">LXX / Hebrew eq.:</span>${st.hebrew.slice(0, 8).map((h) => `<span class="tag-badge">${esc(h)}</span>`).join("")}</div>`
+              : ""
+          }
+          ${
+            detail.roots && detail.roots.roots && detail.roots.roots.length
+              ? `<div style="margin-top:10px"><div class="section-label">Etymological Root Tree (click to inspect)</div>${renderRootTreeHtml(detail.roots)}</div>`
+              : ""
+          }
+        </div>`
+      : isBiblical
+        ? `<div class="insp-card" data-card="strongs"><h3>Strong's Lexicon</h3><p class="muted-meta" style="margin:0">No Strong's entry matched this lemma. Activate Thayer, Abbott-Smith, or Extended Strong's below for broader Koine &amp; LXX coverage.</p></div>`
+        : "";
+
+    const hostedChips = (detail.available_lexica || [])
+      .filter((l) => l.hosted)
+      .map((l) =>
+        activeSet.has(l.id)
+          ? `<button type="button" class="link-chip is-active" data-deactivate-lex="${esc(l.id)}" title="Click to deactivate ${esc(l.id)}">✓ ${esc(l.id)} (${esc(l.scope)})</button>`
+          : `<button type="button" class="link-chip" data-activate-lex="${esc(l.id)}" title="Click to activate ${esc(l.id)}">+ ${esc(l.id)} (${esc(l.scope)})</button>`
+      )
+      .join("");
+    const extStrongsChip = `<button type="button" class="link-chip" data-activate-lex="strongs">Extended Strong's (11k)</button>`;
+
+    const hostedDictsCardHtml = `
+      <div class="insp-card" data-card="hosted-lexica">
+        <div class="section-row" style="margin-bottom:8px">
+          <h3 style="margin:0">Hosted Greek Dictionaries</h3>
+          ${lexProf && lexProf.label ? `<span class="tag-badge indigo">${esc(lexProf.label)}</span>` : ""}
+        </div>
+        ${renderHostedDictionariesHtml(detail)}
+        <div class="badge-row">
+          ${isBiblical ? extStrongsChip + hostedChips : hostedChips + extStrongsChip}
+        </div>
+      </div>`;
 
     pane.innerHTML = `
       <div class="word-hero">
@@ -3158,45 +3270,12 @@
           ${st ? `<span class="tag-badge indigo">${esc(st.strongs)}</span>` : ""}
         </div>
         ${st && st.translit ? `<div class="muted-meta">${esc(st.translit)} · ${esc(st.morph || "")} · ${esc(st.source || "")}</div>` : ""}
-        ${st && st.gloss ? `<div class="word-hero-gloss">${esc(st.gloss)}</div>` : ""}
+        ${heroGloss ? `<div class="word-hero-gloss">${esc(heroGloss)}</div>` : ""}
       </div>
 
       ${renderValencyCard(detail.valency_context)}
 
-      ${
-        st
-          ? `<div class="insp-card">
-              <h3>Strong's Greek Lexicon</h3>
-              <p style="margin:0 0 8px;font-size:0.84rem;line-height:1.55">${esc(st.definition || st.strongs_def || st.gloss)}</p>
-              ${st.derivation ? `<div class="muted-meta"><strong>Derivation:</strong> ${esc(st.derivation)}</div>` : ""}
-              ${st.kjv_def ? `<div class="muted-meta" style="margin-top:4px"><strong>KJV Usage:</strong> ${esc(st.kjv_def)}</div>` : ""}
-              ${
-                st.hebrew && st.hebrew.length
-                  ? `<div class="badge-row" style="margin-top:6px"><span class="muted-meta">LXX / Hebrew eq.:</span>${st.hebrew.slice(0, 8).map((h) => `<span class="tag-badge">${esc(h)}</span>`).join("")}</div>`
-                  : ""
-              }
-              ${
-                detail.roots && detail.roots.roots && detail.roots.roots.length
-                  ? `<div style="margin-top:10px"><div class="section-label">Etymological Root Tree (click to inspect)</div>${renderRootTreeHtml(detail.roots)}</div>`
-                  : ""
-              }
-            </div>`
-          : `<div class="insp-card"><h3>Strong's Lexicon</h3><p class="muted-meta" style="margin:0">No Strong's entry matched this lemma. Activate LSJ or Extended Strong's below for broader classical &amp; patristic coverage.</p></div>`
-      }
-
-      <div class="insp-card">
-        <h3>Hosted Greek Dictionaries</h3>
-        ${renderHostedDictionariesHtml(detail)}
-        <div class="badge-row">
-          <button type="button" class="link-chip" data-activate-lex="strongs">Extended Strong's (11k)</button>
-          ${(detail.available_lexica || [])
-            .filter((l) => l.hosted)
-            .map(
-              (l) => `<button type="button" class="link-chip" data-activate-lex="${esc(l.id)}">${activeSet.has(l.id) ? "✓ " : "+ "}${esc(l.id)} (${esc(l.scope)})</button>`
-            )
-            .join("")}
-        </div>
-      </div>
+      ${isBiblical ? strongsCardHtml + hostedDictsCardHtml : hostedDictsCardHtml + strongsCardHtml}
 
       ${
         ws && (ws.total_occurrences > 0 || ws.lxx_total > 0)
@@ -3283,7 +3362,10 @@
         const sid = btn.dataset.drillStrongs;
         showToast(`Inspecting root ${w || sid}…`);
         try {
-          const d = await apiGet(`/api/word?surface=${encodeURIComponent(w || sid)}&strongs=${encodeURIComponent(sid)}&include_study=0`);
+          const prefQs = lexProf && Array.isArray(lexProf.recommended) && lexProf.recommended.length
+            ? `&preferred_lexica=${encodeURIComponent(lexProf.recommended.join(","))}`
+            : "";
+          const d = await apiGet(`/api/word?surface=${encodeURIComponent(w || sid)}&strongs=${encodeURIComponent(sid)}&include_study=0&is_biblical=${isBiblical ? "1" : "0"}${prefQs}`);
           renderLexiconTab({ text: w, lemma: d.lemma, strongs: sid }, d);
         } catch (err) {
           showToast(err.message, 4000);
@@ -3300,13 +3382,39 @@
         try {
           const res = await apiPost("/api/lexicon/activate", { id: lid });
           renderEngineIndicator(res.engine);
+          if (lexProf && res.engine && Array.isArray(res.engine.active_lexica)) {
+            lexProf.active = res.engine.active_lexica;
+          }
           state.wordCache.clear();
-          showToast(`Activated ${lid} dictionary!`);
+          showToast(`Activated ${lid} dictionary.`);
           if (state.selectedTokenId !== null) await selectToken(state.selectedTokenId);
         } catch (err) {
           showToast(`Lexicon error: ${err.message}`, 5000);
           btn.disabled = false;
           btn.textContent = `+ ${lid}`;
+        }
+      });
+    });
+
+    // Wire hosted dictionary deactivation buttons
+    pane.querySelectorAll("[data-deactivate-lex]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const lid = btn.dataset.deactivateLex;
+        btn.disabled = true;
+        btn.textContent = `Disabling ${lid}…`;
+        try {
+          const res = await apiPost("/api/lexicon/deactivate", { id: lid });
+          renderEngineIndicator(res.engine);
+          if (lexProf && res.engine && Array.isArray(res.engine.active_lexica)) {
+            lexProf.active = res.engine.active_lexica;
+          }
+          state.wordCache.clear();
+          showToast(`Deactivated ${lid} dictionary.`);
+          if (state.selectedTokenId !== null) await selectToken(state.selectedTokenId);
+        } catch (err) {
+          showToast(`Lexicon error: ${err.message}`, 5000);
+          btn.disabled = false;
+          btn.textContent = `✓ ${lid}`;
         }
       });
     });
@@ -5116,6 +5224,8 @@
       apiPost,
       openTarget,
       selectToken,
+      renderTranslationVisibility,
+      renderLexiconTab,
       esc,
       safeHref,
     });

@@ -285,7 +285,7 @@ def test_new_mcp_parity_tools_and_path_security() -> None:
     # Library status & search (read-only)
     st = m.library_status()
     assert "summary" in st and "packs" in st
-    assert len(st["packs"]) == 11
+    assert len(st["packs"]) == 12
 
     sr = m.library_search("patrologia")
     assert sr["count"] >= 1

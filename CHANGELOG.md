@@ -4,6 +4,29 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.81.1 (2026-12-06)
+
+### Added
+
+- **Downloadable open-licensed parallel English translation pack (`english-translations-v1`, `translations` pack)**:
+  - Hosted and SHA-256-pinned three open-licensed English translation bundles (`nt-translations`: 27-book World English Bible NT, 7,948 verses, Public Domain; `lxx-translations`: 54-book Updated Brenton Septuagint with native LXX Psalm numbering and Nehemiah/Daniel coverage, 27,650 verses, Public Domain / CC0-1.0; `classical-translations`: 584 Perseus Classical Greek English translations in a read-only indexed SQLite database, 79,179 passages including Homer's *Iliad* and *Odyssey*, Herodotus, Thucydides, Plato, Aristotle, Sophocles, Euripides, and Xenophon, CC BY-SA 4.0), expanding the registry to 58 hosted datasets and 12 curated packs (`aegean library install translations`), with `nt-translations` and `lxx-translations` included in `core` setup and `classical-translations` included in `scholar` setup.
+  - Added `scripts/build_translations.py` for reproducible rebuilds from pinned BibleNLP and PerseusDL commits.
+- **Category-aware automatic lexicon loading and deactivation in `aegean browse`**:
+  - Added `recommended_lexica_for_context()` (8 register/author profiles covering NT/Koine, Septuagint, Homeric/Epic, Thucydides, Xenophon, Patristic, generic Biblical, and Classical/Literary texts) to automatically activate already-cached lexicons matching the open work without triggering background downloads.
+  - Added `POST /api/lexicon/deactivate` and clickable active (`✓`) lexicon chips in the browser inspector so manual deactivations persist against re-auto-activation.
+
+### Changed
+
+- **Honest browser Translation toggle and inline range display**:
+  - Updated `aegean browse` to align verse, section, Stephanus, and line-range translations (`1.1–4`, `1.5–9` on Homer; `1.1.0` to `1.1.pr` on Herodotus) inline beneath passages with a compact source and license bar, and to display an explicit status banner with a one-click Download button and `+ Custom Translation` shortcut whenever a passage has no cached translation.
+- **Clean interlinear gloss extraction and context-aware Lexicon inspector**:
+  - Cleaned interlinear dictionary glosses across Autenrieth, Cunliffe, Middle Liddell, and LSJ by stripping morphological preambles, Greek citation tails, etymology prefixes, and bare grammatical tags before truncating, eliminating garbled glosses on Homeric and classical texts.
+  - Reordered the right-hand Lexicon inspector to show Hosted Greek Dictionaries with the active register profile badge first on literary works, hide empty Strong's notices on non-Biblical texts, and display clean dictionary glosses in the word hero.
+
+### Fixed
+
+- **Cold-cache autocomplete and search latency**: warmed installed lexicon indexes (`lsj-index`, `middle-liddell-index`, etc.) asynchronously in a background thread inside `aegean browse` search and transliteration endpoints and bounded gloss slicing in `aegean.greek.transliterate`, preventing 10+ second stalls on first keystroke when LSJ is cached locally.
+
 ## 0.81.0 (2026-12-06)
 
 ### Added

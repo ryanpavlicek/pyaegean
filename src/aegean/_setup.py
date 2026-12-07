@@ -216,7 +216,8 @@ _STATIC_STAGES: tuple[SetupStage, ...] = (
         title="Biblical & Koine Greek",
         description=(
             "Complete Greek NT (Nestle 1904), 8 additional NT editions, 13 early manuscript "
-            "witnesses, Extended Strong's lexicon, and all 56 Septuagint (LXX) books."
+            "witnesses, Extended Strong's lexicon, all 56 Septuagint (LXX) books, and "
+            "parallel English translations (World English Bible NT & Updated Brenton LXX)."
         ),
         profiles=("core", "scholar", "all"),
         items=(
@@ -225,8 +226,10 @@ _STATIC_STAGES: tuple[SetupStage, ...] = (
             "nt-witnesses",
             "strongs-greek",
             "lxx-corpus",
+            "nt-translations",
+            "lxx-translations",
         ),
-        size_hint="~27 MB",
+        size_hint="~28.5 MB",
     ),
     SetupStage(
         id="models-core",
@@ -266,7 +269,7 @@ _STATIC_STAGES: tuple[SetupStage, ...] = (
         description=(
             "Apostolic Fathers, Pseudepigrapha, Patrologia Graeca, John Chrysostom, Early and "
             "Late Church Fathers, Homer Multitext scholia, Archaic through Byzantine literary "
-            "collections, and Byzantine vernacular Greek."
+            "collections, Byzantine vernacular Greek, and 584 Perseus Classical English translations."
         ),
         profiles=("scholar", "all"),
         items=(
@@ -283,8 +286,9 @@ _STATIC_STAGES: tuple[SetupStage, ...] = (
             "late-antique-greek-corpus",
             "byzantine-lit-corpus",
             "byzantine-corpus",
+            "classical-translations",
         ),
-        size_hint="~256 MB",
+        size_hint="~278 MB",
     ),
     SetupStage(
         id="corpora-documentary",

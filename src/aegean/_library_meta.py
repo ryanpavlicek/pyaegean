@@ -206,6 +206,31 @@ _DATASET_META: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...], str |
         None,
         "~1.5 MB",
     ),
+    # Open-licensed parallel English translation bundles
+    "nt-translations": (
+        "Greek NT Parallel English Translation (World English Bible, 27 books)",
+        "bible",
+        ("bible", "translation"),
+        ("nt-en", "web-nt", "nt-english"),
+        None,
+        "~318 KB",
+    ),
+    "lxx-translations": (
+        "Septuagint (LXX) Parallel English Translation (Updated Brenton, 54 books)",
+        "bible",
+        ("bible", "translation"),
+        ("lxx-en", "brenton", "lxx-english"),
+        None,
+        "~1.2 MB",
+    ),
+    "classical-translations": (
+        "Classical Greek Parallel English Translations (Perseus, 584 works)",
+        "classical",
+        ("classical", "translation"),
+        ("classical-en", "perseus-en", "english-translations"),
+        None,
+        "~22.3 MB",
+    ),
     # Pre-parsed canonical Greek syntactic SQLite databases
     "nt-syntax-db": (
         "Pre-parsed Greek NT Syntactic SQLite Database (Nestle 1904, grc-joint-v4)",
@@ -533,6 +558,19 @@ PACKS: tuple[LibraryPack, ...] = (
         items=("nt-syntax-db", "lxx-syntax-db", "classical-core-syntax-db"),
         size_hint="~332 MB",
         aliases=("syntax-db", "syntactic"),
+    ),
+    LibraryPack(
+        id="translations",
+        title="Parallel English Translations Pack (NT, LXX & 584 Classical Works)",
+        description=(
+            "Open-licensed side-by-side English translations for the visual browser: World English "
+            "Bible NT (27 books, PD), Updated Brenton Septuagint (54 books, PD/CC0), and "
+            "584 Perseus Classical Greek translations (Homer, Herodotus, Thucydides, Plato, "
+            "Aristotle, Sophocles, Euripides, Xenophon; CC BY-SA 4.0)."
+        ),
+        items=("nt-translations", "lxx-translations", "classical-translations"),
+        size_hint="~23.9 MB",
+        aliases=("english", "parallel-translations", "en"),
     ),
 )
 

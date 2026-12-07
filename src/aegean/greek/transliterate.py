@@ -848,7 +848,7 @@ def _extract_index_gloss(rec: dict[str, Any]) -> str:
     raw = rec.get("short") or rec.get("def") or rec.get("gloss") or rec.get("lead") or ""
     if not isinstance(raw, str) or not raw.strip():
         return ""
-    return concise(raw, limit=120)
+    return concise(raw[:260], limit=120)
 
 
 def _merge_lexicon_file(

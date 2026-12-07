@@ -81,7 +81,7 @@ Additional options:
   python -c "import aegean; print(aegean.__version__)"
   ```
 
-- **Pin a release** for reproducibility: `pip install pyaegean==0.81.0`.
+- **Pin a release** for reproducibility: `pip install pyaegean==0.81.1`.
 - **Cached datasets persist across upgrades.** Downloaded assets live in your
   cache directory (see
   [Where are downloaded/fetched files stored?](#where-are-downloadedfetched-files-stored))
@@ -138,7 +138,7 @@ resource manager) or inspect the 55 raw remote pins with `aegean data`:
 ```bash
 aegean library status     # installed vs available assets and disk usage
 aegean library list       # status of bundled corpora and hosted resources
-aegean library packs      # 11 packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, …
+aegean library packs      # 12 packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, …
 ```
 
 ```python
@@ -149,7 +149,7 @@ aegean.registered_scripts()
 # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
-See [Data & Provenance](Data-and-Provenance) for all 55 hosted datasets with
+See [Data & Provenance](Data-and-Provenance) for all 58 hosted datasets with
 sizes and licenses.
 
 ### How do I find which Greek works and books I can load?
@@ -510,7 +510,7 @@ resume cleanly, verified files are skipped, and unhosted bring-your-own slots
 aegean setup --dry-run                   # preview all 8 stages without downloading
 aegean setup --profile core              # 5 stages (~817 MB): lexica, Aegean, Biblical, models, syntax DBs
 aegean setup --profile scholar           # 7 stages (~1.3 GB): core + all literary, patristic, epigraphic & papyrus corpora
-aegean setup --profile all               # 8 stages (~1.6 GB): all 54 downloadable hosted assets
+aegean setup --profile all               # 8 stages (~1.6 GB): all 57 downloadable hosted assets
 aegean setup --profile all --exclude-nc  # skip NonCommercial and academic-only datasets
 ```
 
@@ -547,7 +547,7 @@ aegean library status       # installed packs, corpora, works, models, disk usag
 aegean library install PACK # download a themed pack (or individual target)
 aegean library remove NAME  # delete cached datasets, works, or packs
 aegean data store           # cache path and per-entry sizes
-aegean data list            # all 55 remote datasets with download state and sizes
+aegean data list            # all 58 remote datasets with download state and sizes
 aegean data remove NAME     # delete one raw dataset (--all clears all datasets)
 aegean data versions        # reproducibility manifest (version + sha256 per dataset)
 ```

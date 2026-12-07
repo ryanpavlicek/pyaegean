@@ -222,9 +222,14 @@ def _backend_already_active(key: str, *, neural_variant: str = "default") -> boo
         cur_label = getattr(rv, "label", "default") if rv is not None else "default"
         return cur_label == neural_variant
     if key == "lsj":
+        from aegean.data import cache_dir
         from aegean.greek import lexicon as _lx
 
-        return _lx.active() is not None
+        cur_lx = _lx.active()
+        if cur_lx is None:
+            return False
+        expected = (cache_dir() / _lx._INDEX_NAME).resolve()
+        return getattr(cur_lx, "_source_path", None) == expected
     if key == "parser":
         from aegean.greek import syntax as _sx
 

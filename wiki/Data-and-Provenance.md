@@ -160,7 +160,7 @@ result = library.setup(profile="core", dry_run=True)
 
 ## The fetchable datasets
 
-Registered remote datasets (`aegean data list`, 55 entries). All are fetched to
+Registered remote datasets (`aegean data list`, 58 entries). All are fetched to
 the user store on demand and never bundled in the Apache-2.0 wheel. Each pinned
 URL and SHA-256 lives in `aegean.data._REMOTE`; set `PYAEGEAN_<NAME>_URL` to
 point any dataset at a custom mirror or local licensed copy.
@@ -196,6 +196,9 @@ point any dataset at a custom mirror or local licensed copy.
 | `nt-editions` | Eight Greek New Testament critical & traditional editions (`sblgnt`, `srgnt`, `bhp`, `tisch`, `wh`, `byz`, `antoniades`, `tr`; 27 books each) for word-level variant collation | ~3.3 MB JSON.gz | CC BY-SA 3.0 / CC BY 4.0 / Public Domain (SBLGNT/MorphGNT; CNTR SR, BHP & KJTR; Tischendorf 8th, Westcott–Hort, Robinson–Pierpont BYZ, Antoniades 1904) | Project-hosted derivative; rebuild: `scripts/build_nt_editions.py` |
 | `nt-witnesses` | Thirteen 2nd–5th c. CE Greek NT manuscript transcriptions (`01`/ℵ, `02`/A, `03`/B, `04`/C, `05`/D, `032`/W, `P45`–`P75`) with original and corrector hands | ~2.0 MB JSON.gz | CC BY-SA 4.0 (Center for New Testament Restoration Class 1 transcriptions) | Project-hosted derivative; rebuild: `scripts/build_nt_witnesses.py` |
 | `lxx-corpus` | Septuagint (LXX) v2: all 56 Greek Old Testament & Deuterocanonical books (`tlg0527.*`, incl. Ecclesiastes; 29,470 verses, 592,436 tokens) | ~1.7 MB JSON.gz | CC BY-SA 4.0 (OpenGreekAndLatin / First1KGreek Swete 1887–1894 + Greek Wikisource Ecclesiastes) | Project-hosted derivative (`lxx-corpus-v2`; `v1` kept in `_REMOTE_HISTORY`); rebuild: `scripts/build_lxx_corpus.py` |
+| `nt-translations` | World English Bible (WEB) parallel English New Testament: all 27 books (7,948 verses) aligned to Nestle 1904 / SBLGNT refs | ~318 KB JSON.gz | Public Domain (World English Bible via eBible.org / BibleNLP) | Project-hosted (`english-translations-v1`); rebuild: `scripts/build_translations.py` |
+| `lxx-translations` | Updated Brenton English Septuagint: 54 books (27,650 verses) preserving native LXX Psalm numbering plus Brenton LXX2012 Nehemiah (`2Esdr 11–23`) and Daniel | ~1.2 MB JSON.gz | Public Domain / CC0-1.0 (Sir Lancelot C. L. Brenton 1851; 2020 CC0 update via eBible.org) | Project-hosted (`english-translations-v1`); rebuild: `scripts/build_translations.py` |
+| `classical-translations` | Perseus Classical Greek parallel English translations: 584 works (79,179 passages, read-only SQLite) including Homer, Herodotus, Thucydides, Plato, Aristotle, Sophocles, Euripides, and Xenophon | ~22.3 MB tar.gz, ~74.2 MB unpacked | CC BY-SA 4.0 (Perseus Digital Library, `PerseusDL/canonical-greekLit`; zero NonCommercial) | Project-hosted (`english-translations-v1`); rebuild: `scripts/build_translations.py` |
 | `nt-syntax-db` | Pre-parsed Greek New Testament SQLite syntactic database (260 chapters, 6,707 sentences, 157,608 indexed tokens, `koine_proiel` + Nestle 1904 Strong's and glosses) | ~27.5 MB tar.gz, ~181.5 MB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses); Nestle 1904 base text & gold morph CC0-1.0 / Public Domain | Project-hosted derivative (`syntax-db-v1`); query via `greek.search_syntax("nt-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
 | `lxx-syntax-db` | Pre-parsed Swete Septuagint SQLite syntactic database (all 56 books, 1,149 chapters, 25,910 sentences, 675,003 indexed tokens, `koine_proiel`) | ~99.6 MB tar.gz, ~677.4 MB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses & First1KGreek / Wikisource digitization; Swete 1887–1894 Public Domain) | Project-hosted derivative (`syntax-db-v1`); query via `greek.search_syntax("lxx-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
 | `classical-core-syntax-db` | Pre-parsed Core Classical Greek Canon SQLite syntactic database (37 canonical works from Homer to Aristotle & Attic Orators, 51,308 sentences, 1,336,900 indexed tokens, `agdt_perseus`) | ~205.1 MB tar.gz, ~1.33 GB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses & Perseus / First1KGreek editions via Open Greek Corpus; zero NC texts) | Project-hosted derivative (`syntax-db-v1`); query via `greek.search_syntax("classical-core-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
@@ -706,7 +709,7 @@ data.cache_dir()    # e.g. WindowsPath('C:/Users/you/.cache/pyaegean')
 from aegean import data
 v = data.versions()
 
-v["package"]                                  # '0.81.0'  (installed version)
+v["package"]                                  # '0.81.1'  (installed version)
 v["bundled"]["lineara/inscriptions.json"]     # {'sha256': '4705b2b2…', 'bytes': 720766}
 v["fetched"]["nt-corpus"]
 # {'url': 'https://github.com/ryanpavlicek/pyaegean/releases/download/nt-corpus-v1/nt-corpus.json',
@@ -771,7 +774,7 @@ corpus.provenance.license
 corpus.provenance.cite()
 # 'Godart, L. & Olivier, J.-P. (1976–1985). Recueil des inscriptions en linéaire A. — https://github.com/mwenge/lineara.xyz'
 corpus.provenance.data_version
-# '0.81.0'
+# '0.81.1'
 
 corpus.to_dict()["_meta"]
 # tool, schemaVersion, scriptId, documentCount, source, license, citation

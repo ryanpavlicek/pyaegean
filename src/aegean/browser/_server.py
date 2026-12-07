@@ -330,6 +330,12 @@ def _make_handler(
                         qs, "sentence_token_index"
                     )
                     tok_idx = int(raw_tidx) if raw_tidx else None
+                    raw_pref_qs = self._qs_first(qs, "preferred_lexica", "")
+                    pref_lex_qs = (
+                        [item.strip() for item in raw_pref_qs.split(",") if item.strip()]
+                        if raw_pref_qs
+                        else None
+                    )
                     self._send_json(
                         200,
                         _service.analyze_word_payload(
@@ -345,6 +351,8 @@ def _make_handler(
                             token_index=tok_idx,
                             book=self._qs_first(qs, "book") or None,
                             include_study=self._qs_bool(qs, "include_study", True),
+                            preferred_lexica=pref_lex_qs,
+                            is_biblical=self._qs_bool(qs, "is_biblical", False),
                         ),
                     )
                     return
@@ -600,11 +608,24 @@ def _make_handler(
                     return
 
                 if route == "/api/lexicon/activate":
+                    raw_lex_id = body.get("id")
+                    if raw_lex_id is not None and not isinstance(raw_lex_id, str):
+                        raise ValueError("'id' must be a string")
                     self._send_json(
                         200,
                         _service.activate_lexicon_payload(
-                            str(body.get("id") or ""), offline=offline
+                            str(raw_lex_id or ""), offline=offline
                         ),
+                    )
+                    return
+
+                if route == "/api/lexicon/deactivate":
+                    raw_lex_id = body.get("id")
+                    if raw_lex_id is not None and not isinstance(raw_lex_id, str):
+                        raise ValueError("'id' must be a string")
+                    self._send_json(
+                        200,
+                        _service.deactivate_lexicon_payload(str(raw_lex_id or "")),
                     )
                     return
 
@@ -646,6 +667,21 @@ def _make_handler(
                         ):
                             raise ValueError("'sentence_tokens' must be a list of objects")
                         sent_tokens_opt = raw_stoks
+                    raw_pref_lex = body.get("preferred_lexica")
+                    pref_lex_opt: list[str] | None = None
+                    if raw_pref_lex is not None:
+                        if not isinstance(raw_pref_lex, list) or not all(
+                            isinstance(item, str) for item in raw_pref_lex
+                        ):
+                            raise ValueError("'preferred_lexica' must be a list of strings")
+                        pref_lex_opt = raw_pref_lex
+                    raw_is_bib = body.get("is_biblical", False)
+                    if raw_is_bib is None:
+                        is_bib_val = False
+                    elif isinstance(raw_is_bib, bool):
+                        is_bib_val = raw_is_bib
+                    else:
+                        raise ValueError("'is_biblical' must be a boolean")
                     self._send_json(
                         200,
                         _service.analyze_word_payload(
@@ -663,6 +699,8 @@ def _make_handler(
                             zero_based_index=z_idx,
                             book=str(body.get("book") or "") or None,
                             include_study=bool(body.get("include_study", True)),
+                            preferred_lexica=pref_lex_opt,
+                            is_biblical=is_bib_val,
                         ),
                     )
                     return

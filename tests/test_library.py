@@ -25,14 +25,14 @@ def test_library_lazy_export_and_summary(monkeypatch: pytest.MonkeyPatch, tmp_pa
     assert snap["downloaded_count"] == 0
     assert snap["installed_bytes"] == 0
     assert snap["categories"]["corpus"]["bundled"] == 5
-    assert snap["categories"]["bible"]["total"] == 8
+    assert snap["categories"]["bible"]["total"] == 10
     assert snap["categories"]["patristics"]["total"] == 5
-    assert snap["categories"]["classical"]["total"] == 6
+    assert snap["categories"]["classical"]["total"] == 7
     assert snap["categories"]["byzantine"]["total"] == 2
     assert snap["categories"]["commentary"]["total"] == 112
     assert snap["categories"]["work"]["total"] > 1500
     assert snap["greek_collection_works"] == 3844
-    assert len(snap["packs"]) == 11
+    assert len(snap["packs"]) == 12
 
 
 def test_list_items_categories_and_statuses(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -50,6 +50,8 @@ def test_list_items_categories_and_statuses(monkeypatch: pytest.MonkeyPatch, tmp
         "nt-witnesses",
         "strongs-greek",
         "lxx-corpus",
+        "nt-translations",
+        "lxx-translations",
         "nt-syntax-db",
         "lxx-syntax-db",
         "apostolic-fathers-corpus",
@@ -224,7 +226,7 @@ def test_cli_library_and_bible_status(monkeypatch: pytest.MonkeyPatch, tmp_path:
     assert r_status.exit_code == 0, r_status.output
     data = json.loads(r_status.output)
     assert data["bundled_count"] == 5
-    assert len(data["packs"]) == 11
+    assert len(data["packs"]) == 12
 
     r_packs = runner.invoke(app, ["library", "packs", "--json"])
     assert r_packs.exit_code == 0, r_packs.output
@@ -239,6 +241,7 @@ def test_cli_library_and_bible_status(monkeypatch: pytest.MonkeyPatch, tmp_path:
         "epigraphy",
         "literary",
         "lexica",
+        "translations",
         "neural",
         "syntax",
     }
@@ -392,7 +395,7 @@ def test_tui_library_screen_mounts_and_filters(
             assert isinstance(app.screen, LibraryScreen)
 
             packs_tbl = app.screen.query_one("#lib-packs-table", DataTable)
-            assert packs_tbl.row_count == 11
+            assert packs_tbl.row_count == 12
 
             installed_tbl = app.screen.query_one("#lib-installed-table", DataTable)
             assert installed_tbl.row_count == 5  # the 5 bundled corpora

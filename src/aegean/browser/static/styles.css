@@ -761,6 +761,15 @@ button {
   border-left: 3px solid var(--indigo);
 }
 
+.translation-banner.is-compact {
+  margin-bottom: 14px;
+  padding: 8px 14px;
+}
+
+.translation-banner.is-unavailable {
+  border-left-color: var(--ochre);
+}
+
 .translation-banner-label {
   font-size: 0.72rem;
   font-weight: 600;
@@ -770,11 +779,23 @@ button {
   margin-bottom: 4px;
 }
 
+.translation-banner.is-unavailable .translation-banner-label {
+  color: var(--ochre);
+}
+
 .translation-banner-text {
   margin: 0;
   font-size: 0.95rem;
   line-height: 1.65;
   color: var(--ink-secondary);
+}
+
+.translation-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
 }
 
 .text-canvas {
@@ -920,6 +941,13 @@ button {
   font-size: 0.91rem;
   line-height: 1.6;
   color: var(--ink-secondary);
+}
+
+.translation-range-tag {
+  margin-right: 6px;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  vertical-align: baseline;
 }
 
 .provenance-footer {
@@ -1076,6 +1104,13 @@ button {
 .link-chip:hover {
   background: var(--indigo-soft);
   border-color: var(--indigo);
+}
+
+.link-chip.is-active {
+  background: var(--olive-soft);
+  border-color: var(--olive);
+  color: var(--olive);
+  font-weight: 600;
 }
 
 .root-tree {

@@ -107,7 +107,7 @@ The browser renders a three-pane scholarly reader:
      license-tier filters), and **Curated Packs** (a **One-Stop Staged Setup**
      panel for downloading `Core`, `Scholar`, or `Install Everything` in
      predetermined order with live progress and a NonCommercial filter, plus all
-     11 themed one-click packs). Opening any text or pressing `Esc` collapses
+     12 themed one-click packs). Opening any text or pressing `Esc` collapses
      the explorer back to the reader.
 
 2. **Center pane: Interactive Greek Text Reader**
@@ -117,9 +117,10 @@ The browser renders a three-pane scholarly reader:
      full text (from `classical-greek-corpus`, `homer-scholia`, or the NT
      Reader). Featured cards on the landing shelf link directly to full works
      whenever `classical-greek-corpus` is cached.
-   - **Interlinear & POS toggles:** inline word-by-word lemma, POS, and glosses
-     (Dodson, Extended Strong's, or active LSJ, Middle Liddell, Cunliffe,
-     Autenrieth, Abbott-Smith, Thayer, Bétant, and Mather lexica), plus optional
+   - **Interlinear & POS toggles:** inline word-by-word lemma, POS, and cleaned
+     English glosses drawn from the work's preferred lexica (for example,
+     Autenrieth and Cunliffe on Homer, Middle Liddell and LSJ on classical
+     prose, Thayer and Abbott-Smith on Biblical Greek), plus optional
      part-of-speech color coding.
    - **Calibrated uncertainty toggle (`u`):** highlights tokens whose calibrated
      neural confidence falls below threshold so low-confidence predictions stand
@@ -141,9 +142,17 @@ The browser renders a three-pane scholarly reader:
      selection (`unknown`, `epigraphy`, `papyrus`, `diplomatic_upper`),
      diplomatic uppercase stone folding, calibrated confidence bars, inline
      Leiden previews, and mandatory `EXPLORATORY` warnings.
-   - **Parallel translations & NT editions:** align bundled, fetched, or custom
-     translations and compare across 9 Greek NT editions (`compare_editions`)
-     and 13 early manuscript witnesses (`01`–`05`, `032`, `P45`–`P75`).
+   - **Parallel English translations & NT editions:** align cached open-licensed
+     English translations inline beneath passages (`aegean library install
+     translations`, covering the World English Bible NT, Updated Brenton
+     Septuagint with native LXX Psalm numbering, and 584 Perseus Classical Greek
+     works including Homer's *Iliad* and *Odyssey*, Herodotus, Thucydides,
+     Plato, Aristotle, Sophocles, Euripides, and Xenophon) with range labels
+     (such as `1.1–4`) and source/license attribution. When a passage lacks a
+     cached translation, toggling **Translation** displays an explicit banner
+     with a one-click Download button and `+ Custom Translation` shortcut. Also
+     compare across 9 Greek NT editions (`compare_editions`) and 13 early
+     manuscript witnesses (`01`–`05`, `032`, `P45`–`P75`).
    - **Hover & click highlighting:** hovering over a token highlights the word
      and, when parsed, its syntactic head and dependents; clicking pins the word
      in the right inspector.
@@ -165,14 +174,19 @@ The browser renders a three-pane scholarly reader:
      **Save to SQLite…** (`POST /api/annotations/save-sqlite`) with reviewer
      attribution or package them via **Export Research Bundle (.zip)**
      (`POST /api/annotations/export-bundle`).
-   - **Lexicon & Strong's:** inspect Dodson glosses, Extended Strong's numbers
-     and root trees, and active multi-lexicon entries (LSJ, Middle Liddell,
-     Cunliffe, Autenrieth, Bétant, Mather & Hewitt, Thayer, and Abbott-Smith)
-     with **frame-narrowed LSJ and Abbott-Smith senses** ranked against the
-     token's syntactic valency context (preserving full entries in original
-     order). External Logeion links and an on-demand **Load NT & LXX
-     Concordance** action (`word_study`) keep word clicks instant even on
-     high-frequency particles.
+   - **Context-aware Lexicon & Strong's inspector:** automatically activates
+     already-cached lexica suited to the open work's register or author
+     (Homeric: Autenrieth, Cunliffe, Middle Liddell, LSJ; Thucydides: Bétant;
+     Xenophon: Mather; NT/LXX: Thayer, Abbott-Smith, Dodson, Extended Strong's;
+     Classical/Patristic: Middle Liddell, LSJ) without triggering background
+     downloads. On non-Biblical texts, **Hosted Greek Dictionaries** appears
+     first with the active register profile badge and hides empty Strong's
+     notices. Clicking an active (`✓`) lexicon chip deactivates it
+     (`POST /api/lexicon/deactivate`) and preserves that preference across
+     subsequent page opens. Frame-narrowed LSJ and Abbott-Smith senses rank
+     against syntactic valency context while preserving full entries. External
+     Logeion links and an on-demand **Load NT & LXX Concordance** action
+     (`word_study`) keep word clicks fast even on high-frequency particles.
    - **Context & exploratory discourse panel:** patristic commentaries matched
      to the current Biblical book (112 Greek commentaries across Chrysostom,
      Cyril, Origen, *Catenae*, and *Patrologia Graeca*), classical work metadata
@@ -213,12 +227,13 @@ enabled, the browser keeps interactive latency and RAM usage bounded:
 - The server binds **only** to loopback (`127.0.0.1`, `localhost`, or `::1`);
   attempting to pass a non-loopback host raises `ValueError`.
 - State-changing and analysis `POST` endpoints (`POST /api/engine`,
-  `/api/lexicon/activate`, `/api/library/fetch`, `/api/library/remove`,
-  `/api/annotations/edit`, `/api/annotations/save-sqlite`,
-  `/api/annotations/export-bundle`, `/api/analyze-text`, `/api/scan`,
-  `/api/word`, `/api/diagram`, `/api/discourse`, `/api/search/syntax`,
-  `/api/parallels`, `/api/restore`, `/api/export`) verify same-origin loopback
-  `Origin` headers and never delete bundled core data.
+  `/api/lexicon/activate`, `/api/lexicon/deactivate`, `/api/library/fetch`,
+  `/api/library/remove`, `/api/annotations/edit`,
+  `/api/annotations/save-sqlite`, `/api/annotations/export-bundle`,
+  `/api/analyze-text`, `/api/scan`, `/api/word`, `/api/diagram`,
+  `/api/discourse`, `/api/search/syntax`, `/api/parallels`, `/api/restore`,
+  `/api/export`) verify same-origin loopback `Origin` headers and never delete
+  bundled core data.
 - Passing `--offline` disables all remote fetches from the UI and API.
 
 ---

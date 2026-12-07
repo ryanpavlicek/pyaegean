@@ -389,7 +389,7 @@ def geo_sites(corpus: str, word: str | None = None) -> dict[str, Any]:
 
 
 def data_status() -> dict[str, Any]:
-    """The local data store: all 55 fetchable datasets with their downloaded state, on-disk
+    """The local data store: all 58 fetchable datasets with their downloaded state, on-disk
     size, size note, and license.
 
     Read-only (nothing is downloaded or deleted here). Covers all 25 fetch-on-demand

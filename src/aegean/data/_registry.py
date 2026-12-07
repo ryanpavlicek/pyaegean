@@ -995,6 +995,57 @@ _REMOTE: dict[str, DataSpec] = {
         note="prebuilt linearaworkbench v2.1.0 static web app (~3.3 MB tar.gz, multi-script Aegean fonts); served locally by `aegean workbench`.",
         extract=True,
     ),
+    # Parallel open-licensed English translation bundles (english-translations-v1, built
+    # reproducibly by scripts/build_translations.py from primary public-domain / CC BY-SA 4.0
+    # sources). Fetched on demand for side-by-side reading in `aegean browse`, never bundled.
+    "nt-translations": DataSpec(
+        name="nt-translations",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "english-translations-v1/nt-translations-en.json.gz"
+        ),
+        sha256="53e70222acdb7ec15708633a925753b9b122c609720b052f1747725b9bb15e67",
+        license="Public Domain (World English Bible via eBible.org / BibleNLP); fetched, never bundled",
+        note=(
+            "World English Bible (WEB) parallel English New Testament (~318 KB gzip): "
+            "all 27 NT books (7,948 verses) aligned to Nestle 1904 / SBLGNT verse references."
+        ),
+        extract=False,
+        on_disk=("nt-translations-en.json.gz",),
+    ),
+    "lxx-translations": DataSpec(
+        name="lxx-translations",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "english-translations-v1/lxx-translations-en.json.gz"
+        ),
+        sha256="122e0965750ddfef28c099eac8a0056be256b0ac756ef4ea8c98ab7a88c2f816",
+        license="Public Domain / CC0-1.0 (Sir Lancelot C. L. Brenton 1851; 2020 CC0 update via eBible.org); fetched, never bundled",
+        note=(
+            "Updated Brenton English Septuagint (~1.2 MB gzip): 54 books (27,650 verses) "
+            "preserving native LXX Psalm numbering, supplemented with Brenton LXX2012 for "
+            "Nehemiah (Swete 2Esdr 11-23) and Daniel."
+        ),
+        extract=False,
+        on_disk=("lxx-translations-en.json.gz",),
+    ),
+    "classical-translations": DataSpec(
+        name="classical-translations",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "english-translations-v1/classical-translations-en.tar.gz"
+        ),
+        sha256="756247a59bd767238d4f01dbe86329120bdd63bcd58c59522574bf7fab659332",
+        license="CC BY-SA 4.0 (Perseus Digital Library, PerseusDL/canonical-greekLit; zero NonCommercial); fetched, never bundled",
+        note=(
+            "Perseus Classical Greek parallel English translations (~22.3 MB tar.gz, read-only "
+            "SQLite): 584 works (79,179 passages) including A. T. Murray's Homer Iliad and Odyssey, "
+            "A. D. Godley's Herodotus, Charles Foster Smith's Thucydides, Paul Shorey's Plato "
+            "Republic, Harris Rackham's Aristotle, and Richard Jebb's Sophocles."
+        ),
+        extract=True,
+        on_disk=("classical-translations",),
+    ),
     # A slot for your OWN licensed Linear B export (a LiBER selection, a DAMOS EpiDoc download),
     # loaded via PYAEGEAN_LINEARB_CORPUS_URL or `aegean import --epidoc`. For a ready corpus use
     # DAMOS directly — `aegean data fetch damos` / aegean.load("damos"). LiBER (liber.cnr.it) has

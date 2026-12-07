@@ -83,7 +83,7 @@ Every ID below loads via `aegean.load("<id>")` (or `aegean.open("<id>")`) in Pyt
 
 ---
 
-## Named install packs (11 packs)
+## Named install packs (12 packs)
 
 Install whole groups at once with `aegean library install <pack>` or `aegean.library.install("<pack>")`:
 
@@ -98,6 +98,7 @@ Install whole groups at once with `aegean library install <pack>` or `aegean.lib
 | `epigraphy` | `inscriptions` | `isicily-corpus`, `iip-corpus`, `iospe-corpus`, `igcyr-corpus`, `aphrodisias-corpus`, `crete-corpus`, `edh-corpus` | ~9.1 MB |
 | `literary` | `epic`, `scholia` | `homer-scholia-corpus`, `byzantine-corpus` | ~8.0 MB |
 | `lexica` | `dictionaries`, `lexicons` | `lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index`, `thayer-index`, `betant-index`, `mather-index` | ~21.9 MB |
+| `translations` | `english`, `parallel-translations`, `en` | `nt-translations`, `lxx-translations`, `classical-translations` | ~23.9 MB |
 | `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~179 MB |
 | `syntax` | `syntax-db`, `syntactic` | `nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db` | ~332 MB |
 

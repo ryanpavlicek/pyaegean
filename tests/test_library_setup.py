@@ -401,8 +401,8 @@ def test_run_setup_executes_in_predetermined_stage_order_and_respects_force(
     assert res.stages_completed == ("lexica", "aegean", "biblical", "models-core", "syntax")
     assert {r.id for r in res.already_installed} == {"lsj-index", "damos-corpus", "sigla-corpus"}
     assert sum(r.bytes or 0 for r in res.already_installed) == 620
-    assert len(res.installed) == 20
-    assert res.total_bytes_installed == 20 * 50
+    assert len(res.installed) == 22
+    assert res.total_bytes_installed == 22 * 50
     assert res.failed == ()
 
     # Stage headers emitted in exact order 1..5.
@@ -417,9 +417,9 @@ def test_run_setup_executes_in_predetermined_stage_order_and_respects_force(
     assert len(calls) == 5
     assert [t for t, _, _ in calls] == [list(stage.items) for stage in plan_before.stages]
     assert all(call_force is True for _, call_force, _ in calls)
-    assert len(forced.installed) == 23
+    assert len(forced.installed) == 25
     assert forced.already_installed == ()
-    assert forced.total_bytes_installed == 23 * 50
+    assert forced.total_bytes_installed == 25 * 50
 
 
 def test_run_setup_continues_across_stages_on_partial_and_stage_failures(
@@ -479,8 +479,8 @@ def test_run_setup_continues_across_stages_on_partial_and_stage_failures(
     assert "lsj-index" in installed_ids
     assert "nt-corpus" in installed_ids
     assert "grc-joint" in installed_ids
-    assert len(res.installed) == 8 + 1 + 5 + 5
-    assert res.total_bytes_installed == 100 + (8 + 5 + 5) * 25
+    assert len(res.installed) == 8 + 1 + 7 + 5
+    assert res.total_bytes_installed == 100 + (8 + 7 + 5) * 25
 
 
 def test_run_setup_propagates_fetch_aborted(
@@ -511,18 +511,18 @@ def test_end_to_end_roundtrip_with_empty_cache_and_json_serialization(
 
     plan1 = setup_plan("core", exclude_nc=True, root=store)
     assert plan1.installed_count == 0
-    assert plan1.missing_count == 21
-    assert plan1.total_items == 21
+    assert plan1.missing_count == 23
+    assert plan1.total_items == 23
 
     res1 = run_setup("core", exclude_nc=True, root=store)
     assert res1.failed == ()
-    assert len(res1.installed) == 21
+    assert len(res1.installed) == 23
     assert res1.already_installed == ()
     assert res1.total_bytes_installed > 0
     assert res1.stages_completed == ("lexica", "aegean", "biblical", "models-core", "syntax")
 
     plan2 = setup_plan("core", exclude_nc=True, root=store)
-    assert plan2.installed_count == 21
+    assert plan2.installed_count == 23
     assert plan2.missing_count == 0
     assert plan2.installed_bytes == res1.total_bytes_installed
 
@@ -530,7 +530,7 @@ def test_end_to_end_roundtrip_with_empty_cache_and_json_serialization(
     res2 = run_setup("core", exclude_nc=True, root=store)
     assert res2.installed == ()
     assert res2.failed == ()
-    assert len(res2.already_installed) == 21
+    assert len(res2.already_installed) == 23
     assert res2.total_bytes_installed == 0
 
     # All public dataclasses serialize cleanly to JSON and return defensive copies.

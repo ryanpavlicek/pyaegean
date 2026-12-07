@@ -97,7 +97,7 @@ Greek.
 
 | Tool | Arguments | Purpose |
 | --- | --- | --- |
-| `library_status` | (none) | Read-only summary of all 5 bundled corpora, 55 hosted datasets, 11 themed packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`, `syntax`), 3,844 Greek collection works, cached works, and disk footprint. |
+| `library_status` | (none) | Read-only summary of all 5 bundled corpora, 58 hosted datasets, 12 themed packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`), 3,844 Greek collection works, cached works, and disk footprint. |
 | `library_search` | `query`, `category=None`, `installed_only=False`, `limit=25` | Offline read-only search across all corpora, Biblical bundles, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, and neural models. |
 | `library_setup_plan` | `profile="all"`, `exclude_nc=False` | Inspect the predetermined 8-stage setup plan (`core`, `scholar`, or `all`) with per-stage installed/missing counts, estimated sizes, and skipped BYO/NonCommercial items (strictly read-only). |
 

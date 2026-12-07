@@ -9,7 +9,7 @@ small, zero-dependency-core library.
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](https://github.com/ryanpavlicek/pyaegean/blob/main/LICENSE)
 [![CI](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml/badge.svg)](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml)
 
-> **Latest PyPI release: v0.81.0 (beta).** The API may still shift before 1.0.
+> **Latest PyPI release: v0.81.1 (beta).** The API may still shift before 1.0.
 > The bundled Linear A corpus is a normalized transcription without full epigraphic
 > apparatus; for edition-grade readings consult GORILA or SigLA.
 
@@ -31,10 +31,11 @@ Greek scripts), plus Linear A and Cypro-Minoan (still undeciphered).
   ([benchmarks and protocol](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/benchmarks.md)).
 - **Lightweight core:** `pip install pyaegean` pulls in zero heavy third-party
   packages and runs offline with five bundled corpora.
-- **Large open library on demand:** 55 SHA-256-pinned downloadable datasets (over
-  64 million tokens of open-licensed Greek literature, Biblical editions, papyri,
-  inscriptions, pre-parsed syntactic databases, lexica, and neural models) fetch to
-  a permanent local cache only when you ask for them.
+- **Large open library on demand:** 58 SHA-256-pinned hosted datasets (over
+  64 million tokens of open-licensed Greek literature, Biblical editions, parallel
+  English translations, papyri, inscriptions, pre-parsed syntactic databases,
+  lexica, and neural models) fetch to a permanent local cache only when you ask
+  for them.
 - **Clear provenance:** source-edition text stays separate from probabilistic or
   AI-generated outputs, which always carry an `exploratory` flag and their model
   or provider metadata.
@@ -97,13 +98,13 @@ from their source editions.
 ### Ancient Greek, Biblical, and Epigraphic library
 - **Literary library:** offline catalog of 1,778 Perseus/First1KGreek works (`greek.catalog`), plus 8 open-licensed Greek collections spanning the 8th c. BCE to 1453 CE (3,844 works, 64.35M tokens, from Homer and Plato to John Chrysostom, Church Fathers, and Byzantine historians), searchable by English title, Greek title, or TLG ID (`"Iliad 1.1-5"`, `"Republic"`, `"tlg0012.tlg001"`).
 - **Biblical & Patristic suite (`aegean.greek.bible` / `aegean bible`):** 9 Greek New Testament editions with word-level collation, 13 early 2nd–5th c. CE manuscripts, Extended Strong's (11,142 entries + root trees), the complete 56-book Septuagint (LXX), and 112 Greek patristic commentary series.
-- **Inscriptions, papyri & lexica:** on-demand epigraphic archives (I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias, Crete, EDH), DDbDP documentary papyri (SQLite FTS), *Patrologia Graeca*, Apostolic Fathers, Pseudepigrapha, Byzantine vernacular texts, Homer Multitext *Iliad* & *Scholia*, and 9 lexica (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith, Thayer, Bétant, Mather, Dodson).
-- **Unified Library Manager & one-stop setup (`aegean library` / `aegean setup`):** inspect, search, install 11 curated packs or individual works, or fetch everything in a predetermined staged sequence (`aegean setup`, `aegean library install --all`, or the browser One-Stop Staged Setup panel) with optional NonCommercial filtering. See [Corpus Catalog](https://github.com/ryanpavlicek/pyaegean/wiki/Catalog) and [Data & Provenance](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance).
+- **Inscriptions, papyri, lexica & translations:** on-demand epigraphic archives (I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias, Crete, EDH), DDbDP documentary papyri (SQLite FTS), *Patrologia Graeca*, Apostolic Fathers, Pseudepigrapha, Byzantine vernacular texts, Homer Multitext *Iliad* & *Scholia*, 9 lexica (LSJ, Middle Liddell, Cunliffe, Autenrieth, Abbott-Smith, Thayer, Bétant, Mather, Dodson), and open-licensed parallel English translations for the Greek NT (WEB), Septuagint (Updated Brenton), and 584 Perseus Classical Greek works (`aegean library install translations`).
+- **Unified Library Manager & one-stop setup (`aegean library` / `aegean setup`):** inspect, search, install 12 curated packs or individual works, or fetch everything in a predetermined staged sequence (`aegean setup`, `aegean library install --all`, or the browser One-Stop Staged Setup panel) with optional NonCommercial filtering. See [Corpus Catalog](https://github.com/ryanpavlicek/pyaegean/wiki/Catalog) and [Data & Provenance](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance).
 
 ### Greek NLP and philology workbench
 - **Text, phonology & metre:** Beta Code ↔ Unicode, real-time predictive Latin-to-Greek transliteration (`logos → λόγος`, `anthr → ἄνθρωπος`) across search, lexica, syntax queries, CLI, and all 13 browser search/filter inputs, source-preserving tokenization and sentence policies, syllabification, accentuation, reconstructed Attic/Koine IPA, and quantitative metrical scansion (including hexameter with ambiguity reporting).
 - **Syntax, constructions & diagrams:** morpho-syntactic corpus search (including opt-in pre-parsed SQLite syntax databases for NT, LXX, and 37 core Classical Greek works), cross-register verb valency profiling, 23 Smyth/BDF grammatical constructions, frame-based LSJ/Abbott-Smith sense narrowing, pure-Python interactive SVG dependency and clause-indentation diagrams, and exploratory cross-sentence pro-drop/anaphora tracking.
-- **Bring your own text, proof & export:** import plain text, folders, CSV, or EpiDoc (`aegean import`), review annotations in spreadsheets, TUI, or `aegean browse` (with bounded-memory batched neural reading), save edits to SQLite or verified `.zip` research bundles (`aegean.bundle`), and export to EpiDoc, CoNLL-U, CSV, Parquet, RDF, or zero-dependency **LaTeX, Markdown, Word (`.docx`), and BibTeX** handouts. See [Greek NLP](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-NLP) and [Greek Visual Browser](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-Browser).
+- **Bring your own text, proof & export:** import plain text, folders, CSV, or EpiDoc (`aegean import`), review annotations in spreadsheets, TUI, or `aegean browse` (with parallel English translations, category-aware automatic lexicon loading, and bounded-memory batched neural reading), save edits to SQLite or verified `.zip` research bundles (`aegean.bundle`), and export to EpiDoc, CoNLL-U, CSV, Parquet, RDF, or zero-dependency **LaTeX, Markdown, Word (`.docx`), and BibTeX** handouts. See [Greek NLP](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-NLP) and [Greek Visual Browser](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-Browser).
 
 ### Optional neural models (torch-free ONNX)
 All three models install via `pip install "pyaegean[neural]"`, download on demand into your local cache, and run on CPU (or GPU via ONNX Runtime) without PyTorch:
@@ -185,7 +186,7 @@ If pyaegean helped with published work, please cite both layers:
   author  = {Pavlicek, Ryan},
   title   = {{pyaegean: a Python toolkit for Ancient Greek and the Aegean syllabic scripts}},
   year    = {2026},
-  version = {0.81.0},
+  version = {0.81.1},
   url     = {https://github.com/ryanpavlicek/pyaegean}
 }
 ```

@@ -132,7 +132,7 @@ installation:
 ```bash
 pip install "pyaegean[cli]"
 aegean --version
-# pyaegean 0.81.0
+# pyaegean 0.81.1
 ```
 
 ### One-stop full setup (packages + all hosted assets)
@@ -164,7 +164,7 @@ Run this offline check against the bundled data:
 
 ```python
 import aegean
-print(aegean.__version__)                 # 0.81.0
+print(aegean.__version__)                 # 0.81.1
 print(aegean.registered_scripts())        # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 print(len(aegean.load("lineara")))        # 1721
 print(len(aegean.load("greek")))          # 5  (bundled offline sample; full works
@@ -181,7 +181,7 @@ With `[cli]` installed:
 
 ```bash
 aegean --version
-# pyaegean 0.81.0
+# pyaegean 0.81.1
 
 aegean info lineara
 ```
@@ -210,7 +210,7 @@ Greek library collections index (`greek.collections()`), the Dodson Koine
 lexicon, and all phonology, metre, and analysis code.
 
 **Fetched on demand into a user cache** (never bundled in the Apache-2.0 wheel;
-SHA-256-verified on download and cached for offline reuse): 55 hosted assets
+SHA-256-verified on download and cached for offline reuse): 58 hosted assets
 (including **8 categorized Ancient, Classical, Patristic, and Byzantine Greek
 collections** covering 3,844 works across 1,414 authors and 64.35M tokens,
 including the complete open Greek corpus of John Chrysostom), Biblical & Koine
@@ -230,10 +230,10 @@ operations:
 
 ```bash
 aegean library status                 # installed vs available assets and disk usage
-aegean library packs                  # 11 named packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, …
+aegean library packs                  # 12 named packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, …
 aegean library install biblical       # download a pack in one command
 aegean library remove <name>          # remove cached datasets, works, or packs
-aegean data list                      # live table of all 55 remote datasets
+aegean data list                      # live table of all 58 remote datasets
 ```
 
 To package corpora (or retrieval pointers for non-commercial datasets),

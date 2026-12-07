@@ -10,7 +10,7 @@ a terminal, then return here.
 > flag on one page. This page walks through each command group with worked
 > examples.
 
-> **Available in v0.81.0.** All commands, flags, Greek library collections,
+> **Available in v0.81.1.** All commands, flags, Greek library collections,
 > Septuagint parity options, morpho-syntactic search, SVG diagrams, scholarly
 > handouts, dense semantic/hybrid search, intertextual parallels, research
 > bundle workflows, multi-script workbench controls, and TUI review options on
@@ -101,13 +101,13 @@ single quotes work too; on PowerShell, prefer double quotes.
 ## Command map
 
 ```bash
-aegean --version          # pyaegean 0.81.0
+aegean --version          # pyaegean 0.81.1
 ```
 
 | Group | Commands |
 |---|---|
 | **(top level)** | `quickstart` `setup` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` (`doctor corpus`) `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
-| **`aegean library …`** | `status` `packs` `list` `search` `info` `install` (`--all`) `remove` (all 30 corpora, 55 datasets, 3,844 Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 11 named packs) |
+| **`aegean library …`** | `status` `packs` `list` `search` `info` `install` (`--all`) `remove` (all 30 corpora, 58 datasets, 3,844 Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 12 named packs) |
 | **`aegean greek …`** | `normalize` `betacode` `transliterate` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse`, plus `constructions`, `diagram`, `discourse`, `syntax-search`, `valency`, `handout`, `embed`, `parallels`, `index-semantic`, `restore`, `pipeline`, `explain`, `stream`, `annotation-profiles list`/`show`, `interop export`/`import`/`report`, `gloss`/`usage`/`lexica`/`lexicon-link`, `rarity`, `missing-forms`, `conllu inspect`/`export`, `collections`/`work`/`works`/`catalog`, and `eval` |
 | **`aegean bible …`** | `read` `compare` `witnesses` `strongs` `word-study` `search` `commentary` `books` `psalm` `status` `install` (9 Greek NT editions, 13 early 2nd–5th c. CE manuscripts, Extended Strong's + roots, 56 LXX books with Masoretic numbering & auto-interlinear, 112 patristic commentaries) |
 | **`aegean analyze …`** | `distance` `align` `compare` `nearest` `assoc` `cooccur` `clusters` `structure` `hands` `hand` `dossiers` `syllabary` `bridge` |
@@ -492,7 +492,7 @@ Full-screen Textual interface with nine screens:
 - `c` Corpus browser (inline downloads, reader with word cursor and line analysis)
 - `g` Greek workbench (Beta Code toggle, 10 meters, live pipeline/lexicon/IPA)
 - `b` Biblical Greek (6 tabs: Interlinear, Editions, Manuscripts, Word Study, Septuagint, Patristics)
-- `l` Library manager (11 packs, 55 datasets, 3,844 collection works, installed resources, filterable catalogue)
+- `l` Library manager (12 packs, 58 datasets, 3,844 collection works, installed resources, filterable catalogue)
 - `r` Annotation review (`ReviewScreen`: single CSVs, multi-reviewer conflict adjudication with `a`/`e`/`1`/`2`/`3`/`d`/`x`/`n`/`p`/`f`/`s`, or live corpus risk queues)
 - `w` Works library (~1,778 Perseus/First1KGreek works)
 - `d` Data store (`aegean doctor` + dataset fetch/remove)

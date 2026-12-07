@@ -222,12 +222,15 @@ vm.runInNewContext(code, sandbox, { filename: appJsPath });
     );
   }
 
-  // 4. selectToken posts lemma_source to /api/word and caches detail
+  // 4. selectToken posts lemma_source, preferred_lexica, and is_biblical to /api/word and caches detail
   const firstId = exported.state.orderedTokenIds[0];
   await exported.selectToken(firstId, { scroll: false });
   const wordPost = postedBodies.find((p) => p.url === "/api/word");
   if (!wordPost || !("lemma_source" in wordPost.body)) {
     throw new Error("selectToken did not forward lemma_source to /api/word");
+  }
+  if (!Array.isArray(wordPost.body.preferred_lexica) || typeof wordPost.body.is_biblical !== "boolean") {
+    throw new Error("selectToken did not forward preferred_lexica/is_biblical to /api/word: " + JSON.stringify(wordPost.body));
   }
   if (exported.state.wordCache.size < 1) {
     throw new Error("selectToken did not populate state.wordCache");
@@ -245,6 +248,96 @@ vm.runInNewContext(code, sandbox, { filename: appJsPath });
   const p1 = exported.openTarget("John 1:1-5", { doc: 0, edition: "nestle1904", offset: 0, limit: 50 });
   const p2 = exported.openTarget("John 1:1-3", { doc: 0, edition: "nestle1904", offset: 0, limit: 50 });
   await Promise.all([p1, p2]);
+
+  // 7. Honest Translation banner: unavailable passage NEVER silently hides #translation-banner
+  const banner = getBySel("#translation-banner");
+  exported.state.customTranslation = null;
+  exported.state.offline = false;
+  exported.state.showTranslation = true;
+  exported.state.doc = {
+    blocks: [{ ref: "1.1", translation: "" }],
+    translation: {
+      available: false,
+      reason: "Classical Greek parallel translations are not installed.",
+      downloadable_asset: "classical-translations",
+      downloadable_label: "Classical Greek English Translations (584 works)",
+    },
+    context: {
+      is_biblical: false,
+      lexicon_profile: { label: "Homeric & Epic Greek", recommended: ["autenrieth", "cunliffe"], active: ["autenrieth"] },
+    },
+  };
+  exported.renderTranslationVisibility();
+  if (banner.classList.contains("hidden")) {
+    throw new Error("renderTranslationVisibility silently hid #translation-banner on missing translation");
+  }
+  if (!banner.innerHTML.includes("btn-download-trans") || !banner.innerHTML.includes("btn-banner-custom-trans")) {
+    throw new Error("missing download/custom buttons in unavailable translation banner: " + banner.innerHTML);
+  }
+
+  // 8. Inline translation available shows compact attribution banner
+  exported.state.doc.blocks = [{ ref: "1.1", translation: "Sing, goddess, the wrath." }];
+  exported.state.doc.translation = {
+    available: true,
+    source: "Augustus Taber Murray (Perseus Digital Library)",
+    license: "CC BY-SA 4.0",
+    document_text: "Sing, goddess, the wrath.",
+  };
+  exported.renderTranslationVisibility();
+  if (banner.classList.contains("hidden") || !banner.innerHTML.includes("Augustus Taber Murray")) {
+    throw new Error("inline translation attribution banner missing: " + banner.innerHTML);
+  }
+
+  // 9. Context-aware renderLexiconTab: non-Biblical hides empty Strong's card, puts Hosted Greek Dictionaries first,
+  //    shows lexicon profile badge, and wires data-deactivate-lex on active lexica
+  const lexPane = getBySel("#insp-pane-lexicon");
+  exported.renderLexiconTab(
+    { text: "μῆνιν", lemma: "μῆνις", gloss: "wrath, enduring anger" },
+    {
+      lemma: "μῆνις",
+      strongs: null,
+      is_biblical: false,
+      active_lexica: ["autenrieth"],
+      available_lexica: [
+        { id: "autenrieth", name: "Autenrieth", scope: "Homeric", hosted: true },
+        { id: "lsj", name: "LSJ", scope: "Classical", hosted: true },
+      ],
+      lexicon_entries: [{ headword: "μῆνις", lexicon: "autenrieth", body: "wrath" }],
+      external_links: [],
+    }
+  );
+  if (lexPane.innerHTML.includes("No Strong's entry matched")) {
+    throw new Error("empty Strong's box should be hidden on non-Biblical works");
+  }
+  if (!lexPane.innerHTML.includes("Homeric &amp; Epic Greek")) {
+    throw new Error("lexicon profile badge missing from Hosted Greek Dictionaries card");
+  }
+  if (!lexPane.innerHTML.includes('data-deactivate-lex="autenrieth"')) {
+    throw new Error("active lexicon chip missing data-deactivate-lex attribute");
+  }
+  if (!lexPane.innerHTML.includes("wrath, enduring anger")) {
+    throw new Error("word hero gloss missing on non-Biblical token");
+  }
+
+  // 10. Biblical work keeps Strong's card BEFORE Hosted Greek Dictionaries
+  exported.state.doc.context.is_biblical = true;
+  exported.renderLexiconTab(
+    { text: "λόγος", lemma: "λόγος", gloss: "word" },
+    {
+      lemma: "λόγος",
+      strongs: { strongs: "G3056", gloss: "word", definition: "a word, speech" },
+      is_biblical: true,
+      active_lexica: ["thayer"],
+      available_lexica: [{ id: "thayer", name: "Thayer", scope: "NT", hosted: true }],
+      lexicon_entries: [],
+      external_links: [],
+    }
+  );
+  const idxStrongs = lexPane.innerHTML.indexOf('data-card="strongs"');
+  const idxHosted = lexPane.innerHTML.indexOf('data-card="hosted-lexica"');
+  if (!(idxStrongs > 0 && idxHosted > idxStrongs)) {
+    throw new Error("Biblical renderLexiconTab should place Strong's before Hosted Greek Dictionaries");
+  }
 
   console.log(JSON.stringify({
     ok: true,

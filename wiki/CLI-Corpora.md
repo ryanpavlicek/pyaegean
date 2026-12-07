@@ -14,7 +14,7 @@ Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [CLI: Greek N
 ## Library manager (`aegean library …`)
 
 `aegean library` manages all local and downloadable resources in one command
-group: 5 bundled corpora, 55 hosted datasets across Aegean scripts, Greek
+group: 5 bundled corpora, 58 hosted datasets across Aegean scripts, Greek
 epigraphy, Biblical, Patristic, Classical, Hellenistic, Imperial, Late Antique,
 and Byzantine corpora, pre-parsed Greek syntactic databases, 3,844 categorized
 Greek collection works, ~1,778 Perseus and First1KGreek works, 112 Greek
@@ -22,7 +22,7 @@ patristic commentaries, hosted lexica, and neural models.
 
 ```bash
 aegean library                              # status overview: installed counts, disk usage, packs
-aegean library packs                        # list all 11 packs
+aegean library packs                        # list all 12 packs
 aegean library list --installed             # everything currently cached on disk
 aegean library list patristics              # filter by category (corpus, bible, patristics, classical, byzantine, work, commentary, lexicon, model, other)
 aegean library search Chrysostom            # search across corpora, 3,844 collection works, Perseus works, commentaries, lexica, models
@@ -34,7 +34,7 @@ aegean library install author:Homer         # download every catalogued work by 
 aegean setup --dry-run                      # preview the 8-stage one-stop download sequence
 aegean setup --profile core                 # 5 stages (~817 MB): lexica, Aegean, Biblical, core models, syntax DBs
 aegean setup --profile scholar              # 7 stages (~1.3 GB): core plus all literary, patristic, epigraphic & papyrus corpora
-aegean library install --all                # same as `aegean setup` (all 54 downloadable hosted datasets across 8 stages)
+aegean library install --all                # same as `aegean setup` (all 57 downloadable hosted datasets across 8 stages)
 aegean library remove damos                 # delete cached files and report reclaimed space
 aegean library remove biblical              # remove all datasets in a pack (bundled corpora stay intact)
 ```
@@ -671,7 +671,7 @@ aegean doctor
 │    │ check    │ value                     │
 ├────┼──────────┼───────────────────────────┤
 │ OK │ python   │ 3.14.4                    │
-│ OK │ pyaegean │ 0.81.0                    │
+│ OK │ pyaegean │ 0.81.1                    │
 │ OK │ platform │ Windows-11-10.0.26200-SP0 │
 └────┴──────────┴───────────────────────────┘
 …four more tables: optional extras, data store, neural model bundles, analysis cache…
@@ -924,14 +924,14 @@ aegean data list        # downloaded again with on-disk size:
 # │ nt-corpus         │ yes (15.8 MB)  │ Greek New          │ CC0-1.0           │
 ```
 
-`aegean data list` shows the full live registry (currently 55 entries), with
+`aegean data list` shows the full live registry (currently 58 entries), with
 on-disk sizes for cached datasets. Datasets download on demand and are never
 bundled in the Apache-2.0 wheel.
 
 To install groups by research area, use `aegean library`:
 
 ```bash
-aegean library packs                  # 11 packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, aegean, epigraphy, literary, lexica, neural, syntax
+aegean library packs                  # 12 packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, aegean, epigraphy, literary, lexica, translations, neural, syntax
 aegean library install epigraphy      # all 7 Greek inscription corpora
 aegean library install patristic      # Apostolic Fathers, OT Pseudepigrapha, Patrologia Graeca
 ```

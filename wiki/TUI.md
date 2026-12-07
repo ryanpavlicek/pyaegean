@@ -91,7 +91,7 @@ Missing corpora and bundles can be downloaded directly inside the TUI:
   `homer-scholia`) shows an inline **Download** bar (`f` fetches on a
   background worker and opens it).
 - **Library Manager (`l`):** five-tab manager across all resources:
-  - **Packs**: install (`f`) or remove (`x`) any of the 11 themed packs
+  - **Packs**: install (`f`) or remove (`x`) any of the 12 themed packs
     (`biblical`, `church-fathers`, `patristic`, `ancient-greek`,
     `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`,
     `syntax`).
@@ -375,13 +375,13 @@ all **9 Greek NT editions** (`Nestle 1904`, `SBLGNT`, `SRGNT`, `BHP`,
 
 ### Library manager (`l`)
 
-Five-tab manager covering bundled corpora, 55 hosted datasets, Biblical and
+Five-tab manager covering bundled corpora, 58 hosted datasets, Biblical and
 Patristic bundles, 3,844 categorized Greek collection works, ~1,778 Perseus and
 First1KGreek works, 112 commentaries, lexica, and neural models:
 
-1. **Packs**: install (`f`) or remove (`x`) all 11 named packs (`biblical`,
+1. **Packs**: install (`f`) or remove (`x`) all 12 named packs (`biblical`,
    `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`,
-   `epigraphy`, `literary`, `lexica`, `neural`, `syntax`) with live
+   `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`) with live
    installed/missing counts and sizes.
 2. **Installed**: every local offline resource with disk footprint, `o` to
    open, and `x` to delete (bundled corpora cannot be removed).
@@ -462,7 +462,7 @@ Displays two live reports plus cache actions:
 1. **Environment report** (same checks as `aegean doctor`): Python and pyaegean
    versions, installed extras, data store location/size and partial downloads,
    neural model bundles, and analysis cache state.
-2. **Dataset table** (same rows as `aegean data list`): all 55 hosted datasets
+2. **Dataset table** (same rows as `aegean data list`): all 58 hosted datasets
    with downloaded state, on-disk size, and license.
 3. **Actions**: `f` downloads the highlighted dataset on a background worker,
    `x` deletes it from disk, and `r` refreshes both tables.

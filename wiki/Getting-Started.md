@@ -127,7 +127,7 @@ Check the installation:
 
 ```bash
 python -c "import aegean; print(aegean.__version__, aegean.registered_scripts())"
-# 0.81.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
+# 0.81.1 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
 ## Step 5 — Run your first code
@@ -291,7 +291,7 @@ aegean tui                                     # 9-screen terminal UI (needs [tu
 aegean browse "John 1:1-18"                    # local visual Greek reader and workbench
 aegean setup --dry-run                         # preview the 8-stage one-stop download plan
 aegean setup --profile core                    # download lexica, Aegean, Biblical, models, syntax DBs
-aegean library packs                           # view all 11 curated downloadable packs
+aegean library packs                           # view all 12 curated downloadable packs
 aegean library install biblical church-fathers # install Biblical + Church Fathers packs
 aegean greek collections chrysostom            # list all 155 John Chrysostom works offline
 aegean greek transliterate "agap" --suggest    # predictive polytonic Greek lemmas from Latin input
