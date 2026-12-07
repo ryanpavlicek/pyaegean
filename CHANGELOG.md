@@ -4,6 +4,33 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.81.0 (2026-12-06)
+
+### Added
+
+- **Universal predictive autocomplete and Greek title discovery in `aegean browse`**:
+  - Added `GET /api/catalog-suggest` and wired real-time predictive autocomplete across all 13 search and filter inputs (Quick Jump, Library Explorer searches and author filters, Greek Works, Perseus/First1K, Commentaries, Corpora, Library datasets, plus Greek Search, Syntax, Restore Lacuna, and Sandbox).
+  - Resolved English titles (such as `"Iliad"`, `"Republic"`, `"Nicomachean Ethics"`), Greek titles (`"Ἰλιάς"`), and TLG IDs (`"tlg0012.tlg001"`) directly in Quick Jump, featured cards, and collection loaders, with passage slicing (`"Iliad 1.1-5"`) and full-work upgrade banners on bundled sample excerpts.
+- **Automated contract, browser frontend, parity, and usability release checks**:
+  - Added `tests/test_contract_invariants.py`, `tests/test_browser_js_contract.py` (executing `app.js` in Node.js against a live loopback server), cross-surface transliteration/reference/TUI parity guards in `tests/test_propagation_parity.py`, and `scripts/smoke_release_usability.py`.
+
+### Changed
+
+- **Bounded memory and fast neural reading in `aegean browse` and `aegean.greek`**:
+  - Disabled ONNX Runtime's non-shrinking CPU memory arena, static memory-pattern cache, and thread busy-spinning by default (opt-in via `PYAEGEAN_ORT_CPU_MEM_ARENA=1`), capped unset default CPU intra-op threads at 4, and eliminated double-parsing `lemma-lookup.json` at model startup.
+  - Batched browser neural sentence analysis with length bucketing (`batch_size=8`), preserved enjambed literary sentences, isolated lexicon glossing and word-inspector lookups from active neural sessions (zero single-token ONNX calls on dictionary misses or word clicks), added bounded page caching with disk/engine invalidation, skipped redundant engine reloads, collected memory on disable, and wired `AbortController` request cancellation in `app.js`.
+  - Indexed `resolve_collection_work()` in O(1), added fast `_meta` metadata extraction for `aegean info` and `aegean cite` on cached multi-million-token Greek collections, and lazy-loaded CLI export/fetch tables to cut CLI startup latency.
+- **Documentation, wiki guides, and notebooks**:
+  - Documented `aegean.greek.transliterate`, English and Greek collection work lookup with `ref=` slicing, universal browser autocomplete and bounded-memory neural reading, and `aegean setup` across `docs/api/`, `wiki/`, and `notebooks/getting-started.ipynb`; aligned dataset counts (55 hosted datasets) and lexicon tables (including Thayer, Bétant, and Mather & Hewitt).
+
+### Fixed
+
+- **Browser frontend and HTTP routes**: fixed `apiGet(url, params)` query parameter serialization in `app.js`, validated psalm direction in `/api/bible/psalm`, and mapped uncached syntax DB requests on `/api/search/syntax` to HTTP 503.
+- **Biblical Greek, NT, and LXX**: accepted colon verse notation (`1:1-18`, `1:1-2:5`) in NT references; fixed LXX full-range (`1.1-1.5`, `15.58-15.60`) and cross-chapter (`1.30-2.2`) selection; unified Latin transliteration across `search_lxx`, `strongs_entry`, `word_study`, and `aegean bible search --corpus lxx`; added inflected LXX lemma matching and `ConcordanceHit.corpus`; normalized lunate sigma (`θϲ`, `ΘϹ`) and combining overlines (`θ̅ς`) in `expand_nomen_sacrum`; stripped whitespace in `DodsonLexicon.by_strongs`; rejected booleans and negative limits across biblical APIs; and validated witness options before cache checks.
+- **Greek philology and NLP**: guarded empty strings and pure punctuation in `lemmatize_sourced` and `joint`; fixed Smyth §144 position length and macron/breve handling in `prosody` and `meter`; blocked accented elisions (`Δί'`, `ἄλλ'`, `πάρ'`) from matching proclitics in `sandhi`; fixed 3sg optative `-οι`, perispomena, and `-ει` stems in `accent_law`; restricted dative iota-subscript checks to final characters (`ζῷα`, `τραγῳδία`, `ᾠδή`), restored final `ς` on fallback lemmas, and added fem. gen. sg. `-ας` and 3sg subjunctive `-ῃ` in `morphology`; normalized elision marks in `TreebankLexicon`; accepted NumPy scalar dtypes in `confidence`; fixed inflector key cleaning and attestation-rank ordering (`λόγοις` ranked first for dative plural); fixed Koine post-nasal `γγ` (`/ŋɡ/`); added enclitic `εἰμί` forms to `pos`; accepted `list[TokenRecord]` and comma predicates (`[deprel=obj, Case=Acc]`) in `syntactic_search` and `discourse`; added velar nasal assimilation (`συν` + velar -> `συγ-`) in `_v4_codec`; and normalized NFC keraia `U+02B9` in `profile`.
+- **Core, Aegean scripts, analysis, and storage**: enforced `script_id == "cypriot"` in Cypriot analysis helpers; fixed `keyness()` zero-count sign inversion with size-proportional smoothing; parsed abbreviated century periods (`"5th c. BCE"`, `"5th–4th c. BCE"`) in `viz.parse_period`; rejected vacuous single-pair Procrustes leave-one-out; validated `Corpus.from_dict`, `Corpus.from_records`, and `FilterRow.connector`; blocked path traversal in `load_bundled_json`; stopped `FileLock.is_locked` from creating empty `.lock` files; fixed multi-chapter `library.missing_for_bible` checks; added word-boundary NC detection in `is_redistributable_license`; added `VINa`/`VINb`/`*OLIV+TU` commodity recognition; capped `sigla.unmarshal` recursion depth; and added TSV support in `io.from_csv`.
+- **CLI, TUI, REPL, and MCP**: rejected combining explicit targets with `--all` on `data remove` and `library remove`; checked `review merge --on-conflict error` before writing output; enforced non-negative numeric bounds across all 135 CLI commands and strict MCP tools; flushed `aegean workbench` startup output; validated `aegean tui --review` paths upfront; fixed `analyze cooccur` on Greek corpora, batched `greek lemmatize --neural`, skipped redundant neural reloads in `_activate`, and pre-validated arguments before loading ONNX models; passed `markup=False` to raw TUI data panes to prevent Leiden bracket crashes and tag stripping; and synced REPL completions and counts.
+
 ## 0.80.0 (2026-12-06)
 
 ### Added

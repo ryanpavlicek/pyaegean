@@ -81,7 +81,7 @@ upgrade accuracy behind the same function calls.
 
 ## One call: `pipeline()`
 
-> **Available in v0.80.0.** Isolated pipeline instances, multi-schema neural
+> **Available in v0.81.0.** Isolated pipeline instances, multi-schema neural
 > conditioning (`grc-joint-v4`), dense semantic and intertextual retrieval
 > (`grc-embed-v1`), exploratory epigraphic and papyrological lacuna restoration
 > (`grc-restore-v1`), philology workbench tools (syntactic search, valency

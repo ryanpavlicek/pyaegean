@@ -128,7 +128,7 @@ def test_every_destructive_or_mutating_cli_all_flag_rejects_explicit_target(
 
         checked.append(cmd_str)
         argv = [*path[1:], "nonexistent-guard-target", "--all"]
-        res = runner.invoke(app, argv, env={"COLUMNS": "160"})
+        res = runner.invoke(app, argv, env={"COLUMNS": "160", "NO_COLOR": "1", "FORCE_COLOR": "", "TERM": "dumb"})
         assert res.exit_code != 0, f"{cmd_str} accepted positional target + --all (exit 0)"
         assert res.exception is None or isinstance(res.exception, SystemExit), (
             f"{cmd_str} raised uncaught exception: {res.exception!r}"
@@ -172,7 +172,7 @@ def test_cli_negative_numeric_options_fail_cleanly_without_tracebacks(
     monkeypatch.chdir(tmp_path)
     app = _build_app()
     runner = CliRunner()
-    res = runner.invoke(app, argv, env={"COLUMNS": "160"})
+    res = runner.invoke(app, argv, env={"COLUMNS": "160", "NO_COLOR": "1", "FORCE_COLOR": "", "TERM": "dumb"})
     assert res.exit_code != 0, f"expected non-zero exit for {argv!r}, got 0: {res.output}"
     assert "Traceback (most recent call last)" not in res.output
 

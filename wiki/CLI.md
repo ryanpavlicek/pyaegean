@@ -10,7 +10,7 @@ a terminal, then return here.
 > flag on one page. This page walks through each command group with worked
 > examples.
 
-> **Available in v0.80.0.** All commands, flags, Greek library collections,
+> **Available in v0.81.0.** All commands, flags, Greek library collections,
 > Septuagint parity options, morpho-syntactic search, SVG diagrams, scholarly
 > handouts, dense semantic/hybrid search, intertextual parallels, research
 > bundle workflows, multi-script workbench controls, and TUI review options on
@@ -101,7 +101,7 @@ single quotes work too; on PowerShell, prefer double quotes.
 ## Command map
 
 ```bash
-aegean --version          # pyaegean 0.80.0
+aegean --version          # pyaegean 0.81.0
 ```
 
 | Group | Commands |

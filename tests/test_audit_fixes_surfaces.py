@@ -6,8 +6,10 @@ import asyncio
 import csv
 import gzip
 import json
+import re
 import subprocess
 import sys
+import types
 from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
@@ -25,9 +27,26 @@ def _app() -> Any:
     return _build_app()
 
 
+_ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+
+
 def _invoke(*args: str, env: dict[str, str] | None = None) -> Any:
-    merged_env = {"COLUMNS": "160", **(env or {})}
-    return runner.invoke(_app(), list(args), env=merged_env)
+    merged_env = {
+        "COLUMNS": "160",
+        "NO_COLOR": "1",
+        "FORCE_COLOR": "",
+        "TERM": "dumb",
+        **(env or {}),
+    }
+    res = runner.invoke(_app(), list(args), env=merged_env)
+    return types.SimpleNamespace(
+        exit_code=res.exit_code,
+        output=_ANSI_RE.sub("", res.output),
+        stdout=_ANSI_RE.sub("", res.stdout),
+        stderr=_ANSI_RE.sub("", getattr(res, "stderr", "") or ""),
+        exception=res.exception,
+        raw=res,
+    )
 
 
 # ── Task 1: CLI Part 1 ────────────────────────────────────────────────────────
