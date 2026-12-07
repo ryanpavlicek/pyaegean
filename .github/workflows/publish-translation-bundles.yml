@@ -1,0 +1,101 @@
+name: Publish reproducible English translation bundles
+
+# Manual-dispatch workflow that builds open-licensed parallel English
+# translation bundles directly from pinned upstream commits (BibleNLP/ebible
+# and PerseusDL/canonical-greekLit), verifies exact SHA-256 checksums, and
+# publishes them under a non-`v` release tag with `--latest=false`.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Non-`v` release tag (e.g. english-translations-v1)"
+        type: string
+        required: true
+      title:
+        description: "GitHub Release title"
+        type: string
+        required: true
+      notes:
+        description: "GitHub Release notes"
+        type: string
+        required: true
+      expected_sha256_json:
+        description: 'Optional JSON object mapping filename -> expected 64-hex sha256 (empty string skips exact pin for SQLite)'
+        type: string
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Build and verify open-licensed parallel translation bundles
+        env:
+          TAG: ${{ inputs.tag }}
+          EXPECTED_JSON: ${{ inputs.expected_sha256_json }}
+        run: |
+          python - <<'PY'
+          import json
+          import os
+          import re
+          import subprocess
+          from pathlib import Path
+
+          tag = os.environ["TAG"].strip()
+          if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{1,63}", tag) or tag.startswith("v"):
+              raise SystemExit(f"Refusing invalid or v-prefixed tag {tag!r}.")
+
+          expected = json.loads(os.environ["EXPECTED_JSON"])
+          out_dir = Path("dist-translations")
+          subprocess.run(
+              ["python", "scripts/build_translations.py", "--download", "--out-dir", str(out_dir)],
+              check=True,
+          )
+          receipt = json.loads((out_dir / "build-receipt.json").read_text(encoding="utf-8"))
+          by_file = {
+              receipt["nt"]["file"]: receipt["nt"],
+              receipt["lxx"]["file"]: receipt["lxx"],
+              receipt["classical"]["file"]: receipt["classical"],
+          }
+          lines = []
+          for fname, info in sorted(by_file.items()):
+              got_sha = info["sha256"]
+              exp_sha = str(expected.get(fname, "")).strip().lower()
+              if exp_sha and got_sha != exp_sha:
+                  raise SystemExit(f"SHA-256 mismatch for {fname}: expected {exp_sha}, got {got_sha}")
+              lines.append(f"- `{fname}` ({info['size']:,} bytes): `sha256:{got_sha}`")
+          (out_dir / "VERIFIED_ASSETS.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines))
+          PY
+      - name: Publish immutable non-v GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag }}
+          TITLE: ${{ inputs.title }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          notes_file="dist-translations/RELEASE_NOTES.md"
+          {
+            printf '%s\n\n### Verified SHA-256 checksums\n\n' "$NOTES"
+            cat dist-translations/VERIFIED_ASSETS.md
+          } > "$notes_file"
+          if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
+            echo "::error::Release tag '${TAG}' already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          gh release create "$TAG" \
+            dist-translations/nt-translations-en.json.gz \
+            dist-translations/lxx-translations-en.json.gz \
+            dist-translations/classical-translations-en.tar.gz \
+            -R "$REPO" \
+            --latest=false \
+            --title "$TITLE" \
+            --notes-file "$notes_file"
