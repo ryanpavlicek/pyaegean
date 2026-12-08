@@ -4,6 +4,12 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.82.1 (2026-12-08)
+
+### Fixed
+
+- **Browser hang on Classical Greek works containing multi-comma lexicon entries (e.g. `δεῖ` in `ogc000115`)**: replaced exponential-backtracking regular expressions in `aegean.browser._service._clean_concise_gloss` (and a sibling grammatical-label pattern in `aegean.ai.grounding._LABEL_ONLY`) with strictly linear-time prefix matching, eliminating CPU lockups when opening Classical works with neural parsing and Middle Liddell / LSJ active.
+
 ## 0.82.0 (2026-12-07)
 
 ### Added
