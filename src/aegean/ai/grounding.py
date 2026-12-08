@@ -143,11 +143,16 @@ _FUNCTION_ONLY = re.compile(
 # A residue that is nothing but a grammatical label is not a meaning. Whole-string match
 # only, so a gloss that merely contains one of these words is untouched.
 _LABEL_ONLY = re.compile(
-    r"(?:\W*(?:sing|singular|plur|plural|dual|masc|fem|neut|neuter|"
+    r"^\W*(?:sing|singular|plur|plural|dual|masc|fem|neut|neuter|"
     r"gen|genit|genitive|dat|dative|acc|accus|accusative|nom|nominative|voc|vocative|"
     r"act|mid|middle|pass|passive|impf|imperf|aor|fut|perf|plpf|pres|"
     r"inf|part|imperat|opt|subj|indic|encl|enclitic|contr|contracted|"
-    r"ep|epic|ion|ionic|dor|doric|aeol|aeolic|att|attic|poet|poetic|adv|adverb)\W*)+",
+    r"ep|epic|ion|ionic|dor|doric|aeol|aeolic|att|attic|poet|poetic|adv|adverb)"
+    r"(?:\W+(?:sing|singular|plur|plural|dual|masc|fem|neut|neuter|"
+    r"gen|genit|genitive|dat|dative|acc|accus|accusative|nom|nominative|voc|vocative|"
+    r"act|mid|middle|pass|passive|impf|imperf|aor|fut|perf|plpf|pres|"
+    r"inf|part|imperat|opt|subj|indic|encl|enclitic|contr|contracted|"
+    r"ep|epic|ion|ionic|dor|doric|aeol|aeolic|att|attic|poet|poetic|adv|adverb))*\W*$",
     re.IGNORECASE,
 )
 

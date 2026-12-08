@@ -940,20 +940,59 @@ _LEADING_HEAD_COLON_RE = re.compile(
 _LEADING_CUNLIFFE_SENSE_RE = re.compile(
     r"^[†*.\s]*[\u0370-\u03ff\u1f00-\u1fff][^:]{0,240}?(?:\.\s+|\s+)(?:1|I)\s+(?=[A-Z])"
 )
-_LEADING_ML_PREFIX_RE = re.compile(
-    r"^(?:"
-    r"From\s+[^,]+(?:,\s*[^,]+)*?(?:cf\.\s+[\u0370-\u03ff\u1f00-\u1fff]+\s*)|"
-    r"compare\s+the\s+morphological\s+problems\s+with\s+[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*|"
-    r"from\s+Root\s+!?[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*|"
-    r"(?:masc|fem|neut)\.\s+of\s+[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*|"
-    r"[†*.\s]*[\u0370-\u03ff\u1f00-\u1fff][\u0370-\u03ff\u1f00-\u1fff,\s.*()\[\]\-–—0-9]*"
-    r"(?:(?:Doric|Ionic|Attic|Epic|Aeolic|gen|dat|acc|nom|fut|aor2?|pf|perf|mid|pass|act|part|pple|pres|impf|inf)\.?[\s,]*of\s+[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*)?"
-    r"(?:used\s+as\s+(?:adj|adv|subst|noun)\.?\s*)?|"
-    r"in\s+local\s+sense,?\s*|"
-    r"(?:(?:I+|1)\.?\s+)?(?:(?:trans|intrans|intr|pass|mid|med|act|absol|abs)\.?,?\s+)+"
-    r")+",
-    re.I,
+_LEADING_ML_PREFIX_STEPS: tuple[re.Pattern[str], ...] = (
+    # Bounded etymology-plus-cf lead (no nested comma/whitespace quantifiers).
+    re.compile(
+        r"^from\s+[^:]{1,140}?cf\.\s+[\u0370-\u03ff\u1f00-\u1fff]+\s*",
+        re.I,
+    ),
+    re.compile(
+        r"^compare\s+the\s+morphological\s+problems\s+with\s+[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*",
+        re.I,
+    ),
+    re.compile(
+        r"^from\s+Root\s+!?[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*",
+        re.I,
+    ),
+    re.compile(
+        r"^(?:masc|fem|neut)\.\s+of\s+[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*",
+        re.I,
+    ),
+    re.compile(
+        r"^[†*.\s]*[\u0370-\u03ff\u1f00-\u1fff][\u0370-\u03ff\u1f00-\u1fff,\s.*()\[\]\-–—0-9]*",
+        re.I,
+    ),
+    re.compile(
+        r"^(?:Doric|Ionic|Attic|Epic|Aeolic|gen|dat|acc|nom|fut|aor2?|pf|perf|mid|pass|act|part|pple|pres|impf|inf)\.?(?:,\s*|\s+)of\s+[\u0370-\u03ff\u1f00-\u1fff]+[,.;:\s]*",
+        re.I,
+    ),
+    re.compile(
+        r"^used\s+as\s+(?:adj|adv|subst|noun)\.?\s*",
+        re.I,
+    ),
+    re.compile(r"^in\s+local\s+sense,?\s*", re.I),
+    re.compile(
+        r"^(?:(?:I+|1)\.?\s+)?(?:trans|intrans|intr|pass|mid|med|act|absol|abs)\.?[,\s]+",
+        re.I,
+    ),
 )
+
+
+def _strip_leading_ml_prefixes(s: str) -> str:
+    """Strip leading Middle Liddell / LSJ etymology and grammar tags in linear O(N) time."""
+    for _ in range(16):
+        if not s:
+            break
+        advanced = False
+        for pat in _LEADING_ML_PREFIX_STEPS:
+            m = pat.match(s)
+            if m and m.end() > 0:
+                s = s[m.end() :].lstrip()
+                advanced = True
+                break
+        if not advanced:
+            break
+    return s
 _TLG_NOTE_RE = re.compile(r"\btlg\d{4}\.tlg\d{3}\b", re.I)
 
 
@@ -1161,7 +1200,7 @@ def _clean_concise_gloss(raw: str, headword: str = "", lex_id: str = "") -> str:
                 s = after
 
     # 3. Strip Middle Liddell / LSJ etymology, Greek headwords, and bare voice/transitivity tags
-    s = _LEADING_ML_PREFIX_RE.sub("", s).strip()
+    s = _strip_leading_ml_prefixes(s).strip()
     s = re.sub(r"^(?:[A-Z]|[IVX]+|\d+)\)\s+", "", s).strip()
     s = re.sub(r"^(?:i\.\s*e\.|e\.\s*g\.|lit\.|prop\.)\s+", "", s, flags=re.I).strip()
 

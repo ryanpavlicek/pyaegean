@@ -454,6 +454,34 @@ def test_clean_concise_gloss_formats_and_adversarial_inputs() -> None:
     assert time.perf_counter() - t0 < 0.5
     assert len(res) <= 52
 
+    # Regression for exponential backtracking (ReDoS) on multi-comma "from ..." entries
+    # without a "cf." marker (e.g. Middle Liddell's entry for δεῖ in Aeschines ogc000115).
+    ml_dei = (
+        "from δέω, to bind c. acc. pers. et inf., δεῖ τινὰ ποιῆσαι it is binding on one "
+        "to do a thing, one must, one ought, Lat. oportet, Hom., etc.:—rarely, δεῖ σε "
+        "ὅπως δείξεις δεῖ σε δεῖξαι, Soph.: —rarely also c. dat. pers. et inf., there "
+        "is need for one to do, δεῖ μοι τούτου, Xen., Dem., Pl., Arist., Thuc., Hdt., "
+        "Aesch., Eur., Ar., Lys., Isoc., Antiph., Andoc., Lycurg., Hyper., Din."
+    )
+    hostile_cases = [
+        ml_dei,
+        "from δέω, " + ", ".join(["clause"] * 80) + " end",
+        "ἀείδω " * 40 + "from δέω, " + ", ".join(["x"] * 50),
+        "trans., " * 60 + "binding duty",
+    ]
+    for sample in hostile_cases:
+        t1 = time.perf_counter()
+        out = svc._clean_concise_gloss(sample)
+        assert time.perf_counter() - t1 < 0.1, f"ReDoS regression on {sample[:60]!r}"
+        assert len(out) <= 52
+
+    from aegean.ai import grounding as ai_grounding
+
+    t2 = time.perf_counter()
+    assert ai_grounding._LABEL_ONLY.fullmatch(("gen " * 60) + "meaning") is None
+    assert time.perf_counter() - t2 < 0.1
+    assert ai_grounding._LABEL_ONLY.fullmatch("gen. sing. masc.") is not None
+
 
 # ── 5. HTTP Routes & Hostile Input Validation ───────────────────────────────
 
