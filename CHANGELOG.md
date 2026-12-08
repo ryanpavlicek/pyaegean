@@ -4,6 +4,21 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.82.3 (2026-12-08)
+
+### Added
+
+- **Built-in Linear A Archive in `aegean browse`**:
+  - Added a dedicated Linear A Archive overlay (top-bar **Linear A** button, shortcut `a`, Library cards, or typing any tablet ID such as `HT31`, `HT13`, or `APZa<3>` into Quick Jump) covering all 1,721 bundled inscriptions, 342 signs, and PyAegean accounting balance checks offline.
+  - Added one-click SHA-256-verified downloads from `ryanpavlicek/linearaworkbench` releases for `lineara-images` v2 (3,397 Windows-safe facsimiles and photographs, ~118 MB; v1 kept in `_REMOTE_HISTORY`) and `lineara-commentary` v1 (1,694 Younger commentaries, 42 inline vessel drawings, full-text search index, and Noto Sans Linear A webfont, ~710 KB), expanding the remote registry to 62 pinned datasets.
+  - Added a full-screen plate lightbox, sanitized commentary HTML with clickable tablet cross-references, a filterable Plate Gallery, and a Sign Inventory browser.
+
+### Fixed
+
+- **Linear A AB21 (OVIS, sheep) / AB22 (CAP, goat) corpus errata (`#10`)**: corrected inverted sheep/goat readings inherited from `mwenge/lineara.xyz` across 16 bundled Linear A documents (`HT132`, `HT136a`, `HT20`, `HT38`, `HT64`, `KH6`, `KN28a`, `KNWc29`, `ZA9`, `ZA22`, `ZA26a`, `ZA26b`, `PH(?)31a`, `PH(?)31b`, `HTWc3024`, and `KHWc2063`) using directional rules corroborated against SigLA, John Younger's commentary, and GORILA plates, preserving already-correct `transcription` fields and matching `linearaworkbench` `paritySha256` `02285c9b8201faa639c5c7283a80b4a4cac67b6597e956e73a31c4e28e6da0cb`.
+- **Quick Jump Open button while Library Explorer is open**: `openTarget()` now dismisses the Library Explorer, Linear A Archive, popovers, and autocomplete menus before opening any target so newly loaded passages appear immediately instead of behind the overlay.
+- **Windows browser socket-abort noise**: suppressed expected client-abort socket errors (`ConnectionAbortedError` / `[WinError 10053]`, `BrokenPipeError`, `ConnectionResetError`) in `aegean.browser._server._send_bytes` when rapid navigation cancels an in-flight request.
+
 ## 0.82.2 (2026-12-08)
 
 ### Changed

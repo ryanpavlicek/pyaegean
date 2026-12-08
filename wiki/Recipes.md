@@ -392,7 +392,7 @@ from the Fq series. Record the version, corpus fingerprint, and citation:
 import aegean
 
 damos = aegean.load("damos")
-print(aegean.__version__)          # 0.82.2
+print(aegean.__version__)          # 0.82.3
 print(damos.fingerprint()[:16])    # ca93e51fd26a8f6c
 print(damos.cite())
 # Aurora, F. (2015). DAMOS (Database of Mycenaean at Oslo). Annotating a fragmentarily
@@ -1282,7 +1282,7 @@ aegean data remove damos-corpus   # delete one dataset (--all clears all)
 ```python
 import aegean
 print(aegean.__version__, aegean.registered_scripts())
-# 0.82.2 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
+# 0.82.3 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
 Include `aegean --version` and the relevant rows from `aegean data versions` (or
