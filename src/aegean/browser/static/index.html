@@ -11,8 +11,8 @@
   <!-- Top Editorial Header -->
   <header class="topbar" role="banner">
     <div class="topbar-left">
-      <button id="btn-toggle-sidebar" class="icon-btn" type="button" title="Toggle corpus navigator" aria-label="Toggle corpus navigator">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
+      <button id="btn-toggle-sidebar" class="icon-btn" type="button" title="Toggle corpus navigator ([)" aria-label="Toggle corpus navigator">
+        <svg class="lucide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></svg>
       </button>
       <div class="brand">
         <span class="brand-glyph" aria-hidden="true">Α</span>
@@ -24,33 +24,46 @@
     </div>
 
     <form id="quick-jump-form" class="quick-jump" role="search" aria-label="Open any Greek text or reference">
+      <span class="quick-jump-icon" aria-hidden="true">
+        <svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </span>
       <input
         id="quick-jump-input"
         type="text"
-        placeholder="Open any text: John 1:1-18, Iliad, Iliad 1.1-50, Odyssey, Republic, ogc001826, PG073…"
+        placeholder="Jump to passage, work, or author (Iliad 1.1-50, John 1:1-18, Plato, ogc001826…)"
         autocomplete="off"
         spellcheck="false"
       />
-      <button type="submit" class="btn-primary">Open</button>
+      <kbd class="shortcut-kbd" aria-hidden="true">/</kbd>
+      <button type="submit" class="quick-jump-submit" title="Open passage (Enter)">Open</button>
     </form>
 
     <div class="topbar-right">
-      <button id="btn-explore-library" class="btn-subtle btn-explorer-toggle" type="button" title="Open collapsible full-width Library Explorer (l)" aria-expanded="false" aria-controls="library-explorer">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 3h3.5v10H2.5zM6 3h3.5v10H6zM9.5 3.5l3.5-.7 1.3 9.7-3.5.7z"/></svg>
-        <span>Explore Library</span>
+      <button id="btn-explore-library" class="btn-subtle btn-explorer-toggle" type="button" title="Browse full Library Explorer (l)" aria-expanded="false" aria-controls="library-explorer">
+        <svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m16 6 4 14"/><path d="M12 6v14"/><path d="M8 8v12"/><path d="M4 4v16"/></svg>
+        <span class="btn-label">Library</span>
       </button>
-      <button id="btn-sandbox" class="btn-subtle" type="button" title="Analyze custom Greek or Beta Code passage">Scratchpad</button>
+      <button id="btn-sandbox" class="btn-subtle" type="button" title="Analyze custom Greek or Beta Code passage">
+        <svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg>
+        <span class="btn-label">Scratchpad</span>
+      </button>
       <button id="btn-engine" class="btn-engine" type="button" title="Configure NLP backend, reranker, and calibration">
         <span id="engine-dot" class="status-dot"></span>
         <span id="engine-label">Baseline</span>
       </button>
       <div class="dropdown-wrap">
-        <button id="btn-export" class="btn-subtle" type="button" title="Export annotated passage">Export ▾</button>
+        <button id="btn-export" class="btn-subtle" type="button" title="Export annotated passage" aria-haspopup="menu" aria-expanded="false">
+          <svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+          <span class="btn-label">Export</span>
+          <svg class="lucide chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
         <div id="export-menu" class="popover-menu hidden" role="menu">
+          <div class="menu-group-label">Data &amp; Treebanks</div>
           <button type="button" class="menu-item" data-export="conllu">CoNLL-U Treebank (.conllu)</button>
           <button type="button" class="menu-item" data-export="csv">Annotated Table (.csv)</button>
           <button type="button" class="menu-item" data-export="json">Structured JSON (.json)</button>
           <div class="menu-divider" role="separator"></div>
+          <div class="menu-group-label">Scholarly Handouts &amp; Papers</div>
           <button type="button" class="menu-item" data-export="latex">LaTeX Interlinear (.tex)</button>
           <button type="button" class="menu-item" data-export="markdown">Markdown Handout (.md)</button>
           <button type="button" class="menu-item" data-export="docx">Word Handout (.docx)</button>
@@ -62,12 +75,21 @@
           <button type="button" class="menu-item" data-export="bundle">Research Bundle (.zip)</button>
         </div>
       </div>
-      <button id="btn-theme" class="icon-btn" type="button" title="Toggle light/dark theme (d)" aria-label="Toggle color theme">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="8" cy="8" r="5.5"/><path d="M8 2.5a5.5 5.5 0 0 1 0 11Z" fill="currentColor" stroke="none"/></svg>
-      </button>
-      <button id="btn-toggle-inspector" class="icon-btn" type="button" title="Toggle parallel inspector panel" aria-label="Toggle inspector panel">
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M10 2.5v11"/></svg>
-      </button>
+      <div class="topbar-icon-group" role="group" aria-label="Workspace view controls">
+        <button id="btn-focus-mode" class="icon-btn" type="button" title="Toggle distraction-free focus reading (f)" aria-label="Toggle focus mode" aria-pressed="false">
+          <svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/></svg>
+        </button>
+        <button id="btn-theme" class="icon-btn" type="button" title="Toggle light/dark theme (d)" aria-label="Toggle color theme">
+          <svg class="lucide icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          <svg class="lucide icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        </button>
+        <button id="btn-shortcuts" class="icon-btn" type="button" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">
+          <svg class="lucide" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+        </button>
+        <button id="btn-toggle-inspector" class="icon-btn" type="button" title="Toggle parallel inspector panel (])" aria-label="Toggle inspector panel">
+          <svg class="lucide" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></svg>
+        </button>
+      </div>
     </div>
   </header>
 
@@ -90,7 +112,7 @@
         </div>
         <div class="explorer-header-actions">
           <button id="btn-explorer-refresh" class="btn-subtle btn-sm" type="button" title="Refresh local cache status">Refresh</button>
-          <button id="btn-explorer-close" class="btn-primary btn-sm" type="button" title="Collapse Library Explorer and return to reader (Esc)">Collapse to Reader ✕</button>
+          <button id="btn-explorer-close" class="btn-primary btn-sm" type="button" title="Collapse Library Explorer and return to reader (Esc)">Back to Reader</button>
         </div>
       </div>
 
@@ -286,8 +308,9 @@
               <button type="button" class="lib-pill" data-exp-status="available">Downloadable</button>
               <button type="button" class="lib-pill" data-exp-status="byo">Bring-your-own</button>
             </div>
-            <div id="exp-ds-cat-pills" class="lib-filter-pills" role="group" aria-label="Filter datasets by category"></div>
+            <div id="exp-ds-kind-pills" class="lib-filter-pills" role="group" aria-label="Filter datasets by resource type"></div>
           </div>
+          <div id="exp-ds-cat-pills" class="hidden" aria-hidden="true"></div>
           <div id="exp-ds-meta" class="muted-meta" style="margin-bottom:8px"></div>
           <div id="exp-ds-grid" class="exp-card-grid"></div>
         </div>
@@ -318,7 +341,7 @@
 
           <div class="exp-section-head">
             <div>
-              <h3>Curated One-Click Packs (11)</h3>
+              <h3>Curated One-Click Packs</h3>
               <p class="muted-meta">Install a targeted research pack in one click, or remove packs any time to reclaim disk space.</p>
             </div>
           </div>
@@ -335,7 +358,7 @@
       <nav class="nav-tabs" role="tablist">
         <button class="nav-tab active" data-nav="browse" role="tab" aria-selected="true">Texts</button>
         <button class="nav-tab" data-nav="bible" role="tab" aria-selected="false">Bible</button>
-        <button class="nav-tab" data-nav="works" role="tab" aria-selected="false">3,844 Works</button>
+        <button class="nav-tab" data-nav="works" role="tab" aria-selected="false" title="Browse all 3,844 Open Greek Works">Works</button>
         <button class="nav-tab" data-nav="search" role="tab" aria-selected="false">Search</button>
         <button class="nav-tab" data-nav="library" role="tab" aria-selected="false">Library</button>
       </nav>
@@ -473,6 +496,9 @@
                   <option value="nt-syntax">Greek New Testament (pre-parsed)</option>
                   <option value="lxx-syntax">Septuagint / LXX (pre-parsed)</option>
                   <option value="classical-core-syntax">Classical Greek Core (37 works)</option>
+                  <option value="apostolic-fathers-syntax">Apostolic Fathers &amp; Pseudepigrapha (59 works)</option>
+                  <option value="patristic-core-syntax">Patristic Greek Core (16 works)</option>
+                  <option value="hellenistic-imperial-syntax">Hellenistic &amp; Imperial Greek (19 works)</option>
                   <option value="local">Local .db / .conllu file…</option>
                 </select>
                 <button type="submit" class="btn-primary btn-sm">Match</button>
@@ -546,16 +572,68 @@
         </div>
 
         <div class="reading-controls" role="toolbar" aria-label="Reading display options">
-          <button id="toggle-interlinear" class="pill-toggle active" type="button" title="Toggle word-by-word interlinear glosses (i)">Interlinear</button>
-          <button id="toggle-translation" class="pill-toggle active" type="button" title="Toggle known parallel English translation (t)">Translation</button>
-          <button id="toggle-side-by-side" class="pill-toggle" type="button" title="Toggle two-column Loeb-style side-by-side Greek and English view (c)">Side-by-Side</button>
-          <button id="toggle-pos-colors" class="pill-toggle" type="button" title="Color-code words by part of speech">POS Colors</button>
-          <button id="toggle-uncertainty" class="pill-toggle" type="button" title="Highlight tokens with calibrated uncertainty (u)">Uncertainty</button>
-          <button id="toggle-syntax" class="pill-toggle" type="button" title="Show interactive SVG dependency and clause diagrams for the active sentence">Syntax Arcs</button>
-          <button id="toggle-scansion" class="pill-toggle" type="button" title="Run metrical scansion on displayed lines">Scansion</button>
-          <button id="toggle-parallels" class="pill-toggle" type="button" title="Find intertextual parallel passages via grc-embed-v1">Parallels</button>
-          <button id="toggle-restore" class="pill-toggle" type="button" title="Restore epigraphic or papyrological lacunae via grc-restore-v1 (EXPLORATORY)">Restore Lacuna</button>
-          <button id="btn-custom-trans" class="pill-toggle" type="button" title="Attach or edit a custom parallel translation">+ Custom Translation</button>
+          <div class="seg-group" role="group" aria-label="Reading layers">
+            <button id="toggle-interlinear" class="seg-btn active" type="button" title="Toggle word-by-word interlinear glosses (i)">Interlinear</button>
+            <button id="toggle-translation" class="seg-btn active" type="button" title="Toggle parallel English translation (t)">Translation</button>
+            <button id="toggle-side-by-side" class="seg-btn" type="button" title="Toggle two-column Loeb-style side-by-side Greek and English view (c)">Side-by-Side</button>
+          </div>
+          <span class="toolbar-sep" aria-hidden="true"></span>
+          <button id="toggle-syntax" class="pill-toggle" type="button" title="Show interactive SVG dependency and clause diagrams for the active sentence">
+            <svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
+            <span>Syntax</span>
+          </button>
+          <button id="toggle-scansion" class="pill-toggle" type="button" title="Run metrical scansion on displayed lines">
+            <svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12h4l3-7 4 14 3-7h6"/></svg>
+            <span>Scansion</span>
+          </button>
+          <div class="dropdown-wrap">
+            <button id="btn-more-tools" class="pill-toggle" type="button" title="Display overlays and scholarly tools" aria-haspopup="menu" aria-expanded="false">
+              <svg class="lucide" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg>
+              <span>Tools</span>
+              <span id="more-tools-badge" class="tools-count-badge hidden">0</span>
+              <svg class="lucide chevron" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+            </button>
+            <div id="more-tools-menu" class="popover-menu popover-tools hidden" role="menu">
+              <div class="menu-group-label">Visual Overlays</div>
+              <button id="toggle-pos-colors" type="button" class="menu-item menu-toggle-item" role="menuitemcheckbox" aria-checked="false" title="Color-code words by part of speech">
+                <span class="menu-item-main">
+                  <span class="menu-item-title">POS Colors</span>
+                  <span class="menu-item-desc">Underline verbs, nouns, adjectives &amp; particles</span>
+                </span>
+                <span class="menu-check" aria-hidden="true"></span>
+              </button>
+              <button id="toggle-uncertainty" type="button" class="menu-item menu-toggle-item" role="menuitemcheckbox" aria-checked="false" title="Highlight tokens with calibrated uncertainty (u)">
+                <span class="menu-item-main">
+                  <span class="menu-item-title">Uncertainty <kbd class="menu-kbd">u</kbd></span>
+                  <span class="menu-item-desc">Flag tokens with low calibrated confidence</span>
+                </span>
+                <span class="menu-check" aria-hidden="true"></span>
+              </button>
+              <div class="menu-divider" role="separator"></div>
+              <div class="menu-group-label">Scholarly Tools</div>
+              <button id="toggle-parallels" type="button" class="menu-item menu-toggle-item" role="menuitemcheckbox" aria-checked="false" title="Find intertextual parallel passages via grc-embed-v1">
+                <span class="menu-item-main">
+                  <span class="menu-item-title">Intertextual Parallels</span>
+                  <span class="menu-item-desc">Semantic passage search via grc-embed-v1</span>
+                </span>
+                <span class="menu-check" aria-hidden="true"></span>
+              </button>
+              <button id="toggle-restore" type="button" class="menu-item menu-toggle-item" role="menuitemcheckbox" aria-checked="false" title="Restore epigraphic or papyrological lacunae via grc-restore-v1 (EXPLORATORY)">
+                <span class="menu-item-main">
+                  <span class="menu-item-title">Restore Lacuna <span class="menu-tag-exp">Exploratory</span></span>
+                  <span class="menu-item-desc">Length-constrained epigraphic &amp; papyrus hypotheses</span>
+                </span>
+                <span class="menu-check" aria-hidden="true"></span>
+              </button>
+              <div class="menu-divider" role="separator"></div>
+              <button id="btn-custom-trans" type="button" class="menu-item menu-toggle-item" role="menuitem" title="Attach or edit a custom parallel translation">
+                <span class="menu-item-main">
+                  <span class="menu-item-title">Custom Parallel Translation…</span>
+                  <span class="menu-item-desc">Paste your own English translation alongside the Greek</span>
+                </span>
+              </button>
+            </div>
+          </div>
           <div class="toolbar-spacer"></div>
           <div id="lemma-filter-pill" class="active-filter hidden">
             <span id="lemma-filter-text"></span>
@@ -777,6 +855,35 @@
           <button id="btn-confirm-sqlite" type="submit" class="btn-primary">Save to SQLite</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- Keyboard Shortcuts Modal -->
+  <div id="shortcuts-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="shortcuts-title">
+    <div class="modal-card modal-card-sm">
+      <div class="panel-header">
+        <h2 id="shortcuts-title">Keyboard Shortcuts</h2>
+        <button id="btn-close-shortcuts" class="icon-btn-sm" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body shortcuts-body">
+        <div class="shortcut-group">
+          <div class="menu-group-label">Navigation</div>
+          <div class="shortcut-row"><span>Quick Jump to any text or verse</span><kbd class="shortcut-kbd">/</kbd></div>
+          <div class="shortcut-row"><span>Open or close Library Explorer</span><kbd class="shortcut-kbd">l</kbd></div>
+          <div class="shortcut-row"><span>Step to previous / next Greek word</span><span><kbd class="shortcut-kbd">←</kbd> <kbd class="shortcut-kbd">→</kbd></span></div>
+          <div class="shortcut-row"><span>Toggle left navigator / right inspector</span><span><kbd class="shortcut-kbd">[</kbd> <kbd class="shortcut-kbd">]</kbd></span></div>
+          <div class="shortcut-row"><span>Close open drawers, popovers, or explorer</span><kbd class="shortcut-kbd">Esc</kbd></div>
+        </div>
+        <div class="shortcut-group">
+          <div class="menu-group-label">Reading &amp; Display</div>
+          <div class="shortcut-row"><span>Toggle interlinear glosses</span><kbd class="shortcut-kbd">i</kbd></div>
+          <div class="shortcut-row"><span>Toggle parallel English translation</span><kbd class="shortcut-kbd">t</kbd></div>
+          <div class="shortcut-row"><span>Toggle two-column Side-by-Side mode</span><kbd class="shortcut-kbd">c</kbd></div>
+          <div class="shortcut-row"><span>Toggle Focus Reading mode</span><kbd class="shortcut-kbd">f</kbd></div>
+          <div class="shortcut-row"><span>Highlight calibrated uncertainty</span><kbd class="shortcut-kbd">u</kbd></div>
+          <div class="shortcut-row"><span>Switch light / dark theme</span><kbd class="shortcut-kbd">d</kbd></div>
+        </div>
+      </div>
     </div>
   </div>
 

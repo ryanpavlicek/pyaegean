@@ -375,6 +375,23 @@ vm.runInNewContext(code, sandbox, { filename: appJsPath });
     throw new Error("syncReadingClasses should remove side-by-side-on when showTranslation is false");
   }
 
+  // 12. Tools popover active-count badge reflects active overlays/tools accurately
+  const toolsBadge = getBySel("#more-tools-badge");
+  exported.state.showPosColors = true;
+  exported.state.showUncertainty = true;
+  exported.state.showParallels = false;
+  exported.state.showRestore = false;
+  exported.syncReadingClasses();
+  if (toolsBadge.textContent !== "2" || toolsBadge.classList.contains("hidden")) {
+    throw new Error("more-tools-badge did not reflect 2 active tools: " + toolsBadge.textContent);
+  }
+  exported.state.showPosColors = false;
+  exported.state.showUncertainty = false;
+  exported.syncReadingClasses();
+  if (!toolsBadge.classList.contains("hidden")) {
+    throw new Error("more-tools-badge should hide when 0 tools are active");
+  }
+
   console.log(JSON.stringify({
     ok: true,
     catalog_suggestions: catSug.suggestions.length,

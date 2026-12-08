@@ -75,6 +75,9 @@
     const el = $("#toast");
     el.textContent = msg;
     el.classList.remove("hidden");
+    el.classList.remove("toast-enter");
+    void el.offsetWidth;
+    el.classList.add("toast-enter");
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => el.classList.add("hidden"), ms);
   }
@@ -130,6 +133,24 @@
     applyTheme(currentTheme() === "dark" ? "light" : "dark");
   }
 
+  function syncFocusModeButton() {
+    const ws = $("#workspace");
+    const btn = $("#btn-focus-mode");
+    if (!ws || !btn) return;
+    const isFocus = ws.classList.contains("sidebar-collapsed") && ws.classList.contains("inspector-collapsed");
+    btn.classList.toggle("active", isFocus);
+    btn.setAttribute("aria-pressed", String(isFocus));
+  }
+
+  function toggleFocusMode() {
+    const ws = $("#workspace");
+    if (!ws) return;
+    const isFocus = ws.classList.contains("sidebar-collapsed") && ws.classList.contains("inspector-collapsed");
+    ws.classList.toggle("sidebar-collapsed", !isFocus);
+    ws.classList.toggle("inspector-collapsed", !isFocus);
+    syncFocusModeButton();
+  }
+
   function applyFontSize() {
     document.documentElement.style.setProperty("--greek-size", `${state.greekFontRem.toFixed(2)}rem`);
   }
@@ -158,15 +179,43 @@
     $("#toggle-translation").classList.toggle("active", state.showTranslation);
     const sbsBtn = $("#toggle-side-by-side");
     if (sbsBtn) sbsBtn.classList.toggle("active", Boolean(state.showSideBySide && state.showTranslation));
-    $("#toggle-pos-colors").classList.toggle("active", state.showPosColors);
+
+    const posBtn = $("#toggle-pos-colors");
+    if (posBtn) {
+      posBtn.classList.toggle("active", state.showPosColors);
+      posBtn.setAttribute("aria-checked", String(Boolean(state.showPosColors)));
+    }
     const uncBtn = $("#toggle-uncertainty");
-    if (uncBtn) uncBtn.classList.toggle("active", state.showUncertainty);
+    if (uncBtn) {
+      uncBtn.classList.toggle("active", state.showUncertainty);
+      uncBtn.setAttribute("aria-checked", String(Boolean(state.showUncertainty)));
+    }
     $("#toggle-syntax").classList.toggle("active", state.showSyntax);
     $("#toggle-scansion").classList.toggle("active", state.showScansion);
     const parBtn = $("#toggle-parallels");
-    if (parBtn) parBtn.classList.toggle("active", state.showParallels);
+    if (parBtn) {
+      parBtn.classList.toggle("active", state.showParallels);
+      parBtn.setAttribute("aria-checked", String(Boolean(state.showParallels)));
+    }
     const resBtn = $("#toggle-restore");
-    if (resBtn) resBtn.classList.toggle("active", state.showRestore);
+    if (resBtn) {
+      resBtn.classList.toggle("active", state.showRestore);
+      resBtn.setAttribute("aria-checked", String(Boolean(state.showRestore)));
+    }
+
+    const moreCount =
+      (state.showPosColors ? 1 : 0) +
+      (state.showUncertainty ? 1 : 0) +
+      (state.showParallels ? 1 : 0) +
+      (state.showRestore ? 1 : 0);
+    const moreBtn = $("#btn-more-tools");
+    const moreBadge = $("#more-tools-badge");
+    if (moreBtn) moreBtn.classList.toggle("active", moreCount > 0);
+    if (moreBadge) {
+      moreBadge.textContent = String(moreCount);
+      moreBadge.classList.toggle("hidden", moreCount === 0);
+    }
+
     $("#pos-legend").classList.toggle("hidden", !state.showPosColors);
     $("#syntax-drawer").classList.toggle("hidden", !state.showSyntax);
     $("#scansion-drawer").classList.toggle("hidden", !state.showScansion);
@@ -203,7 +252,7 @@
       banner.classList.add("is-compact");
       banner.classList.remove("is-unavailable");
       const meta = [tr.source, tr.license ? `(${tr.license})` : ""].filter(Boolean).join(" ");
-      banner.innerHTML = `<div class="translation-banner-label" style="margin-bottom:0">Parallel Translation · ${esc(meta || "Cached English edition")}</div>`;
+      banner.innerHTML = `<div class="translation-banner-compact-row"><span class="translation-banner-label">Translation · ${esc(meta || "Cached English edition")}</span></div>`;
       banner.classList.remove("hidden");
     } else if (tr.available && tr.document_text) {
       banner.classList.remove("is-compact", "is-unavailable");
@@ -982,6 +1031,15 @@
     });
   }
 
+  function syncExplorerCollectionsFromLibrary(libPayload) {
+    if (!explorerData || !Array.isArray(explorerData.collections) || !libPayload || !Array.isArray(libPayload.items)) return;
+    const statusById = new Map(libPayload.items.map((it) => [it.id, it.status]));
+    for (const c of explorerData.collections) {
+      const st = statusById.get(c.asset_name);
+      if (st) c.installed = st === "installed" || st === "bundled";
+    }
+  }
+
   async function runLibraryInstall(target, btn, idleLabel) {
     if (state.offline) {
       showToast("Downloads are disabled in --offline mode", 4000);
@@ -992,7 +1050,10 @@
     try {
       const out = await apiPost("/api/library/fetch", { dataset: target });
       cachedLibrary = out.library;
-      if (explorerData && out.library) explorerData.library = out.library;
+      if (explorerData && out.library) {
+        explorerData.library = out.library;
+        syncExplorerCollectionsFromLibrary(out.library);
+      }
       setPendingRemove(null);
       renderLibraryAll();
       const failed = out.failed || [];
@@ -1015,7 +1076,10 @@
     try {
       const out = await apiPost("/api/library/remove", { dataset: target });
       cachedLibrary = out.library;
-      if (explorerData && out.library) explorerData.library = out.library;
+      if (explorerData && out.library) {
+        explorerData.library = out.library;
+        syncExplorerCollectionsFromLibrary(out.library);
+      }
       setPendingRemove(null);
       renderLibraryAll();
       if (out.removed_count > 0) {
@@ -1035,7 +1099,10 @@
     $("#library-summary").textContent = "Checking local cache…";
     try {
       cachedLibrary = await apiGet("/api/library");
-      if (explorerData) explorerData.library = cachedLibrary;
+      if (explorerData) {
+        explorerData.library = cachedLibrary;
+        syncExplorerCollectionsFromLibrary(cachedLibrary);
+      }
       setPendingRemove(null);
       renderLibraryAll();
     } catch (err) {
@@ -1132,6 +1199,7 @@
         (it.id || "").toLowerCase().includes(q) ||
         (it.title || "").toLowerCase().includes(q) ||
         (it.category || "").toLowerCase().includes(q) ||
+        (it.resource_kind_label || "").toLowerCase().includes(q) ||
         (it.description || "").toLowerCase().includes(q) ||
         (it.license || "").toLowerCase().includes(q)
       );
@@ -1163,6 +1231,18 @@
           actions.push(
             `<button type="button" class="btn-subtle btn-sm" data-open-ds="${esc(it.open_spec)}">Open</button>`
           );
+        } else if (it.action_kind === "open_reader_feature" && it.action_target) {
+          actions.push(
+            `<button type="button" class="btn-subtle btn-sm" data-exp-open-feature="${esc(it.action_target)}" data-feature-meta="${esc(JSON.stringify(it.action_meta || {}))}">${esc(it.action_label || "Open in Reader")}</button>`
+          );
+        } else if (it.action_kind === "syntax_search" && it.action_target) {
+          actions.push(
+            `<button type="button" class="btn-subtle btn-sm" data-exp-syntax-target="${esc(it.action_target)}">Search Syntax</button>`
+          );
+        } else if (it.action_kind === "open_engine" || it.action_kind === "open_semantic" || it.action_kind === "open_restore") {
+          actions.push(
+            `<button type="button" class="btn-subtle btn-sm" data-exp-open-tool="${esc(it.action_kind)}">${esc(it.action_label || "Open Tool")}</button>`
+          );
         }
         if (it.lexicon_id && isOk) {
           if (it.lexicon_active) {
@@ -1187,10 +1267,10 @@
           </div>
           <div class="nav-item-sub">${esc(it.title)}</div>
           <div class="lib-item-meta">
-            <span>${esc(it.category)}</span>
+            <span>${esc(it.resource_kind_label || it.category)}</span>
             ${it.size_display ? `<span>· ${esc(it.size_display)}</span>` : ""}
-            ${it.license ? `<span>· ${esc(it.license)}</span>` : ""}
           </div>
+          ${it.non_reader_note ? `<div class="exp-role-note">${esc(it.non_reader_note)}</div>` : ""}
           ${actions.length ? `<div class="lib-actions">${actions.join("")}</div>` : ""}
         </div>`;
       })
@@ -1202,8 +1282,13 @@
     });
     wrap.querySelectorAll("[data-open-ds]").forEach((btn) => {
       const spec = btn.dataset.openDs;
-      btn.addEventListener("click", () => openTarget(spec));
+      btn.addEventListener("click", () => {
+        if (spec === "nt") openTarget("John 1:1-18");
+        else if (spec === "lxx") openTarget("Gen 1:1-5");
+        else openTarget(spec, { doc: 0 });
+      });
     });
+    bindContextualResourceActions(wrap);
     wrap.querySelectorAll("[data-activate-lex]").forEach((btn) => {
       const lid = btn.dataset.activateLex;
       btn.addEventListener("click", async () => {
@@ -1268,6 +1353,7 @@
     query: "",
     shelf: "all",
     category: "all",
+    kind: "all",
     status: "all",
     license: "all",
     sort: "default",
@@ -1464,31 +1550,140 @@
     if (packTab) packTab.textContent = `Curated Packs (${(explorerData.library.packs || []).length})`;
   }
 
+  function bindContextualResourceActions(container) {
+    if (!container) return;
+    container.querySelectorAll("[data-exp-open-feature]").forEach((btn) => {
+      const target = btn.dataset.expOpenFeature;
+      let meta = {};
+      try {
+        meta = JSON.parse(btn.dataset.featureMeta || "{}");
+      } catch (_) {}
+      btn.addEventListener("click", async () => {
+        if (meta.show_translation) {
+          state.showTranslation = true;
+          syncReadingClasses();
+        }
+        closeLibraryExplorer();
+        await openTarget(target, { doc: 0 });
+        if (meta.inspector_tab) {
+          const ws = $("#workspace");
+          if (ws) ws.classList.remove("inspector-collapsed");
+          syncFocusModeButton();
+          switchInspectorTab(meta.inspector_tab);
+        }
+      });
+    });
+    container.querySelectorAll("[data-exp-syntax-target]").forEach((btn) => {
+      const synTarget = btn.dataset.expSyntaxTarget;
+      btn.addEventListener("click", () => {
+        closeLibraryExplorer();
+        const ws = $("#workspace");
+        if (ws) ws.classList.remove("sidebar-collapsed");
+        syncFocusModeButton();
+        switchNavTab("search");
+        switchSearchMode("syntax");
+        const sel = $("#syntax-search-target");
+        if (sel) sel.value = synTarget;
+        const inp = $("#syntax-search-input");
+        if (inp) inp.focus();
+        showToast(`Syntax Search ready on ${synTarget}`);
+      });
+    });
+    container.querySelectorAll("[data-exp-open-tool]").forEach((btn) => {
+      const kind = btn.dataset.expOpenTool;
+      btn.addEventListener("click", () => {
+        closeLibraryExplorer();
+        if (kind === "open_engine") {
+          const pop = $("#engine-popover");
+          if (pop) pop.classList.remove("hidden");
+        } else if (kind === "open_semantic") {
+          const ws = $("#workspace");
+          if (ws) ws.classList.remove("sidebar-collapsed");
+          syncFocusModeButton();
+          switchNavTab("search");
+          switchSearchMode("fts");
+          const modeSel = $("#search-mode-select");
+          if (modeSel) {
+            modeSel.value = "semantic";
+            modeSel.dispatchEvent(new Event("change"));
+          }
+          const inp = $("#search-query-input");
+          if (inp) inp.focus();
+        } else if (kind === "open_restore") {
+          state.showRestore = true;
+          syncReadingClasses();
+          loadRestoreStatus();
+          const inp = $("#restore-text-input");
+          if (inp) inp.focus();
+        }
+      });
+    });
+    container.querySelectorAll("[data-exp-browse-col]").forEach((btn) => {
+      const colId = btn.dataset.expBrowseCol;
+      btn.addEventListener("click", () => {
+        expWorksState.collection = colId || "";
+        expWorksState.author = "";
+        expWorksState.letter = "";
+        expWorksState.offset = 0;
+        if ($("#exp-works-collection")) $("#exp-works-collection").value = expWorksState.collection;
+        switchExplorerTab("works");
+      });
+    });
+  }
+
   function renderExplorerDatasetCard(it) {
     const isOk = it.status === "installed" || it.status === "bundled";
     const isByo = it.status === "available" && it.can_download === false;
     const key = `ds:${it.id}`;
     const confirming = pendingRemoveKey === key;
     const actions = [];
+
     if (it.can_open && it.open_spec) {
       actions.push(
         `<button type="button" class="btn-primary btn-sm" data-exp-open-ds="${esc(it.open_spec)}">Open in Reader</button>`
       );
+      if (it.collection_id) {
+        actions.push(
+          `<button type="button" class="btn-subtle btn-sm" data-exp-browse-col="${esc(it.collection_id)}">Browse Works</button>`
+        );
+      }
+    } else if (it.action_kind === "open_reader_feature" && it.action_target) {
+      actions.push(
+        `<button type="button" class="btn-primary btn-sm" data-exp-open-feature="${esc(it.action_target)}" data-feature-meta="${esc(JSON.stringify(it.action_meta || {}))}">${esc(it.action_label || "Open in Reader")}</button>`
+      );
+    } else if (it.action_kind === "syntax_search" && it.action_target) {
+      actions.push(
+        `<button type="button" class="btn-primary btn-sm" data-exp-syntax-target="${esc(it.action_target)}">${esc(it.action_label || "Search Syntax")}</button>`
+      );
+      if (it.secondary_open_target) {
+        actions.push(
+          `<button type="button" class="btn-subtle btn-sm" data-exp-open-ds="${esc(it.secondary_open_target)}">${esc(it.secondary_open_label || "Open in Reader")}</button>`
+        );
+      }
+    } else if (it.action_kind === "open_engine" || it.action_kind === "open_semantic" || it.action_kind === "open_restore") {
+      actions.push(
+        `<button type="button" class="btn-primary btn-sm" data-exp-open-tool="${esc(it.action_kind)}">${esc(it.action_label || "Open Tool")}</button>`
+      );
     }
+
     if (it.status === "available" && it.can_download !== false) {
       actions.push(
         `<button type="button" class="btn-primary btn-sm" data-exp-fetch-ds="${esc(it.id)}"${state.offline ? ' disabled title="Disabled in --offline mode"' : ""}>Download${it.size_display ? ` (${esc(it.size_display)})` : ""}</button>`
       );
     } else if (isByo) {
       const envHint = it.byo_env_var ? `Set ${it.byo_env_var}` : "Bring-your-own URL";
-      actions.push(`<span class="muted-meta">${esc(envHint)}</span>`);
+      actions.push(`<span class="muted-meta mono">${esc(envHint)}</span>`);
     }
+
     if (it.lexicon_id && isOk) {
       if (it.lexicon_active) {
-        actions.push(`<span class="tag-badge ok">active lexicon</span>`);
+        actions.push(`<span class="tag-badge ok">Active Lexicon</span>`);
+        actions.push(
+          `<button type="button" class="btn-subtle btn-sm" data-exp-deactivate-lex="${esc(it.lexicon_id)}">Disable</button>`
+        );
       } else {
         actions.push(
-          `<button type="button" class="btn-subtle btn-sm" data-exp-activate-lex="${esc(it.lexicon_id)}">Activate Lexicon</button>`
+          `<button type="button" class="btn-primary btn-sm" data-exp-activate-lex="${esc(it.lexicon_id)}">Activate Lexicon</button>`
         );
       }
     }
@@ -1497,22 +1692,29 @@
         `<button type="button" class="${confirming ? "btn-danger-confirm" : "btn-danger-subtle"}" data-exp-remove-ds="${esc(it.id)}">${confirming ? "Confirm remove?" : "Remove"}</button>`
       );
     }
+
     const statusLabel = isByo ? "bring-your-own" : it.status;
+    const kindClass = it.resource_kind ? `kind-${it.resource_kind}` : "";
+    const descText = it.clean_description || it.description || "";
+    const roleNote = it.non_reader_note
+      ? `<div class="exp-role-note">${esc(it.non_reader_note)}</div>`
+      : (!isOk && it.usage_hint ? `<div class="exp-usage-hint">${esc(it.usage_hint)}</div>` : "");
     return `
-      <div class="exp-ds-card">
+      <div class="exp-ds-card ${kindClass}">
         <div>
-          <div class="exp-ds-card-top">
-            <div class="exp-ds-card-title">${esc(it.title || it.id)}</div>
+          <div class="exp-ds-card-badges">
+            ${it.resource_kind_label ? `<span class="kind-pill ${kindClass}">${esc(it.resource_kind_label)}</span>` : ""}
             <span class="tag-badge ${isOk ? "ok" : ""}">${esc(statusLabel)}</span>
           </div>
-          <div class="exp-ds-card-desc">${esc(it.description || "")}</div>
+          <div class="exp-ds-card-title">${esc(it.title || it.id)}</div>
+          <div class="exp-ds-card-desc">${esc(descText)}</div>
+          ${roleNote}
         </div>
-        <div>
+        <div class="exp-ds-card-foot">
           <div class="lib-item-meta">
             <span class="mono">${esc(it.id)}</span>
-            ${it.shelf_label ? `<span>· ${esc(it.shelf_label)}</span>` : ""}
             ${it.size_display ? `<span>· ${esc(it.size_display)}</span>` : ""}
-            ${it.license ? `<span>· ${esc(it.license)}</span>` : ""}
+            ${(it.license_display || it.license) ? `<span>· ${esc(it.license_display || it.license)}</span>` : ""}
           </div>
           ${actions.length ? `<div class="lib-actions">${actions.join("")}</div>` : ""}
         </div>
@@ -1529,6 +1731,7 @@
         else openAndCollapse(spec, { doc: 0 });
       });
     });
+    bindContextualResourceActions(container);
     container.querySelectorAll("[data-exp-fetch-ds]").forEach((btn) => {
       const ds = btn.dataset.expFetchDs;
       const idle = btn.textContent;
@@ -1548,6 +1751,23 @@
           showToast(`Activation failed: ${err.message}`, 4000);
           btn.disabled = false;
           btn.textContent = "Activate Lexicon";
+        }
+      });
+    });
+    container.querySelectorAll("[data-exp-deactivate-lex]").forEach((btn) => {
+      const lid = btn.dataset.expDeactivateLex;
+      btn.addEventListener("click", async () => {
+        btn.disabled = true;
+        btn.textContent = "Disabling…";
+        try {
+          await apiPost("/api/lexicon/deactivate", { id: lid });
+          await loadExplorerOverview();
+          renderLibraryAll();
+          showToast(`Disabled ${lid} dictionary`);
+        } catch (err) {
+          showToast(`Disable failed: ${err.message}`, 4000);
+          btn.disabled = false;
+          btn.textContent = "Disable";
         }
       });
     });
@@ -1572,8 +1792,9 @@
     const grid = $("#exp-shelves-grid");
     if (grid) {
       grid.innerHTML = shelves
-        .map(
-          (s) => `
+        .map((s) => {
+          const pct = s.total_count > 0 ? Math.round((s.installed_count / s.total_count) * 100) : 0;
+          return `
           <button type="button" class="exp-shelf-card ${explorerSelectedShelf === s.id ? "active" : ""}" data-shelf-pick="${esc(s.id)}">
             <div class="exp-shelf-top">
               <span class="exp-shelf-title">${esc(s.label)}</span>
@@ -1581,8 +1802,9 @@
             </div>
             <div class="exp-shelf-span">${esc(s.span)}</div>
             <div class="exp-shelf-desc">${esc(s.description)}</div>
-          </button>`
-        )
+            <div class="exp-shelf-progress"><span style="width:${pct}%"></span></div>
+          </button>`;
+        })
         .join("");
       grid.querySelectorAll("[data-shelf-pick]").forEach((btn) => {
         btn.addEventListener("click", () => {
@@ -1637,19 +1859,21 @@
               </div>
               <div class="exp-author-chips">
                 ${(c.top_authors || [])
+                  .slice(0, 6)
                   .map(
                     (a) =>
-                      `<button type="button" class="exp-author-chip" data-jump-col="${esc(c.id)}" data-jump-author="${esc(a.name)}" title="Browse works by ${esc(a.name)}">${esc(a.name)} (${a.works})</button>`
+                      `<button type="button" class="exp-author-chip" data-jump-col="${esc(c.id)}" data-jump-author="${esc(a.name)}" title="Browse ${a.works} works by ${esc(a.name)}"><span class="exp-author-chip-name">${esc(a.name)}</span><span class="exp-author-chip-cnt">${a.works}</span></button>`
                   )
                   .join("")}
               </div>
               <div class="lib-actions">
-                <button type="button" class="btn-subtle btn-sm" data-browse-col="${esc(c.id)}">Browse ${Number(c.works || 0).toLocaleString()} Works</button>
                 ${
                   c.installed
-                    ? `<button type="button" class="btn-primary btn-sm" data-open-col="${esc(c.id)}">Open First Work</button>
+                    ? `<button type="button" class="btn-primary btn-sm" data-open-col="${esc(c.id)}">Open in Reader</button>
+                       <button type="button" class="btn-subtle btn-sm" data-browse-col="${esc(c.id)}">Browse ${Number(c.works || 0).toLocaleString()} Works</button>
                        <button type="button" class="${confirming ? "btn-danger-confirm" : "btn-danger-subtle"}" data-exp-remove-ds="${esc(c.asset_name)}">${confirming ? "Confirm remove?" : "Remove"}</button>`
-                    : `<button type="button" class="btn-primary btn-sm" data-exp-fetch-ds="${esc(c.asset_name)}"${state.offline ? ' disabled title="Disabled in --offline mode"' : ""}>Download (${esc(c.size_display || "collection")})</button>`
+                    : `<button type="button" class="btn-primary btn-sm" data-exp-fetch-ds="${esc(c.asset_name)}"${state.offline ? ' disabled title="Disabled in --offline mode"' : ""}>Download (${esc(c.size_display || "collection")})</button>
+                       <button type="button" class="btn-subtle btn-sm" data-browse-col="${esc(c.id)}">Browse ${Number(c.works || 0).toLocaleString()} Works</button>`
                 }
               </div>
             </div>`;
@@ -2054,18 +2278,18 @@
 
   function renderExplorerDatasets() {
     if (!explorerData || !explorerData.library) return;
-    const catWrap = $("#exp-ds-cat-pills");
-    if (catWrap) {
-      const cats = explorerData.library.categories || [];
-      catWrap.innerHTML = cats
+    const kindWrap = $("#exp-ds-kind-pills");
+    if (kindWrap) {
+      const kinds = explorerData.library.resource_kinds || [];
+      kindWrap.innerHTML = kinds
         .map(
-          (c) =>
-            `<button type="button" class="lib-pill ${expDsState.category === c.id ? "active" : ""}" data-exp-cat="${esc(c.id)}">${esc(c.label)} (${c.count})</button>`
+          (k) =>
+            `<button type="button" class="lib-pill ${expDsState.kind === k.id ? "active" : ""}" data-exp-kind="${esc(k.id)}">${esc(k.label)} (${k.count})</button>`
         )
         .join("");
-      catWrap.querySelectorAll("[data-exp-cat]").forEach((btn) => {
+      kindWrap.querySelectorAll("[data-exp-kind]").forEach((btn) => {
         btn.addEventListener("click", () => {
-          expDsState.category = btn.dataset.expCat || "all";
+          expDsState.kind = btn.dataset.expKind || "all";
           renderExplorerDatasets();
         });
       });
@@ -2074,6 +2298,7 @@
     const q = (expDsState.query || "").trim().toLowerCase();
     let items = (explorerData.library.items || []).filter((it) => {
       if (expDsState.shelf !== "all" && it.shelf !== expDsState.shelf) return false;
+      if (expDsState.kind !== "all" && it.resource_kind !== expDsState.kind) return false;
       if (expDsState.category !== "all" && it.category !== expDsState.category) return false;
       if (expDsState.license !== "all" && it.license_tier !== expDsState.license) return false;
       if (expDsState.status === "byo") {
@@ -2088,6 +2313,7 @@
         (it.id || "").toLowerCase().includes(q) ||
         (it.title || "").toLowerCase().includes(q) ||
         (it.description || "").toLowerCase().includes(q) ||
+        (it.resource_kind_label || "").toLowerCase().includes(q) ||
         (it.shelf_label || "").toLowerCase().includes(q) ||
         (it.license || "").toLowerCase().includes(q)
       );
@@ -2512,15 +2738,17 @@
         section.appendChild(hdr);
       }
 
+      const isBiblicalDoc = Boolean(doc.context && doc.context.is_biblical);
       const flow = document.createElement("div");
       flow.className = "token-flow";
       for (const tok of blk.tokens || []) {
         state.tokensById.set(tok.id, tok);
         state.orderedTokenIds.push(tok.id);
 
+        const isPunct = tok.upos === "PUNCT" || /^[.,;·:!?()\[\]«»—–\-"'ʼ’]+$/.test(tok.text || "");
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "tok";
+        btn.className = isPunct ? "tok tok-punct" : "tok";
         if (tok.uncertainty_flagged) btn.classList.add("is-uncertain");
         if (tok.edited) btn.classList.add("is-edited");
         btn.dataset.tid = String(tok.id);
@@ -2532,18 +2760,19 @@
         surf.textContent = tok.text;
         btn.appendChild(surf);
 
-        const il = document.createElement("span");
-        il.className = "tok-interlinear";
-        il.innerHTML = `
-          <span class="tok-lemma">${esc(tok.lemma || "")}</span>
-          <span class="tok-meta-mini">${esc(tok.upos || "")}${tok.strongs ? ` · ${esc(tok.strongs)}` : ""}</span>
-          ${tok.gloss ? `<span class="tok-gloss">${esc(tok.gloss)}</span>` : ""}
-        `;
-        btn.appendChild(il);
-
-        btn.addEventListener("mouseenter", (ev) => onTokenHover(tok.id, ev));
-        btn.addEventListener("mousemove", (ev) => moveTooltip(ev));
-        btn.addEventListener("mouseleave", () => clearTokenHover());
+        if (!isPunct) {
+          const il = document.createElement("span");
+          il.className = "tok-interlinear";
+          const strongsMini = isBiblicalDoc && tok.strongs ? ` · ${esc(tok.strongs)}` : "";
+          il.innerHTML = `
+            <span class="tok-lemma">${esc(tok.lemma || "")}</span>
+            <span class="tok-meta-mini">${esc(tok.upos || "")}${strongsMini}</span>
+            ${tok.gloss ? `<span class="tok-gloss">${esc(tok.gloss)}</span>` : ""}
+          `;
+          btn.appendChild(il);
+          btn.addEventListener("mouseenter", (ev) => onTokenHover(tok.id, ev));
+          btn.addEventListener("mouseleave", () => clearTokenHover());
+        }
         btn.addEventListener("click", () => selectToken(tok.id));
 
         flow.appendChild(btn);
@@ -2590,7 +2819,11 @@
 
     // Auto-select the first word so the parallel inspector is immediately alive and useful!
     if (state.orderedTokenIds.length > 0) {
-      selectToken(state.orderedTokenIds[0], { scroll: false });
+      const firstWord = state.orderedTokenIds.find((tid) => {
+        const t = state.tokensById.get(tid);
+        return t && t.upos !== "PUNCT" && !/^[.,;·:!?()\[\]«»—–\-"'ʼ’]+$/.test(t.text || "");
+      });
+      selectToken(firstWord !== undefined ? firstWord : state.orderedTokenIds[0], { scroll: false });
     } else {
       renderSyntaxSvg(null);
     }
@@ -2605,9 +2838,11 @@
     btn.classList.toggle("is-edited", Boolean(tok.edited));
     const il = btn.querySelector(".tok-interlinear");
     if (il) {
+      const isBiblicalDoc = Boolean(state.doc && state.doc.context && state.doc.context.is_biblical);
+      const strongsMini = isBiblicalDoc && tok.strongs ? ` · ${esc(tok.strongs)}` : "";
       il.innerHTML = `
         <span class="tok-lemma">${esc(tok.lemma || "")}</span>
-        <span class="tok-meta-mini">${esc(tok.upos || "")}${tok.strongs ? ` · ${esc(tok.strongs)}` : ""}</span>
+        <span class="tok-meta-mini">${esc(tok.upos || "")}${strongsMini}</span>
         ${tok.gloss ? `<span class="tok-gloss">${esc(tok.gloss)}</span>` : ""}
       `;
     }
@@ -2662,6 +2897,34 @@
     return parts.join(" · ");
   }
 
+  function positionTooltipForElement(el, ev) {
+    const tt = $("#word-tooltip");
+    if (!tt || tt.classList.contains("hidden")) return;
+    const margin = 10;
+    const gap = 8;
+    const w = tt.offsetWidth || 220;
+    const h = tt.offsetHeight || 54;
+    if (el && typeof el.getBoundingClientRect === "function") {
+      const rect = el.getBoundingClientRect();
+      let x = rect.left + (rect.width - w) / 2;
+      let y = rect.top - h - gap;
+      if (y < 60) y = rect.bottom + gap;
+      x = Math.max(margin, Math.min(x, window.innerWidth - w - margin));
+      y = Math.max(margin, Math.min(y, window.innerHeight - h - margin));
+      tt.style.left = `${Math.round(x)}px`;
+      tt.style.top = `${Math.round(y)}px`;
+      return;
+    }
+    if (ev) {
+      let x = ev.clientX + 14;
+      let y = ev.clientY - h - 12;
+      if (y < 60) y = ev.clientY + 16;
+      x = Math.max(margin, Math.min(x, window.innerWidth - w - margin));
+      tt.style.left = `${Math.round(x)}px`;
+      tt.style.top = `${Math.round(y)}px`;
+    }
+  }
+
   function onTokenHover(tokId, ev) {
     clearTokenHover();
     const tok = state.tokensById.get(tokId);
@@ -2679,10 +2942,14 @@
       if (dEl) dEl.classList.add("is-dependent");
     }
 
-    // Show crisp hover micro-tooltip
+    // Do not cover the currently selected token (its full details are already in the Inspector)
+    if (tokId === state.selectedTokenId) return;
+
+    // Show crisp hover micro-tooltip anchored cleanly above the hovered token
     const tt = $("#word-tooltip");
+    const isBiblicalDoc = Boolean(state.doc && state.doc.context && state.doc.context.is_biblical);
     const relStr = tok.relation ? ` · ${tok.relation}` : "";
-    const strStr = tok.strongs ? ` · ${tok.strongs}` : "";
+    const strStr = isBiblicalDoc && tok.strongs ? ` · ${tok.strongs}` : "";
     const calLine = formatCalibratedSummary(tok);
     tt.innerHTML = `
       <div class="tt-head">${esc(tok.text)} → ${esc(tok.lemma || tok.text)}</div>
@@ -2691,21 +2958,7 @@
       ${tok.scholar_note ? `<div class="tt-sub">Note: ${esc(tok.scholar_note.slice(0, 72))}</div>` : ""}
     `;
     tt.classList.remove("hidden");
-    moveTooltip(ev);
-  }
-
-  function moveTooltip(ev) {
-    const tt = $("#word-tooltip");
-    if (tt.classList.contains("hidden")) return;
-    const pad = 14;
-    const w = tt.offsetWidth || 220;
-    const h = tt.offsetHeight || 54;
-    let x = ev.clientX + pad;
-    let y = ev.clientY + pad;
-    if (x + w > window.innerWidth - 10) x = ev.clientX - w - pad;
-    if (y + h > window.innerHeight - 10) y = ev.clientY - h - pad;
-    tt.style.left = `${Math.max(8, x)}px`;
-    tt.style.top = `${Math.max(8, y)}px`;
+    positionTooltipForElement(el, ev);
   }
 
   function clearTokenHover() {
@@ -2720,6 +2973,7 @@
   async function selectToken(tokId, opts = { scroll: false }) {
     const tok = state.tokensById.get(tokId);
     if (!tok) return;
+    $("#word-tooltip").classList.add("hidden");
     state.selectedTokenId = tokId;
 
     $$(".tok.is-selected").forEach((el) => el.classList.remove("is-selected"));
@@ -2863,6 +3117,7 @@
 
     const confPos = tok.confidence_pos != null ? `POS ${(tok.confidence_pos * 100).toFixed(1)}%` : "";
     const confLem = tok.confidence_lemma != null ? `Lemma ${(tok.confidence_lemma * 100).toFixed(1)}%` : "";
+    const isBiblicalDoc = Boolean(state.doc && state.doc.context && state.doc.context.is_biblical);
 
     pane.innerHTML = `
       <div class="word-hero">
@@ -2876,7 +3131,7 @@
         </div>
         ${tok.gloss ? `<div class="word-hero-gloss">“${esc(tok.gloss)}”</div>` : ""}
         <div class="badge-row">
-          ${tok.strongs ? `<span class="tag-badge indigo">${esc(tok.strongs)}</span>` : ""}
+          ${isBiblicalDoc && tok.strongs ? `<span class="tag-badge indigo">${esc(tok.strongs)}</span>` : ""}
           ${tok.relation ? `<span class="tag-badge">${esc(tok.relation)}</span>` : ""}
           ${tok.lemma_source ? `<span class="tag-badge">${esc(tok.lemma_source)}</span>` : ""}
           ${tok.edited ? `<span class="tag-badge ok">edited${tok.reviewer ? ` · ${esc(tok.reviewer)}` : ""}</span>` : ""}
@@ -2885,13 +3140,105 @@
           ${confLem ? `<span class="tag-badge ok">${esc(confLem)}</span>` : ""}
         </div>
         ${tok.scholar_note ? `<div class="scholar-note-box"><strong>Scholar Note:</strong> ${esc(tok.scholar_note)}${tok.reviewed_at ? `<div class="muted-meta">${esc(tok.reviewer || "scholar")} · ${esc(tok.reviewed_at)}</div>` : ""}</div>` : ""}
-        <div style="margin-top:8px">
-          <button type="button" class="btn-subtle btn-sm" id="btn-highlight-lemma">Highlight all occurrences</button>
-          <button type="button" class="btn-subtle btn-sm" id="btn-jump-lexicon">Open Dictionary →</button>
+        <div class="word-hero-actions">
+          <button type="button" class="btn-subtle btn-sm" id="btn-highlight-lemma">Highlight occurrences</button>
+          <button type="button" class="btn-subtle btn-sm" id="btn-jump-lexicon">Dictionary →</button>
         </div>
       </div>
 
       ${renderConfidenceMetersCard(tok)}
+
+      <div class="insp-card">
+        <h3>Grammar &amp; Morphology</h3>
+        <div class="kv-grid">
+          <div class="kv-key">UPOS</div><div class="kv-val mono">${esc(tok.upos || "—")}</div>
+          ${tok.xpos ? `<div class="kv-key">AGDT XPOS</div><div class="kv-val mono">${esc(tok.xpos)}</div>` : ""}
+          ${tok.robinson ? `<div class="kv-key">Robinson</div><div class="kv-val mono">${esc(tok.robinson)}</div>` : ""}
+          ${tok.feats ? `<div class="kv-key">UD Feats</div><div class="kv-val mono">${esc(tok.feats)}</div>` : ""}
+          ${morphItems.map(([k, v]) => `<div class="kv-key">${esc(k)}</div><div class="kv-val">${esc(v)}</div>`).join("")}
+        </div>
+      </div>
+
+      <div class="insp-card">
+        <h3>Syntactic Role</h3>
+        ${
+          tok.relation || headTok || depToks.length
+            ? `
+          <div class="kv-grid">
+            <div class="kv-key">Relation</div><div class="kv-val mono">${esc(tok.relation || "—")}</div>
+            <div class="kv-key">Syntactic Head</div>
+            <div class="kv-val">
+              ${
+                headTok
+                  ? `<button type="button" class="link-chip" data-jump-tid="${headTok.id}"><span class="greek-inline">${esc(headTok.text)}</span> (${esc(headTok.upos)})</button>`
+                  : tok.head_sent === 0 && tok.relation
+                  ? `<span class="tag-badge accent">ROOT</span>`
+                  : "—"
+              }
+            </div>
+            <div class="kv-key">Dependents</div>
+            <div class="kv-val">
+              ${
+                depToks.length
+                  ? depToks
+                      .map((d) => `<button type="button" class="link-chip" data-jump-tid="${d.id}"><span class="greek-inline">${esc(d.text)}</span> <span class="mono">${esc(d.relation)}</span></button>`)
+                      .join("")
+                  : `<span class="muted-meta">None</span>`
+              }
+            </div>
+          </div>`
+            : `<p class="muted-meta" style="margin:0">Enable <strong>Neural Pipeline</strong> in the Engine menu for full UD dependency trees, XPOS, and syntactic arcs.</p>`
+        }
+      </div>
+
+      ${
+        detail
+          ? `
+      <div class="insp-card">
+        <h3>Phonology &amp; Pronunciation</h3>
+        <div class="kv-grid">
+          <div class="kv-key">Syllables</div><div class="kv-val greek-inline">${esc((detail.syllables || []).join(" · ") || "—")}</div>
+          <div class="kv-key">Accent</div><div class="kv-val">${esc(detail.accent && detail.accent.classification ? `${detail.accent.classification} (${detail.accent.accent_type || ""})` : "—")}</div>
+          <div class="kv-key">Attic IPA</div><div class="kv-val mono">${esc(detail.ipa && detail.ipa.attic ? `/${detail.ipa.attic}/` : "—")}</div>
+          <div class="kv-key">Koine IPA</div><div class="kv-val mono">${esc(detail.ipa && detail.ipa.koine ? `/${detail.ipa.koine}/` : "—")}</div>
+        </div>
+      </div>
+
+      ${
+        detail.morph_candidates && detail.morph_candidates.length
+          ? `<div class="insp-card">
+              <h3>Rule-Based Morphological Analyses</h3>
+              ${detail.morph_candidates
+                .slice(0, 6)
+                .map((m) => `<div class="edition-diff-box"><strong class="greek-inline">${esc(m.lemma)}</strong> · <span class="mono">${esc(m.pos || "")}</span> ${esc([m.tense, m.mood, m.voice, m.person, m.case, m.number, m.gender].filter(Boolean).join(" "))}</div>`)
+                .join("")}
+            </div>`
+          : ""
+      }
+
+      ${
+        detail.paradigm_forms && detail.paradigm_forms.length
+          ? `<div class="insp-card">
+              <h3>Related Paradigm Forms</h3>
+              <div class="badge-row">${detail.paradigm_forms.map((f) => `<span class="tag-badge greek-inline">${esc(f)}</span>`).join("")}</div>
+            </div>`
+          : ""
+      }
+
+      ${
+        detail.explanation
+          ? `<details class="edit-panel">
+              <summary>Pipeline Decision Trace</summary>
+              <div class="kv-grid" style="margin-top:8px">
+                <div class="kv-key">Lemma Route</div><div class="kv-val mono">${esc(detail.explanation.lemma_source || "—")}</div>
+                <div class="kv-key">Review Flag</div><div class="kv-val">${detail.explanation.needs_review ? "Needs review" : "Verified / standard"}</div>
+                ${detail.explanation.note ? `<div class="kv-key">Note</div><div class="kv-val">${esc(detail.explanation.note)}</div>` : ""}
+              </div>
+            </details>`
+          : ""
+      }`
+          : ""
+      }
 
       <details class="edit-panel" ${tok.edited ? "open" : ""}>
         <summary>Edit Annotation</summary>
@@ -2937,98 +3284,6 @@
           </div>
         </form>
       </details>
-
-      <div class="insp-card">
-        <h3>Grammatical Tagging &amp; Morphology</h3>
-        <div class="kv-grid">
-          <div class="kv-key">UPOS</div><div class="kv-val mono">${esc(tok.upos || "—")}</div>
-          ${tok.xpos ? `<div class="kv-key">AGDT XPOS</div><div class="kv-val mono">${esc(tok.xpos)}</div>` : ""}
-          ${tok.robinson ? `<div class="kv-key">Robinson</div><div class="kv-val mono">${esc(tok.robinson)}</div>` : ""}
-          ${tok.feats ? `<div class="kv-key">UD Feats</div><div class="kv-val mono">${esc(tok.feats)}</div>` : ""}
-          ${morphItems.map(([k, v]) => `<div class="kv-key">${esc(k)}</div><div class="kv-val">${esc(v)}</div>`).join("")}
-        </div>
-      </div>
-
-      <div class="insp-card">
-        <h3>Syntactic Parsing</h3>
-        ${
-          tok.relation || headTok || depToks.length
-            ? `
-          <div class="kv-grid">
-            <div class="kv-key">Relation</div><div class="kv-val mono">${esc(tok.relation || "—")}</div>
-            <div class="kv-key">Syntactic Head</div>
-            <div class="kv-val">
-              ${
-                headTok
-                  ? `<button type="button" class="link-chip" data-jump-tid="${headTok.id}"><span class="greek-inline">${esc(headTok.text)}</span> (${esc(headTok.upos)})</button>`
-                  : tok.head_sent === 0 && tok.relation
-                  ? `<span class="tag-badge accent">ROOT</span>`
-                  : "—"
-              }
-            </div>
-            <div class="kv-key">Dependents</div>
-            <div class="kv-val">
-              ${
-                depToks.length
-                  ? depToks
-                      .map((d) => `<button type="button" class="link-chip" data-jump-tid="${d.id}"><span class="greek-inline">${esc(d.text)}</span> <span class="mono">${esc(d.relation)}</span></button>`)
-                      .join("")
-                  : `<span class="muted-meta">None</span>`
-              }
-            </div>
-          </div>`
-            : `<p class="muted-meta" style="margin:0">Enable <strong>Neural Pipeline</strong> in the Engine menu for full UD dependency trees, XPOS, and syntactic arcs.</p>`
-        }
-      </div>
-
-      ${
-        detail
-          ? `
-      <div class="insp-card">
-        <h3>Phonology, Syllables &amp; Accentuation</h3>
-        <div class="kv-grid">
-          <div class="kv-key">Syllables</div><div class="kv-val greek-inline">${esc((detail.syllables || []).join(" · ") || "—")}</div>
-          <div class="kv-key">Accent</div><div class="kv-val">${esc(detail.accent && detail.accent.classification ? `${detail.accent.classification} (${detail.accent.accent_type || ""})` : "—")}</div>
-          <div class="kv-key">Attic IPA</div><div class="kv-val mono">${esc(detail.ipa && detail.ipa.attic ? `/${detail.ipa.attic}/` : "—")}</div>
-          <div class="kv-key">Koine IPA</div><div class="kv-val mono">${esc(detail.ipa && detail.ipa.koine ? `/${detail.ipa.koine}/` : "—")}</div>
-        </div>
-      </div>
-
-      ${
-        detail.morph_candidates && detail.morph_candidates.length
-          ? `<div class="insp-card">
-              <h3>Rule-Based Morphological Analyses</h3>
-              ${detail.morph_candidates
-                .slice(0, 6)
-                .map((m) => `<div class="edition-diff-box"><strong class="greek-inline">${esc(m.lemma)}</strong> · <span class="mono">${esc(m.pos || "")}</span> ${esc([m.tense, m.mood, m.voice, m.person, m.case, m.number, m.gender].filter(Boolean).join(" "))}</div>`)
-                .join("")}
-            </div>`
-          : ""
-      }
-
-      ${
-        detail.paradigm_forms && detail.paradigm_forms.length
-          ? `<div class="insp-card">
-              <h3>Related Paradigm Forms</h3>
-              <div class="badge-row">${detail.paradigm_forms.map((f) => `<span class="tag-badge greek-inline">${esc(f)}</span>`).join("")}</div>
-            </div>`
-          : ""
-      }
-
-      ${
-        detail.explanation
-          ? `<div class="insp-card">
-              <h3>Pipeline Decision Trace</h3>
-              <div class="kv-grid">
-                <div class="kv-key">Lemma Route</div><div class="kv-val mono">${esc(detail.explanation.lemma_source || "—")}</div>
-                <div class="kv-key">Review Flag</div><div class="kv-val">${detail.explanation.needs_review ? "Needs review" : "Verified / standard"}</div>
-                ${detail.explanation.note ? `<div class="kv-key">Note</div><div class="kv-val">${esc(detail.explanation.note)}</div>` : ""}
-              </div>
-            </div>`
-          : ""
-      }`
-          : ""
-      }
     `;
 
     pane.querySelectorAll("[data-jump-tid]").forEach((btn) => {
@@ -4163,10 +4418,31 @@
     $$(".nav-tab").forEach((b) => b.addEventListener("click", () => switchNavTab(b.dataset.nav)));
     $$(".insp-tab").forEach((b) => b.addEventListener("click", () => switchInspectorTab(b.dataset.insp)));
 
-    // Collapse toggles
-    $("#btn-toggle-sidebar").addEventListener("click", () => $("#workspace").classList.toggle("sidebar-collapsed"));
-    $("#btn-toggle-inspector").addEventListener("click", () => $("#workspace").classList.toggle("inspector-collapsed"));
+    // Collapse & Focus toggles
+    $("#btn-toggle-sidebar").addEventListener("click", () => {
+      $("#workspace").classList.toggle("sidebar-collapsed");
+      syncFocusModeButton();
+    });
+    $("#btn-toggle-inspector").addEventListener("click", () => {
+      $("#workspace").classList.toggle("inspector-collapsed");
+      syncFocusModeButton();
+    });
+    if ($("#btn-focus-mode")) $("#btn-focus-mode").addEventListener("click", toggleFocusMode);
     $("#btn-theme").addEventListener("click", toggleTheme);
+    if ($("#btn-shortcuts")) {
+      $("#btn-shortcuts").addEventListener("click", () => $("#shortcuts-modal").classList.remove("hidden"));
+    }
+    if ($("#btn-close-shortcuts")) {
+      $("#btn-close-shortcuts").addEventListener("click", () => $("#shortcuts-modal").classList.add("hidden"));
+    }
+    if ($("#shortcuts-modal")) {
+      $("#shortcuts-modal").addEventListener("click", (e) => {
+        if (e.target === $("#shortcuts-modal")) $("#shortcuts-modal").classList.add("hidden");
+      });
+    }
+    if ($("#reading-sheet")) {
+      $("#reading-sheet").addEventListener("scroll", () => $("#word-tooltip").classList.add("hidden"), { passive: true });
+    }
 
     // Quick jump bar
     $("#quick-jump-form").addEventListener("submit", (e) => {
@@ -4599,17 +4875,59 @@
       applyFontSize();
     });
 
-    // Engine & Export popovers
-    $("#btn-engine").addEventListener("click", () => $("#engine-popover").classList.toggle("hidden"));
+    // Engine, Export & More Tools popovers
+    const closeAllPopovers = () => {
+      const ep = $("#engine-popover");
+      const ex = $("#export-menu");
+      const mt = $("#more-tools-menu");
+      if (ep) ep.classList.add("hidden");
+      if (ex) ex.classList.add("hidden");
+      if (mt) mt.classList.add("hidden");
+      if ($("#btn-export")) $("#btn-export").setAttribute("aria-expanded", "false");
+      if ($("#btn-more-tools")) $("#btn-more-tools").setAttribute("aria-expanded", "false");
+    };
+
+    $("#btn-engine").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = $("#engine-popover").classList.contains("hidden");
+      closeAllPopovers();
+      if (willOpen) $("#engine-popover").classList.remove("hidden");
+    });
     $("#btn-close-engine").addEventListener("click", () => $("#engine-popover").classList.add("hidden"));
 
-    $("#btn-export").addEventListener("click", () => $("#export-menu").classList.toggle("hidden"));
+    $("#btn-export").addEventListener("click", (e) => {
+      e.stopPropagation();
+      const willOpen = $("#export-menu").classList.contains("hidden");
+      closeAllPopovers();
+      if (willOpen) {
+        $("#export-menu").classList.remove("hidden");
+        $("#btn-export").setAttribute("aria-expanded", "true");
+      }
+    });
     $$("[data-export]").forEach((btn) => {
       btn.addEventListener("click", () => {
         $("#export-menu").classList.add("hidden");
+        $("#btn-export").setAttribute("aria-expanded", "false");
         triggerExport(btn.dataset.export);
       });
     });
+
+    if ($("#btn-more-tools") && $("#more-tools-menu")) {
+      $("#btn-more-tools").addEventListener("click", (e) => {
+        e.stopPropagation();
+        const willOpen = $("#more-tools-menu").classList.contains("hidden");
+        closeAllPopovers();
+        if (willOpen) {
+          $("#more-tools-menu").classList.remove("hidden");
+          $("#btn-more-tools").setAttribute("aria-expanded", "true");
+        }
+      });
+      $("#more-tools-menu").addEventListener("click", (e) => e.stopPropagation());
+    }
+    if ($("#engine-popover")) {
+      $("#engine-popover").addEventListener("click", (e) => e.stopPropagation());
+    }
+    document.addEventListener("click", () => closeAllPopovers());
 
     // Scratchpad Modal
     $("#btn-sandbox").addEventListener("click", () => $("#sandbox-modal").classList.remove("hidden"));
@@ -4638,6 +4956,7 @@
 
     // Custom Translation Modal
     $("#btn-custom-trans").addEventListener("click", () => {
+      closeAllPopovers();
       $("#custom-trans-input").value = state.customTranslation || "";
       $("#trans-modal").classList.remove("hidden");
     });
@@ -5167,11 +5486,11 @@
       }
       if (e.key === "Escape") {
         closeLibraryExplorer();
-        $("#engine-popover").classList.add("hidden");
-        $("#export-menu").classList.add("hidden");
+        closeAllPopovers();
         $("#sandbox-modal").classList.add("hidden");
         $("#trans-modal").classList.add("hidden");
         if ($("#save-sqlite-modal")) $("#save-sqlite-modal").classList.add("hidden");
+        if ($("#shortcuts-modal")) $("#shortcuts-modal").classList.add("hidden");
       } else if (e.key === "l") {
         toggleLibraryExplorer();
       } else if (e.key === "i") {
@@ -5185,6 +5504,16 @@
         if (state.showSideBySide && !state.showTranslation) state.showTranslation = true;
         try { localStorage.setItem("aegean-browser-side-by-side", state.showSideBySide ? "1" : "0"); } catch (_) {}
         syncReadingClasses();
+      } else if (e.key === "f") {
+        toggleFocusMode();
+      } else if (e.key === "[") {
+        $("#workspace").classList.toggle("sidebar-collapsed");
+        syncFocusModeButton();
+      } else if (e.key === "]") {
+        $("#workspace").classList.toggle("inspector-collapsed");
+        syncFocusModeButton();
+      } else if (e.key === "?") {
+        if ($("#shortcuts-modal")) $("#shortcuts-modal").classList.toggle("hidden");
       } else if (e.key === "u") {
         state.showUncertainty = !state.showUncertainty;
         syncReadingClasses();

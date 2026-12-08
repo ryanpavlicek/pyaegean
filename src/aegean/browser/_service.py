@@ -3947,17 +3947,138 @@ def _format_bytes(n: int | None) -> str:
     return f"{val:.1f} GB"
 
 
+_SYNTAX_DB_META: dict[str, tuple[str, str, str]] = {
+    "nt-syntax-db": ("nt-syntax", "John 1:1-18", "Open NT in Reader"),
+    "lxx-syntax-db": ("lxx-syntax", "Gen 1:1-5", "Open LXX in Reader"),
+    "classical-core-syntax-db": ("classical-core-syntax", "Iliad 1.1-50", "Open Iliad in Reader"),
+    "apostolic-fathers-syntax-db": ("apostolic-fathers-syntax", "apostolic-fathers", "Open Apostolic Fathers"),
+    "patristic-core-syntax-db": ("patristic-core-syntax", "church-fathers-early", "Open Church Fathers"),
+    "hellenistic-imperial-syntax-db": ("hellenistic-imperial-syntax", "hellenistic-greek", "Open Hellenistic Greek"),
+}
+
+_COMPANION_ACTION_META: dict[str, tuple[str, str, dict[str, Any], str]] = {
+    "nt-editions": (
+        "Open NT in Reader",
+        "John 1:1-18",
+        {"inspector_tab": "context"},
+        "Unlocks 9 NT editions in the Reader edition switcher",
+    ),
+    "nt-witnesses": (
+        "Open NT Witnesses",
+        "John 1:1-18",
+        {"inspector_tab": "context"},
+        "Unlocks 13 early NT manuscript witnesses in Context",
+    ),
+    "nt-translations": (
+        "Open NT with English",
+        "John 1:1-18",
+        {"show_translation": True},
+        "Powers parallel English translation for all 27 NT books",
+    ),
+    "lxx-translations": (
+        "Open LXX with English",
+        "Gen 1:1-5",
+        {"show_translation": True},
+        "Powers parallel English translation for 54 LXX books",
+    ),
+    "classical-translations": (
+        "Open Iliad with English",
+        "Iliad 1.1-50",
+        {"show_translation": True},
+        "Powers parallel English translations for 584 Classical works",
+    ),
+}
+
+_MODEL_ACTION_META: dict[str, tuple[str, str, str]] = {
+    "grc-joint": (
+        "open_engine",
+        "Engine Settings",
+        "Powers Neural Tagging, Lemmatization & Syntax Arcs",
+    ),
+    "grc-embed": (
+        "open_semantic",
+        "Semantic Search",
+        "Powers Semantic Search & Intertextual Parallels",
+    ),
+    "grc-restore": (
+        "open_restore",
+        "Open Lacuna Restorer",
+        "Powers Exploratory Lacuna Restoration in the Reader",
+    ),
+    "grc-paradigms": (
+        "info",
+        "",
+        "Active automatically in Grammar & Morphology inspector",
+    ),
+    "agdt-derived": (
+        "open_engine",
+        "Engine Settings",
+        "Optional Classical treebank lexicon in Engine Settings",
+    ),
+    "grc-lemma-neural": (
+        "info",
+        "",
+        "Optional Seq2Seq lemmatizer (CLI / Python API)",
+    ),
+}
+
+_AEGEAN_ITEM_NOTES: dict[str, str] = {
+    "lineara": "Undeciphered Aegean script — inspect via Python API, CLI, or Linear A Workbench",
+    "linearb": "Mycenaean syllabic script — inspect via Python API or CLI (aegean info linearb)",
+    "cypriot": "Cypriot syllabary — inspect via Python API or CLI (aegean info cypriot)",
+    "cyprominoan": "Undeciphered Cypro-Minoan script — inspect via Python API or CLI",
+    "damos-corpus": "Linear B tablet archive — inspect via Python API or CLI (aegean info damos)",
+    "sigla-corpus": "Linear A sign-level archive — inspect via Python API or CLI (aegean info sigla)",
+    "linearb-corpus": "Bring-your-own Linear B export slot — use Python API or CLI",
+    "lineara-images": "Facsimile & photo archive used by the Linear A Workbench",
+    "workbench-app": "Standalone Linear A Workbench web app (launch via aegean workbench)",
+}
+
+_RESOURCE_KIND_LABELS: dict[str, str] = {
+    "corpus": "Greek Corpus",
+    "lexicon": "Dictionary",
+    "companion": "Reader Companion",
+    "syntax_db": "Syntax DB",
+    "model": "NLP Model",
+    "aegean": "Aegean Script",
+    "benchmark": "Benchmark Fold",
+    "reference": "Reference Data",
+}
+
+_CLEAN_DESC_TAIL_RE = re.compile(
+    r"(?:\s*Load via aegean\.load\([^)]*\)\.?"
+    r"|\s*use_lexicon\([^)]*\)\s*prefers it\.?"
+    r"|\s*;\s*(?:derived index,\s*)?(?:fetched,\s*)?never bundled"
+    r"|\s*;\s*read-only SQLite)"
+    r"",
+    re.IGNORECASE,
+)
+
+
+def _clean_library_description(desc: str) -> str:
+    """Return human-friendly card copy without raw Python/packaging boilerplate."""
+    text = _CLEAN_DESC_TAIL_RE.sub("", desc or "").strip()
+    text = re.sub(r"\s{2,}", " ", text)
+    text = re.sub(r"\s*;\s*$", "", text).strip()
+    if text and text[0].islower():
+        text = text[0].upper() + text[1:]
+    return text
+
+
 def library_payload() -> dict[str, Any]:
     """Return local PyAegean Library Manager status (datasets, shelves, categories, and curated packs)."""
     from .. import library
     from ..greek import lexicons
+    from ..scripts.greek._collections import COLLECTION_IDS
 
     items = library.list_items()
     raw_summary = library.summary()
     packs_raw = library.list_packs()
     with _NLP_STATE_LOCK:
         active_lex = set(lexicons.active_lexica())
+        strongs_enabled = _MANUAL_LEXICON_OVERRIDES.get("strongs-greek", True) is not False
     lex_asset_to_id = {f"{info.id}-index": info.id for info in lexicons.lexica() if info.hosted}
+    lex_asset_to_id["strongs-greek"] = "strongs-greek"
 
     from ..data import _REMOTE, _env_url_var, _resolve_url
 
@@ -3985,19 +4106,106 @@ def library_payload() -> dict[str, Any]:
             shelf_installed[shelf_id] = shelf_installed.get(shelf_id, 0) + 1
         lex_id = lex_asset_to_id.get(ds_id)
         item_bytes = d.get("bytes")
+        is_ready = status in {"bundled", "installed"}
+        can_open = bool(
+            open_spec
+            and is_ready
+            and str(open_spec) not in _NON_GREEK_OPEN_SPECS
+        )
+
+        # Classify every resource cleanly so every card has either a direct GUI action
+        # or an explicit, plain-English explanation of where it is used.
+        resource_kind = "reference"
+        action_kind: str | None = None
+        action_label: str | None = None
+        action_target: str | None = None
+        action_meta: dict[str, Any] = {}
+        secondary_open_target: str | None = None
+        secondary_open_label: str | None = None
+        collection_id: str | None = None
+        usage_hint: str | None = None
+        non_reader_note: str | None = None
+
+        if ds_id in _AEGEAN_ITEM_NOTES or (open_spec and str(open_spec) in _NON_GREEK_OPEN_SPECS):
+            resource_kind = "aegean"
+            non_reader_note = _AEGEAN_ITEM_NOTES.get(
+                ds_id,
+                "Aegean syllabic script — inspect via Python API or CLI",
+            )
+        elif ds_id in _SYNTAX_DB_META:
+            resource_kind = "syntax_db"
+            syn_target, open_t, open_lbl = _SYNTAX_DB_META[ds_id]
+            usage_hint = "Pre-parsed SQLite database for instant Structural Syntax Search"
+            if is_ready:
+                action_kind = "syntax_search"
+                action_label = "Search Syntax"
+                action_target = syn_target
+                secondary_open_target = open_t
+                secondary_open_label = open_lbl
+        elif ds_id in _COMPANION_ACTION_META:
+            resource_kind = "companion"
+            act_lbl, open_t, act_meta, hint = _COMPANION_ACTION_META[ds_id]
+            usage_hint = hint
+            if is_ready:
+                action_kind = "open_reader_feature"
+                action_label = act_lbl
+                action_target = open_t
+                action_meta = dict(act_meta)
+        elif lex_id is not None:
+            resource_kind = "lexicon"
+            usage_hint = "Powers interlinear glosses & Lexicon inspector"
+        elif ds_id in _MODEL_ACTION_META:
+            resource_kind = "model"
+            m_kind, m_lbl, m_hint = _MODEL_ACTION_META[ds_id]
+            usage_hint = m_hint
+            if is_ready and m_kind != "info":
+                action_kind = m_kind
+                action_label = m_lbl
+            elif is_ready:
+                non_reader_note = m_hint
+        elif open_spec:
+            resource_kind = "corpus"
+            if str(open_spec) in COLLECTION_IDS:
+                collection_id = str(open_spec)
+            if can_open:
+                action_kind = "open_reader"
+                action_label = "Open in Reader"
+                action_target = str(open_spec)
+        elif "fold" in ds_id or ds_id.startswith("papygreek-"):
+            resource_kind = "benchmark"
+            non_reader_note = "Evaluation benchmark fold — used by CLI & Python benchmark tools"
+        elif ds_id == "ddbdp-uris":
+            resource_kind = "reference"
+            non_reader_note = "Document-URI lookup table — used automatically during RDF export"
+        else:
+            resource_kind = "reference"
+            non_reader_note = "Supporting data asset — accessed via Python API or CLI"
+
         d["shelf"] = shelf_id
         d["shelf_label"] = _SHELF_LABEL_MAP.get(shelf_id, "Other")
         d["license_tier"] = _license_tier(str(d.get("license") or ""))
         d["can_download"] = can_download
         d["byo_env_var"] = _env_url_var(ds_id) if (spec is not None and not has_download_url) else None
-        d["can_open"] = bool(
-            open_spec
-            and status in {"bundled", "installed"}
-            and str(open_spec) not in _NON_GREEK_OPEN_SPECS
-        )
+        d["can_open"] = can_open
         d["can_remove"] = bool(status == "installed" and kind != "bundled")
         d["lexicon_id"] = lex_id
-        d["lexicon_active"] = bool(lex_id and lex_id in active_lex)
+        d["lexicon_active"] = bool(
+            (lex_id == "strongs-greek" and is_ready and strongs_enabled)
+            or (lex_id and lex_id != "strongs-greek" and lex_id in active_lex)
+        )
+        d["resource_kind"] = resource_kind
+        d["resource_kind_label"] = _RESOURCE_KIND_LABELS.get(resource_kind, "Resource")
+        d["clean_description"] = _clean_library_description(str(d.get("description") or ""))
+        d["license_display"] = _clean_library_description(str(d.get("license") or ""))
+        d["action_kind"] = action_kind
+        d["action_label"] = action_label
+        d["action_target"] = action_target
+        d["action_meta"] = action_meta
+        d["secondary_open_target"] = secondary_open_target
+        d["secondary_open_label"] = secondary_open_label
+        d["collection_id"] = collection_id
+        d["usage_hint"] = usage_hint
+        d["non_reader_note"] = non_reader_note
         d["size_display"] = (
             _format_bytes(int(item_bytes))
             if isinstance(item_bytes, int) and item_bytes > 0
@@ -4036,6 +4244,27 @@ def library_payload() -> dict[str, Any]:
         if cat_counts.get(cid, 0) > 0:
             categories.append({"id": cid, "label": label, "count": cat_counts[cid]})
 
+    kind_counts: dict[str, int] = {}
+    for row in enriched_items:
+        rk = str(row.get("resource_kind") or "reference")
+        kind_counts[rk] = kind_counts.get(rk, 0) + 1
+    _kind_order = (
+        ("corpus", "Greek Corpora"),
+        ("lexicon", "Dictionaries"),
+        ("companion", "Translations & Editions"),
+        ("syntax_db", "Syntax DBs"),
+        ("model", "NLP Models"),
+        ("aegean", "Aegean Scripts"),
+        ("benchmark", "Benchmarks"),
+        ("reference", "Reference"),
+    )
+    resource_kinds: list[dict[str, Any]] = [
+        {"id": "all", "label": "All Types", "count": len(enriched_items)}
+    ]
+    for kid, label in _kind_order:
+        if kind_counts.get(kid, 0) > 0:
+            resource_kinds.append({"id": kid, "label": label, "count": kind_counts[kid]})
+
     shelves: list[dict[str, Any]] = []
     for sdef in _SHELF_DEFS:
         sid = sdef["id"]
@@ -4061,6 +4290,7 @@ def library_payload() -> dict[str, Any]:
     return {
         "summary": summary,
         "categories": categories,
+        "resource_kinds": resource_kinds,
         "shelves": shelves,
         "items": enriched_items,
         "packs": enriched_packs,

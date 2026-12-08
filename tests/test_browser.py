@@ -357,7 +357,7 @@ def test_cli_browse_and_tui_browser_integration() -> None:
     from aegean.tui.app import AegeanApp
 
     app = AegeanApp(corpus="greek")
-    binding_keys = [b.key for b in app.BINDINGS if hasattr(b, "key")]
+    binding_keys = [getattr(b, "key", None) for b in app.BINDINGS if hasattr(b, "key")]
     assert "v" in binding_keys
     app.action_open_browser(open_browser=False)
     try:
@@ -757,5 +757,45 @@ def test_browser_neural_efficiency_and_ort_memory_guards(monkeypatch: pytest.Mon
     assert len(bib_sents) == 2
 
 
+def test_library_explorer_resource_actions_and_all_syntax_dbs() -> None:
+    """Every ready library resource has either a direct GUI action or an explicit non-reader explanation."""
+    from aegean.browser import _service as svc
 
+    payload = svc.library_payload()
+    assert payload["resource_kinds"][0]["id"] == "all"
+    items_by_id = {it["id"]: it for it in payload["items"]}
 
+    for it in payload["items"]:
+        assert it["resource_kind"] in svc._RESOURCE_KIND_LABELS
+        assert it["resource_kind_label"]
+        assert "clean_description" in it and "license_display" in it
+        if it["status"] in {"installed", "bundled"}:
+            has_action_or_note = bool(
+                it["can_open"]
+                or it["action_kind"]
+                or it["lexicon_id"]
+                or it["non_reader_note"]
+            )
+            assert has_action_or_note, (
+                f"Installed/bundled library item {it['id']!r} lacks both an action button and an explanation"
+            )
+
+    # Strong's Greek is wired as a toggleable lexicon just like hosted dictionaries
+    assert items_by_id["strongs-greek"]["resource_kind"] == "lexicon"
+    assert items_by_id["strongs-greek"]["lexicon_id"] == "strongs-greek"
+
+    # Aegean scripts remain non-Greek-reader (can_open=False) with an explicit human note
+    assert items_by_id["lineara"]["can_open"] is False
+    assert items_by_id["lineara"]["resource_kind"] == "aegean"
+    assert items_by_id["lineara"]["non_reader_note"]
+
+    # Companion bundles and all 6 canonical syntax DBs are classified accurately
+    for cid in ("nt-editions", "nt-witnesses", "nt-translations", "lxx-translations", "classical-translations"):
+        assert items_by_id[cid]["resource_kind"] == "companion"
+        assert items_by_id[cid]["usage_hint"]
+
+    html_path = Path(__file__).resolve().parents[1] / "src" / "aegean" / "browser" / "static" / "index.html"
+    html_text = html_path.read_text(encoding="utf-8")
+    for asset_id, (syn_key, _, _) in svc._SYNTAX_DB_META.items():
+        assert items_by_id[asset_id]["resource_kind"] == "syntax_db"
+        assert f'value="{syn_key}"' in html_text, f"missing syntax target {syn_key!r} in index.html"
