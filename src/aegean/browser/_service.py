@@ -839,6 +839,34 @@ _NT_REF_RE = re.compile(
     r"(?:\s+(?P<ref>\d+(?:[.:]\d+(?:-\d+)?)?(?:-\d+)?))?$"
 )
 _MT_PSALM_RE = re.compile(r"^mt\s+ps(?:alm|alms|a)?\.?\s*(?P<ref>\d+(?:[.:]\d+(?:-\d+)?)?(?:-\d+)?)?$", re.IGNORECASE)
+_LOCUS_REF_ONLY_RE = re.compile(
+    r"^\d+[A-Za-z]?(?:[.:]\d+[A-Za-z]?)?(?:-\d+[A-Za-z]?(?:[.:]\d+[A-Za-z]?)?)?$"
+)
+
+
+def _split_title_and_ref(raw_target: str) -> tuple[str, str] | None:
+    """Split a trailing locus reference off a human work title in linear O(n) time."""
+    text = raw_target.strip()
+    if len(text) < 3:
+        return None
+    parts = text.split()
+    if len(parts) < 2:
+        return None
+    ref_cand = parts[-1]
+    title_end = len(parts) - 1
+    if title_end >= 2 and parts[title_end - 1] == "-":
+        ref_cand = f"{parts[title_end - 2]}-{ref_cand}"
+        title_end -= 2
+    elif title_end >= 1 and parts[title_end - 1].endswith("-"):
+        ref_cand = f"{parts[title_end - 1]}{ref_cand}"
+        title_end -= 1
+    elif title_end >= 1 and ref_cand.startswith("-"):
+        ref_cand = f"{parts[title_end - 1]}{ref_cand}"
+        title_end -= 1
+    if title_end < 1 or not _LOCUS_REF_ONLY_RE.fullmatch(ref_cand):
+        return None
+    title = " ".join(parts[:title_end])
+    return (title, ref_cand) if title else None
 
 
 def _try_parse_bible_target(
@@ -2144,14 +2172,11 @@ def document_payload(
             if fstat is None and not is_known_corpus and not is_pg_vol and len(raw_target) >= 3:
                 title_cand = raw_target
                 parsed_ref: str | None = eff_work_ref
-                m_ref = re.match(
-                    r"^(?P<title>.+?)\s+(?P<ref>\d+[A-Za-z]?(?:[.:]\d+[A-Za-z]?)?(?:\s*-\s*\d+[A-Za-z]?(?:[.:]\d+[A-Za-z]?)?)?)$",
-                    raw_target,
-                )
-                if m_ref is not None and not parsed_ref:
+                split_res = _split_title_and_ref(raw_target) if not parsed_ref else None
+                if split_res is not None:
                     try:
-                        work_meta = resolve_collection_work(m_ref.group("title").strip())
-                        parsed_ref = m_ref.group("ref").replace(" ", "")
+                        work_meta = resolve_collection_work(split_res[0])
+                        parsed_ref = split_res[1]
                     except Exception:
                         work_meta = None
                 if work_meta is None:

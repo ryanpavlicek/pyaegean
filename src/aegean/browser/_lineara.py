@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import html
 import json
+import os
 import re
 import urllib.parse
 from collections import Counter
@@ -52,7 +53,7 @@ _SIGLA_SPACE_1 = re.compile(r"([A-Z])([A-Z][a-z])")
 _SIGLA_SPACE_2 = re.compile(r"([A-Za-z])(\d)")
 _NATURAL_TOKEN_RE = re.compile(r"(\d+)")
 _TABLET_REF_RE = re.compile(
-    r"\b([A-Z]{2,4})\s*(?:(Wa|Wb|Wc|Wd|We|Wf|Wg|Wy|Za|Zb|Zc|Zd|Ze|Zf|Zg)\s*)?(\d{1,4}[a-z]?)\b"
+    r"\b([A-Z]{2,4})\s{0,2}(?:(Wa|Wb|Wc|Wd|We|Wf|Wg|Wy|Za|Zb|Zc|Zd|Ze|Zf|Zg)\s{0,2})?(\d{1,4}[a-z]?)\b"
 )
 
 _IMAGE_MIME: dict[str, str] = {
@@ -901,8 +902,9 @@ def lineara_detail_payload(target_id: str) -> dict[str, Any]:
     commentary_filename: str | None = None
     if comm_entry is not None and comm_dir is not None:
         fname = str(comm_entry.get("filename") or f"{comm_doc_id}.html")
-        cpath = comm_dir / Path(fname).name
-        if cpath.is_file():
+        base_name = fname.replace("\\", "/").rsplit("/", 1)[-1]
+        cpath = _lookup_child_file(comm_dir, (base_name,))
+        if cpath is not None:
             commentary_filename = cpath.name
             commentary_html = sanitize_commentary_html(
                 cpath.read_text(encoding="utf-8", errors="replace")
@@ -1084,6 +1086,55 @@ def lineara_detail_payload(target_id: str) -> dict[str, Any]:
     }
 
 
+@lru_cache(maxsize=16)
+def _dir_file_map_cached(root_str: str, mtime_ns: int) -> dict[str, Path]:
+    del mtime_ns
+    root = Path(root_str)
+    files: dict[str, Path] = {}
+    try:
+        with os.scandir(root) as entries:
+            for entry in entries:
+                try:
+                    if not entry.is_file():
+                        continue
+                    resolved = Path(entry.path).resolve()
+                except OSError:
+                    continue
+                if resolved.parent == root:
+                    files[entry.name] = resolved
+    except OSError:
+        return {}
+    return files
+
+
+def _dir_file_map(directory: Path | None, *, refresh: bool = False) -> dict[str, Path]:
+    if directory is None:
+        return {}
+    try:
+        root = directory.resolve()
+        st = root.stat()
+    except OSError:
+        return {}
+    if refresh:
+        _dir_file_map_cached.cache_clear()
+    return _dir_file_map_cached(str(root), st.st_mtime_ns)
+
+
+def _lookup_child_file(directory: Path | None, candidates: tuple[str, ...]) -> Path | None:
+    file_map = _dir_file_map(directory)
+    for name in candidates:
+        found = file_map.get(name)
+        if found is not None:
+            return found
+    # Handle coarse-mtime filesystems where a file was written in the same tick.
+    file_map = _dir_file_map(directory, refresh=True)
+    for name in candidates:
+        found = file_map.get(name)
+        if found is not None:
+            return found
+    return None
+
+
 def _safe_child_file(directory: Path | None, filename: str) -> Path:
     if directory is None:
         raise FileNotFoundError("Linear A asset archive is not installed in local cache")
@@ -1096,11 +1147,9 @@ def _safe_child_file(directory: Path | None, filename: str) -> Path:
         or decoded in (".", "..")
     ):
         raise ValueError(f"invalid asset filename: {filename!r}")
-    root = directory.resolve()
-    for candidate_name in (decoded, sanitize_mirror_name(decoded)):
-        target = (root / candidate_name).resolve()
-        if target.parent == root and target.is_file():
-            return target
+    found = _lookup_child_file(directory, (decoded, sanitize_mirror_name(decoded)))
+    if found is not None:
+        return found
     raise FileNotFoundError(f"Linear A asset not found: {decoded}")
 
 

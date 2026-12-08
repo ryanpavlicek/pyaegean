@@ -151,8 +151,16 @@ _ID_TOKEN_RE = re.compile(
     r")$",
     re.IGNORECASE,
 )
-_VERSE_REF_RE = re.compile(r"\d+:\d+")
 _SYLLABOGRAM_RE = re.compile(r"^[A-Za-z][A-Za-z0-9*]*-[A-Za-z0-9*]+(?:-[A-Za-z0-9*]+)*$")
+
+
+def _has_verse_ref(text: str) -> bool:
+    """Return True if ``text`` contains a ``digits:digits`` verse reference in O(n) time."""
+    n = len(text)
+    for i, ch in enumerate(text):
+        if ch == ":" and 0 < i < n - 1 and text[i - 1].isdigit() and text[i + 1].isdigit():
+            return True
+    return False
 
 _INSTALLED_LEXICON_FILES: tuple[tuple[str, str], ...] = (
     ("lsj-perseus-index.json.gz", "lsj"),
@@ -1421,7 +1429,7 @@ def suggest_greek(
 
 def _looks_like_id_or_syllabogram(query: str) -> bool:
     stripped = query.strip()
-    if _VERSE_REF_RE.search(stripped):
+    if _has_verse_ref(stripped):
         return True
     tokens = stripped.split()
     for tok in tokens:

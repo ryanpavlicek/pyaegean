@@ -201,6 +201,15 @@ def _make_handler(
                     kind="Forbidden",
                 )
                 return
+            if not _is_loopback_origin(self.headers.get("Origin")) or (
+                (self.headers.get("Sec-Fetch-Site") or "").strip().lower() == "cross-site"
+            ):
+                self._send_error_json(
+                    403,
+                    "cross-origin request is forbidden on the loopback server",
+                    kind="Forbidden",
+                )
+                return
 
             parsed = urllib.parse.urlparse(self.path)
             route = parsed.path

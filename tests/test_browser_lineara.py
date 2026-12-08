@@ -282,3 +282,68 @@ def test_send_bytes_suppresses_client_disconnect_errors(exc_cls: type[OSError]) 
 
     # Must return cleanly without raising
     handler._send_bytes(499, b'{"error":"superseded"}', "application/json")
+
+
+# ── Code-scanning hardening: symlink escape, O(n) parsers, cross-origin GET ──
+
+
+def test_safe_child_file_blocks_symlink_escape(tmp_path: Path) -> None:
+    root = tmp_path / "plates"
+    root.mkdir()
+    outside = tmp_path / "secret.jpg"
+    outside.write_bytes(b"\xff\xd8\xff\xe0secret")
+    link = root / "escape.jpg"
+    try:
+        link.symlink_to(outside)
+    except OSError:
+        pytest.skip("symlinks unavailable on this platform")
+    with pytest.raises(FileNotFoundError):
+        la._safe_child_file(root, "escape.jpg")
+
+
+def test_title_ref_and_verse_ref_parsers_are_linear_time() -> None:
+    import time
+
+    from aegean.browser._service import _split_title_and_ref
+    from aegean.greek.transliterate import _has_verse_ref, resolve_greek_query
+
+    assert _split_title_and_ref("Iliad 1.1-50") == ("Iliad", "1.1-50")
+    assert _split_title_and_ref("Iliad 1.1 - 50") == ("Iliad", "1.1-50")
+    assert _split_title_and_ref("Plato Republic 327a-328b") == ("Plato Republic", "327a-328b")
+    assert _split_title_and_ref("Herodotus Histories") is None
+
+    assert _has_verse_ref("John 1:1-18") is True
+    assert _has_verse_ref("1:2") is True
+    assert _has_verse_ref("logos") is False
+    assert _has_verse_ref(":123") is False
+    assert _has_verse_ref("123:") is False
+
+    # Pathological inputs that triggered polynomial backtracking in old regexes
+    t0 = time.perf_counter()
+    assert _split_title_and_ref("a" + " " * 60_000 + "1!") is None
+    assert _split_title_and_ref("a" + " " * 60_000 + "1 ") == ("a", "1")
+    assert _has_verse_ref("1" * 60_000) is False
+    assert resolve_greek_query("1" * 20_000)[1] is False
+    elapsed = time.perf_counter() - t0
+    assert elapsed < 0.25, f"expected linear-time parsing, took {elapsed:.3f}s"
+
+
+def test_loopback_get_rejects_cross_origin_requests(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path / "cache"))
+    server = create_server(host="127.0.0.1", port=0, offline=True, open_browser=False)
+    try:
+        for hdrs in (
+            {"Origin": "https://evil.example"},
+            {"Sec-Fetch-Site": "cross-site"},
+        ):
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{server.port}/api/health", headers=hdrs
+            )
+            with pytest.raises(urllib.error.HTTPError) as exc_info:
+                urllib.request.urlopen(req, timeout=5)
+            assert exc_info.value.code == 403
+    finally:
+        server.stop()
+
