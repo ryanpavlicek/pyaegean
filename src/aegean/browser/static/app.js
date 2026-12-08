@@ -464,7 +464,7 @@
     const list = state.catalog.corpora.filter(
       (c) => !q || c.id.toLowerCase().includes(q) || c.title.toLowerCase().includes(q) || c.category.toLowerCase().includes(q)
     );
-    $("#corpora-count").textContent = `${list.length} Greek corpora`;
+    $("#corpora-count").textContent = `${list.length} corpora`;
     const wrap = $("#corpora-list");
     wrap.innerHTML = list
       .map(
@@ -1637,16 +1637,32 @@
 
   async function fetchLinearAAsset(datasetId) {
     if (linearaFetchingAsset) return;
+    if (state.offline) {
+      showToast("Downloads are disabled in --offline mode", 4000);
+      return;
+    }
     linearaFetchingAsset = datasetId;
     renderLinearAHeader();
     showToast(`Downloading ${datasetId} from linearaworkbench…`, 4500);
     try {
-      await apiPost("/api/library/fetch", { dataset: datasetId });
-      showToast(`${datasetId} installed and ready.`, 3500);
+      const out = await apiPost("/api/library/fetch", { dataset: datasetId });
+      if (out && out.library) {
+        cachedLibrary = out.library;
+        if (explorerData) {
+          explorerData.library = out.library;
+          syncExplorerCollectionsFromLibrary(out.library);
+        }
+        renderLibraryAll();
+      }
+      const failed = (out && out.failed) || [];
+      if (failed.length) {
+        showToast(`${datasetId}: ${failed[0].error || "download failed"}`, 5500);
+      } else {
+        showToast(`${datasetId} installed and ready.`, 3500);
+      }
       await loadLinearAOverview();
       await loadLinearASearch();
       if (linearaSelectedId) await loadLinearADetail(linearaSelectedId);
-      refreshLibrary().catch(() => {});
     } catch (err) {
       showToast(`Download failed for ${datasetId}: ${err.message}`, 5500);
     } finally {
@@ -6542,6 +6558,7 @@
       closeLibraryExplorer,
       openLinearAStudio,
       closeLinearAStudio,
+      fetchLinearAAsset,
       looksLikeLinearAQuery,
       selectToken,
       syncReadingClasses,

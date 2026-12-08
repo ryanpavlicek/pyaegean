@@ -428,6 +428,32 @@ vm.runInNewContext(code, sandbox, { filename: appJsPath });
     }
   }
 
+  // 16. fetchLinearAAsset handles offline mode cleanly and never throws ReferenceError on online fetch
+  exported.state.offline = true;
+  await exported.fetchLinearAAsset("lineara-commentary");
+  exported.state.offline = false;
+  const prevSandboxFetch = sandbox.fetch;
+  sandbox.fetch = async (url, init) => {
+    if (String(url).includes("/api/library/fetch")) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ failed: [], library: { items: [], summary: { installed_count: 1, bundled_count: 5, available_count: 0, installed_bytes: 0 } } }),
+      };
+    }
+    return prevSandboxFetch(url, init);
+  };
+  try {
+    await exported.fetchLinearAAsset("lineara-commentary");
+    const toastText = getBySel("#toast") ? getBySel("#toast").textContent : "";
+    if (String(toastText).includes("ReferenceError") || String(toastText).includes("Download failed")) {
+      throw new Error("fetchLinearAAsset failed unexpectedly: " + toastText);
+    }
+  } finally {
+    sandbox.fetch = prevSandboxFetch;
+    exported.state.offline = true;
+  }
+
   console.log(JSON.stringify({
     ok: true,
     catalog_suggestions: catSug.suggestions.length,

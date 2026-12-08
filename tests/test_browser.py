@@ -605,6 +605,7 @@ def test_browser_catalog_suggest_and_predictive_wiring() -> None:
         assert "new URLSearchParams()" in js_text
         assert "AbortController" in js_text
         assert "renderLibrary()" not in js_text
+        assert "refreshLibrary(" not in js_text
 
         # All 4 Greek inputs + all 9 catalog/filter bars must be wired
         for sel in (

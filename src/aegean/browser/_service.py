@@ -558,7 +558,7 @@ def catalog_payload() -> dict[str, Any]:
     cdir = cache_dir()
     greek_corpora: list[dict[str, Any]] = []
     for spec in CORPORA:
-        if spec.script_id != "greek":
+        if spec.script_id != "greek" and spec.id != "lineara":
             continue
         cached = spec.bundled
         if not cached and spec.asset_name and spec.asset_name in _REMOTE:
@@ -658,6 +658,12 @@ def catalog_payload() -> dict[str, Any]:
                 "blurb": "Bundled 3-word opening of Sappho fr. 1; install classical-greek-corpus for the full fragments.",
             }
         ),
+        {
+            "label": "Linear A Archive (1,721 Inscriptions)",
+            "target": "lineara",
+            "badge": "Aegean · Bundled",
+            "blurb": "1,721 Linear A inscriptions, 342 signs, accounting checks, GORILA facsimiles, and Younger commentary.",
+        },
     ]
 
     lex_rows = []
@@ -3569,7 +3575,7 @@ def catalog_suggest_payload(
 
     elif sc == "corpora":
         for cspec in CORPORA:
-            if cspec.script_id != "greek":
+            if cspec.script_id != "greek" and cspec.id != "lineara":
                 continue
             cid = cspec.id
             ctitle = cspec.title
