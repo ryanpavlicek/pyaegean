@@ -4,6 +4,20 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.82.4 (2026-12-08)
+
+### Added
+
+- **Sidebar discoverability for Linear A Archive in `aegean browse`**: surfaced the bundled Linear A Archive (1,721 inscriptions, 342 signs, facsimiles, and Younger commentary) under both **Featured** and **Corpora** (including corpora autocomplete) in the default left sidebar, alongside the top-bar **Linear A** button (`a`), Quick Jump tablet IDs, and Library Explorer cards.
+
+### Fixed
+
+- **In-overlay Linear A asset download error toast**: replaced an undefined `refreshLibrary()` call inside `fetchLinearAAsset()` in `app.js` with `cachedLibrary` / `explorerData` state sync and `renderLibraryAll()`, added explicit `--offline` and `failed[]` error handling, and pinned executable Node.js contract coverage.
+- **Browser security and parser hardening**:
+  - Resolved cached Linear A imagery and commentary files strictly through a cached `os.scandir()` directory allowlist (rejecting symlinks that resolve outside the cache directory) so request strings never enter `Path` construction or file I/O sinks.
+  - Replaced backtracking title-plus-reference (`_service.py`) and unanchored verse-reference (`transliterate.py`) regular expressions with strictly linear-time `O(n)` parsers, and bounded whitespace quantifiers in `_lineara._TABLET_REF_RE`.
+  - Rejected non-loopback `Origin` and `Sec-Fetch-Site: cross-site` headers on loopback `GET` requests in `aegean.browser._server`.
+
 ## 0.82.3 (2026-12-08)
 
 ### Added
