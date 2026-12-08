@@ -269,7 +269,9 @@ _STATIC_STAGES: tuple[SetupStage, ...] = (
         description=(
             "Apostolic Fathers, Pseudepigrapha, Patrologia Graeca, John Chrysostom, Early and "
             "Late Church Fathers, Homer Multitext scholia, Archaic through Byzantine literary "
-            "collections, Byzantine vernacular Greek, and 584 Perseus Classical English translations."
+            "collections, Byzantine vernacular Greek, 584 Perseus Classical English translations, "
+            "and Wave 2 pre-parsed syntactic databases (Apostolic Fathers, Patristic Core, "
+            "Hellenistic & Imperial)."
         ),
         profiles=("scholar", "all"),
         items=(
@@ -287,8 +289,11 @@ _STATIC_STAGES: tuple[SetupStage, ...] = (
             "byzantine-lit-corpus",
             "byzantine-corpus",
             "classical-translations",
+            "apostolic-fathers-syntax-db",
+            "patristic-core-syntax-db",
+            "hellenistic-imperial-syntax-db",
         ),
-        size_hint="~278 MB",
+        size_hint="~724 MB",
     ),
     SetupStage(
         id="corpora-documentary",

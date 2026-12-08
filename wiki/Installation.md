@@ -132,7 +132,7 @@ installation:
 ```bash
 pip install "pyaegean[cli]"
 aegean --version
-# pyaegean 0.81.1
+# pyaegean 0.82.0
 ```
 
 ### One-stop full setup (packages + all hosted assets)
@@ -142,7 +142,7 @@ installing everything takes two commands:
 
 ```bash
 pip install "pyaegean[all]"        # all Python runtime extras (CLI, TUI, MCP, AI, neural, viz, geo)
-aegean setup                       # download all 54 hosted assets in 8 predetermined stages (~1.6 GB)
+aegean setup                       # download all 60 hosted assets in 8 predetermined stages (~2.1 GB)
 ```
 
 `aegean setup` (also available as `aegean library install --all`, Python
@@ -153,8 +153,8 @@ and automatically skips bring-your-own slots (`linearb-corpus`):
 
 ```bash
 aegean setup --dry-run                   # preview all 8 stages and remaining counts
-aegean setup --profile core              # lexica + Aegean + Biblical + neural models + syntax DBs (~817 MB)
-aegean setup --profile scholar           # core + all literary, patristic, epigraphic & papyrus corpora (~1.3 GB)
+aegean setup --profile core              # lexica + Aegean + Biblical + neural models + Wave 1 syntax DBs (~817 MB)
+aegean setup --profile scholar           # core + all literary, patristic, epigraphic, papyrus corpora & Wave 2 syntax DBs (~1.8 GB)
 aegean setup --profile all --exclude-nc  # every commercial-safe hosted asset (skips CC BY-NC & academic-only)
 ```
 
@@ -164,7 +164,7 @@ Run this offline check against the bundled data:
 
 ```python
 import aegean
-print(aegean.__version__)                 # 0.81.1
+print(aegean.__version__)                 # 0.82.0
 print(aegean.registered_scripts())        # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 print(len(aegean.load("lineara")))        # 1721
 print(len(aegean.load("greek")))          # 5  (bundled offline sample; full works
@@ -181,7 +181,7 @@ With `[cli]` installed:
 
 ```bash
 aegean --version
-# pyaegean 0.81.1
+# pyaegean 0.82.0
 
 aegean info lineara
 ```
@@ -210,19 +210,21 @@ Greek library collections index (`greek.collections()`), the Dodson Koine
 lexicon, and all phonology, metre, and analysis code.
 
 **Fetched on demand into a user cache** (never bundled in the Apache-2.0 wheel;
-SHA-256-verified on download and cached for offline reuse): 58 hosted assets
+SHA-256-verified on download and cached for offline reuse): 61 hosted assets
 (including **8 categorized Ancient, Classical, Patristic, and Byzantine Greek
 collections** covering 3,844 works across 1,414 authors and 64.35M tokens,
 including the complete open Greek corpus of John Chrysostom), Biblical & Koine
 Greek (9 NT editions, 13 early manuscripts, 56 LXX books including Ecclesiastes,
-Extended Strong's), three pre-parsed SQLite syntactic databases (`nt-syntax-db`,
-`lxx-syntax-db`, `classical-core-syntax-db`), Patristic & Second Temple texts
-(*Patrologia Graeca*, Open Apostolic Fathers, Old Testament Pseudepigrapha),
-Byzantine vernacular Greek, and Homer Multitext *Iliad* & *scholia*. The same
-cache also holds seven Greek epigraphic corpora (I.Sicily, IIP, IOSPE,
-IGCyr/GVCyr, Aphrodisias, Crete, EDH), DDbDP documentary papyri, DAMOS Linear
-B, SigLA Linear A, eight prebuilt lexica, AGDT/neural models, facsimile imagery,
-and the local multi-script browser workbench (`workbench-app-v2.1.0`).
+Extended Strong's), six pre-parsed SQLite syntactic databases (`nt-syntax-db`,
+`lxx-syntax-db`, `classical-core-syntax-db`, `apostolic-fathers-syntax-db`,
+`patristic-core-syntax-db`, `hellenistic-imperial-syntax-db`; 5.10M tokens),
+Patristic & Second Temple texts (*Patrologia Graeca*, Open Apostolic Fathers,
+Old Testament Pseudepigrapha), Byzantine vernacular Greek, and Homer Multitext
+*Iliad* & *scholia*. The same cache also holds seven Greek epigraphic corpora
+(I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias, Crete, EDH), DDbDP documentary
+papyri, DAMOS Linear B, SigLA Linear A, eight prebuilt lexica, AGDT/neural
+models, facsimile imagery, and the local multi-script browser workbench
+(`workbench-app-v2.1.0`).
 
 Use `aegean library` (or the TUI Library Manager via `l`) as the primary
 resource manager, with `aegean data` available for low-level dataset cache
@@ -233,7 +235,7 @@ aegean library status                 # installed vs available assets and disk u
 aegean library packs                  # 12 named packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, …
 aegean library install biblical       # download a pack in one command
 aegean library remove <name>          # remove cached datasets, works, or packs
-aegean data list                      # live table of all 58 remote datasets
+aegean data list                      # live table of all 61 remote datasets
 ```
 
 To package corpora (or retrieval pointers for non-commercial datasets),

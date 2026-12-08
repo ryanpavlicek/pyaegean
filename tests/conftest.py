@@ -11,11 +11,57 @@ suite parallelizes — fast *and* reliable. It is a no-op without ``-n`` (a plai
 from __future__ import annotations
 
 import importlib.util
+import sys
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Any
 
 import pytest
+
+
+@contextmanager
+def _lexicon_state_guard() -> Iterator[None]:
+    """Snapshot and restore process-global lexicon state without eagerly importing modules."""
+    lexicons_mod = sys.modules.get("aegean.greek.lexicons")
+    lexicon_mod = sys.modules.get("aegean.greek.lexicon")
+    koine_mod = sys.modules.get("aegean.greek.koine")
+    browser_svc = sys.modules.get("aegean.browser._service")
+
+    saved_active = dict(lexicons_mod._ACTIVE) if lexicons_mod is not None else {}
+    saved_lsj = lexicon_mod._ACTIVE if lexicon_mod is not None else None
+    saved_dodson = koine_mod._ACTIVE if koine_mod is not None else None
+    saved_overrides = (
+        dict(browser_svc._MANUAL_LEXICON_OVERRIDES) if browser_svc is not None else {}
+    )
+    try:
+        yield
+    finally:
+        lexicons_after = sys.modules.get("aegean.greek.lexicons")
+        if lexicons_after is not None:
+            lexicons_after._ACTIVE.clear()
+            lexicons_after._ACTIVE.update(saved_active)
+        lexicon_after = sys.modules.get("aegean.greek.lexicon")
+        if lexicon_after is not None:
+            lexicon_after._ACTIVE = saved_lsj
+        koine_after = sys.modules.get("aegean.greek.koine")
+        if koine_after is not None:
+            koine_after._ACTIVE = saved_dodson
+        browser_after = sys.modules.get("aegean.browser._service")
+        if browser_after is not None:
+            browser_after._MANUAL_LEXICON_OVERRIDES.clear()
+            browser_after._MANUAL_LEXICON_OVERRIDES.update(saved_overrides)
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _isolate_module_lexicon_state() -> Iterator[None]:
+    with _lexicon_state_guard():
+        yield
+
+
+@pytest.fixture(autouse=True)
+def _isolate_global_lexicon_state() -> Iterator[None]:
+    with _lexicon_state_guard():
+        yield
 
 
 def pytest_addoption(parser: pytest.Parser) -> None:

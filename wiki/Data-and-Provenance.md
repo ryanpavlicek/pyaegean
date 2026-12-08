@@ -160,7 +160,7 @@ result = library.setup(profile="core", dry_run=True)
 
 ## The fetchable datasets
 
-Registered remote datasets (`aegean data list`, 58 entries). All are fetched to
+Registered remote datasets (`aegean data list`, 61 entries). All are fetched to
 the user store on demand and never bundled in the Apache-2.0 wheel. Each pinned
 URL and SHA-256 lives in `aegean.data._REMOTE`; set `PYAEGEAN_<NAME>_URL` to
 point any dataset at a custom mirror or local licensed copy.
@@ -202,6 +202,9 @@ point any dataset at a custom mirror or local licensed copy.
 | `nt-syntax-db` | Pre-parsed Greek New Testament SQLite syntactic database (260 chapters, 6,707 sentences, 157,608 indexed tokens, `koine_proiel` + Nestle 1904 Strong's and glosses) | ~27.5 MB tar.gz, ~181.5 MB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses); Nestle 1904 base text & gold morph CC0-1.0 / Public Domain | Project-hosted derivative (`syntax-db-v1`); query via `greek.search_syntax("nt-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
 | `lxx-syntax-db` | Pre-parsed Swete Septuagint SQLite syntactic database (all 56 books, 1,149 chapters, 25,910 sentences, 675,003 indexed tokens, `koine_proiel`) | ~99.6 MB tar.gz, ~677.4 MB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses & First1KGreek / Wikisource digitization; Swete 1887–1894 Public Domain) | Project-hosted derivative (`syntax-db-v1`); query via `greek.search_syntax("lxx-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
 | `classical-core-syntax-db` | Pre-parsed Core Classical Greek Canon SQLite syntactic database (37 canonical works from Homer to Aristotle & Attic Orators, 51,308 sentences, 1,336,900 indexed tokens, `agdt_perseus`) | ~205.1 MB tar.gz, ~1.33 GB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses & Perseus / First1KGreek editions via Open Greek Corpus; zero NC texts) | Project-hosted derivative (`syntax-db-v1`); query via `greek.search_syntax("classical-core-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
+| `apostolic-fathers-syntax-db` | Pre-parsed Apostolic Fathers and Greek OT Pseudepigrapha SQLite syntactic database (59 works: 15 Open Apostolic Fathers + 44 Greek OT Pseudepigrapha, 12,902 sentences, 236,250 indexed tokens, `koine_proiel`) | ~37.5 MB tar.gz, ~241.2 MB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses & Open Apostolic Fathers CC BY-SA 4.0; Online Critical Pseudepigrapha CC BY 4.0; zero NC texts) | Project-hosted derivative (`syntax-db-v2`); query via `greek.search_syntax("apostolic-fathers-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
+| `patristic-core-syntax-db` | Pre-parsed Core Patristic Greek Canon SQLite syntactic database (16 major works from Justin Martyr, Clement, Origen, Eusebius, Athanasius, Basil, Gregory of Nazianzus, Gregory of Nyssa, and John Chrysostom; 40,857 sentences, 1,193,707 indexed tokens, `koine_proiel`) | ~184.5 MB tar.gz, ~1.22 GB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses & Open Greek Corpus CC BY-SA 4.0 / Public Domain editions; zero NC texts) | Project-hosted derivative (`syntax-db-v2`); query via `greek.search_syntax("patristic-core-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
+| `hellenistic-imperial-syntax-db` | Pre-parsed Hellenistic and Imperial Greek Canon SQLite syntactic database (19 major works: Polybius, Apollonius Rhodius, Theocritus, Euclid, Philo, Josephus, Plutarch Lives, Epictetus, Marcus Aurelius, Lucian, Pausanias, Plotinus; 50,345 sentences, 1,499,601 indexed tokens, `agdt_perseus`) | ~224.0 MB tar.gz, ~1.50 GB unpacked | CC BY-SA 4.0 (derived `grc-joint-v4` parses & Perseus / First1KGreek editions via Open Greek Corpus; zero NC texts) | Project-hosted derivative (`syntax-db-v2`); query via `greek.search_syntax("hellenistic-imperial-syntax", ...)`; rebuild: `scripts/build_syntax_indexes.py` |
 | `chrysostom-corpus` | John Chrysostom Complete Open Greek Corpus: 155 works across 3 authors (3,738,372 tokens: homilies, sermons, biblical commentaries, treatises, letters) | ~12.3 MB JSON.gz | Public Domain / CC BY 4.0 / CC BY-SA 4.0 (Open Greek Corpus, Calfa PG, First1KGreek, PTA) | Project-hosted collection; `aegean.load("chrysostom")` or `aegean.open("ogc002060")`; rebuild: `scripts/build_greek_collections.py` |
 | `church-fathers-early-corpus` | Early & Nicene Church Fathers (2nd–4th c. CE): 432 works across 58 authors (6,216,570 tokens: Athanasius, Basil, Gregory of Nazianzus, Gregory of Nyssa, Origen, Eusebius, Clement, Irenaeus, Justin) | ~21.0 MB JSON.gz | Public Domain / CC BY 4.0 / CC BY-SA 4.0 (Open Greek Corpus, First1KGreek, PTA, Calfa PG) | Project-hosted collection; `aegean.load("church-fathers-early")`; rebuild: `scripts/build_greek_collections.py` |
 | `church-fathers-late-corpus` | Post-Nicene, Eastern & Byzantine Church Fathers & Saints (5th–15th c. CE): 280 works across 38 authors (7,962,722 tokens: Cyril of Alexandria, Theodoret, Maximus, John of Damascus, Photius, Symeon, Palamas) | ~26.7 MB JSON.gz | Public Domain / CC BY 4.0 / CC BY-SA 4.0 (Open Greek Corpus, Calfa PG, First1KGreek, PTA) | Project-hosted collection; `aegean.load("church-fathers-late")`; rebuild: `scripts/build_greek_collections.py` |
@@ -680,6 +683,9 @@ Examples of `PYAEGEAN_<NAME>_URL`:
 | `nt-syntax-db` | `PYAEGEAN_NT_SYNTAX_DB_URL` |
 | `lxx-syntax-db` | `PYAEGEAN_LXX_SYNTAX_DB_URL` |
 | `classical-core-syntax-db` | `PYAEGEAN_CLASSICAL_CORE_SYNTAX_DB_URL` |
+| `apostolic-fathers-syntax-db` | `PYAEGEAN_APOSTOLIC_FATHERS_SYNTAX_DB_URL` |
+| `patristic-core-syntax-db` | `PYAEGEAN_PATRISTIC_CORE_SYNTAX_DB_URL` |
+| `hellenistic-imperial-syntax-db` | `PYAEGEAN_HELLENISTIC_IMPERIAL_SYNTAX_DB_URL` |
 | `workbench-app` | `PYAEGEAN_WORKBENCH_APP_URL` |
 | `linearb-corpus` | `PYAEGEAN_LINEARB_CORPUS_URL` |
 
@@ -709,7 +715,7 @@ data.cache_dir()    # e.g. WindowsPath('C:/Users/you/.cache/pyaegean')
 from aegean import data
 v = data.versions()
 
-v["package"]                                  # '0.81.1'  (installed version)
+v["package"]                                  # '0.82.0'  (installed version)
 v["bundled"]["lineara/inscriptions.json"]     # {'sha256': '4705b2b2…', 'bytes': 720766}
 v["fetched"]["nt-corpus"]
 # {'url': 'https://github.com/ryanpavlicek/pyaegean/releases/download/nt-corpus-v1/nt-corpus.json',
@@ -774,7 +780,7 @@ corpus.provenance.license
 corpus.provenance.cite()
 # 'Godart, L. & Olivier, J.-P. (1976–1985). Recueil des inscriptions en linéaire A. — https://github.com/mwenge/lineara.xyz'
 corpus.provenance.data_version
-# '0.81.1'
+# '0.82.0'
 
 corpus.to_dict()["_meta"]
 # tool, schemaVersion, scriptId, documentCount, source, license, citation

@@ -2492,6 +2492,66 @@ PREBUILT_SYNTACTIC_CORPORA: Mapping[str, Mapping[str, Any]] = MappingProxyType(
                 ),
             }
         ),
+        "apostolic-fathers-syntax": MappingProxyType(
+            {
+                "dataset": "apostolic-fathers-syntax-db",
+                "db_filename": "apostolic-fathers-syntax.db",
+                "schema": "koine_proiel",
+                "title": "Apostolic Fathers & Greek OT Pseudepigrapha (59 works, pre-parsed)",
+                "aliases": (
+                    "apostolic-fathers-syntax",
+                    "apostolic-fathers-syntax-db",
+                    "af-syntax",
+                ),
+                "description": (
+                    "59 early Christian and Second Temple Jewish Greek works (15 Open Apostolic "
+                    "Fathers + 44 Greek OT Pseudepigrapha; 12,902 sentences, 236,250 tokens) "
+                    "pre-parsed with grc-joint-v4 (koine_proiel), OOV lemma reranker, and "
+                    "Schema-2 calibration."
+                ),
+            }
+        ),
+        "patristic-core-syntax": MappingProxyType(
+            {
+                "dataset": "patristic-core-syntax-db",
+                "db_filename": "patristic-core-syntax.db",
+                "schema": "koine_proiel",
+                "title": "Core Patristic Greek Canon (16 works, Justin to Chrysostom, pre-parsed)",
+                "aliases": (
+                    "patristic-core-syntax",
+                    "patristic-core-syntax-db",
+                    "patristic-syntax",
+                ),
+                "description": (
+                    "16 major Early, Nicene, and Chrysostom Patristic works (Justin Martyr, "
+                    "Clement of Alexandria, Origen, Eusebius, Athanasius, Basil, Gregory of "
+                    "Nazianzus, Gregory of Nyssa, John Chrysostom; 40,857 sentences, 1,193,707 "
+                    "tokens) pre-parsed with grc-joint-v4 (koine_proiel), OOV lemma reranker, "
+                    "and Schema-2 calibration."
+                ),
+            }
+        ),
+        "hellenistic-imperial-syntax": MappingProxyType(
+            {
+                "dataset": "hellenistic-imperial-syntax-db",
+                "db_filename": "hellenistic-imperial-syntax.db",
+                "schema": "agdt_perseus",
+                "title": "Hellenistic & Imperial Greek Canon (19 works, Polybius to Plotinus, pre-parsed)",
+                "aliases": (
+                    "hellenistic-imperial-syntax",
+                    "hellenistic-imperial-syntax-db",
+                    "hellenistic-syntax",
+                    "imperial-syntax",
+                ),
+                "description": (
+                    "19 major Hellenistic and Imperial Greek works (Polybius, Apollonius "
+                    "Rhodius, Theocritus, Euclid, Philo, Josephus, Plutarch Lives, Epictetus, "
+                    "Marcus Aurelius, Lucian, Pausanias, Plotinus; 50,345 sentences, 1,499,601 "
+                    "tokens) pre-parsed with grc-joint-v4 (agdt_perseus), OOV lemma reranker, "
+                    "and Schema-2 calibration."
+                ),
+            }
+        ),
     }
 )
 

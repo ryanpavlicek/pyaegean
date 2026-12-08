@@ -14,7 +14,7 @@ Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [CLI: Greek N
 ## Library manager (`aegean library …`)
 
 `aegean library` manages all local and downloadable resources in one command
-group: 5 bundled corpora, 58 hosted datasets across Aegean scripts, Greek
+group: 5 bundled corpora, 61 hosted datasets across Aegean scripts, Greek
 epigraphy, Biblical, Patristic, Classical, Hellenistic, Imperial, Late Antique,
 and Byzantine corpora, pre-parsed Greek syntactic databases, 3,844 categorized
 Greek collection works, ~1,778 Perseus and First1KGreek works, 112 Greek
@@ -51,7 +51,7 @@ aegean library remove biblical              # remove all datasets in a pack (bun
 | `literary` | `epic`, `scholia` | `homer-scholia-corpus`, `byzantine-corpus` | ~8.0 MB |
 | `lexica` | `dictionaries`, `lexicons` | `lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index`, `thayer-index`, `betant-index`, `mather-index` | ~21.9 MB |
 | `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~179 MB |
-| `syntax` | `syntax-db`, `syntactic` | `nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db` | ~332 MB |
+| `syntax` | `syntax-db`, `syntactic` | `nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db`, `apostolic-fathers-syntax-db`, `patristic-core-syntax-db`, `hellenistic-imperial-syntax-db` | ~778 MB |
 
 The dense semantic bi-encoder `grc-embed` (`grc-embed-v1`, ~115 MB) and lacuna
 restorer `grc-restore` (`grc-restore-v1`, ~134 MB) install individually via
@@ -671,7 +671,7 @@ aegean doctor
 │    │ check    │ value                     │
 ├────┼──────────┼───────────────────────────┤
 │ OK │ python   │ 3.14.4                    │
-│ OK │ pyaegean │ 0.81.1                    │
+│ OK │ pyaegean │ 0.82.0                    │
 │ OK │ platform │ Windows-11-10.0.26200-SP0 │
 └────┴──────────┴───────────────────────────┘
 …four more tables: optional extras, data store, neural model bundles, analysis cache…
@@ -924,7 +924,7 @@ aegean data list        # downloaded again with on-disk size:
 # │ nt-corpus         │ yes (15.8 MB)  │ Greek New          │ CC0-1.0           │
 ```
 
-`aegean data list` shows the full live registry (currently 58 entries), with
+`aegean data list` shows the full live registry (currently 61 entries), with
 on-disk sizes for cached datasets. Datasets download on demand and are never
 bundled in the Apache-2.0 wheel.
 

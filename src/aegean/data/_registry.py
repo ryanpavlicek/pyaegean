@@ -708,6 +708,65 @@ _REMOTE: dict[str, DataSpec] = {
         ),
         extract=True,
     ),
+    "apostolic-fathers-syntax-db": DataSpec(
+        name="apostolic-fathers-syntax-db",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "syntax-db-v2/apostolic-fathers-syntax-db.tar.gz"
+        ),
+        sha256="544abf634fa805a45351497938d9bfd14d820b545935240d6fe68a245477dafe",
+        license=(
+            "CC BY-SA 4.0 (derived grc-joint-v4 parses & Open Apostolic Fathers CC BY-SA 4.0; "
+            "Online Critical Pseudepigrapha CC BY 4.0; zero NonCommercial texts); fetched, never bundled"
+        ),
+        note=(
+            "Pre-parsed Apostolic Fathers and Greek OT Pseudepigrapha SQLite syntax database "
+            "(~37.5 MB tar.gz, ~241.2 MB unpacked): 59 works (15 Apostolic Fathers + 44 Greek OT "
+            "Pseudepigrapha; 12,902 sentences / 236,250 indexed tokens; grc-joint-v4 koine_proiel). "
+            "Query via greek.search_syntax('apostolic-fathers-syntax', ...) or greek.profile_valency(...)."
+        ),
+        extract=True,
+    ),
+    "patristic-core-syntax-db": DataSpec(
+        name="patristic-core-syntax-db",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "syntax-db-v2/patristic-core-syntax-db.tar.gz"
+        ),
+        sha256="b4040499541f5843fd3913ac702597ebdba7a17dddc9e01d212c19f09b93cb8f",
+        license=(
+            "CC BY-SA 4.0 (derived grc-joint-v4 parses & Open Greek Corpus CC BY-SA 4.0 / "
+            "Public Domain editions; zero NonCommercial texts); fetched, never bundled"
+        ),
+        note=(
+            "Pre-parsed Core Patristic Greek Canon SQLite syntax database (~184.5 MB tar.gz, "
+            "~1.22 GB unpacked): 16 major Early, Nicene, and Chrysostom works (Justin Martyr, "
+            "Clement of Alexandria, Origen, Eusebius, Athanasius, Basil, Gregory of Nazianzus, "
+            "Gregory of Nyssa, John Chrysostom; 40,857 sentences / 1,193,707 indexed tokens; "
+            "grc-joint-v4 koine_proiel). Query via greek.search_syntax('patristic-core-syntax', ...)."
+        ),
+        extract=True,
+    ),
+    "hellenistic-imperial-syntax-db": DataSpec(
+        name="hellenistic-imperial-syntax-db",
+        url=(
+            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
+            "syntax-db-v2/hellenistic-imperial-syntax-db.tar.gz"
+        ),
+        sha256="9bc54c0c799b8d8033f2ae7fbe1a91001555a788d681ecb87b1b660664186cca",
+        license=(
+            "CC BY-SA 4.0 (derived grc-joint-v4 parses & Perseus / First1KGreek editions via "
+            "Open Greek Corpus; zero NonCommercial texts); fetched, never bundled"
+        ),
+        note=(
+            "Pre-parsed Hellenistic and Imperial Greek Canon SQLite syntax database (~224.0 MB "
+            "tar.gz, ~1.50 GB unpacked): 19 major works (Polybius, Apollonius Rhodius, "
+            "Theocritus, Euclid, Philo, Josephus, Plutarch Lives, Epictetus, Marcus Aurelius, "
+            "Lucian, Pausanias, Plotinus; 50,345 sentences / 1,499,601 indexed tokens; "
+            "grc-joint-v4 agdt_perseus). Query via greek.search_syntax('hellenistic-imperial-syntax', ...)."
+        ),
+        extract=True,
+    ),
     # ── Categorized Ancient, Classical, Patristic & Byzantine Greek Library (3,844 works) ──
     # Built reproducibly by scripts/build_greek_collections.py from commit-pinned
     # open-greek/open-greek-corpus (corpus-2026-11-26, commit ea39ee6024e1a68b4dfd285f06c5863523fcb686).

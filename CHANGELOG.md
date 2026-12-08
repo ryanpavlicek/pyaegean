@@ -4,6 +4,21 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.82.0 (2026-12-07)
+
+### Added
+
+- **Wave 2 pre-parsed canonical SQLite syntactic databases (`syntax-db-v2`, 6 canonical databases total, 5.10M indexed tokens)**:
+  - Hosted and SHA-256-pinned three additional pre-parsed `grc-joint-v4` SQLite syntactic databases (`apostolic-fathers-syntax-db`: 59 works across the 15 Open Apostolic Fathers and 44 Greek OT Pseudepigrapha, 12,902 sentences, 236,250 indexed tokens, `koine_proiel`; `patristic-core-syntax-db`: 16 major Early, Nicene, and Chrysostom Patristic works from Justin Martyr to John Chrysostom, 40,857 sentences, 1,193,707 indexed tokens, `koine_proiel`; `hellenistic-imperial-syntax-db`: 19 major Hellenistic and Imperial Greek works from Polybius, Euclid, and Philo to Plutarch, Epictetus, Marcus Aurelius, Lucian, Pausanias, and Plotinus, 50,345 sentences, 1,499,601 indexed tokens, `agdt_perseus`), expanding the registry to 61 hosted datasets (60 downloadable).
+  - Registered `apostolic-fathers-syntax`, `patristic-core-syntax`, and `hellenistic-imperial-syntax` (plus friendly aliases `af-syntax`, `patristic-syntax`, `hellenistic-syntax`, `imperial-syntax`) in `PREBUILT_SYNTACTIC_CORPORA`, the `syntax` library pack (`aegean library install syntax`), `scholar`/`all` staged setup, and `aegean browse` Syntax Search.
+  - Added reproducible Wave 2 builders and unpunctuated verse-line segmentation to `scripts/build_syntax_indexes.py`.
+- **Side-by-Side two-column translation layout in `aegean browse`**:
+  - Added a **Side-by-Side (`c`)** toggle in the browser reading toolbar for displaying Greek on the left and English translations on the right on wide viewports (`>= 980px`), with `localStorage` persistence and Node.js frontend contract coverage.
+
+### Fixed
+
+- **Test isolation for process-global lexicons**: restored process-global lexicon registry and browser override state after browser and JS contract tests so auto-loaded cached lexicons cannot leak across test modules.
+
 ## 0.81.1 (2026-12-06)
 
 ### Added

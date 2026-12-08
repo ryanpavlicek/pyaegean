@@ -181,17 +181,23 @@ APPARATUS_WORDS = {
 @pytest.fixture(scope="module")
 def concise_lexica():
     from aegean import data
+    from aegean.greek import lexicons as greek_lexicons
 
+    saved_active = dict(greek_lexicons._ACTIVE)
     dictionaries = ("middle-liddell", "cunliffe", "abbott-smith")
     cached = [
         dictionary for dictionary in dictionaries
         if (data.cache_dir() / f"{dictionary}-index.json.gz").exists()
     ]
-    loaded = [greek.use_lexicon(dictionary, build=False) for dictionary in cached]
-    missing = [dictionary for dictionary in dictionaries if dictionary not in cached]
-    if missing:
-        pytest.skip(f"dictionary indices not available: {', '.join(missing)}")
-    return loaded
+    try:
+        loaded = [greek.use_lexicon(dictionary, build=False) for dictionary in cached]
+        missing = [dictionary for dictionary in dictionaries if dictionary not in cached]
+        if missing:
+            pytest.skip(f"dictionary indices not available: {', '.join(missing)}")
+        yield loaded
+    finally:
+        greek_lexicons._ACTIVE.clear()
+        greek_lexicons._ACTIVE.update(saved_active)
 
 
 @pytest.mark.parametrize("dictionary", ["middle-liddell", "cunliffe", "abbott-smith"])
@@ -210,10 +216,13 @@ def test_corrupt_concise_index_fails_even_when_another_is_absent(tmp_path, monke
 
     monkeypatch.setattr(data, "_download", no_download)
     with pytest.raises(json.JSONDecodeError):
+        gen = concise_lexica.__wrapped__()
         try:
-            concise_lexica.__wrapped__()
+            next(gen)
         except pytest.skip.Exception:
             pytest.fail("corrupt cached dictionary was hidden by another absent index")
+        finally:
+            gen.close()
 
 
 @pytest.mark.parametrize("word,expected", sorted(APPARATUS_WORDS.items()))

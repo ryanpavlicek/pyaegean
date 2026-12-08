@@ -26,8 +26,8 @@ def test_library_lazy_export_and_summary(monkeypatch: pytest.MonkeyPatch, tmp_pa
     assert snap["installed_bytes"] == 0
     assert snap["categories"]["corpus"]["bundled"] == 5
     assert snap["categories"]["bible"]["total"] == 10
-    assert snap["categories"]["patristics"]["total"] == 5
-    assert snap["categories"]["classical"]["total"] == 7
+    assert snap["categories"]["patristics"]["total"] == 7
+    assert snap["categories"]["classical"]["total"] == 8
     assert snap["categories"]["byzantine"]["total"] == 2
     assert snap["categories"]["commentary"]["total"] == 112
     assert snap["categories"]["work"]["total"] > 1500
@@ -110,6 +110,9 @@ def test_search_and_resolve_targets(monkeypatch: pytest.MonkeyPatch, tmp_path: P
         "nt-syntax-db",
         "lxx-syntax-db",
         "classical-core-syntax-db",
+        "apostolic-fathers-syntax-db",
+        "patristic-core-syntax-db",
+        "hellenistic-imperial-syntax-db",
     ]
     assert [it.id for it in library.resolve_targets("syntax-db")] == [it.id for it in syn_pack]
 
@@ -123,6 +126,15 @@ def test_search_and_resolve_targets(monkeypatch: pytest.MonkeyPatch, tmp_path: P
     assert [it.id for it in library.resolve_targets("lxx-syntax")] == ["lxx-syntax-db"]
     assert [it.id for it in library.resolve_targets("classical-syntax")] == [
         "classical-core-syntax-db"
+    ]
+    assert [it.id for it in library.resolve_targets("af-syntax")] == [
+        "apostolic-fathers-syntax-db"
+    ]
+    assert [it.id for it in library.resolve_targets("patristic-syntax")] == [
+        "patristic-core-syntax-db"
+    ]
+    assert [it.id for it in library.resolve_targets("hellenistic-syntax")] == [
+        "hellenistic-imperial-syntax-db"
     ]
     assert [it.id for it in library.resolve_targets("damos")] == ["damos-corpus"]
     assert [it.id for it in library.resolve_targets("lsj")] == ["lsj-index"]

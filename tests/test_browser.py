@@ -419,7 +419,13 @@ def test_browser_transliteration_and_staged_setup_endpoints() -> None:
         assert len(plan["stages"]) == 8
         skipped_by_id = {entry["id"]: entry["reason"] for entry in plan["skipped_items"]}
         assert skipped_by_id["linearb-corpus"] == "byo-manual"
-        assert "classical-core-syntax-db" not in skipped_by_id
+        for syn_id in (
+            "classical-core-syntax-db",
+            "apostolic-fathers-syntax-db",
+            "patristic-core-syntax-db",
+            "hellenistic-imperial-syntax-db",
+        ):
+            assert syn_id not in skipped_by_id
 
         st_core, raw_core = _get(f"{srv.url}api/setup/plan?profile=core")
         assert st_core == 200
@@ -436,7 +442,13 @@ def test_browser_transliteration_and_staged_setup_endpoints() -> None:
         assert st_lib == 200
         lib = json.loads(raw_lib)
         by_id = {ds["id"]: ds for ds in lib["items"]}
-        assert by_id["classical-core-syntax-db"]["license_tier"] == "sharealike"
+        for syn_id in (
+            "classical-core-syntax-db",
+            "apostolic-fathers-syntax-db",
+            "patristic-core-syntax-db",
+            "hellenistic-imperial-syntax-db",
+        ):
+            assert by_id[syn_id]["license_tier"] == "sharealike"
         assert by_id["damos-corpus"]["license_tier"] == "noncommercial"
 
 

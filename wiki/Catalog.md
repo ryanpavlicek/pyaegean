@@ -100,7 +100,7 @@ Install whole groups at once with `aegean library install <pack>` or `aegean.lib
 | `lexica` | `dictionaries`, `lexicons` | `lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index`, `thayer-index`, `betant-index`, `mather-index` | ~21.9 MB |
 | `translations` | `english`, `parallel-translations`, `en` | `nt-translations`, `lxx-translations`, `classical-translations` | ~23.9 MB |
 | `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~179 MB |
-| `syntax` | `syntax-db`, `syntactic` | `nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db` | ~332 MB |
+| `syntax` | `syntax-db`, `syntactic` | `nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db`, `apostolic-fathers-syntax-db`, `patristic-core-syntax-db`, `hellenistic-imperial-syntax-db` | ~778 MB |
 
 ---
 

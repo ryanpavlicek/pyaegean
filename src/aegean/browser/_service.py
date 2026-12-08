@@ -3832,6 +3832,9 @@ _SHELF_OVERRIDES: dict[str, str] = {
     "nt-syntax-db": "syntax_models",
     "lxx-syntax-db": "syntax_models",
     "classical-core-syntax-db": "syntax_models",
+    "apostolic-fathers-syntax-db": "syntax_models",
+    "patristic-core-syntax-db": "syntax_models",
+    "hellenistic-imperial-syntax-db": "syntax_models",
 }
 
 _SHELF_LABEL_MAP: dict[str, str] = {s["id"]: s["label"] for s in _SHELF_DEFS}

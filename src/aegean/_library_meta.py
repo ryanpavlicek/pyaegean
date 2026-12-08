@@ -256,6 +256,30 @@ _DATASET_META: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...], str |
         None,
         "~205.1 MB",
     ),
+    "apostolic-fathers-syntax-db": (
+        "Pre-parsed Apostolic Fathers & Greek OT Pseudepigrapha (59 works) Syntactic SQLite Database (grc-joint-v4)",
+        "patristics",
+        ("patristic", "syntax"),
+        ("apostolic-fathers-syntax", "af-syntax"),
+        None,
+        "~37.5 MB",
+    ),
+    "patristic-core-syntax-db": (
+        "Pre-parsed Core Patristic Greek Canon (16 works) Syntactic SQLite Database (grc-joint-v4)",
+        "patristics",
+        ("patristic", "syntax"),
+        ("patristic-core-syntax", "patristic-syntax"),
+        None,
+        "~184.5 MB",
+    ),
+    "hellenistic-imperial-syntax-db": (
+        "Pre-parsed Hellenistic & Imperial Greek Canon (19 works) Syntactic SQLite Database (grc-joint-v4)",
+        "classical",
+        ("classical", "syntax"),
+        ("hellenistic-imperial-syntax", "hellenistic-syntax", "imperial-syntax"),
+        None,
+        "~224.0 MB",
+    ),
     # Lexica
     "lsj-index": (
         "Liddell-Scott-Jones (LSJ) Greek Lexicon",
@@ -551,12 +575,20 @@ PACKS: tuple[LibraryPack, ...] = (
         id="syntax",
         title="Pre-parsed Greek Syntactic Databases Pack",
         description=(
-            "Pre-parsed grc-joint-v4 SQLite syntactic indexes (2.17M indexed tokens): "
-            "complete Greek New Testament (koine_proiel), 56-book Swete Septuagint "
-            "(koine_proiel), and 37 core Classical Greek works (agdt_perseus)."
+            "Pre-parsed grc-joint-v4 SQLite syntactic indexes (5.10M indexed tokens across 6 "
+            "canonical databases): Greek New Testament, 56-book Swete Septuagint, 37 core "
+            "Classical Greek works, 59 Apostolic Fathers & Greek OT Pseudepigrapha works, 16 core "
+            "Patristic Greek works, and 19 Hellenistic & Imperial Greek works."
         ),
-        items=("nt-syntax-db", "lxx-syntax-db", "classical-core-syntax-db"),
-        size_hint="~332 MB",
+        items=(
+            "nt-syntax-db",
+            "lxx-syntax-db",
+            "classical-core-syntax-db",
+            "apostolic-fathers-syntax-db",
+            "patristic-core-syntax-db",
+            "hellenistic-imperial-syntax-db",
+        ),
+        size_hint="~778 MB",
         aliases=("syntax-db", "syntactic"),
     ),
     LibraryPack(

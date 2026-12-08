@@ -7,7 +7,7 @@ Shared by three surfaces so they can never drift:
 3. Native shell tab-completion (``aegean --install-completion`` via Typer/Click callbacks).
 
 All value providers are strictly offline and read only bundled/static metadata (30 registered
-corpus IDs, 58 remote dataset names, 27 NT books, 56 LXX books, 9 NT editions, 13
+corpus IDs, 61 remote dataset names, 27 NT books, 56 LXX books, 9 NT editions, 13
 early manuscript witnesses, 10 Greek meters, 9 hosted dictionaries, etc.) so keystroke
 prediction stays instantaneous and never triggers a network fetch.
 """

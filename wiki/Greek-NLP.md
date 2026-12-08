@@ -81,7 +81,7 @@ upgrade accuracy behind the same function calls.
 
 ## One call: `pipeline()`
 
-> **Available in v0.81.1.** Isolated pipeline instances, multi-schema neural
+> **Available in v0.82.0.** Isolated pipeline instances, multi-schema neural
 > conditioning (`grc-joint-v4`), dense semantic and intertextual retrieval
 > (`grc-embed-v1`), exploratory epigraphic and papyrological lacuna restoration
 > (`grc-restore-v1`), philology workbench tools (syntactic search, valency
@@ -1745,10 +1745,11 @@ profile = greek.profile_valency([sent], "λέγω")
 For SQLite databases, run `aegean.db.build_syntactic_index("corpus.db")` (CLI:
 `aegean db index-syntax corpus.db`) to build the optional materialized syntactic
 index; `search_syntax()` uses it automatically when current (portably across
-Python versions) and falls back read-only otherwise. Three SHA-256-pinned
+Python versions) and falls back read-only otherwise. Six SHA-256-pinned
 canonical pre-parsed SQLite databases (`nt-syntax`, `lxx-syntax`,
-`classical-core-syntax`; 2.17M indexed tokens total, built reproducibly with
-`scripts/build_syntax_indexes.py`) are available on demand via
+`classical-core-syntax`, `apostolic-fathers-syntax`, `patristic-core-syntax`,
+and `hellenistic-imperial-syntax`; 5.10M indexed tokens total, built reproducibly
+with `scripts/build_syntax_indexes.py`) are available on demand via
 `aegean library install syntax` (or fetched automatically on first query, with
 `offline=True` / `--offline` for strict zero-network resolution). Inspect local
 availability with `greek.syntax_db_status()`, resolve paths via
@@ -1759,7 +1760,7 @@ availability with `greek.syntax_db_status()`, resolve paths via
 complements are labeled `obj` in `agdt_perseus` and `obl` in `koine_proiel`.
 
 ```bash
-aegean library install syntax                 # fetch NT, LXX, and Classical Core syntax DBs
+aegean library install syntax                 # fetch all 6 canonical syntax DBs (5.10M tokens)
 aegean greek syntax-search --list-patterns
 aegean greek syntax-search --list-corpora
 aegean greek syntax-search "@genitive_absolute" --source classical-core-syntax

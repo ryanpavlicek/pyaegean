@@ -9,7 +9,7 @@ small, zero-dependency-core library.
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](https://github.com/ryanpavlicek/pyaegean/blob/main/LICENSE)
 [![CI](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml/badge.svg)](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml)
 
-> **Latest PyPI release: v0.81.1 (beta).** The API may still shift before 1.0.
+> **Latest PyPI release: v0.82.0 (beta).** The API may still shift before 1.0.
 > The bundled Linear A corpus is a normalized transcription without full epigraphic
 > apparatus; for edition-grade readings consult GORILA or SigLA.
 
@@ -31,11 +31,11 @@ Greek scripts), plus Linear A and Cypro-Minoan (still undeciphered).
   ([benchmarks and protocol](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/benchmarks.md)).
 - **Lightweight core:** `pip install pyaegean` pulls in zero heavy third-party
   packages and runs offline with five bundled corpora.
-- **Large open library on demand:** 58 SHA-256-pinned hosted datasets (over
+- **Large open library on demand:** 61 SHA-256-pinned hosted datasets (over
   64 million tokens of open-licensed Greek literature, Biblical editions, parallel
-  English translations, papyri, inscriptions, pre-parsed syntactic databases,
-  lexica, and neural models) fetch to a permanent local cache only when you ask
-  for them.
+  English translations, papyri, inscriptions, 6 pre-parsed syntactic databases
+  covering 5.10M tokens, lexica, and neural models) fetch to a permanent local
+  cache only when you ask for them.
 - **Clear provenance:** source-edition text stays separate from probabilistic or
   AI-generated outputs, which always carry an `exploratory` flag and their model
   or provider metadata.
@@ -146,26 +146,16 @@ changes and completed work. Only open tracks remain below.
 
 ### Current priorities
 
-- [ ] **Pre-parsed canonical syntax databases (next waves):** expand beyond the first three
-  pre-parsed SQLite databases (`syntax-db-v1`: NT, LXX, and 37 core Classical Greek works) to
-  Apostolic Fathers, Patristic, Hellenistic, and Imperial Greek authors.
-- [ ] **Expand adjudicated Greek gold:** adjudicate passages from the two archived full
-  tragedy treebanks (*Philoctetes* and *Iphigenia in Tauris*) to broaden held-out verse
-  evaluation beyond Euripides' *Bacchae*.
-  [Greek development sources](https://github.com/ryanpavlicek/pyaegean/tree/main/training/sources/greek-development-v1)
+- [ ] **Parse-grounded local Ancient Greek translation and philology model:** build an optional,
+  locally runnable translation and grammatical-commentary model grounded on `grc-joint-v4` parses,
+  lexicon senses, and semantic translation memory, targeting untranslated patristic, documentary,
+  and technical Greek.
 
 ### Later tracks
 
 - [ ] **More Aegean syllabic data:** broader open Linear B and Cypro-Minoan corpora as
   open-licensed editions become available, alongside deeper cross-script structural analysis
   and explicit null baselines.
-- [ ] **Runtime model variants:** offer calibrated `fast`, `compact`, and `balanced` ONNX
-  variants via quantization-aware training or distillation once candidate artifacts pass
-  cross-domain accuracy and measured size, latency, and memory gates.
-- [ ] **Parse-grounded local Ancient Greek translation and philology model:** build an optional,
-  locally runnable translation and grammatical-commentary model grounded on `grc-joint-v4` parses,
-  lexicon senses, and semantic translation memory, targeting untranslated patristic, documentary,
-  and technical Greek.
 - [ ] **1.0 API stability:** finalize public schemas, deprecation guarantees, and documentation
   ahead of `1.0.0`.
 
@@ -194,7 +184,7 @@ If pyaegean helped with published work, please cite both layers:
   author  = {Pavlicek, Ryan},
   title   = {{pyaegean: a Python toolkit for Ancient Greek and the Aegean syllabic scripts}},
   year    = {2026},
-  version = {0.81.1},
+  version = {0.82.0},
   url     = {https://github.com/ryanpavlicek/pyaegean}
 }
 ```
