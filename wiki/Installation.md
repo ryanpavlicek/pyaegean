@@ -132,7 +132,7 @@ installation:
 ```bash
 pip install "pyaegean[cli]"
 aegean --version
-# pyaegean 0.82.1
+# pyaegean 0.82.2
 ```
 
 ### One-stop full setup (packages + all hosted assets)
@@ -164,7 +164,7 @@ Run this offline check against the bundled data:
 
 ```python
 import aegean
-print(aegean.__version__)                 # 0.82.1
+print(aegean.__version__)                 # 0.82.2
 print(aegean.registered_scripts())        # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 print(len(aegean.load("lineara")))        # 1721
 print(len(aegean.load("greek")))          # 5  (bundled offline sample; full works
@@ -181,7 +181,7 @@ With `[cli]` installed:
 
 ```bash
 aegean --version
-# pyaegean 0.82.1
+# pyaegean 0.82.2
 
 aegean info lineara
 ```

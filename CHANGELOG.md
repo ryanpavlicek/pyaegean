@@ -4,6 +4,21 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.82.2 (2026-12-08)
+
+### Changed
+
+- **Browser interface overhaul in `aegean browse`**:
+  - Redesigned the top bar with a unified Quick Jump search input (`/` shortcut), inline vector icons, a Sun/Moon theme switcher, Focus Mode (`f`), a keyboard shortcuts modal (`?`), and clear action hierarchy (`Library`, `Scratchpad`, `Engine`, `Export`).
+  - Consolidated the reading toolbar into a single row with a segmented view control (`Interlinear`, `Translation`, `Side-by-Side`), `Syntax` and `Scansion` toggles, a compact `Tools` popover with an active-count badge (grouping POS Colors, Uncertainty, Intertextual Parallels, Lacuna Restorer, and Custom Parallel Translation), and an `A-`/`A+` text size stepper.
+  - Replaced heavy verse card borders and nested inspector boxes with hairline editorial dividers across warm light and dark paper themes, tucked punctuation cleanly next to words, hid Biblical Strong's markers on non-Biblical texts, and added bottom-right toast notifications with reduced-motion support.
+  - Balanced the Library Explorer Shelves view into a 3x3 grid with readiness progress bars, added Resource Type filter pills and color-coded type badges, and cleaned dataset descriptions and license footers.
+
+### Fixed
+
+- **Missing action buttons on installed Library Explorer items**: classified all 66 library items in `aegean.browser._service.library_payload()` so every installed or bundled item displays either a direct action (`Open in Reader`, `Browse Works`, `Activate Lexicon` including `strongs-greek`, companion reader launchers for `nt-editions`/`nt-witnesses`/`nt-translations`/`lxx-translations`/`classical-translations`, `Search Syntax` pre-selected for all 6 canonical syntax databases, or `Engine Settings`/`Semantic Search`/`Open Lacuna Restorer` for NLP models) or an explicit plain-English note for CLI/API and Aegean script assets.
+- **Complete Wave 2 syntax database selector and Explorer state sync**: added `apostolic-fathers-syntax`, `patristic-core-syntax`, and `hellenistic-imperial-syntax` to the browser Syntax Search dropdown, and synchronized cached collection card status immediately after installing or removing datasets in the Library Explorer.
+
 ## 0.82.1 (2026-12-08)
 
 ### Fixed
