@@ -121,3 +121,54 @@ def test_image_references_drive_has_image():
     assert all(isinstance(p, str) and p for d in c for p in d.meta.images)
     results = c.query([FilterRow("has-image", True)])
     assert len(results.inscriptions) == len(c)
+
+
+def test_ab21_ab22_errata_corrections():
+    """Verify Tsirkas (2026) D4 + roundel AB21 (OVIS) / AB22 (CAP) errata across all 16 documents."""
+    c = aegean.load("lineara")
+    for doc_id in ("HT132", "HT136a", "KN28a", "ZA9", "ZA26a", "ZA26b", "HTWc3024"):
+        doc = c.get(doc_id)
+        texts = [t.text for t in doc.tokens]
+        assert "*21F" in texts and "*22F" not in texts, doc_id
+        assert "ewe" in doc.translations and "she-goat" not in doc.translations, doc_id
+        assert "\U00010610" in doc.glyphs and "\U00010613" not in doc.glyphs, doc_id
+        assert "\U00010613" not in doc.transcription, doc_id
+
+    za22 = c.get("ZA22")
+    za22_texts = [t.text for t in za22.tokens]
+    assert "*21F" in za22_texts and "*21M" in za22_texts
+    assert "*22F" not in za22_texts and "*22M" not in za22_texts
+    assert "\U00010613" not in za22.glyphs and "\U00010614" not in za22.glyphs
+
+    for doc_id in ("HT38", "KHWc2063"):
+        doc = c.get(doc_id)
+        texts = [t.text for t in doc.tokens]
+        assert "QI" in texts and "CAP" not in texts, doc_id
+        assert "sheep" in doc.translations and "goat" not in doc.translations, doc_id
+        assert "\U0001060F" in doc.glyphs and "\U00010612" not in doc.glyphs, doc_id
+        assert "\U0001060F" in doc.transcription and "\U00010612" not in doc.transcription, doc_id
+
+    for doc_id in ("HT20", "HT64", "KH6", "KNWc29"):
+        doc = c.get(doc_id)
+        texts = [t.text for t in doc.tokens]
+        assert "*22M" in texts and "*21M" not in texts, doc_id
+        assert "he-goat" in doc.translations and "ram" not in doc.translations, doc_id
+        assert "\U00010614" in doc.glyphs and "\U00010611" not in doc.glyphs, doc_id
+        assert "\U00010614" in doc.transcription and "\U00010611" not in doc.transcription, doc_id
+
+    ph31a = c.get("PH(?)31a")
+    ph31a_texts = [t.text for t in ph31a.tokens]
+    assert "*22F" not in ph31a_texts
+    assert ph31a_texts.count("*21F") == 2 and ph31a_texts.count("*21M") == 2
+    assert "\U00010613" not in ph31a.glyphs
+
+    ph31b = c.get("PH(?)31b")
+    ph31b_texts = [t.text for t in ph31b.tokens]
+    assert ph31b_texts[6] == "*22M" and ph31b.translations[6] == "he-goat"
+    assert ph31b_texts[19] == "A-MI-DA-O"
+    assert ph31b_texts[20] == "*21M" and ph31b.translations[20] == "ram"
+
+    # Uninverted controls remain untouched
+    assert "CAP" in [t.text for t in c.get("HTWc3014").tokens]
+    assert "ZU-*22F-DI" in [t.text for t in c.get("HT101").tokens]
+    assert "QI" in [t.text for t in c.get("KHWc2102").tokens]

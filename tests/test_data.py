@@ -33,7 +33,15 @@ def test_unpinned_url_reports_env_hint(monkeypatch):
 
 def test_lineara_images_is_pinned():
     spec = data._REMOTE["lineara-images"]
-    assert spec.url.endswith("lineara-images-v1/lineara-images.tar.gz")
+    assert spec.url.endswith("lineara-images-v2/lineara-images.tar.gz")
+    assert len(spec.sha256) == 64 and spec.extract is True
+    hist = data._REMOTE_HISTORY["lineara-images"]
+    assert any(h.url.endswith("lineara-images-v1/lineara-images.tar.gz") for h in hist)
+
+
+def test_lineara_commentary_is_pinned():
+    spec = data._REMOTE["lineara-commentary"]
+    assert spec.url.endswith("lineara-commentary-v1/lineara-commentary.tar.gz")
     assert len(spec.sha256) == 64 and spec.extract is True
 
 

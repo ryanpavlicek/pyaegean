@@ -1010,7 +1010,7 @@ without executing code. CLI inspection: `aegean cache` and
 `Corpus.fingerprint()` computes the underlying SHA-256 content hash:
 
 ```python
-aegean.load("lineara").fingerprint()[:16]          # 'f2619ca5089e533a'
+aegean.load("lineara").fingerprint()[:16]          # 'fe9c5a44668b6282'
 ```
 
 ## SQLite persistence and full-text search (`aegean.db`)

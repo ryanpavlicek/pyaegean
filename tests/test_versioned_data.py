@@ -77,6 +77,7 @@ _KEPT_HISTORY = set(_RECOVERED_V1) | {
     "nt-editions",
     "lxx-corpus",
     "workbench-app",
+    "lineara-images",
     "grc-joint",
 }
 

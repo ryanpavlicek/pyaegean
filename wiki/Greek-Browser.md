@@ -197,6 +197,19 @@ The browser renders a three-pane scholarly reader:
      exploratory.
    - **Stats:** token, lemma, and UPOS distributions for the open passage or document.
 
+4. **Linear A Archive overlay (`Linear A` button / shortcut `a`)**
+   - Browse and search all 1,721 bundled Linear A inscriptions, 342 signs, and
+     PyAegean accounting balance checks offline, or jump directly to any tablet
+     by typing its ID (`HT31`, `HT13`, `APZa<3>`) into Quick Jump.
+   - Install `lineara-images` (3,397 facsimiles and photographs, ~118 MB) and
+     `lineara-commentary` (1,694 Younger commentaries, 42 inline vessel
+     drawings, full-text index, and Noto Sans Linear A webfont, ~710 KB) with
+     one click inside the overlay; both archives fetch from
+     `ryanpavlicek/linearaworkbench` releases with SHA-256 verification.
+   - Includes a full-screen lightbox viewer, clickable tablet cross-references
+     inside commentary text, a filterable Plate Gallery, and a Sign Inventory
+     browser.
+
 ---
 
 ## Performance & bounded-memory neural reading

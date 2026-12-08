@@ -32,6 +32,13 @@ Linear A facsimile / photographic imagery (fetched on demand, NOT redistributed)
   user on demand from the linearaworkbench repository for academic reference;
   never re-hosted by this package.
 
+Linear A scholarly commentary and webfont (lineara-commentary; fetched on demand, NOT redistributed)
+  Linear A inscription commentaries and inline drawings © John G. Younger
+  (University of Kansas, "Linear A Texts in Phonetic Transcription");
+  Noto Sans Linear A webfont licensed under the SIL Open Font License 1.1.
+  Downloaded by the user on demand from the linearaworkbench repository for
+  academic reference; never re-hosted by this package.
+
 Ancient Greek Dependency Treebank — AGDT v2.1 (fetched on demand, NOT redistributed)
   Perseus Ancient Greek Dependency Treebank, v2.1
   (https://github.com/PerseusDL/treebank_data), licensed CC BY-SA 3.0. Downloaded

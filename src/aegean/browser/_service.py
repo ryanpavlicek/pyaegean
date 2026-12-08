@@ -3406,6 +3406,57 @@ def catalog_suggest_payload(
                 )
         # 4. Open Greek works (English, Latin, Greek titles & authors)
         _match_and_score_works(exact_bonus=115, tag_mode="jump")
+        # 5. Native Linear A Archive & inscription IDs
+        if q_fold in {"lineara", "linear a", "linear-a"} or "lineara".startswith(q_fold) and len(q_fold) >= 4:
+            _add(
+                108,
+                0,
+                {
+                    "value": "lineara:HT13",
+                    "label": "Linear A Archive (1,721 inscriptions)",
+                    "sub": "Facsimiles, photographs & Younger commentary",
+                    "tag": "Linear A",
+                    "open_target": "lineara:HT13",
+                },
+            )
+        if ":" not in q and len(q) >= 2:
+            from . import _lineara as _la
+
+            q_up = re.sub(r"\s+", "", q).upper()
+            q_alnum = re.sub(r"[^A-Z0-9]", "", q_up)
+            la_hits = 0
+            if q_up and q_up[0].isalpha() and not q_up.startswith(("OGC", "TLG")):
+                la_idx = _la._corpus_index()
+                by_id = la_idx["by_id"]
+                for rid in la_idx["ordered_ids"]:
+                    rid_up = rid.upper()
+                    rid_alnum = re.sub(r"[^A-Z0-9]", "", rid_up)
+                    if rid_up == q_up or (q_alnum and rid_alnum == q_alnum):
+                        score_la = 114
+                    elif rid_up.startswith(q_up) and any(ch.isdigit() for ch in q_up):
+                        score_la = 96
+                    else:
+                        continue
+                    doc_la = by_id[rid]
+                    sub_parts = [
+                        p
+                        for p in (doc_la.meta.site, doc_la.meta.support, doc_la.meta.period)
+                        if p
+                    ]
+                    _add(
+                        score_la,
+                        -len(doc_la.tokens),
+                        {
+                            "value": rid,
+                            "label": f"{rid} — {doc_la.meta.site or 'Linear A'}",
+                            "sub": " · ".join(sub_parts) or "Linear A inscription",
+                            "tag": "Linear A",
+                            "open_target": f"lineara:{rid}",
+                        },
+                    )
+                    la_hits += 1
+                    if la_hits >= 5:
+                        break
 
     elif sc == "works":
         _match_and_score_works(exact_bonus=110, tag_mode="works")
@@ -3865,6 +3916,7 @@ _SHELF_OVERRIDES: dict[str, str] = {
     "damos-corpus": "aegean",
     "sigla-corpus": "aegean",
     "lineara-images": "aegean",
+    "lineara-commentary": "aegean",
     "workbench-app": "aegean",
     "linearb-corpus": "aegean",
     "grc-paradigms": "lexica",
@@ -4023,14 +4075,15 @@ _MODEL_ACTION_META: dict[str, tuple[str, str, str]] = {
 }
 
 _AEGEAN_ITEM_NOTES: dict[str, str] = {
-    "lineara": "Undeciphered Aegean script — inspect via Python API, CLI, or Linear A Workbench",
+    "lineara": "Undeciphered Aegean script (1,721 inscriptions) — browse directly in the Linear A Archive",
     "linearb": "Mycenaean syllabic script — inspect via Python API or CLI (aegean info linearb)",
     "cypriot": "Cypriot syllabary — inspect via Python API or CLI (aegean info cypriot)",
     "cyprominoan": "Undeciphered Cypro-Minoan script — inspect via Python API or CLI",
     "damos-corpus": "Linear B tablet archive — inspect via Python API or CLI (aegean info damos)",
     "sigla-corpus": "Linear A sign-level archive — inspect via Python API or CLI (aegean info sigla)",
     "linearb-corpus": "Bring-your-own Linear B export slot — use Python API or CLI",
-    "lineara-images": "Facsimile & photo archive used by the Linear A Workbench",
+    "lineara-images": "3,397 Linear A facsimiles & photographs for the Linear A Archive",
+    "lineara-commentary": "Younger's 1,694 Linear A commentaries & 42 inline drawings for the Linear A Archive",
     "workbench-app": "Standalone Linear A Workbench web app (launch via aegean workbench)",
 }
 
@@ -4132,6 +4185,18 @@ def library_payload() -> dict[str, Any]:
                 ds_id,
                 "Aegean syllabic script — inspect via Python API or CLI",
             )
+            if ds_id == "lineara":
+                action_kind = "open_lineara_archive"
+                action_label = "Open Linear A Archive"
+                action_target = "manuscripts"
+            elif ds_id == "lineara-images" and is_ready:
+                action_kind = "open_lineara_archive"
+                action_label = "Open Plate Gallery"
+                action_target = "gallery"
+            elif ds_id == "lineara-commentary" and is_ready:
+                action_kind = "open_lineara_archive"
+                action_label = "Open Linear A Archive"
+                action_target = "manuscripts"
         elif ds_id in _SYNTAX_DB_META:
             resource_kind = "syntax_db"
             syn_target, open_t, open_lbl = _SYNTAX_DB_META[ds_id]

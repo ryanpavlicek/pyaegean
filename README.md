@@ -31,7 +31,7 @@ Greek scripts), plus Linear A and Cypro-Minoan (still undeciphered).
   ([benchmarks and protocol](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/benchmarks.md)).
 - **Lightweight core:** `pip install pyaegean` pulls in zero heavy third-party
   packages and runs offline with five bundled corpora.
-- **Large open library on demand:** 61 SHA-256-pinned hosted datasets (over
+- **Large open library on demand:** 62 SHA-256-pinned hosted datasets (over
   64 million tokens of open-licensed Greek literature, Biblical editions, parallel
   English translations, papyri, inscriptions, 6 pre-parsed syntactic databases
   covering 5.10M tokens, lexica, and neural models) fetch to a permanent local

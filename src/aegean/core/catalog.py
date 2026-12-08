@@ -482,7 +482,8 @@ def cli_fetch_hints() -> dict[str, str]:
         if c.asset_name and c.fetch_hint
     }
     hints["linearb-corpus"] = "load it:  aegean info linearb"
-    hints["lineara-images"] = "serve it:  aegean workbench"
+    hints["lineara-images"] = "browse it:  aegean browse  (or aegean workbench)"
+    hints["lineara-commentary"] = "browse it:  aegean browse"
     return hints
 
 

@@ -396,12 +396,20 @@ _DATASET_META: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...], str |
     ),
     # Other / media / eval folds
     "lineara-images": (
-        "Linear A Facsimile & Photo Archive (3,368 files)",
+        "Linear A Facsimile & Photo Archive (3,397 files)",
         "other",
         ("other",),
-        ("images", "facsimiles"),
+        ("images", "facsimiles", "lineara-plates"),
         None,
-        "~116 MB",
+        "~118 MB",
+    ),
+    "lineara-commentary": (
+        "Linear A Younger Commentary Archive (1,694 docs + 42 drawings)",
+        "other",
+        ("other",),
+        ("younger", "younger-commentary", "la-commentary"),
+        None,
+        "~710 KB",
     ),
     "workbench-app": (
         "Linear A Research Workbench Web App",

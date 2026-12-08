@@ -372,7 +372,7 @@ glyphs, alternate readings, annotations, and any `subset:` note. The opt-in
 
 ```python
 c = aegean.load("lineara")
-c.fingerprint()[:16]                   # 'f2619ca5089e533a'
+c.fingerprint()[:16]                   # 'fe9c5a44668b6282'
 c.cache_key() == c.fingerprint()       # True (cache_key is an alias)
 ```
 

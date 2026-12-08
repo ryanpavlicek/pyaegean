@@ -515,13 +515,31 @@ GORILA corpus for accounting reconciliation. All corpus commands work on
 
 ---
 
-## Optional viewer and bundle export
+## Visual browsing, facsimiles, and Younger commentary
 
-An optional local browser viewer can be launched with `aegean workbench --corpus lineara`
-(pass `--fetch-images` once to cache facsimile imagery, or `--state workspace.json` for
-local notes). From Python, `aegean.io.to_workbench_bundle(corpus, "lineara.json")` writes
-the JSON bundle; see [CLI: Corpora](CLI-Corpora) and
-[Interoperability](Interoperability) for options.
+`aegean browse` includes a built-in **Linear A Archive** (open via the top-bar
+**Linear A** button, keyboard shortcut `a`, or typing any tablet ID such as
+`HT31` or `APZa<3>` into Quick Jump). It searches all 1,721 bundled
+inscriptions, 342 signs, and PyAegean accounting balance checks offline, with
+one-click downloads for the pinned `lineara-images` archive (3,397 facsimiles
+and photographs, ~118 MB) and `lineara-commentary` archive (1,694 Younger
+commentaries, 42 inline vessel drawings, full-text index, and Noto Sans Linear
+A font, ~710 KB), both hosted on `ryanpavlicek/linearaworkbench`.
+
+The standalone Linear A Research Workbench can also be launched with
+`aegean workbench --corpus lineara` (pass `--fetch-images` once to cache
+facsimile imagery, or `--state workspace.json` for local notes). From Python,
+`aegean.io.to_workbench_bundle(corpus, "lineara.json")` writes the JSON bundle;
+see [CLI: Corpora](CLI-Corpora) and [Interoperability](Interoperability) for
+options.
+
+> **Documented corpus errata (AB21 / AB22).** The bundled `inscriptions.json`
+> corrects the known AB21 (`OVIS`, sheep) / AB22 (`CAP`, goat) inversion
+> inherited from `mwenge/lineara.xyz` across 16 documents (`HT132`, `HT136a`,
+> `HT20`, `HT38`, `HT64`, `KH6`, `KN28a`, `KNWc29`, `ZA9`, `ZA22`, `ZA26a`,
+> `ZA26b`, `PH(?)31a`, `PH(?)31b`, `HTWc3024`, and `KHWc2063`), corroborated
+> against SigLA, Younger's edition, and GORILA plates. The identical corrected
+> corpus and `paritySha256` ship in `linearaworkbench`.
 
 ---
 

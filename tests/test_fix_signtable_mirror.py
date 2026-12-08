@@ -100,10 +100,11 @@ def test_ze_and_zo_are_read_signs():
 
 def test_manifest_parity_sha_unchanged_by_the_sign_mirror():
     """The sign table is derived data; the corpus parity contract with the
-    workbench (fields + sha over the canonical projection) must not move."""
+    workbench (fields + sha over the canonical projection) must match the
+    current linearaworkbench manifest."""
     manifest = load_bundled_json("lineara", "manifest.json")
     assert manifest["paritySha256"] == (
-        "9cf53d8f3b9220888d502dc09efd9d3771d5a68b7dad1446827c96f3ea5de9f9"
+        "02285c9b8201faa639c5c7283a80b4a4cac67b6597e956e73a31c4e28e6da0cb"
     )
     assert manifest["inscriptionCount"] == 1721
 

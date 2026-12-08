@@ -70,7 +70,7 @@ under its `bundled` key (sizes in bytes):
 | `greek/oov_lemma_reranker_v1.json` | 823 | frozen dev-fitted weights for opt-in OOV lemma reranker (`grc-joint-v4`) |
 | `greek/sample_texts.json` | 1,017 | public-domain Greek snippets |
 | `greek/works_catalogue.json` | 281,097 | Perseus + First1KGreek work index (metadata only; built by `scripts/build_greek_catalogue.py`) |
-| `lineara/inscriptions.json` | 720,766 | GORILA via mwenge/lineara.xyz |
+| `lineara/inscriptions.json` | 720,712 | GORILA via mwenge/lineara.xyz (incl. 16-document AB21/AB22 errata fix) |
 | `lineara/manifest.json` | 434 | corpus manifest |
 | `lineara/phonetic_map.json` | 621 | Linear A sound values |
 | `lineara/signs.json` | 63,272 | Linear A sign inventory |
@@ -160,14 +160,15 @@ result = library.setup(profile="core", dry_run=True)
 
 ## The fetchable datasets
 
-Registered remote datasets (`aegean data list`, 61 entries). All are fetched to
+Registered remote datasets (`aegean data list`, 62 entries). All are fetched to
 the user store on demand and never bundled in the Apache-2.0 wheel. Each pinned
 URL and SHA-256 lives in `aegean.data._REMOTE`; set `PYAEGEAN_<NAME>_URL` to
 point any dataset at a custom mirror or local licensed copy.
 
 | Dataset (`name`) | Contents | Size | License | Provenance |
 |---|---|---|---|---|
-| `lineara-images` | 3,368 facsimile/photo files (archive) | ~116 MB tar.gz, ~119 MB unpacked | © École Française d'Athènes + other rightsholders: academic reference only | Fetched from `ryanpavlicek/linearaworkbench`; never re-hosted |
+| `lineara-images` | 3,397 facsimile/photo files (archive, `lineara-images-v2`) | ~118 MB tar.gz, ~123 MB unpacked | © École Française d'Athènes + other rightsholders: academic reference only | Fetched from `ryanpavlicek/linearaworkbench`; never re-hosted |
+| `lineara-commentary` | 1,694 Linear A commentaries, 42 inline drawings, index, and Noto Sans Linear A webfont (`lineara-commentary-v1`) | ~710 KB tar.gz | © John G. Younger (commentary/drawings, academic reference); Noto Sans Linear A (SIL OFL-1.1) | Fetched from `ryanpavlicek/linearaworkbench`; never re-hosted |
 | `agdt-derived` | Prebuilt AGDT lexicon + tagger/lemmatizer/parser models | ~15 MB | CC BY-SA 3.0 (derived from Perseus AGDT) | Project-hosted derivative of AGDT |
 | `lsj-index` | Prebuilt LSJ lemma→entry index | ~15 MB | CC BY-SA 4.0 (Perseus Digital Library) | Project-hosted derivative of Perseus LSJ |
 | `middle-liddell-index` | Prebuilt Middle Liddell lemma→entry index | ~2.3 MB | public domain (1889); Perseus / Scaife digitization | Project-hosted; `use_lexicon("middle-liddell")` |
@@ -238,21 +239,27 @@ point any dataset at a custom mirror or local licensed copy.
 
 ### Per-dataset notes
 
-#### The Linear A imagery (`lineara-images`)
+#### The Linear A imagery (`lineara-images`) and commentary (`lineara-commentary`)
 
-The facsimile/photo archive (3,368 files, ~116 MB compressed, ~119 MB unpacked)
-is fetched from a release on `ryanpavlicek/linearaworkbench` and never re-hosted
-by pyaegean. `fetch()` downloads and extracts the archive into a local image
-directory. Rights vary per file: most images are © École Française d'Athènes
+The facsimile/photo archive (`lineara-images-v2`, 3,397 Windows-safe files, ~118 MB compressed,
+~123 MB unpacked) and the Younger commentary archive (`lineara-commentary-v1`, 1,694 HTML
+commentaries, 42 inline drawings, search index, and Noto Sans Linear A font, ~710 KB compressed)
+are fetched from releases on `ryanpavlicek/linearaworkbench` and never re-hosted
+by pyaegean. `fetch()` downloads and extracts each archive into a local directory for
+`aegean browse` (Linear A Archive) and `aegean workbench`. Imagery rights vary per file: most
+plates are © École Française d'Athènes
 ([GORILA volumes](https://cefael.efa.gr/result.php?serie_title_operator=con&volume_number_operator=%3D&issue_year_operator=%3D&section_title=Recueil+des+inscriptions+en+lin%C3%A9aire+A&section_title_operator=con&author_lastname_operator=con&publisher_name_operator=con&site_id=1&actionID=advanced&operator=AND)
 in CEFAEL), and others are held by named scholars, publications, and
-photographers (recorded in each document's `imageRights`).
+photographers (recorded in each document's `imageRights`). Commentary texts and inline
+drawings are © John G. Younger (University of Kansas) for academic reference, and Noto Sans
+Linear A is licensed under the SIL Open Font License 1.1.
 
-The release URL and SHA-256 are pinned:
+The release URLs and SHA-256 digests are pinned:
 
 ```python
 from aegean import data
-data.fetch("lineara-images")     # downloads, verifies SHA-256, unpacks, returns directory
+data.fetch("lineara-images")      # downloads, verifies SHA-256, unpacks, returns directory
+data.fetch("lineara-commentary")  # downloads Younger commentaries, inline drawings, and font
 ```
 
 Override with a local mirror via environment variable (checksum verification is
@@ -260,6 +267,7 @@ skipped for override URLs):
 
 ```bash
 export PYAEGEAN_LINEARA_IMAGES_URL="https://example.org/lineara-images.tar.gz"
+export PYAEGEAN_LINEARA_COMMENTARY_URL="https://example.org/lineara-commentary.tar.gz"
 ```
 
 #### The Greek treebank lexicon & models (`agdt-derived`, `use_treebank`)
@@ -659,6 +667,7 @@ Examples of `PYAEGEAN_<NAME>_URL`:
 | Dataset | Override variable |
 |---|---|
 | `lineara-images` | `PYAEGEAN_LINEARA_IMAGES_URL` |
+| `lineara-commentary` | `PYAEGEAN_LINEARA_COMMENTARY_URL` |
 | `agdt-derived` | `PYAEGEAN_AGDT_DERIVED_URL` |
 | `lsj-index` | `PYAEGEAN_LSJ_INDEX_URL` |
 | `middle-liddell-index` | `PYAEGEAN_MIDDLE_LIDDELL_INDEX_URL` |
@@ -869,6 +878,9 @@ its `alt` tuple so variants survive both EpiDoc and JSON round-trips.
 - **Linear A corpus JSON**: GORILA via mwenge/lineara.xyz (Apache-2.0).
 - **Linear A facsimile imagery (`lineara-images`)**: © École Française d'Athènes
   and other rightsholders; referenced, never redistributed.
+- **Linear A scholarly commentary & webfont (`lineara-commentary`)**: © John G.
+  Younger (academic reference) and Noto Sans Linear A (SIL OFL-1.1); fetched from
+  `ryanpavlicek/linearaworkbench`, never re-hosted.
 - **Aegean sign data (Linear B / Cypriot / Cypro-Minoan, bundled)**: Unicode
   Character Database, Unicode License v3 (retain notice).
 - **Greek sample corpus**: public-domain ancient texts (seed only).

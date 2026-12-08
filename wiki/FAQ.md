@@ -149,7 +149,7 @@ aegean.registered_scripts()
 # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
-See [Data & Provenance](Data-and-Provenance) for all 61 hosted datasets with
+See [Data & Provenance](Data-and-Provenance) for all 62 hosted datasets with
 sizes and licenses.
 
 ### How do I find which Greek works and books I can load?
@@ -547,7 +547,7 @@ aegean library status       # installed packs, corpora, works, models, disk usag
 aegean library install PACK # download a themed pack (or individual target)
 aegean library remove NAME  # delete cached datasets, works, or packs
 aegean data store           # cache path and per-entry sizes
-aegean data list            # all 61 remote datasets with download state and sizes
+aegean data list            # all 62 remote datasets with download state and sizes
 aegean data remove NAME     # delete one raw dataset (--all clears all datasets)
 aegean data versions        # reproducibility manifest (version + sha256 per dataset)
 ```

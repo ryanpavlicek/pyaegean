@@ -392,6 +392,42 @@ vm.runInNewContext(code, sandbox, { filename: appJsPath });
     throw new Error("more-tools-badge should hide when 0 tools are active");
   }
 
+  // 13. Regression: opening a Greek work from Quick Jump while Library Explorer is open MUST close the explorer
+  const explorerEl = getBySel("#library-explorer");
+  explorerEl.classList.remove("hidden");
+  await exported.openTarget("John 1:1-3", { doc: 0, edition: "nestle1904", offset: 0, limit: 50 });
+  if (!explorerEl.classList.contains("hidden")) {
+    throw new Error("openTarget failed to hide #library-explorer when opening a work");
+  }
+
+  // 14. Opening a lineara:* target routes to Linear A Studio and hides #library-explorer
+  const laStudioEl = getBySel("#lineara-studio");
+  explorerEl.classList.remove("hidden");
+  laStudioEl.classList.add("hidden");
+  await exported.openTarget("lineara:HT31");
+  if (laStudioEl.classList.contains("hidden")) {
+    throw new Error("openTarget('lineara:HT31') failed to open #lineara-studio");
+  }
+  if (!explorerEl.classList.contains("hidden")) {
+    throw new Error("openTarget('lineara:HT31') failed to close #library-explorer");
+  }
+  exported.closeLinearAStudio();
+  if (!laStudioEl.classList.contains("hidden")) {
+    throw new Error("closeLinearAStudio failed to hide #lineara-studio");
+  }
+
+  // 15. looksLikeLinearAQuery routes tablet IDs cleanly without hijacking Greek/Bible queries
+  for (const pos of ["HT31", "HT 31", "APZa<3>", "lineara:HT13", "lineara"]) {
+    if (!exported.looksLikeLinearAQuery(pos)) {
+      throw new Error("looksLikeLinearAQuery rejected valid Linear A query: " + pos);
+    }
+  }
+  for (const neg of ["ogc003692", "John 1:1-18", "tlg0012.tlg001", "Gen 1:1", "Ph 1:1"]) {
+    if (exported.looksLikeLinearAQuery(neg)) {
+      throw new Error("looksLikeLinearAQuery hijacked Greek/Bible query: " + neg);
+    }
+  }
+
   console.log(JSON.stringify({
     ok: true,
     catalog_suggestions: catSug.suggestions.length,

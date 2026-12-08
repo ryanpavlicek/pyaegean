@@ -2448,7 +2448,7 @@
       "id": "library-search",
       "since": "0.67.0",
       "python_api": "aegean.library.search",
-      "summary": "Unified offline discovery across all 61 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, 8 hosted lexica, and neural models.",
+      "summary": "Unified offline discovery across all 62 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, 8 hosted lexica, and neural models.",
       "surfaces": {
         "demo": {
           "status": "excluded",
@@ -2607,7 +2607,7 @@
       "id": "greek-visual-browser",
       "since": "0.74.0",
       "python_api": "aegean.browser.serve",
-      "summary": "Zero-dependency local loopback Greek visual corpus browser (aegean.browser / aegean browse / TUI v) with interlinear glosses, parallel translations, hover dependency highlighting, calibrated uncertainty highlighting, Smyth/BDF grammatical constructions, SVG dependency and clause diagrams, frame-narrowed LSJ/Abbott-Smith senses, Strong's/commentary inspectors, exploratory discourse tracking, inline annotation editing with SQLite and research bundle persistence, metrical scansion, FTS5 and syntactic search, live NLP engine toggles, visual Library Manager, and CoNLL-U/CSV/JSON/LaTeX/Markdown/DOCX/BibTeX/HTML/SVG exports.",
+      "summary": "Zero-dependency local loopback Greek visual corpus browser (aegean.browser / aegean browse / TUI v) with interlinear glosses, parallel translations, hover dependency highlighting, calibrated uncertainty highlighting, Smyth/BDF grammatical constructions, SVG dependency and clause diagrams, frame-narrowed LSJ/Abbott-Smith senses, Strong's/commentary inspectors, exploratory discourse tracking, inline annotation editing with SQLite and research bundle persistence, metrical scansion, FTS5 and syntactic search, live NLP engine toggles, visual Library Manager, built-in Linear A Archive (1,721 inscriptions, 342 signs, facsimiles, and Younger commentary), and CoNLL-U/CSV/JSON/LaTeX/Markdown/DOCX/BibTeX/HTML/SVG exports.",
       "surfaces": {
         "demo": {
           "status": "excluded",

@@ -3,8 +3,8 @@
 The page installs pyaegean from PyPI, so the card meets two shapes of ``SeriationResult``:
 one that reports the similarity graph's connected blocks and one that reports the ordering
 alone. Tablets that share no sign are joined by no similarity evidence, so reading a flat
-ordering as one sequence turns unrelated fragments into an apparent run: Khania is 21 blocks,
-and its 111-tablet block sits next to 20 others it shares nothing with. Where the blocks are
+ordering as one sequence turns unrelated fragments into an apparent run: Khania is 20 blocks,
+and its 111-tablet block sits next to 19 others it shares nothing with. Where the blocks are
 reported the card must show them; where they are not it must claim none.
 
 These tests pin the demo function's block reporting against a direct seriation of the same
@@ -126,14 +126,15 @@ def test_seriate_site_reports_the_blocks_a_direct_seriation_finds() -> None:
         assert got["seriated"] == len(ref.order), site
 
 
-def test_seriate_site_splits_khania_into_its_twenty_one_blocks() -> None:
-    """The site the card suggests: 208 of 226 documents seriate, and they are 21 blocks that
-    share no sign with one another, not one 208-tablet sequence."""
+def test_seriate_site_splits_khania_into_its_twenty_blocks() -> None:
+    """The site the card suggests: 208 of 226 documents seriate, and they are 20 blocks that
+    share no sign with one another (including the twin QI sheep roundels KHWc2063 and KHWc2102),
+    not one 208-tablet sequence."""
     r = _demo("Khania")
     assert r["site"] == "Khania" and r["documents"] == 226 and r["seriated"] == 208
-    assert r["blocks"] == 21
+    assert r["blocks"] == 20
     assert [g["size"] for g in r["groups"]] == [
-        111, 25, 13, 11, 9, 8, 6, 5, 3, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1
+        111, 25, 13, 11, 9, 8, 6, 5, 3, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1
     ]
     assert r["largest_block"] == 111
     # the largest block is a minority of the site: 97 tablets sit outside it
@@ -264,7 +265,7 @@ def test_seriate_site_note_discloses_the_split_and_the_ambiguity() -> None:
         else:
             assert "block" not in note, site
         assert ("ambiguous" in note) is ref.ambiguous, site
-    assert _demo("Khania")["blocks"] == 21 and _demo("Zakros")["blocks"] == 1
+    assert _demo("Khania")["blocks"] == 20 and _demo("Zakros")["blocks"] == 1
 
 
 # --------------------------------------------------------------------------- #

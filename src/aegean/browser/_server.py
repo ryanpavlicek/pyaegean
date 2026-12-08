@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import _service
+from . import _lineara, _service
 
 __all__ = ["BrowserServer", "create_server", "serve"]
 
@@ -128,18 +128,24 @@ def _make_handler(
             payload: bytes,
             content_type: str = "application/json; charset=utf-8",
             extra_headers: dict[str, str] | None = None,
+            cache_control: str = "no-store",
         ) -> None:
-            self.send_response(status)
-            self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(payload)))
-            self.send_header("Cache-Control", "no-store")
-            self.send_header("X-Content-Type-Options", "nosniff")
-            if extra_headers:
-                for k, v in extra_headers.items():
-                    self.send_header(k, v)
-            self.end_headers()
-            if payload:
-                self.wfile.write(payload)
+            try:
+                self.send_response(status)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Cache-Control", cache_control)
+                self.send_header("X-Content-Type-Options", "nosniff")
+                if extra_headers:
+                    for k, v in extra_headers.items():
+                        self.send_header(k, v)
+                self.end_headers()
+                if payload:
+                    self.wfile.write(payload)
+            except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                # Browser aborted an in-flight navigation (e.g. AbortController on
+                # quick-jump or closing a tab); suppress noisy Windows/POSIX socket tracebacks.
+                return
 
         def _send_json(self, status: int, data: Any) -> None:
             raw = json.dumps(data, ensure_ascii=False).encode("utf-8")
@@ -507,6 +513,79 @@ def _make_handler(
 
                 if route == "/api/library":
                     self._send_json(200, _service.library_payload())
+                    return
+
+                if route == "/api/lineara/overview":
+                    self._send_json(200, _lineara.lineara_overview_payload())
+                    return
+
+                if route == "/api/lineara/signs":
+                    self._send_json(200, _lineara.lineara_signs_payload())
+                    return
+
+                if route == "/api/lineara/resolve":
+                    q_val = self._qs_first(qs, "q")
+                    resolved = _lineara.is_lineara_target(q_val)
+                    self._send_json(200, {"query": q_val, "id": resolved})
+                    return
+
+                if route == "/api/lineara/search":
+                    self._send_json(
+                        200,
+                        _lineara.lineara_search_payload(
+                            query=self._qs_first(qs, "q"),
+                            site=self._qs_first(qs, "site"),
+                            support=self._qs_first(qs, "support"),
+                            period=self._qs_first(qs, "period"),
+                            scribe=self._qs_first(qs, "scribe"),
+                            sign=self._qs_first(qs, "sign"),
+                            scope=self._qs_first(qs, "scope", "all"),
+                            has_imagery=self._qs_bool(qs, "has_imagery", False),
+                            has_commentary=self._qs_bool(qs, "has_commentary", False),
+                            sort=self._qs_first(qs, "sort", "id"),
+                            page=self._qs_int(qs, "page", 1),
+                            page_size=self._qs_int(qs, "page_size", 48),
+                        ),
+                    )
+                    return
+
+                if route == "/api/lineara/detail":
+                    self._send_json(
+                        200,
+                        _lineara.lineara_detail_payload(self._qs_first(qs, "id")),
+                    )
+                    return
+
+                if route.startswith("/api/lineara/image/"):
+                    fname = route[len("/api/lineara/image/") :]
+                    raw_img, mime = _lineara.lineara_image_bytes(fname)
+                    self._send_bytes(
+                        200,
+                        raw_img,
+                        mime,
+                        cache_control="public, max-age=3600",
+                    )
+                    return
+
+                if route.startswith("/api/lineara/commentary-image/"):
+                    fname = route[len("/api/lineara/commentary-image/") :]
+                    raw_img, mime = _lineara.lineara_commentary_image_bytes(fname)
+                    self._send_bytes(
+                        200,
+                        raw_img,
+                        mime,
+                        cache_control="public, max-age=3600",
+                    )
+                    return
+
+                if route == "/api/lineara/font/noto-linear-a.woff2":
+                    raw_font, mime = _lineara.lineara_font_bytes()
+                    self._send_bytes(
+                        200,
+                        raw_font,
+                        mime,
+                        cache_control="public, max-age=86400",
+                    )
                     return
 
                 self._send_error_json(404, f"unknown route: {route}")

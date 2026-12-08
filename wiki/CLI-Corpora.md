@@ -14,7 +14,7 @@ Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [CLI: Greek N
 ## Library manager (`aegean library …`)
 
 `aegean library` manages all local and downloadable resources in one command
-group: 5 bundled corpora, 61 hosted datasets across Aegean scripts, Greek
+group: 5 bundled corpora, 62 hosted datasets across Aegean scripts, Greek
 epigraphy, Biblical, Patristic, Classical, Hellenistic, Imperial, Late Antique,
 and Byzantine corpora, pre-parsed Greek syntactic databases, 3,844 categorized
 Greek collection works, ~1,778 Perseus and First1KGreek works, 112 Greek
@@ -924,7 +924,7 @@ aegean data list        # downloaded again with on-disk size:
 # │ nt-corpus         │ yes (15.8 MB)  │ Greek New          │ CC0-1.0           │
 ```
 
-`aegean data list` shows the full live registry (currently 61 entries), with
+`aegean data list` shows the full live registry (currently 62 entries), with
 on-disk sizes for cached datasets. Datasets download on demand and are never
 bundled in the Apache-2.0 wheel.
 

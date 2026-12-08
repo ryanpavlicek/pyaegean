@@ -210,7 +210,7 @@ Greek library collections index (`greek.collections()`), the Dodson Koine
 lexicon, and all phonology, metre, and analysis code.
 
 **Fetched on demand into a user cache** (never bundled in the Apache-2.0 wheel;
-SHA-256-verified on download and cached for offline reuse): 61 hosted assets
+SHA-256-verified on download and cached for offline reuse): 62 hosted assets
 (including **8 categorized Ancient, Classical, Patristic, and Byzantine Greek
 collections** covering 3,844 works across 1,414 authors and 64.35M tokens,
 including the complete open Greek corpus of John Chrysostom), Biblical & Koine
@@ -235,7 +235,7 @@ aegean library status                 # installed vs available assets and disk u
 aegean library packs                  # 12 named packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, …
 aegean library install biblical       # download a pack in one command
 aegean library remove <name>          # remove cached datasets, works, or packs
-aegean data list                      # live table of all 61 remote datasets
+aegean data list                      # live table of all 62 remote datasets
 ```
 
 To package corpora (or retrieval pointers for non-commercial datasets),

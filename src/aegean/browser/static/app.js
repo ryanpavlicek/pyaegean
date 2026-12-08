@@ -1239,6 +1239,10 @@
           actions.push(
             `<button type="button" class="btn-subtle btn-sm" data-exp-syntax-target="${esc(it.action_target)}">Search Syntax</button>`
           );
+        } else if (it.action_kind === "open_lineara_archive") {
+          actions.push(
+            `<button type="button" class="btn-subtle btn-sm" data-exp-open-lineara="${esc(it.action_target || "manuscripts")}">${esc(it.action_label || "Open Linear A Archive")}</button>`
+          );
         } else if (it.action_kind === "open_engine" || it.action_kind === "open_semantic" || it.action_kind === "open_restore") {
           actions.push(
             `<button type="button" class="btn-subtle btn-sm" data-exp-open-tool="${esc(it.action_kind)}">${esc(it.action_label || "Open Tool")}</button>`
@@ -1376,6 +1380,17 @@
     openTarget(target, opts);
   }
 
+  function closeAllPopovers() {
+    const ep = $("#engine-popover");
+    const ex = $("#export-menu");
+    const mt = $("#more-tools-menu");
+    if (ep) ep.classList.add("hidden");
+    if (ex) ex.classList.add("hidden");
+    if (mt) mt.classList.add("hidden");
+    if ($("#btn-export")) $("#btn-export").setAttribute("aria-expanded", "false");
+    if ($("#btn-more-tools")) $("#btn-more-tools").setAttribute("aria-expanded", "false");
+  }
+
   function closeLibraryExplorer() {
     explorerOpen = false;
     const el = $("#library-explorer");
@@ -1388,6 +1403,7 @@
   }
 
   async function openLibraryExplorer(tabId = null) {
+    if (linearaOpen) closeLinearAStudio();
     explorerOpen = true;
     const el = $("#library-explorer");
     if (el) el.classList.remove("hidden");
@@ -1412,6 +1428,686 @@
     } else {
       openLibraryExplorer(tabId);
     }
+  }
+
+  // ── Native Linear A Archive Studio ───────────────────────────────────────
+  let linearaOpen = false;
+  let linearaTab = "manuscripts";
+  let linearaOverview = null;
+  let linearaSigns = null;
+  let linearaFontLoaded = false;
+  let linearaSearchTimer = null;
+  let linearaDetail = null;
+  let linearaSelectedId = "HT13";
+  let linearaPlateMode = "both"; // both | facsimile | photograph | off
+  let linearaShowGlosses = true;
+  let linearaGalleryMode = "facsimile"; // facsimile | photograph | both
+  let linearaSignKind = "all"; // all | shared | la_only
+  let linearaFetchingAsset = null;
+  const linearaState = {
+    query: "",
+    site: "",
+    support: "",
+    period: "",
+    scribe: "",
+    sign: "",
+    sort: "id",
+    hasImagery: false,
+    hasCommentary: false,
+    page: 1,
+    totalPages: 1,
+    total: 0,
+    items: [],
+  };
+
+  function ensureLinearAFont(available) {
+    if (!available || linearaFontLoaded || typeof document === "undefined") return;
+    linearaFontLoaded = true;
+    const style = document.createElement("style");
+    style.id = "lineara-font-face";
+    style.textContent = `@font-face { font-family: "Noto Sans Linear A"; src: url("/api/lineara/font/noto-linear-a.woff2") format("woff2"); font-weight: 400; font-style: normal; font-display: swap; }`;
+    if (document.head) document.head.appendChild(style);
+  }
+
+  function formatLinearAGlyphs(raw) {
+    // Upstream uses unassigned U+1076B as an erased/lacuna placeholder;
+    // render it as an epigraphic bracketed ellipsis rather than a missing-glyph tofu box.
+    return esc(String(raw || "")).replace(
+      /\u{1076B}+/gu,
+      '<span class="la-lacuna" title="Damaged / lost sign">[…]</span>',
+    );
+  }
+
+  function openLinearALightbox(src, caption, isPhoto) {
+    const lb = $("#la-lightbox");
+    const img = $("#la-lightbox-img");
+    const cap = $("#la-lightbox-caption");
+    const raw = $("#la-lightbox-raw");
+    const stage = $("#la-lightbox-stage");
+    if (!lb || !img) return;
+    img.src = src;
+    img.alt = caption || "Linear A plate";
+    if (cap) cap.textContent = caption || "";
+    if (raw) raw.href = src;
+    if (stage) stage.classList.toggle("is-photo", !!isPhoto);
+    lb.classList.remove("hidden");
+  }
+
+  function closeLinearALightbox() {
+    const lb = $("#la-lightbox");
+    if (lb) lb.classList.add("hidden");
+  }
+
+  function closeLinearAStudio() {
+    closeLinearALightbox();
+    linearaOpen = false;
+    const el = $("#lineara-studio");
+    if (el) el.classList.add("hidden");
+    const btn = $("#btn-lineara-archive");
+    if (btn) {
+      btn.classList.remove("active");
+      btn.setAttribute("aria-expanded", "false");
+    }
+  }
+
+  async function openLinearAStudio(initialId = null, tabId = null) {
+    closeLibraryExplorer();
+    closeAllPopovers();
+    linearaOpen = true;
+    const el = $("#lineara-studio");
+    if (el) el.classList.remove("hidden");
+    const btn = $("#btn-lineara-archive");
+    if (btn) {
+      btn.classList.add("active");
+      btn.setAttribute("aria-expanded", "true");
+    }
+    if (tabId) switchLinearATab(tabId, { skipFetch: true });
+    if (initialId) {
+      linearaSelectedId = initialId;
+      switchLinearATab("manuscripts", { skipFetch: true });
+    }
+    await loadLinearAOverview();
+    if (linearaTab === "signs") {
+      await loadLinearASigns();
+    } else {
+      await loadLinearASearch({ autoSelect: !linearaSelectedId });
+    }
+    if (linearaSelectedId && linearaTab === "manuscripts") {
+      await loadLinearADetail(linearaSelectedId);
+    }
+  }
+
+  function toggleLinearAStudio() {
+    if (linearaOpen) {
+      closeLinearAStudio();
+    } else {
+      openLinearAStudio();
+    }
+  }
+
+  function switchLinearATab(tabId, opts = {}) {
+    linearaTab = tabId || "manuscripts";
+    $$(".la-tab").forEach((b) => {
+      const active = b.dataset.laTab === linearaTab;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    $$(".la-pane").forEach((p) => {
+      p.classList.toggle("active", p.id === `la-pane-${linearaTab}`);
+    });
+    if (!opts.skipFetch && linearaOpen) {
+      if (linearaTab === "signs") {
+        loadLinearASigns();
+      } else {
+        linearaState.page = 1;
+        loadLinearASearch();
+      }
+    }
+  }
+
+  function _populateSelect(sel, items, placeholder, current) {
+    if (!sel) return;
+    const opts = [`<option value="">${esc(placeholder)}</option>`];
+    for (const it of items || []) {
+      const selAttr = it.name === current ? " selected" : "";
+      opts.push(`<option value="${esc(it.name)}"${selAttr}>${esc(it.name)} (${it.count})</option>`);
+    }
+    sel.innerHTML = opts.join("");
+  }
+
+  function renderLinearAHeader() {
+    if (!linearaOverview) return;
+    const ov = linearaOverview;
+    const img = ov.imagery || {};
+    const comm = ov.commentary || {};
+    const bar = $("#la-summary-bar");
+    if (bar) {
+      const pills = [
+        `<span class="exp-stat-pill"><strong>${ov.inscription_count.toLocaleString()}</strong> inscriptions</span>`,
+        `<span class="exp-stat-pill"><strong>${ov.sign_count}</strong> signs</span>`,
+        `<span class="exp-stat-pill"><strong>${ov.site_count}</strong> sites</span>`,
+        img.installed
+          ? `<span class="exp-stat-pill"><strong>${img.file_count.toLocaleString()}</strong> plates ready</span>`
+          : `<span class="exp-stat-pill">plates not downloaded</span>`,
+        comm.installed
+          ? `<span class="exp-stat-pill"><strong>${comm.doc_count.toLocaleString()}</strong> Younger commentaries</span>`
+          : `<span class="exp-stat-pill">commentary not downloaded</span>`,
+      ];
+      bar.innerHTML = pills.join("");
+    }
+    const imgBtn = $("#btn-la-fetch-images");
+    if (imgBtn) {
+      const busy = linearaFetchingAsset === "lineara-images";
+      imgBtn.disabled = busy;
+      imgBtn.classList.toggle("la-asset-ready", !!img.installed && !busy);
+      imgBtn.textContent = busy
+        ? "Downloading Imagery…"
+        : img.installed
+          ? `Imagery Ready (${img.file_count.toLocaleString()})`
+          : `Download Imagery (${img.size_hint || "~118 MB"})`;
+    }
+    const commBtn = $("#btn-la-fetch-commentary");
+    if (commBtn) {
+      const busy = linearaFetchingAsset === "lineara-commentary";
+      commBtn.disabled = busy;
+      commBtn.classList.toggle("la-asset-ready", !!comm.installed && !busy);
+      commBtn.textContent = busy
+        ? "Downloading Commentary…"
+        : comm.installed
+          ? `Commentary Ready (${comm.doc_count.toLocaleString()})`
+          : `Download Commentary (${comm.size_hint || "~710 KB"})`;
+    }
+  }
+
+  async function loadLinearAOverview() {
+    try {
+      const data = await apiGet("/api/lineara/overview");
+      linearaOverview = data;
+      ensureLinearAFont(data && data.commentary && data.commentary.font_available);
+      renderLinearAHeader();
+      const facets = data.facets || {};
+      _populateSelect($("#la-filter-site"), facets.sites, `All Sites (${(facets.sites || []).length})`, linearaState.site);
+      _populateSelect($("#la-filter-support"), facets.supports, `All Supports (${(facets.supports || []).length})`, linearaState.support);
+      _populateSelect($("#la-filter-period"), facets.periods, `All Periods (${(facets.periods || []).length})`, linearaState.period);
+      _populateSelect($("#la-filter-scribe"), facets.scribes, `All Scribes (${(facets.scribes || []).length})`, linearaState.scribe);
+    } catch (err) {
+      showToast(`Could not load Linear A overview: ${err.message}`, 4000);
+    }
+  }
+
+  async function fetchLinearAAsset(datasetId) {
+    if (linearaFetchingAsset) return;
+    linearaFetchingAsset = datasetId;
+    renderLinearAHeader();
+    showToast(`Downloading ${datasetId} from linearaworkbench…`, 4500);
+    try {
+      await apiPost("/api/library/fetch", { dataset: datasetId });
+      showToast(`${datasetId} installed and ready.`, 3500);
+      await loadLinearAOverview();
+      await loadLinearASearch();
+      if (linearaSelectedId) await loadLinearADetail(linearaSelectedId);
+      refreshLibrary().catch(() => {});
+    } catch (err) {
+      showToast(`Download failed for ${datasetId}: ${err.message}`, 5500);
+    } finally {
+      linearaFetchingAsset = null;
+      renderLinearAHeader();
+    }
+  }
+
+  function renderLinearAActiveChips() {
+    const box = $("#la-active-chips");
+    if (!box) return;
+    const chips = [];
+    if (linearaState.query) chips.push({ key: "query", label: `Search: ${linearaState.query}` });
+    if (linearaState.site) chips.push({ key: "site", label: `Site: ${linearaState.site}` });
+    if (linearaState.support) chips.push({ key: "support", label: `Support: ${linearaState.support}` });
+    if (linearaState.period) chips.push({ key: "period", label: `Period: ${linearaState.period}` });
+    if (linearaState.scribe) chips.push({ key: "scribe", label: `Scribe: ${linearaState.scribe}` });
+    if (linearaState.sign) chips.push({ key: "sign", label: `Sign: ${linearaState.sign}` });
+    if (linearaState.hasImagery) chips.push({ key: "hasImagery", label: "Has plates" });
+    if (linearaState.hasCommentary) chips.push({ key: "hasCommentary", label: "Has commentary" });
+    if (!chips.length) {
+      box.classList.add("hidden");
+      box.innerHTML = "";
+      return;
+    }
+    box.classList.remove("hidden");
+    box.innerHTML = chips
+      .map((c) => `<button type="button" class="exp-filter-chip" data-la-clear="${esc(c.key)}">${esc(c.label)} ×</button>`)
+      .join("");
+  }
+
+  async function loadLinearASearch(opts = {}) {
+    renderLinearAActiveChips();
+    const scope = linearaTab === "gallery" ? "imagery" : "all";
+    const pageSize = linearaTab === "gallery" ? 36 : 50;
+    const qs = new URLSearchParams({
+      q: linearaState.query,
+      site: linearaState.site,
+      support: linearaState.support,
+      period: linearaState.period,
+      scribe: linearaState.scribe,
+      sign: linearaState.sign,
+      scope,
+      has_imagery: linearaState.hasImagery ? "1" : "0",
+      has_commentary: linearaState.hasCommentary ? "1" : "0",
+      sort: linearaState.sort,
+      page: String(linearaState.page),
+      page_size: String(pageSize),
+    });
+    try {
+      const data = await apiGet(`/api/lineara/search?${qs}`);
+      linearaState.total = data.total || 0;
+      linearaState.totalPages = data.total_pages || 1;
+      linearaState.items = data.items || [];
+      if (linearaTab === "gallery") {
+        renderLinearAGallery(data);
+      } else {
+        renderLinearAList(data);
+        if (
+          opts.autoSelect !== false &&
+          linearaState.items.length > 0 &&
+          (!linearaDetail || !linearaState.items.some((x) => x.id === linearaSelectedId))
+        ) {
+          if (!linearaDetail || linearaState.query) {
+            linearaSelectedId = linearaState.items[0].id;
+            loadLinearADetail(linearaSelectedId);
+          }
+        }
+      }
+    } catch (err) {
+      const meta = $("#la-list-meta");
+      if (meta) meta.textContent = `Search failed: ${err.message}`;
+    }
+  }
+
+  function renderLinearAList(data) {
+    const meta = $("#la-list-meta");
+    const box = $("#la-list-items");
+    const prev = $("#btn-la-prev");
+    const next = $("#btn-la-next");
+    if (meta) {
+      meta.textContent = `${(data.total || 0).toLocaleString()} matches · p. ${data.page}/${data.total_pages}`;
+    }
+    if (prev) prev.disabled = (data.page || 1) <= 1;
+    if (next) next.disabled = (data.page || 1) >= (data.total_pages || 1);
+    if (!box) return;
+    if (!data.items || !data.items.length) {
+      box.innerHTML = `<div class="empty-state"><p class="muted-meta">No Linear A inscriptions or commentary match the current filters.</p></div>`;
+      return;
+    }
+    box.innerHTML = data.items
+      .map((it) => {
+        const active = it.id === linearaSelectedId ? " active" : "";
+        const metaParts = [it.site, it.support, it.period].filter(Boolean).join(" · ");
+        const badges = [];
+        if (it.has_facsimile || it.has_photograph) {
+          badges.push(
+            `<span class="la-mini-badge${it.facsimile_available || it.photograph_available ? " ready" : ""}">Plate</span>`,
+          );
+        }
+        if (it.has_commentary) {
+          badges.push(`<span class="la-mini-badge ready">Comm.</span>`);
+        }
+        const subline = it.commentary_snippet
+          ? `<div class="la-row-snippet">${esc(it.commentary_snippet)}</div>`
+          : it.words_preview
+            ? `<div class="la-row-snippet mono">${formatLinearAGlyphs(it.words_preview)}</div>`
+            : "";
+        return `<button type="button" class="la-row${active}" data-la-select="${esc(it.id)}">
+          <div class="la-row-head">
+            <span class="la-row-id">${esc(it.id)}</span>
+            <span class="la-row-badges">${badges.join("")}</span>
+          </div>
+          ${metaParts ? `<div class="la-row-meta">${esc(metaParts)}</div>` : ""}
+          ${it.glyphs_preview ? `<div class="la-row-glyphs">${formatLinearAGlyphs(it.glyphs_preview)}</div>` : ""}
+          ${subline}
+        </button>`;
+      })
+      .join("");
+  }
+
+  function renderLinearAGallery(data) {
+    const meta = $("#la-gallery-meta");
+    const grid = $("#la-gallery-grid");
+    const banner = $("#la-gallery-banner");
+    const prev = $("#btn-la-gal-prev");
+    const next = $("#btn-la-gal-next");
+    if (meta) {
+      meta.textContent = `${(data.total || 0).toLocaleString()} imaged tablets · page ${data.page} of ${data.total_pages}`;
+    }
+    if (prev) prev.disabled = (data.page || 1) <= 1;
+    if (next) next.disabled = (data.page || 1) >= (data.total_pages || 1);
+    if (banner) {
+      if (!data.imagery_installed) {
+        banner.className = "la-install-callout";
+        banner.style.marginBottom = "12px";
+        banner.innerHTML = `<span>Linear A facsimile &amp; photograph plates (~118 MB, 3,397 files) are hosted on <code>linearaworkbench</code> and not yet cached locally.</span>
+          <button type="button" class="btn-primary btn-sm" data-la-download="lineara-images">Download Imagery (~118 MB)</button>`;
+      } else {
+        banner.className = "hidden";
+        banner.innerHTML = "";
+      }
+    }
+    if (!grid) return;
+    if (!data.items || !data.items.length) {
+      grid.innerHTML = `<div class="empty-state"><p class="muted-meta">No imaged inscriptions match the current filters.</p></div>`;
+      return;
+    }
+    grid.innerHTML = data.items
+      .map((it) => {
+        const showF = (linearaGalleryMode === "facsimile" || linearaGalleryMode === "both") && it.facsimile_url && it.facsimile_available;
+        const showP = (linearaGalleryMode === "photograph" || linearaGalleryMode === "both") && it.photograph_url && it.photograph_available;
+        let media = "";
+        const mediaCls = linearaGalleryMode === "photograph" ? " is-photo" : linearaGalleryMode === "both" ? " is-both" : "";
+        if (showF || showP) {
+          media = `<div class="la-gal-media${mediaCls}">
+            ${showF ? `<img src="${esc(it.facsimile_url)}" alt="${esc(it.id)} facsimile" loading="lazy" />` : ""}
+            ${showP ? `<img src="${esc(it.photograph_url)}" alt="${esc(it.id)} photograph" loading="lazy" />` : ""}
+          </div>`;
+        } else {
+          media = `<div class="la-gal-media is-photo"><span class="muted-meta" style="font-size:0.74rem;text-align:center">${data.imagery_installed ? "No " + esc(linearaGalleryMode) : "Download imagery"}</span></div>`;
+        }
+        return `<button type="button" class="la-gal-card" data-la-open-detail="${esc(it.id)}">
+          ${media}
+          <div class="la-row-head">
+            <span class="la-row-id">${esc(it.id)}</span>
+            <span class="muted-meta" style="font-size:0.72rem">${esc(it.site || "")}</span>
+          </div>
+          ${it.glyphs_preview ? `<div class="la-row-glyphs">${formatLinearAGlyphs(it.glyphs_preview)}</div>` : ""}
+        </button>`;
+      })
+      .join("");
+  }
+
+  async function loadLinearADetail(id) {
+    linearaSelectedId = id;
+    $$("#la-list-items .la-row").forEach((r) => {
+      r.classList.toggle("active", r.dataset.laSelect === id);
+    });
+    const pane = $("#la-detail-pane");
+    if (pane) {
+      pane.innerHTML = `<div class="empty-state"><p class="muted-meta">Loading ${esc(id)}…</p></div>`;
+    }
+    try {
+      const d = await apiGet(`/api/lineara/detail?id=${encodeURIComponent(id)}`);
+      linearaDetail = d;
+      renderLinearADetail(d);
+    } catch (err) {
+      if (pane) {
+        pane.innerHTML = `<div class="empty-state"><p><strong>${esc(err.message)}</strong></p></div>`;
+      }
+    }
+  }
+
+  function renderLinearADetail(d) {
+    const pane = $("#la-detail-pane");
+    if (!pane || !d) return;
+
+    const metaPills = [
+      d.site,
+      d.support,
+      d.period,
+      d.scribe,
+      d.findspot,
+      d.structure ? `type: ${d.structure}` : "",
+      d.token_count ? `${d.token_count} tokens · ${d.line_count} lines` : "",
+    ]
+      .filter(Boolean)
+      .map((x) => `<span class="la-meta-pill">${esc(x)}</span>`)
+      .join("");
+
+    const rel = d.related || {};
+    const prevBtn = rel.prev_id
+      ? `<button type="button" class="btn-subtle btn-sm" data-la-jump="${esc(rel.prev_id)}" title="Previous tablet (${esc(rel.prev_id)})">← ${esc(rel.prev_id)}</button>`
+      : "";
+    const nextBtn = rel.next_id
+      ? `<button type="button" class="btn-subtle btn-sm" data-la-jump="${esc(rel.next_id)}" title="Next tablet (${esc(rel.next_id)})">${esc(rel.next_id)} →</button>`
+      : "";
+
+    // Plates section
+    const img = d.imagery || { installed: false, facsimiles: [], photographs: [] };
+    const hasAnyPlateMeta = (img.facsimiles && img.facsimiles.length) || (img.photographs && img.photographs.length);
+    let platesHtml = "";
+    if (hasAnyPlateMeta) {
+      const modes = [
+        { id: "both", label: "Both" },
+        { id: "facsimile", label: `Facsimile (${img.facsimiles.length})` },
+        { id: "photograph", label: `Photograph (${img.photographs.length})` },
+        { id: "off", label: "Hide" },
+      ];
+      const toggleHtml = `<div class="lib-filter-pills" role="group" aria-label="Plate display">
+        ${modes.map((m) => `<button type="button" class="lib-pill${linearaPlateMode === m.id ? " active" : ""}" data-la-plate-mode="${m.id}">${esc(m.label)}</button>`).join("")}
+      </div>`;
+      let bodyHtml = "";
+      if (!img.installed) {
+        bodyHtml = `<div class="la-install-callout">
+          <span>This tablet has ${img.facsimiles.length} facsimile and ${img.photographs.length} photograph plate(s) available in the <code>linearaworkbench</code> imagery archive (~118 MB).</span>
+          <button type="button" class="btn-primary btn-sm" data-la-download="lineara-images">Download Imagery</button>
+        </div>`;
+      } else if (linearaPlateMode !== "off") {
+        const cards = [];
+        if (linearaPlateMode === "both" || linearaPlateMode === "facsimile") {
+          for (const f of img.facsimiles) {
+            if (!f.available) continue;
+            cards.push(`<figure class="la-plate-card">
+              <button type="button" class="la-plate-btn is-facsimile" data-la-zoom="${esc(f.url)}" data-la-zoom-cap="${esc(d.id + " · Facsimile drawing")}" data-la-zoom-photo="0">
+                <img src="${esc(f.url)}" alt="${esc(d.id)} facsimile drawing" loading="lazy" />
+              </button>
+              <figcaption class="la-plate-caption"><span>Facsimile drawing · ${esc(d.id)}</span><span>Click to enlarge</span></figcaption>
+            </figure>`);
+          }
+        }
+        if (linearaPlateMode === "both" || linearaPlateMode === "photograph") {
+          for (const p of img.photographs) {
+            if (!p.available) continue;
+            cards.push(`<figure class="la-plate-card">
+              <button type="button" class="la-plate-btn" data-la-zoom="${esc(p.url)}" data-la-zoom-cap="${esc(d.id + " · Photograph")}" data-la-zoom-photo="1">
+                <img src="${esc(p.url)}" alt="${esc(d.id)} photograph" loading="lazy" />
+              </button>
+              <figcaption class="la-plate-caption"><span>Photograph · ${esc(d.id)}</span><span>Click to enlarge</span></figcaption>
+            </figure>`);
+          }
+        }
+        bodyHtml = cards.length
+          ? `<div class="la-plates-row">${cards.join("")}</div>`
+          : `<div class="muted-meta" style="font-size:0.82rem">No ${esc(linearaPlateMode)} plate bundled for ${esc(d.id)}.</div>`;
+      }
+      platesHtml = `<section class="la-section">
+        <div class="la-section-head">
+          <span class="la-section-label">Plates (Facsimile &amp; Photograph)</span>
+          ${toggleHtml}
+        </div>
+        ${bodyHtml}
+      </section>`;
+    }
+
+    // Glyphs & Transliteration section
+    let textHtml = "";
+    if (d.glyphs || (d.lines && d.lines.length)) {
+      const glossToggle = d.has_glosses
+        ? `<label class="exp-check-pill"><input type="checkbox" id="la-toggle-glosses"${linearaShowGlosses ? " checked" : ""} /><span>Editorial glosses</span></label>`
+        : "";
+      const linesHtml = (d.lines || [])
+        .map((ln) => {
+          const toks = (ln.tokens || [])
+            .map((t) => {
+              const cls = `la-tok kind-${t.kind || "word"}`;
+              const isLacuna = /^\u{1076B}+$/u.test(t.value || "");
+              const clickable = t.kind !== "separator" && !isLacuna;
+              const glossSpan = linearaShowGlosses && t.gloss && !isLacuna ? `<span class="la-tok-gloss">${esc(t.gloss)}</span>` : "";
+              return `<button type="button" class="${cls}"${clickable ? ` data-la-search-tok="${esc(t.value)}" title="Search archive for ${esc(t.value)}"` : " disabled"}><span>${formatLinearAGlyphs(t.value)}</span>${glossSpan}</button>`;
+            })
+            .join("");
+          return `<div class="la-line-row"><span class="la-line-num">${ln.line}</span><div class="la-line-tokens">${toks}</div></div>`;
+        })
+        .join("");
+      textHtml = `<section class="la-section">
+        <div class="la-section-head">
+          <span class="la-section-label">Glyphs &amp; Transliteration</span>
+          ${glossToggle}
+        </div>
+        ${d.glyphs ? `<div class="la-glyph-plaque">${formatLinearAGlyphs(d.glyphs)}</div>` : ""}
+        ${linesHtml ? `<div class="la-lines-list">${linesHtml}</div>` : ""}
+      </section>`;
+    }
+
+    // PyAegean Accounting & Sign Breakdown section
+    let analysisHtml = "";
+    const hasAcc = d.accounting && d.accounting.length > 0;
+    const hasSigns = d.signs && d.signs.length > 0;
+    if (hasAcc || hasSigns) {
+      const accHtml = hasAcc
+        ? `<div class="la-balance-list">
+            ${d.accounting
+              .map((b) => {
+                const pill = b.balances
+                  ? `<span class="la-balance-pill ok">Balances</span>`
+                  : `<span class="la-balance-pill diff">Diff ${esc(b.exact_difference || String(b.difference))}</span>`;
+                return `<div class="la-balance-row">
+                  <strong>${esc(b.marker)}</strong>
+                  <span>line ${b.total_line} · stated <strong>${b.stated_total}</strong> vs computed <strong>${b.computed_sum}</strong> (${b.item_count} items)</span>
+                  ${pill}
+                </div>`;
+              })
+              .join("")}
+          </div>`
+        : "";
+      const signsHtml = hasSigns
+        ? `<div class="la-sign-chips">
+            ${d.signs
+              .map((s) => {
+                const tag = s.shared_with_linear_b ? "AB" : s.linear_a_only ? "LA" : "";
+                const sub = [s.phonetic ? `/${s.phonetic}/` : "", tag].filter(Boolean).join(" · ");
+                return `<button type="button" class="la-sign-chip" data-la-filter-sign="${esc(s.label)}" title="Filter archive by sign ${esc(s.label)}${s.codepoint ? " (" + s.codepoint + ")" : ""} · ${s.corpus_total} corpus attestations">
+                  ${s.glyph ? `<span class="la-sign-glyph">${esc(s.glyph)}</span>` : ""}
+                  <span class="mono"><strong>${esc(s.label)}</strong></span>
+                  ${sub ? `<span class="muted-meta">${esc(sub)}</span>` : ""}
+                  ${s.count > 1 ? `<span class="muted-meta">×${s.count}</span>` : ""}
+                </button>`;
+              })
+              .join("")}
+          </div>`
+        : "";
+      analysisHtml = `<section class="la-section">
+        <div class="la-section-head"><span class="la-section-label">PyAegean Analysis (Accounting &amp; Signs)</span></div>
+        ${accHtml}
+        ${signsHtml}
+      </section>`;
+    }
+
+    // Younger Commentary section
+    const comm = d.commentary || {};
+    let commBody = "";
+    if (!comm.installed) {
+      commBody = `<div class="la-install-callout">
+        <span>Download John Younger&rsquo;s 1,694 per-tablet Linear A commentaries, 42 inline vessel drawings, and the Linear A font (~710 KB).</span>
+        <button type="button" class="btn-primary btn-sm" data-la-download="lineara-commentary">Download Commentary (~710 KB)</button>
+      </div>`;
+    } else if (comm.available && comm.html) {
+      commBody = `<div class="la-commentary-body">${comm.html}</div>
+        <div class="muted-meta" style="font-size:0.76rem;margin-top:6px">
+          Pre-2024 KU mirror of John Younger&rsquo;s commentary (via mwenge/lineara.xyz). Check <a href="${esc(comm.academia_url || "")}" target="_blank" rel="noopener noreferrer">academia.edu</a> for updated PDFs.
+        </div>`;
+    } else {
+      commBody = `<div class="muted-meta" style="font-size:0.84rem">No bundled Younger commentary file matched ${esc(d.id)}.</div>`;
+    }
+    const commHtml = `<section class="la-section">
+      <div class="la-section-head">
+        <span class="la-section-label">Younger Commentary${comm.filename ? ` · ${esc(comm.filename)}` : ""}</span>
+      </div>
+      ${commBody}
+    </section>`;
+
+    // Related tablets section
+    let relatedHtml = "";
+    if ((rel.same_scribe && rel.same_scribe.length) || (rel.same_site && rel.same_site.length)) {
+      const scribeRow = rel.same_scribe && rel.same_scribe.length
+        ? `<div><span class="muted-meta" style="font-size:0.76rem;margin-right:6px">Same scribe (${esc(d.scribe)}):</span>${rel.same_scribe.map((x) => `<button type="button" class="la-ref-chip" style="margin:2px" data-la-jump="${esc(x)}">${esc(x)}</button>`).join("")}</div>`
+        : "";
+      const siteRow = rel.same_site && rel.same_site.length
+        ? `<div><span class="muted-meta" style="font-size:0.76rem;margin-right:6px">Same site (${esc(d.site)}):</span>${rel.same_site.map((x) => `<button type="button" class="la-ref-chip" style="margin:2px" data-la-jump="${esc(x)}">${esc(x)}</button>`).join("")}</div>`
+        : "";
+      relatedHtml = `<section class="la-section">
+        <div class="la-section-head"><span class="la-section-label">Related Inscriptions</span></div>
+        ${scribeRow}${siteRow}
+      </section>`;
+    }
+
+    const links = d.links || {};
+    pane.innerHTML = `<div class="la-sheet">
+      <header class="la-sheet-head">
+        <div>
+          <h3 class="la-sheet-title">${esc(d.id)}</h3>
+          <div class="la-sheet-meta">${metaPills}</div>
+        </div>
+        <div class="la-sheet-actions">
+          ${prevBtn}${nextBtn}
+          ${links.sigla_url ? `<a class="btn-subtle btn-sm" href="${esc(links.sigla_url)}" target="_blank" rel="noopener noreferrer">SigLA ↗</a>` : ""}
+          ${links.academia_url ? `<a class="btn-subtle btn-sm" href="${esc(links.academia_url)}" target="_blank" rel="noopener noreferrer">Younger ↗</a>` : ""}
+        </div>
+      </header>
+      ${platesHtml}
+      ${textHtml}
+      ${analysisHtml}
+      ${commHtml}
+      ${relatedHtml}
+    </div>`;
+  }
+
+  async function loadLinearASigns() {
+    if (!linearaSigns) {
+      try {
+        const data = await apiGet("/api/lineara/signs");
+        linearaSigns = data.signs || [];
+      } catch (err) {
+        showToast(`Could not load Linear A sign inventory: ${err.message}`, 4000);
+        return;
+      }
+    }
+    renderLinearASigns();
+  }
+
+  function renderLinearASigns() {
+    const grid = $("#la-signs-grid");
+    const meta = $("#la-signs-meta");
+    if (!grid || !linearaSigns) return;
+    const q = ($("#la-sign-search") ? $("#la-sign-search").value : "").trim().toLowerCase();
+    const filtered = linearaSigns.filter((s) => {
+      if (linearaSignKind === "shared" && !s.shared_with_linear_b) return false;
+      if (linearaSignKind === "la_only" && !s.linear_a_only) return false;
+      if (q) {
+        const blob = `${s.label} ${s.phonetic || ""} ${s.codepoint || ""} ${s.glyph || ""}`.toLowerCase();
+        if (!blob.includes(q)) return false;
+      }
+      return true;
+    });
+    if (meta) meta.textContent = `${filtered.length} of ${linearaSigns.length} signs`;
+    grid.innerHTML = filtered
+      .map((s) => `<button type="button" class="la-sign-card" data-la-filter-sign="${esc(s.label)}" title="Filter inscriptions containing ${esc(s.label)}">
+        <span class="la-sign-card-glyph">${esc(s.glyph || s.label)}</span>
+        <span class="mono" style="font-size:0.8rem;font-weight:700">${esc(s.label)}</span>
+        <span class="muted-meta" style="font-size:0.71rem">${esc(s.phonetic ? `/${s.phonetic}/` : s.codepoint || "")}</span>
+        <span class="muted-meta" style="font-size:0.69rem">${s.inscription_count} tablets</span>
+      </button>`)
+      .join("");
+  }
+
+  function filterLinearABySign(signLabel) {
+    linearaState.sign = signLabel || "";
+    linearaState.page = 1;
+    switchLinearATab("manuscripts", { skipFetch: true });
+    loadLinearASearch();
+  }
+
+  function looksLikeLinearAQuery(raw) {
+    const q = (raw || "").trim();
+    if (!q) return false;
+    if (/^(?:lineara|linear_a|linear-a|linear a|la)(?::|$)/i.test(q)) return true;
+    if (q.includes(":")) return false;
+    if (/^(?:ogc|tlg|pg\d|pl\d|catena)/i.test(q)) return false;
+    return /^[A-Z]{2,4}\s*(?:(?:Wa|Wb|Wc|Wd|We|Wf|Wg|Wy|Za|Zb|Zc|Zd|Ze|Zf|Zg)\s*)?(?:[<(?\[]*\d|\?)/.test(q);
   }
 
   function switchExplorerTab(tabId, opts = {}) {
@@ -1618,6 +2314,12 @@
         }
       });
     });
+    container.querySelectorAll("[data-exp-open-lineara]").forEach((btn) => {
+      const tab = btn.dataset.expOpenLineara || "manuscripts";
+      btn.addEventListener("click", () => {
+        openLinearAStudio(null, tab);
+      });
+    });
     container.querySelectorAll("[data-exp-browse-col]").forEach((btn) => {
       const colId = btn.dataset.expBrowseCol;
       btn.addEventListener("click", () => {
@@ -1660,6 +2362,10 @@
           `<button type="button" class="btn-subtle btn-sm" data-exp-open-ds="${esc(it.secondary_open_target)}">${esc(it.secondary_open_label || "Open in Reader")}</button>`
         );
       }
+    } else if (it.action_kind === "open_lineara_archive") {
+      actions.push(
+        `<button type="button" class="btn-primary btn-sm" data-exp-open-lineara="${esc(it.action_target || "manuscripts")}">${esc(it.action_label || "Open Linear A Archive")}</button>`
+      );
     } else if (it.action_kind === "open_engine" || it.action_kind === "open_semantic" || it.action_kind === "open_restore") {
       actions.push(
         `<button type="button" class="btn-primary btn-sm" data-exp-open-tool="${esc(it.action_kind)}">${esc(it.action_label || "Open Tool")}</button>`
@@ -2592,6 +3298,20 @@
   let wordAbort = null;
 
   async function openTarget(target, opts = {}) {
+    const rawTarget = typeof target === "string" ? target.trim() : "";
+    if (/^(?:lineara|linear_a|linear-a|la)(?::(.*))?$/i.test(rawTarget)) {
+      const m = rawTarget.match(/^(?:lineara|linear_a|linear-a|la)(?::(.*))?$/i);
+      const subId = m && m[1] ? m[1].trim() : null;
+      await openLinearAStudio(subId || null);
+      return;
+    }
+    closeLibraryExplorer();
+    closeLinearAStudio();
+    closeAllPopovers();
+    if ($("#greek-ac-menu")) $("#greek-ac-menu").classList.add("hidden");
+    if ($("#sandbox-modal")) $("#sandbox-modal").classList.add("hidden");
+    if ($("#shortcuts-modal")) $("#shortcuts-modal").classList.add("hidden");
+
     if (openAbort) {
       try { openAbort.abort(); } catch (_) {}
     }
@@ -4444,11 +5164,21 @@
       $("#reading-sheet").addEventListener("scroll", () => $("#word-tooltip").classList.add("hidden"), { passive: true });
     }
 
-    // Quick jump bar
-    $("#quick-jump-form").addEventListener("submit", (e) => {
+    // Quick jump bar (Greek passages/works OR Linear A tablet IDs)
+    $("#quick-jump-form").addEventListener("submit", async (e) => {
       e.preventDefault();
       const val = $("#quick-jump-input").value.trim();
-      if (val) openTarget(val, { doc: 0 });
+      if (!val) return;
+      if (looksLikeLinearAQuery(val)) {
+        try {
+          const res = await apiGet(`/api/lineara/resolve?q=${encodeURIComponent(val)}`);
+          if (res && res.id) {
+            await openLinearAStudio(res.id);
+            return;
+          }
+        } catch (_) {}
+      }
+      openTarget(val, { doc: 0 });
     });
 
     // Corpora filter
@@ -4550,6 +5280,246 @@
     // Collapsible Full-Width Library Explorer
     if ($("#btn-explore-library")) {
       $("#btn-explore-library").addEventListener("click", () => toggleLibraryExplorer());
+    }
+
+    // Native Linear A Archive Studio
+    if ($("#btn-lineara-archive")) {
+      $("#btn-lineara-archive").addEventListener("click", () => toggleLinearAStudio());
+    }
+    if ($("#btn-la-close")) {
+      $("#btn-la-close").addEventListener("click", closeLinearAStudio);
+    }
+    if ($("#btn-la-fetch-images")) {
+      $("#btn-la-fetch-images").addEventListener("click", () => fetchLinearAAsset("lineara-images"));
+    }
+    if ($("#btn-la-fetch-commentary")) {
+      $("#btn-la-fetch-commentary").addEventListener("click", () => fetchLinearAAsset("lineara-commentary"));
+    }
+    $$(".la-tab").forEach((btn) => {
+      btn.addEventListener("click", () => switchLinearATab(btn.dataset.laTab));
+    });
+    if ($("#la-search-input")) {
+      $("#la-search-input").addEventListener("input", (e) => {
+        linearaState.query = e.target.value;
+        linearaState.page = 1;
+        if (linearaSearchTimer) clearTimeout(linearaSearchTimer);
+        linearaSearchTimer = setTimeout(() => loadLinearASearch(), 180);
+      });
+      $("#la-search-input").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          if (linearaSearchTimer) clearTimeout(linearaSearchTimer);
+          linearaState.query = e.target.value;
+          linearaState.page = 1;
+          loadLinearASearch();
+        }
+      });
+    }
+    for (const [selId, key] of [
+      ["#la-filter-site", "site"],
+      ["#la-filter-support", "support"],
+      ["#la-filter-period", "period"],
+      ["#la-filter-scribe", "scribe"],
+      ["#la-filter-sort", "sort"],
+    ]) {
+      const el = $(selId);
+      if (el) {
+        el.addEventListener("change", () => {
+          linearaState[key] = el.value;
+          linearaState.page = 1;
+          loadLinearASearch();
+        });
+      }
+    }
+    if ($("#la-filter-has-img")) {
+      $("#la-filter-has-img").addEventListener("change", (e) => {
+        linearaState.hasImagery = !!e.target.checked;
+        linearaState.page = 1;
+        loadLinearASearch();
+      });
+    }
+    if ($("#la-filter-has-comm")) {
+      $("#la-filter-has-comm").addEventListener("change", (e) => {
+        linearaState.hasCommentary = !!e.target.checked;
+        linearaState.page = 1;
+        loadLinearASearch();
+      });
+    }
+    if ($("#btn-la-reset")) {
+      $("#btn-la-reset").addEventListener("click", () => {
+        linearaState.query = "";
+        linearaState.site = "";
+        linearaState.support = "";
+        linearaState.period = "";
+        linearaState.scribe = "";
+        linearaState.sign = "";
+        linearaState.sort = "id";
+        linearaState.hasImagery = false;
+        linearaState.hasCommentary = false;
+        linearaState.page = 1;
+        if ($("#la-search-input")) $("#la-search-input").value = "";
+        if ($("#la-filter-site")) $("#la-filter-site").value = "";
+        if ($("#la-filter-support")) $("#la-filter-support").value = "";
+        if ($("#la-filter-period")) $("#la-filter-period").value = "";
+        if ($("#la-filter-scribe")) $("#la-filter-scribe").value = "";
+        if ($("#la-filter-sort")) $("#la-filter-sort").value = "id";
+        if ($("#la-filter-has-img")) $("#la-filter-has-img").checked = false;
+        if ($("#la-filter-has-comm")) $("#la-filter-has-comm").checked = false;
+        loadLinearASearch();
+      });
+    }
+    if ($("#la-active-chips")) {
+      $("#la-active-chips").addEventListener("click", (e) => {
+        const btn = e.target.closest("[data-la-clear]");
+        if (!btn) return;
+        const key = btn.dataset.laClear;
+        if (key === "hasImagery" || key === "hasCommentary") {
+          linearaState[key] = false;
+          const chk = $(key === "hasImagery" ? "#la-filter-has-img" : "#la-filter-has-comm");
+          if (chk) chk.checked = false;
+        } else {
+          linearaState[key] = "";
+          const map = { query: "#la-search-input", site: "#la-filter-site", support: "#la-filter-support", period: "#la-filter-period", scribe: "#la-filter-scribe" };
+          if (map[key] && $(map[key])) $(map[key]).value = "";
+        }
+        linearaState.page = 1;
+        loadLinearASearch();
+      });
+    }
+    if ($("#btn-la-prev")) {
+      $("#btn-la-prev").addEventListener("click", () => {
+        if (linearaState.page > 1) {
+          linearaState.page -= 1;
+          loadLinearASearch();
+        }
+      });
+    }
+    if ($("#btn-la-next")) {
+      $("#btn-la-next").addEventListener("click", () => {
+        if (linearaState.page < linearaState.totalPages) {
+          linearaState.page += 1;
+          loadLinearASearch();
+        }
+      });
+    }
+    if ($("#btn-la-gal-prev")) {
+      $("#btn-la-gal-prev").addEventListener("click", () => {
+        if (linearaState.page > 1) {
+          linearaState.page -= 1;
+          loadLinearASearch();
+        }
+      });
+    }
+    if ($("#btn-la-gal-next")) {
+      $("#btn-la-gal-next").addEventListener("click", () => {
+        if (linearaState.page < linearaState.totalPages) {
+          linearaState.page += 1;
+          loadLinearASearch();
+        }
+      });
+    }
+    $$("[data-la-gal-mode]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        linearaGalleryMode = btn.dataset.laGalMode || "facsimile";
+        $$("[data-la-gal-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+        renderLinearAGallery({
+          total: linearaState.total,
+          page: linearaState.page,
+          total_pages: linearaState.totalPages,
+          imagery_installed: !!(linearaOverview && linearaOverview.imagery && linearaOverview.imagery.installed),
+          items: linearaState.items,
+        });
+      });
+    });
+    if ($("#la-list-items")) {
+      $("#la-list-items").addEventListener("click", (e) => {
+        const row = e.target.closest("[data-la-select]");
+        if (row) loadLinearADetail(row.dataset.laSelect);
+      });
+    }
+    if ($("#la-gallery-grid")) {
+      $("#la-gallery-grid").addEventListener("click", (e) => {
+        const card = e.target.closest("[data-la-open-detail]");
+        if (card) {
+          const targetId = card.dataset.laOpenDetail;
+          switchLinearATab("manuscripts", { skipFetch: true });
+          loadLinearASearch();
+          loadLinearADetail(targetId);
+        }
+      });
+    }
+    if ($("#la-gallery-banner")) {
+      $("#la-gallery-banner").addEventListener("click", (e) => {
+        const dl = e.target.closest("[data-la-download]");
+        if (dl) fetchLinearAAsset(dl.dataset.laDownload);
+      });
+    }
+    if ($("#la-detail-pane")) {
+      $("#la-detail-pane").addEventListener("click", (e) => {
+        const dl = e.target.closest("[data-la-download]");
+        if (dl) {
+          fetchLinearAAsset(dl.dataset.laDownload);
+          return;
+        }
+        const pm = e.target.closest("[data-la-plate-mode]");
+        if (pm) {
+          linearaPlateMode = pm.dataset.laPlateMode || "both";
+          renderLinearADetail(linearaDetail);
+          return;
+        }
+        const zoom = e.target.closest("[data-la-zoom]");
+        if (zoom) {
+          openLinearALightbox(zoom.dataset.laZoom, zoom.dataset.laZoomCap, zoom.dataset.laZoomPhoto === "1");
+          return;
+        }
+        const jump = e.target.closest("[data-la-jump], [data-la-id]");
+        if (jump) {
+          const tid = jump.dataset.laJump || jump.dataset.laId;
+          if (tid) loadLinearADetail(tid);
+          return;
+        }
+        const signBtn = e.target.closest("[data-la-filter-sign]");
+        if (signBtn) {
+          filterLinearABySign(signBtn.dataset.laFilterSign);
+          return;
+        }
+        const tokBtn = e.target.closest("[data-la-search-tok]");
+        if (tokBtn && !tokBtn.disabled) {
+          linearaState.query = tokBtn.dataset.laSearchTok || "";
+          linearaState.page = 1;
+          if ($("#la-search-input")) $("#la-search-input").value = linearaState.query;
+          loadLinearASearch();
+        }
+      });
+      $("#la-detail-pane").addEventListener("change", (e) => {
+        if (e.target && e.target.id === "la-toggle-glosses") {
+          linearaShowGlosses = !!e.target.checked;
+          renderLinearADetail(linearaDetail);
+        }
+      });
+    }
+    if ($("#la-sign-search")) {
+      $("#la-sign-search").addEventListener("input", () => renderLinearASigns());
+    }
+    $$("[data-la-sign-kind]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        linearaSignKind = btn.dataset.laSignKind || "all";
+        $$("[data-la-sign-kind]").forEach((b) => b.classList.toggle("active", b === btn));
+        renderLinearASigns();
+      });
+    });
+    if ($("#la-signs-grid")) {
+      $("#la-signs-grid").addEventListener("click", (e) => {
+        const card = e.target.closest("[data-la-filter-sign]");
+        if (card) filterLinearABySign(card.dataset.laFilterSign);
+      });
+    }
+    if ($("#btn-la-lightbox-close")) {
+      $("#btn-la-lightbox-close").addEventListener("click", closeLinearALightbox);
+    }
+    if ($("#la-lightbox")) {
+      $("#la-lightbox").addEventListener("click", (e) => {
+        if (e.target === $("#la-lightbox")) closeLinearALightbox();
+      });
     }
     if ($("#btn-expand-library")) {
       $("#btn-expand-library").addEventListener("click", () => openLibraryExplorer("traditions"));
@@ -4876,17 +5846,6 @@
     });
 
     // Engine, Export & More Tools popovers
-    const closeAllPopovers = () => {
-      const ep = $("#engine-popover");
-      const ex = $("#export-menu");
-      const mt = $("#more-tools-menu");
-      if (ep) ep.classList.add("hidden");
-      if (ex) ex.classList.add("hidden");
-      if (mt) mt.classList.add("hidden");
-      if ($("#btn-export")) $("#btn-export").setAttribute("aria-expanded", "false");
-      if ($("#btn-more-tools")) $("#btn-more-tools").setAttribute("aria-expanded", "false");
-    };
-
     $("#btn-engine").addEventListener("click", (e) => {
       e.stopPropagation();
       const willOpen = $("#engine-popover").classList.contains("hidden");
@@ -5485,7 +6444,13 @@
         return;
       }
       if (e.key === "Escape") {
+        const lb = $("#la-lightbox");
+        if (lb && !lb.classList.contains("hidden")) {
+          closeLinearALightbox();
+          return;
+        }
         closeLibraryExplorer();
+        closeLinearAStudio();
         closeAllPopovers();
         $("#sandbox-modal").classList.add("hidden");
         $("#trans-modal").classList.add("hidden");
@@ -5493,6 +6458,8 @@
         if ($("#shortcuts-modal")) $("#shortcuts-modal").classList.add("hidden");
       } else if (e.key === "l") {
         toggleLibraryExplorer();
+      } else if (e.key === "a") {
+        toggleLinearAStudio();
       } else if (e.key === "i") {
         state.showInterlinear = !state.showInterlinear;
         syncReadingClasses();
@@ -5571,6 +6538,11 @@
       apiGet,
       apiPost,
       openTarget,
+      openLibraryExplorer,
+      closeLibraryExplorer,
+      openLinearAStudio,
+      closeLinearAStudio,
+      looksLikeLinearAQuery,
       selectToken,
       syncReadingClasses,
       renderTranslationVisibility,

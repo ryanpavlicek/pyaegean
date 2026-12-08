@@ -50,11 +50,22 @@ _REMOTE: dict[str, DataSpec] = {
         name="lineara-images",
         url=(
             "https://github.com/ryanpavlicek/linearaworkbench/releases/download/"
-            "lineara-images-v1/lineara-images.tar.gz"
+            "lineara-images-v2/lineara-images.tar.gz"
         ),
-        sha256="1afddcd0fc8ce4f3058e8f84d5589e7fb34f56ea615bf0c228d1b2c92722e396",
+        sha256="6215741996267eadd841f676d2eb9f7a4b926f5e51cb1f8cf86ad73d800eb442",
         license="© École Française d'Athènes and other rightsholders — academic reference only",
-        note="3,368 facsimile/photo files (~116 MB tar.gz, ~119 MB unpacked); fetched from the linearaworkbench release.",
+        note="3,397 facsimile/photo files (~118 MB tar.gz, ~123 MB unpacked, Windows-safe filenames); fetched from the linearaworkbench release.",
+        extract=True,
+    ),
+    "lineara-commentary": DataSpec(
+        name="lineara-commentary",
+        url=(
+            "https://github.com/ryanpavlicek/linearaworkbench/releases/download/"
+            "lineara-commentary-v1/lineara-commentary.tar.gz"
+        ),
+        sha256="9994accf1d4df485b8bd228f3f73c14b06842af046f1a408b29302a70e2dd84e",
+        license="John Younger pre-2024 Linear A commentary mirror (via mwenge/lineara.xyz) — academic reference only; Noto Sans Linear A (OFL-1.1)",
+        note="1,694 Linear A commentary HTML files, 42 inline vessel/layout drawings, search index, and Linear A webfont (~710 KB tar.gz); fetched from the linearaworkbench release.",
         extract=True,
     ),
     # The opt-in [neural] Greek lemmatizer model: GreTa seq2seq exported to ONNX, plus its
@@ -1490,6 +1501,18 @@ _REMOTE_HISTORY: dict[str, list[HistoricalPin]] = {
             ),
             sha256="23d9398e70c56bd0fa660cfb2591e09bb29dfcaf5274f271649c0c39902470ee",
             superseded="v2",
+        ),
+    ],
+    "lineara-images": [
+        HistoricalPin(
+            version="v1",
+            url=(
+                "https://github.com/ryanpavlicek/linearaworkbench/releases/download/"
+                "lineara-images-v1/lineara-images.tar.gz"
+            ),
+            sha256="1afddcd0fc8ce4f3058e8f84d5589e7fb34f56ea615bf0c228d1b2c92722e396",
+            superseded="v2",
+            extract=True,
         ),
     ],
     "workbench-app": [
