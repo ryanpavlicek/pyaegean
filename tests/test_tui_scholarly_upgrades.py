@@ -109,6 +109,7 @@ def test_corpus_reader_word_cursor_inspector_and_interlinear_toggle(
     # Pin to John 1 so local runs with the full 27-book NT cached do not spend ~12s
     # populating 137k tokens just to open John 1.
     bundled_nt = bible.load_nt("John", "1", offline=True)
+    monkeypatch.setattr(adapter, "missing_corpus_item", lambda _cid: None)
     monkeypatch.setattr(adapter, "read_corpus_spec", lambda _spec: bundled_nt)
 
     async def body(app: AegeanApp, pilot) -> None:  # type: ignore[no-untyped-def]

@@ -357,7 +357,7 @@ def search(path: str | Path, query: str, *, limit: int = 50, mode: str = "token"
             has_form_col = _has_column(conn, "tokens", "form_state_json")
             form_column = "form_state_json" if has_form_col else "NULL"
             hits: list[tuple[str, int | None, str]] = []
-            for doc_id, position, text, kind, status, annotations, raw_form in conn.execute(
+            for doc_id, position, text, kind, status, raw_annotations, raw_form in conn.execute(
                 "SELECT doc_id, position, text, kind, status, "
                 + ann_column + ", " + form_column + " FROM tokens ORDER BY rowid"
             ):
@@ -376,11 +376,11 @@ def search(path: str | Path, query: str, *, limit: int = 50, mode: str = "token"
                 elif view == "normalized":
                     key = normalize_word(text_str)
                 else:  # view == "lemma"
-                    if not annotations or annotations == "{}":
+                    if not raw_annotations or raw_annotations == "{}":
                         continue
                     context = f"document {doc_id!r} token {position!r}"
                     try:
-                        values = json.loads(annotations)
+                        values = json.loads(raw_annotations)
                     except (TypeError, ValueError, RecursionError) as exc:
                         raise ValueError(
                             f"malformed token annotations in {context}: invalid JSON"
