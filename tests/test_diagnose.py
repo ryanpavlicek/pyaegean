@@ -236,9 +236,10 @@ def test_cli_bad_output_extension_is_a_clean_error(app, tmp_path):
     assert "use a .md, .json, or .txt extension" in res.output
 
 
-def test_cli_bare_doctor_still_runs_the_env_check(app):
+def test_cli_bare_doctor_still_runs_the_env_check(app, tmp_path, monkeypatch):
     # converting doctor into a group must not break the environment check
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
     res = _run(app, "doctor", "--json")
-    assert res.exit_code == 0
+    assert res.exit_code == 0, res.output
     payload = json.loads(res.stdout if hasattr(res, "stdout") else res.output)
     assert "versions" in payload and "data_store" in payload
