@@ -32,36 +32,40 @@ Commands (all hosted commands take `--provider` and `--model`; generative
 commands take `--trace`):
 
 ```bash
-aegean ai local-setup                                          # inspect local servers + GGUF tiers
-aegean ai local-setup --download --quant Q5_K_M                # download SHA-256-verified GGUF + Ollama Modelfile
-aegean ai translate-local "ἐν ἀρχῇ ἦν ὁ λόγος" --register koine_nt --stream
+aegean ai local-setup                                                # inspect local servers + GGUF tiers
+aegean ai local-setup --download --ollama --quant Q5_K_M             # download verified GGUF + auto-register in Ollama
+aegean ai translate-local "ἐν ἀρχῇ ἦν ὁ λόγος" --register koine_nt --style modern --notes --stream
 aegean ai translate-local "ἐν ἀρχῇ ἦν ὁ λόγος" --translation-memory --chunk-chars 900
-aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος"                      # grounded hybrid translation
-aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος" --mode full          # + rare-word glosses in grounding
+aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος"                            # grounded hybrid translation
+aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος" --mode full                # + rare-word glosses in grounding
 aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος" --greek-backend neural --verify --trace
-aegean ai translate "KU-RO 130" --script lineara              # exploratory (undeciphered)
-aegean ai gloss "μῆνιν ἄειδε θεά"                             # interlinear word-by-word gloss
-aegean ai hypotheses "A-TA-I-*301-WA-JA" --corpus lineara     # exploratory decipherment hypotheses
-aegean ai eval --provider anthropic                           # grounding-fidelity eval
+aegean ai translate "KU-RO 130" --script lineara                    # exploratory (undeciphered)
+aegean ai gloss "μῆνιν ἄειδε θεά"                                   # interlinear word-by-word gloss
+aegean ai hypotheses "A-TA-I-*301-WA-JA" --corpus lineara           # exploratory decipherment hypotheses
+aegean ai eval --provider anthropic                                 # grounding-fidelity eval
 ```
 
 `local-setup` probes local loopback servers (Ollama `:11434`, LM Studio `:1234`,
 `llama-server` `:8080`; disable probing with `--no-probe`), lists the four
 SHA-256-pinned `pyaegean-grc-gemma4-12b` GGUF quantizations (`Q4_K_M` 6.90 GiB,
 `Q5_K_M` 7.98 GiB default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB), downloads a
-verified GGUF on request (`--download`), and emits a ready-to-use Ollama
-`Modelfile` (`--modelfile`). `translate-local` builds a strictly offline
-morphosyntactic and lexical prompt from cached `grc-joint-v4` plus Autenrieth /
-Middle Liddell / Dodson (falling back to the zero-dependency baseline when
-`grc-joint-v4` is absent) and auto-routes to a running loopback server or
-optional in-process `llama-cpp-python` (`pyaegean[local-mt]`). Pass `--stream`
-to stream generated tokens incrementally to stdout (ignored when `--json` or
-`-o` is set), `--chunk-chars N` (default `900`; `0` disables) to chunk long
-passages at paragraph or sentence boundaries, `--translation-memory` to attach
-up to 2 offline `grc-embed-v1` parallel examples from cached NT/LXX/Classical
-bundles with zero implicit downloads, `--no-grounded` to send raw Ancient
-Greek, `--backend server|llama_cpp` or `--gguf PATH` to lock the runtime, or
-`-` as input to read from stdin.
+verified GGUF on request (`--download`), emits an Ollama `Modelfile`
+(`--modelfile`), and can register the downloaded GGUF directly inside Ollama
+with `--ollama` (optional `--model-name`). `translate-local` builds a strictly
+offline morphosyntactic and lexical prompt from cached `grc-joint-v4` plus
+Autenrieth / Middle Liddell / Dodson (falling back to the zero-dependency
+baseline when `grc-joint-v4` is absent) and auto-routes to a running loopback
+server or optional in-process `llama-cpp-python` (`pyaegean[local-mt]`). Pass
+`--style modern|traditional` to select clear modern or traditional/literary
+English, `--notes` (`--study-notes`) to append offline plain-English grammar
+highlights and key-word meanings, `--stream` to stream generated tokens
+incrementally to stdout (ignored when `--json` or `-o` is set),
+`--chunk-chars N` (default `900`; `0` disables) to chunk long passages at
+paragraph or sentence boundaries, `--translation-memory` to attach up to 2
+offline `grc-embed-v1` parallel examples from cached NT/LXX/Classical bundles
+with zero implicit downloads, `--no-grounded` to send raw Ancient Greek,
+`--backend server|llama_cpp` or `--gguf PATH` to lock the runtime, or `-` as
+input to read from stdin.
 
 `--corpus NAME` grounds `hypotheses` on that corpus's frequent words. `--trace`
 prints the grounding provenance beneath the answer, grouped by source (local

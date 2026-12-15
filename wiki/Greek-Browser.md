@@ -138,21 +138,31 @@ The browser renders a three-pane scholarly reader:
      selection (`unknown`, `epigraphy`, `papyrus`, `diplomatic_upper`),
      diplomatic uppercase stone folding, calibrated confidence bars, inline
      Leiden previews, and mandatory `EXPLORATORY` warnings.
-   - **Exploratory Local AI Draft drawer (`Tools` → `Local AI Draft`, `EXPLORATORY`):**
-     runs `pyaegean-grc-gemma4-12b` locally against a detected loopback server
-     (Ollama `:11434`, LM Studio `:1234`, `llama-server` `:8080`) or optional
-     in-process `llama-cpp-python` (`GET /api/translate/local/status`, streaming
+   - **Local Greek Translator drawer (`Tools` → `Local AI Draft`, `AI DRAFT`):**
+     runs `pyaegean-grc-gemma4-12b` privately on your computer against a
+     detected loopback server (Ollama `:11434`, LM Studio `:1234`,
+     `llama-server` `:8080`) or optional in-process `llama-cpp-python`
+     (`GET /api/translate/local/status`, streaming
      `POST /api/translate/local/stream` via SSE with JSON fallback
-     `POST /api/translate/local`). Supports incremental token streaming with a
-     **Cancel** control that preserves partial output, **Copy** and **Export
-     .md** actions, register selection, automatic paragraph/sentence chunking
-     (`chunk_chars=900`), a toggle for offline `grc-joint-v4` parse + lexicon
-     grounding, an optional offline **Translation Memory** toggle (attaching up
-     to 2 `grc-embed-v1` parallel examples from cached NT/LXX/Classical bundles
-     with a `TM ready` badge and zero implicit downloads), a **Use Active Text**
-     button, and a `Local AI Draft` shortcut inside the translation banner.
-     Scholarly parallel translations stay intact, and local translation
-     endpoints reject non-loopback `base_url` values with HTTP `400`.
+     `POST /api/translate/local`). When no local model is running yet, the
+     drawer opens a **3-step Setup Guide** with one-click SHA-256-verified
+     download (`Q5_K_M` 8.0 GB recommended or `Q4_K_M` 6.9 GB smaller via
+     `POST /api/translate/local/download` and
+     `GET /api/translate/local/download-status`, blocked when started with
+     `--offline`), a one-click **Set Up in Ollama** button
+     (`POST /api/translate/local/ollama-register`), and a **Check Again**
+     button. Everyday controls expose plain-English **Output** (`Translation`
+     or `Translation + Study Notes`), **Style** (`Clear Modern` or
+     `Traditional / Literary`), and 10 Greek types (from General Classical and
+     Homer to Medicine/Science, Church Fathers, and Papyri/Inscriptions), with
+     technical server and grounding controls tucked under collapsed **Advanced
+     settings**. A dedicated **Study Notes** button
+     (`POST /api/translate/local/study-notes`) produces instant offline
+     grammar highlights (Smyth/BDF) and key-word meanings with zero AI
+     download required. Streaming translations support **Cancel** (preserving
+     partial output), **Copy**, and **Save .md**, while scholarly parallel
+     translations stay intact and non-loopback `base_url` overrides are
+     rejected with HTTP `400`.
    - **Parallel English translations & NT editions:** align cached open-licensed
      English translations inline beneath passages (`aegean library install
      translations`, covering the World English Bible NT, Updated Brenton

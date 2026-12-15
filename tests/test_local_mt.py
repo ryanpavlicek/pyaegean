@@ -945,3 +945,405 @@ def test_cli_translate_local_stream_flag(monkeypatch: pytest.MonkeyPatch) -> Non
     assert "Sing, goddess." in res.output
 
 
+def test_build_plain_study_notes_grammar_glosses_and_hostile_inputs(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Study Notes distinguish imperfect vs aorist, fall back for deponent lemmas, suppress false datives, and handle empty inputs."""
+    from aegean.greek import joint
+    from aegean.greek._joint_types import SentenceAnalysis
+
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+
+    # Empty / punctuation-only inputs never crash
+    empty = tr.build_plain_study_notes("   ... ; ")
+    assert empty == {"grammar_highlights": [], "key_words": [], "markdown": "", "backend": "none"}
+
+    # Pure-stdlib baseline path works with zero downloaded models/lexica (uses bundled Dodson)
+    monkeypatch.setattr(joint, "active", lambda: None)
+    monkeypatch.setattr(local_mod, "_is_grc_joint_cached_offline", lambda: False)
+    base_notes = tr.build_plain_study_notes("ἐν ἀρχῇ ἦν ὁ λόγος.", register="koine_nt")
+    assert base_notes["backend"] == "baseline"
+    assert any(w["lemma"] == "λόγος" and w["gloss"] for w in base_notes["key_words"])
+    assert base_notes["markdown"].startswith("Study Notes:\n")
+
+    # Neural path: Aspect=Imp -> imperfect, Tense=Past -> aorist, deponent -ω/-ομαι fallback,
+    # and Middle Liddell preamble cleaning + recipient dative filtering
+    fake_sa = SentenceAnalysis(
+        tokens=("Σωκράτει", "ἔλεγεν", "ἀπεκρίνατο", "λόγον"),
+        upos=("PROPN", "VERB", "VERB", "NOUN"),
+        xpos=("n-s---md-", "v3siia---", "v3saim---", "n-s---ma-"),
+        feats=(
+            "Case=Dat|Gender=Masc|Number=Sing",
+            "Aspect=Imp|Mood=Ind|Number=Sing|Person=3|Tense=Past|Voice=Act",
+            "Mood=Ind|Number=Sing|Person=3|Tense=Past|Voice=Mid",
+            "Case=Acc|Gender=Masc|Number=Sing",
+        ),
+        head=(2, 0, 2, 2),
+        deprel=("obl", "root", "conj", "obj"),
+        lemma=("Σωκράτης", "λέγω", "ἀποκρίνω", "λόγος"),
+    )
+    monkeypatch.setattr(joint, "active", lambda: object())
+    monkeypatch.setattr(joint, "analyze_sentences", lambda segs, **kw: [fake_sa])
+
+    notes = tr.build_plain_study_notes("Σωκράτει ἔλεγεν ἀπεκρίνατο λόγον", register="classical")
+    assert notes["backend"] == "grc-joint-v4"
+    by_form = {w["form"]: w for w in notes["key_words"]}
+    assert "imperfect (ongoing past)" in by_form["ἔλεγεν"]["grammar"]
+    assert "aorist (completed past)" in by_form["ἀπεκρίνατο"]["grammar"]
+    # Deponent fallback: lemma ἀποκρίνω -> ἀποκρίνομαι finds Dodson gloss ('answer')
+    assert by_form["ἀπεκρίνατο"]["gloss"]
+    assert "direct object (accusative)" in by_form["λόγον"]["grammar"]
+    # Recipient PROPN dative with λέγω must not trigger false dative_of_means_or_manner
+    assert not any("means" in h["label"].lower() for h in notes["grammar_highlights"])
+
+    # Regression: when global joint.active() is None and cached neural model loads, global facade MUST stay None
+    from aegean.greek import runtime as gr_runtime
+
+    monkeypatch.setattr(joint, "active", lambda: None)
+    monkeypatch.setattr(local_mod, "_is_grc_joint_cached_offline", lambda: True)
+    local_mod._LOCAL_NEURAL_CACHE.clear()
+
+    class _FakePipe:
+        def analyze_sentences(self, segs: Any, **kw: Any) -> list[Any]:
+            return [fake_sa]
+
+    monkeypatch.setattr(gr_runtime.GreekPipeline, "neural", classmethod(lambda cls: _FakePipe()))
+    try:
+        iso_notes = tr.build_plain_study_notes("Σωκράτει ἔλεγεν ἀπεκρίνατο λόγον", register="classical")
+        assert iso_notes["backend"] == "grc-joint-v4"
+        assert joint.active() is None
+    finally:
+        local_mod._LOCAL_NEURAL_CACHE.clear()
+
+
+def test_register_ollama_model_validation_and_execution(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """register_ollama_model rejects hostile names, guides missing Ollama/GGUF, and runs ollama create cleanly."""
+    import shutil
+    import subprocess
+
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+
+    # Hostile model names and bad quants rejected with ValueError
+    for bad_name in ("", "../evil", "bad name", "ok;rm -rf /", "-leading-dash"):
+        with pytest.raises(ValueError, match="invalid Ollama model name"):
+            tr.register_ollama_model("Q5_K_M", model_name=bad_name)
+    with pytest.raises(ValueError, match="unknown local translation quant"):
+        tr.register_ollama_model("Q99")
+
+    # Missing ollama binary gives plain-English install guidance
+    monkeypatch.setattr(shutil, "which", lambda cmd: None)
+    with pytest.raises(ai.AIError, match="https://ollama.com"):
+        tr.register_ollama_model("Q5_K_M")
+
+    # Missing GGUF tells user to download first
+    monkeypatch.setattr(shutil, "which", lambda cmd: "/usr/bin/ollama")
+    with pytest.raises(ai.AIError, match="not downloaded yet"):
+        tr.register_ollama_model("Q5_K_M")
+
+    # Verified GGUF + successful ollama create
+    gguf_path = tr.local_mt_path("Q5_K_M")
+    gguf_path.parent.mkdir(parents=True, exist_ok=True)
+    gguf_path.write_bytes(b"fake")
+    monkeypatch.setattr(local_mod, "_cached_gguf_verified", lambda s, p: p.resolve() == gguf_path.resolve())
+
+    seen_cmd: list[list[str]] = []
+
+    def _fake_run(cmd: list[str], **kw: Any) -> subprocess.CompletedProcess[str]:
+        seen_cmd.append(cmd)
+        return subprocess.CompletedProcess(cmd, 0, stdout="success\n", stderr="")
+
+    monkeypatch.setattr(subprocess, "run", _fake_run)
+    out = tr.register_ollama_model("Q5_K_M", model_name="pyaegean-grc-12b")
+    assert out["ok"] is True
+    assert out["model_name"] == "pyaegean-grc-12b"
+    assert out["quant"] == "Q5_K_M"
+    assert seen_cmd[0][:3] == ["/usr/bin/ollama", "create", "pyaegean-grc-12b"]
+    assert pathlib.Path(out["modelfile"]).is_file()
+
+    # Non-zero exit surfaces clean guidance to open Ollama
+    monkeypatch.setattr(
+        subprocess,
+        "run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, 1, stdout="", stderr="connection refused"),
+    )
+    with pytest.raises(ai.AIError, match="Ollama app is open"):
+        tr.register_ollama_model("Q5_K_M", model_name="pyaegean-grc-12b")
+
+
+def test_local_mt_style_technical_register_and_include_notes_python_and_cli(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Style presets, technical register, and include_notes work across Python API, streaming, and CLI."""
+    typer_testing = pytest.importorskip("typer.testing")
+    from aegean.cli import _build_app
+
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+    monkeypatch.setitem(sys.modules, "openai", None)
+
+    assert "technical" in tr.LOCAL_MT_REGISTERS
+    assert "technical" in tr.LOCAL_MT_FRIENDLY_REGISTERS
+    assert set(tr.LOCAL_MT_STYLES) == {"modern", "traditional"}
+
+    p_none, rt_none, _ = tr.build_local_mt_prompt("λόγος", register="technical", grounded=False)
+    assert "Style:" not in p_none
+    assert rt_none["register"] == "technical"
+    assert rt_none["style"] is None
+
+    p_mod, rt_mod, _ = tr.build_local_mt_prompt("λόγος", register="technical", style="modern", grounded=False)
+    assert "Style: Clear Modern English\n" in p_mod
+    assert rt_mod["style"] == "modern"
+
+    p_trad, _, _ = tr.build_local_mt_prompt("λόγος", register="epic_verse", style="traditional", grounded=False)
+    assert "Style: Traditional / Literary English\n" in p_trad
+
+    with pytest.raises(ValueError, match="unknown style"):
+        tr.build_local_mt_prompt("λόγος", style="shakespearean")
+
+    # Python API + CLI with --style + --notes
+    with _MockOpenAIServer(reply_text="In the beginning was the Word.") as srv:
+        res = tr.translate_local(
+            "ἐν ἀρχῇ ἦν ὁ λόγος.",
+            register="koine_nt",
+            style="modern",
+            include_notes=True,
+            grounded=False,
+            backend="server",
+            base_url=srv.base_url,
+            model="pyaegean-grc-12b",
+        )
+        assert res.data["style"] == "modern"
+        assert "study_notes" in res.data
+        assert res.data["study_notes"]["markdown"].startswith("Study Notes:")
+
+        runner = typer_testing.CliRunner()
+        r_cli = runner.invoke(
+            _build_app(),
+            [
+                "ai",
+                "translate-local",
+                "ἐν ἀρχῇ ἦν ὁ λόγος.",
+                "--register",
+                "koine_nt",
+                "--style",
+                "traditional",
+                "--notes",
+                "--raw",
+                "--backend",
+                "server",
+                "--url",
+                srv.base_url,
+                "--json",
+            ],
+        )
+        assert r_cli.exit_code == 0, r_cli.output
+        cli_json = json.loads(r_cli.output)
+        assert cli_json["data"]["style"] == "traditional"
+        assert "study_notes" in cli_json["data"]
+
+        r_bad = runner.invoke(
+            _build_app(),
+            ["ai", "translate-local", "λόγος", "--style", "klingon"],
+        )
+        assert r_bad.exit_code != 0
+
+    # CLI local-setup --ollama invokes register_ollama_model cleanly
+    called_reg: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        tr,
+        "register_ollama_model",
+        lambda q, *, model_name="pyaegean-grc-12b": (
+            called_reg.append((q, model_name))
+            or {"ok": True, "model_name": model_name, "quant": q, "gguf_path": "/tmp/x.gguf", "modelfile": "/tmp/M"}
+        ),
+    )
+    runner = typer_testing.CliRunner()
+    r_setup = runner.invoke(
+        _build_app(),
+        ["ai", "local-setup", "--no-probe", "--ollama", "--quant", "Q4_K_M", "--model-name", "my-grc", "--json"],
+    )
+    assert r_setup.exit_code == 0, r_setup.output
+    setup_json = json.loads(r_setup.output)
+    assert called_reg == [("Q4_K_M", "my-grc")]
+    assert setup_json["ollama_registered"]["ok"] is True
+
+
+def test_browser_local_mt_setup_download_ollama_and_study_notes_routes(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Browser setup/download/ollama/study-notes endpoints enforce offline & input guards and stream Study Notes."""
+    import time
+
+    from aegean.browser import _service, create_server
+
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+    monkeypatch.setitem(sys.modules, "openai", None)
+    with _service._LOCAL_MT_DL_LOCK:
+        _service._LOCAL_MT_DL_STATE.update(
+            {
+                "status": "idle",
+                "quant": None,
+                "filename": None,
+                "bytes_done": 0,
+                "bytes_total": 0,
+                "percent": 0.0,
+                "error": None,
+                "path": None,
+                "ollama_registered": False,
+                "ollama_model_name": None,
+                "ollama_error": None,
+            }
+        )
+
+    # 1. Offline server: download MUST return 403, Study Notes MUST work offline
+    srv_off = create_server(host="127.0.0.1", port=0, offline=True)
+    base_off = srv_off.url.rstrip("/")
+    try:
+        dl_off_req = urllib.request.Request(
+            f"{base_off}/api/translate/local/download",
+            data=json.dumps({"quant": "Q5_K_M"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_off:
+            urllib.request.urlopen(dl_off_req, timeout=5)
+        assert exc_off.value.code == 403
+
+        sn_req = urllib.request.Request(
+            f"{base_off}/api/translate/local/study-notes",
+            data=json.dumps({"text": "ἐν ἀρχῇ ἦν ὁ λόγος.", "register": "koine_nt"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(sn_req, timeout=5) as resp:
+            sn_data = json.loads(resp.read().decode("utf-8"))
+        assert isinstance(sn_data["key_words"], list) and len(sn_data["key_words"]) >= 1
+        assert sn_data["markdown"].startswith("Study Notes:")
+
+        # Empty / oversized / invalid register study-notes rejected with HTTP 400
+        for bad_body in ({"text": "   "}, {"text": "α" * 25000}, {"text": "λόγος", "register": "badreg"}):
+            bad_sn = urllib.request.Request(
+                f"{base_off}/api/translate/local/study-notes",
+                data=json.dumps(bad_body).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with pytest.raises(urllib.error.HTTPError) as exc_sn:
+                urllib.request.urlopen(bad_sn, timeout=5)
+            assert exc_sn.value.code == 400
+    finally:
+        srv_off.stop()
+
+    # 2. Online server: status fields, background download, ollama-register guards, and stream with style + notes
+    srv_on = create_server(host="127.0.0.1", port=0, offline=False)
+    base_on = srv_on.url.rstrip("/")
+    try:
+        with urllib.request.urlopen(f"{base_on}/api/translate/local/status?probe=0", timeout=5) as resp:
+            st = json.loads(resp.read().decode("utf-8"))
+        assert "ollama_cli_found" in st
+        assert "download" in st
+        assert st["styles"]["modern"] == "Clear Modern English"
+        assert "technical" in st["friendly_registers"]
+
+        with urllib.request.urlopen(f"{base_on}/api/translate/local/download-status", timeout=5) as resp:
+            dl_st = json.loads(resp.read().decode("utf-8"))
+        assert dl_st["status"] == "idle"
+
+        # Invalid quant & hostile model_name rejected with HTTP 400
+        for bad_dl in ({"quant": "Q999"}, {"quant": "Q5_K_M", "model_name": "../bad;cmd"}):
+            req = urllib.request.Request(
+                f"{base_on}/api/translate/local/download",
+                data=json.dumps(bad_dl).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with pytest.raises(urllib.error.HTTPError) as exc_dl:
+                urllib.request.urlopen(req, timeout=5)
+            assert exc_dl.value.code == 400
+
+        # Mock download_local_mt_model and verify 202 -> done transition
+        fake_dest = tmp_path / "local-mt" / "pyaegean-grc-gemma4-12b-Q4_K_M.gguf"
+
+        def _fake_download(quant: str, **kw: Any) -> pathlib.Path:
+            cb = kw.get("progress_cb")
+            if cb:
+                cb(50, 100)
+                cb(100, 100)
+            return fake_dest
+
+        monkeypatch.setattr(tr, "download_local_mt_model", _fake_download)
+        dl_req = urllib.request.Request(
+            f"{base_on}/api/translate/local/download",
+            data=json.dumps({"quant": "Q4_K_M", "auto_ollama": False}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with urllib.request.urlopen(dl_req, timeout=5) as resp:
+            assert resp.status == 202
+            started = json.loads(resp.read().decode("utf-8"))
+        assert started["quant"] == "Q4_K_M"
+
+        final_dl: dict[str, Any] = {}
+        for _ in range(40):
+            with urllib.request.urlopen(f"{base_on}/api/translate/local/download-status", timeout=5) as resp:
+                final_dl = json.loads(resp.read().decode("utf-8"))
+            if final_dl.get("status") in ("done", "error"):
+                break
+            time.sleep(0.05)
+        assert final_dl.get("status") == "done"
+        assert final_dl.get("percent") == 100.0
+        assert final_dl.get("path") == str(fake_dest)
+
+        # Hostile ollama-register model_name returns 400
+        bad_ol = urllib.request.Request(
+            f"{base_on}/api/translate/local/ollama-register",
+            data=json.dumps({"quant": "Q5_K_M", "model_name": "bad name!"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_ol:
+            urllib.request.urlopen(bad_ol, timeout=5)
+        assert exc_ol.value.code == 400
+
+        # Stream with style + include_notes attaches study_notes in final done event
+        with _MockSSEOpenAIServer(chunk_sequences=[["In the beginning ", "was the Word."]]) as llm:
+            st_req = urllib.request.Request(
+                f"{base_on}/api/translate/local/stream",
+                data=json.dumps(
+                    {
+                        "text": "ἐν ἀρχῇ ἦν ὁ λόγος.",
+                        "register": "koine_nt",
+                        "style": "traditional",
+                        "include_notes": True,
+                        "grounded": False,
+                        "backend": "server",
+                        "base_url": llm.base_url,
+                    }
+                ).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(st_req, timeout=10) as resp:
+                body = resp.read().decode("utf-8")
+            evs = [json.loads(ln[5:].strip()) for ln in body.splitlines() if ln.startswith("data:")]
+            done_ev = [e for e in evs if e["event"] == "done"][0]
+            assert done_ev["result"]["data"]["style"] == "traditional"
+            assert done_ev["result"]["data"]["study_notes"]["markdown"].startswith("Study Notes:")
+
+        # Invalid style returns HTTP 400 BEFORE opening SSE stream
+        bad_style = urllib.request.Request(
+            f"{base_on}/api/translate/local/stream",
+            data=json.dumps({"text": "λόγος", "style": "pirate"}).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        with pytest.raises(urllib.error.HTTPError) as exc_st:
+            urllib.request.urlopen(bad_style, timeout=5)
+        assert exc_st.value.code == 400
+    finally:
+        srv_on.stop()

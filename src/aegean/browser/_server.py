@@ -413,6 +413,10 @@ def _make_handler(
                     )
                     return
 
+                if route == "/api/translate/local/download-status":
+                    self._send_json(200, _service.local_translate_download_status_payload())
+                    return
+
                 if route == "/api/restore":
                     raw_len = self._qs_first(qs, "lacuna_length", "")
                     lac_len_opt = int(raw_len) if raw_len else None
@@ -1065,6 +1069,63 @@ def _make_handler(
                     )
                     return
 
+                if route == "/api/translate/local/download":
+                    if offline:
+                        self._send_error_json(
+                            403,
+                            "remote downloads are disabled because the server was started with --offline",
+                            kind="OfflineError",
+                        )
+                        return
+                    raw_quant = body.get("quant", "Q5_K_M")
+                    if not isinstance(raw_quant, str):
+                        raise ValueError("'quant' must be a string")
+                    raw_mname = body.get("model_name", "pyaegean-grc-12b")
+                    if not isinstance(raw_mname, str):
+                        raise ValueError("'model_name' must be a string")
+                    self._send_json(
+                        202,
+                        _service.start_local_translate_download(
+                            raw_quant,
+                            auto_ollama=bool(body.get("auto_ollama", False)),
+                            model_name=raw_mname,
+                            force=bool(body.get("force", False)),
+                        ),
+                    )
+                    return
+
+                if route == "/api/translate/local/ollama-register":
+                    raw_quant = body.get("quant", "Q5_K_M")
+                    if not isinstance(raw_quant, str):
+                        raise ValueError("'quant' must be a string")
+                    raw_mname = body.get("model_name", "pyaegean-grc-12b")
+                    if not isinstance(raw_mname, str):
+                        raise ValueError("'model_name' must be a string")
+                    self._send_json(
+                        200,
+                        _service.local_translate_ollama_register_payload(
+                            raw_quant,
+                            model_name=raw_mname,
+                        ),
+                    )
+                    return
+
+                if route == "/api/translate/local/study-notes":
+                    raw_sn_text = body.get("text")
+                    if not isinstance(raw_sn_text, str):
+                        raise ValueError("'text' must be a string")
+                    raw_sn_reg = body.get("register")
+                    if raw_sn_reg is not None and not isinstance(raw_sn_reg, str):
+                        raise ValueError("'register' must be a string or null")
+                    self._send_json(
+                        200,
+                        _service.local_study_notes_payload(
+                            raw_sn_text,
+                            register=(raw_sn_reg.strip() or None) if raw_sn_reg is not None else None,
+                        ),
+                    )
+                    return
+
                 if route in ("/api/translate/local", "/api/translate/local/stream"):
                     raw_text = body.get("text")
                     if not isinstance(raw_text, str):
@@ -1072,6 +1133,9 @@ def _make_handler(
                     raw_reg = body.get("register")
                     if raw_reg is not None and not isinstance(raw_reg, str):
                         raise ValueError("'register' must be a string or null")
+                    raw_style = body.get("style")
+                    if raw_style is not None and not isinstance(raw_style, str):
+                        raise ValueError("'style' must be a string or null")
                     raw_url = body.get("base_url") if "base_url" in body else body.get("url")
                     if raw_url is not None and not isinstance(raw_url, str):
                         raise ValueError("'base_url' must be a string or null")
@@ -1086,6 +1150,8 @@ def _make_handler(
                         raise ValueError("'chunk_chars' must be an integer")
                     common_kw: dict[str, Any] = {
                         "register": (raw_reg.strip() or None) if raw_reg is not None else None,
+                        "style": (raw_style.strip() or None) if raw_style is not None else None,
+                        "include_notes": bool(body.get("include_notes", False)),
                         "grounded": bool(body.get("grounded", True)),
                         "translation_memory": bool(body.get("translation_memory", False)),
                         "chunk_chars": int(raw_chunk_chars),

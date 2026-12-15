@@ -22,9 +22,15 @@ import {
   fillLocalMTFromDoc,
   loadLocalMTStatus,
   loadRestoreStatus,
+  registerLocalMTOllama,
   runLocalMT,
+  runLocalStudyNotes,
   runParallels,
   runRestore,
+  setLocalMTQuant,
+  setLocalMTSetupVisible,
+  startLocalMTDownload,
+  syncLocalMTControls,
 } from "./drawers.js";
 import { clearLemmaHighlight, selectToken } from "./inspector.js";
 import {
@@ -780,6 +786,7 @@ export function bindEvents() {
   $("#toggle-scansion").addEventListener("click", () => {
     state.showScansion = !state.showScansion;
     syncReadingClasses();
+    closeAllPopovers();
     if (state.showScansion) runScansion();
   });
   $("#btn-rescan").addEventListener("click", runScansion);
@@ -788,6 +795,7 @@ export function bindEvents() {
     $("#toggle-parallels").addEventListener("click", () => {
       state.showParallels = !state.showParallels;
       syncReadingClasses();
+      closeAllPopovers();
       if (state.showParallels) runParallels();
     });
   }
@@ -798,6 +806,7 @@ export function bindEvents() {
     $("#toggle-restore").addEventListener("click", () => {
       state.showRestore = !state.showRestore;
       syncReadingClasses();
+      closeAllPopovers();
       if (state.showRestore) loadRestoreStatus();
     });
   }
@@ -821,7 +830,9 @@ export function bindEvents() {
     $("#toggle-local-mt").addEventListener("click", () => {
       state.showLocalMT = !state.showLocalMT;
       syncReadingClasses();
+      closeAllPopovers();
       if (state.showLocalMT) {
+        syncLocalMTControls();
         if ($("#local-mt-input") && !$("#local-mt-input").value.trim()) fillLocalMTFromDoc();
         loadLocalMTStatus();
       }
@@ -838,6 +849,65 @@ export function bindEvents() {
       fillLocalMTFromDoc();
       const inp = $("#local-mt-input");
       if (inp) inp.focus();
+    });
+  }
+  if ($("#btn-local-mt-setup-toggle")) {
+    $("#btn-local-mt-setup-toggle").addEventListener("click", () => {
+      setLocalMTSetupVisible(!state.localMTSetupOpen, true);
+    });
+  }
+  if ($("#btn-local-mt-study-notes")) {
+    $("#btn-local-mt-study-notes").addEventListener("click", runLocalStudyNotes);
+  }
+  if ($("#btn-local-mt-download")) {
+    $("#btn-local-mt-download").addEventListener("click", startLocalMTDownload);
+  }
+  if ($("#btn-local-mt-register-ollama")) {
+    $("#btn-local-mt-register-ollama").addEventListener("click", registerLocalMTOllama);
+  }
+  if ($("#btn-local-mt-recheck")) {
+    $("#btn-local-mt-recheck").addEventListener("click", loadLocalMTStatus);
+  }
+  if ($("#local-mt-mode-group")) {
+    $("#local-mt-mode-group")
+      .querySelectorAll("[data-notes]")
+      .forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.localMTIncludeNotes = btn.getAttribute("data-notes") === "1";
+          syncLocalMTControls();
+        });
+      });
+  }
+  if ($("#local-mt-style-group")) {
+    $("#local-mt-style-group")
+      .querySelectorAll("[data-style]")
+      .forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state.localMTStyle = btn.getAttribute("data-style") || "modern";
+          syncLocalMTControls();
+        });
+      });
+  }
+  if ($("#local-mt-setup-card")) {
+    $("#local-mt-setup-card")
+      .querySelectorAll(".local-mt-tier-card[data-quant]")
+      .forEach((card) => {
+        card.addEventListener("click", () => {
+          setLocalMTQuant(card.getAttribute("data-quant") || "Q5_K_M");
+        });
+      });
+  }
+  if ($("#local-mt-tm")) {
+    $("#local-mt-tm").addEventListener("change", () => {
+      state.localMTTmUserToggled = true;
+    });
+  }
+  if ($("#local-mt-input")) {
+    $("#local-mt-input").addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+        e.preventDefault();
+        runLocalMT();
+      }
     });
   }
   $("#btn-clear-lemma-filter").addEventListener("click", clearLemmaHighlight);

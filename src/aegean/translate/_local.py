@@ -27,6 +27,8 @@ import json
 import os
 import pathlib
 import re
+import shutil
+import subprocess
 import threading
 import unicodedata
 import urllib.error
@@ -55,6 +57,11 @@ LOCAL_MT_SYSTEM_PROMPT = (
     "Output ONLY the English translation with no commentary or notes."
 )
 
+LOCAL_MT_STYLES: dict[str, str] = {
+    "modern": "Clear Modern English",
+    "traditional": "Traditional / Literary English",
+}
+
 LOCAL_MT_REGISTERS: dict[str, str] = {
     "koine_nt": "Koine Greek (New Testament)",
     "lxx_koine": "Hellenistic Koine Greek (Septuagint)",
@@ -62,17 +69,100 @@ LOCAL_MT_REGISTERS: dict[str, str] = {
     "drama": "Classical Attic Drama (Tragedy / Comedy)",
     "philosophy_oratory": "Classical Greek Philosophy / Oratory",
     "history_prose": "Classical / Imperial Greek History & Prose",
-    "patristic": "Early Patristic Greek",
+    "technical": "Ancient Greek Technical, Medical & Scientific Prose",
+    "patristic": "Patristic Greek (Church Fathers)",
     "classical": "Classical Greek",
     "koine": "Koine Greek",
-    "documentary": "Documentary Greek (Papyri / Epigraphy)",
+    "documentary": "Documentary Greek (Papyri & Epigraphy)",
     "verse": "Ancient Greek Verse",
+}
+
+LOCAL_MT_FRIENDLY_REGISTERS: dict[str, str] = {
+    "classical": "General Classical Greek",
+    "koine_nt": "New Testament (Koine)",
+    "lxx_koine": "Septuagint / Greek Old Testament",
+    "patristic": "Church Fathers (Patristic)",
+    "epic_verse": "Homer & Ancient Poetry",
+    "drama": "Greek Plays (Tragedy & Comedy)",
+    "philosophy_oratory": "Philosophy & Speeches",
+    "history_prose": "Ancient History & Prose",
+    "technical": "Medicine, Science & Math",
+    "documentary": "Ancient Letters, Contracts & Stone Inscriptions",
+    "koine": "Koine Greek",
+    "verse": "Ancient Greek Poetry",
 }
 
 _KOINE_REGISTERS: frozenset[str] = frozenset(
     {"koine_nt", "lxx_koine", "koine", "patristic", "documentary"}
 )
 _EPIC_REGISTERS: frozenset[str] = frozenset({"epic_verse", "verse"})
+
+_OLLAMA_MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$")
+
+_CASE_PLAIN: dict[str, str] = {
+    "Nom": "subject (nominative)",
+    "Gen": "possessive / 'of' (genitive)",
+    "Dat": "indirect / 'to, for, in, by' (dative)",
+    "Acc": "direct object (accusative)",
+    "Voc": "direct address (vocative)",
+}
+_VOICE_PLAIN: dict[str, str] = {
+    "Act": "active",
+    "Mid": "middle",
+    "Pass": "passive",
+    "MidPass": "middle/passive",
+}
+_MOOD_PLAIN: dict[str, str] = {
+    "Ind": "indicative",
+    "Sub": "subjunctive",
+    "Opt": "optative",
+    "Imp": "imperative (command)",
+}
+_NUM_PLAIN: dict[str, str] = {"Sing": "singular", "Plur": "plural", "Dual": "dual"}
+_RECIPIENT_VERBS: frozenset[str] = frozenset(
+    {"λέγω", "γράφω", "δίδωμι", "χαίρω", "εἶπον", "ἀποκρίνομαι", "πέμπω", "ἐπιστέλλω", "λαλέω"}
+)
+_CONSTRUCTION_PLAIN: dict[str, str] = {
+    "genitive_absolute": "sets the background circumstance ('when / after / since…')",
+    "accusative_absolute": "impersonal background clause ('it being possible / fitting…')",
+    "articular_infinitive": "turns a verb into a noun phrase ('the act of…')",
+    "accusative_infinitive": "indirect statement or clause with its own subject",
+    "complementary_infinitive": "completes the main verb ('able to…', 'wanted to…')",
+    "supplementary_participle": "completes a verb of perception or state ('happened to be…')",
+    "circumstantial_participle": "gives time, cause, or manner ('while / after / because…')",
+    "attributive_participle": "describes a noun like an adjective ('the one who…')",
+    "substantive_participle": "acts as a noun ('the one doing…', 'those who…')",
+    "periphrastic_tense": "uses 'be' + participle for an ongoing or emphasized state",
+    "conditional_simple": "states a straightforward 'if…' condition",
+    "conditional_general_or_future_vivid": "states a likely or general 'if / whenever…' condition",
+    "conditional_contrary_to_fact": "expresses an unreal 'if it had been…' condition",
+    "conditional_future_less_vivid": "expresses a hypothetical 'if it should…' condition",
+    "purpose_clause": "states the goal or intended result ('in order that / so that…')",
+    "result_clause": "states the actual or natural outcome ('so that…')",
+    "indirect_statement_hoti": "reports speech, thought, or fact ('that…')",
+    "attributive_position": "the adjective directly modifies the noun ('the good man')",
+    "predicative_position": "the adjective makes a statement about the noun ('the man is good')",
+    "substantive_adjective": "the article turns an adjective into a noun ('the wise one / the good things')",
+    "dative_of_possession": "with 'to be', shows who owns or has something ('belongs to…')",
+    "dative_of_agent": "with a passive or perfect verb, marks who performed the action ('by…')",
+    "dative_of_means_or_manner": "shows the means or way something is done ('by / with…')",
+}
+_JUNK_STUDY_GLOSS_RE = re.compile(
+    r"^(?:doric|ionic|attic|aeolic|epic|poet\.?|subj\.?|opt\.?|impf\.?|aor\.?|pf\.?|fut\.?|pass\.?|mid\.?|"
+    r"root\b|is\s+syncopated|c\.\s+|for\s+the\b|cf\.?|see\b|v\.|=\s*|dim\.\s+of|fem\.\s+of|masc\.\s+of|"
+    r"neut\.\s+of|contr\.\s+for|late\s+form|form\s+of|also\s+written|syncopated|redupl\.)",
+    re.IGNORECASE,
+)
+_STUDY_ML_PREAMBLE_RE = re.compile(
+    r"^(?:(?:orig\.|radical|lit\.|strictly|prop\.)\s*(?:sense\s*)?[,:\-]\s*|"
+    r"Lat\.\s+[a-zA-Z\-]+[,;:\s]+|"
+    r"Root\s+[^!.;:,]+[!.;:,]\s*)+",
+    re.IGNORECASE,
+)
+_STUDY_TRAILING_CITE_RE = re.compile(
+    r",?\s*\b(?:Hom|Il|Od|Hes|Hdt|Thuc|Plat|Xen|Soph|Eur|Aesch|Ar|Dem|Arist|Plut|Pind|Polyb|NT|LXX)\.?\s*$",
+    re.IGNORECASE,
+)
 
 _SHORT_FEATS: dict[str, dict[str, str]] = {
     "Case": {"Nom": "Nom", "Gen": "Gen", "Dat": "Dat", "Acc": "Acc", "Voc": "Voc"},
@@ -344,6 +434,68 @@ def download_local_mt_model(
         return dest
 
 
+def register_ollama_model(
+    quant: str = LOCAL_MT_DEFAULT_QUANT,
+    *,
+    model_name: str = "pyaegean-grc-12b",
+    timeout: float = 300.0,
+) -> dict[str, Any]:
+    """Register a cached, verified local GGUF model with Ollama via ``ollama create``.
+
+    Eliminates manual Modelfile / terminal steps for users who have Ollama installed.
+    """
+    q_norm = _normalize_quant(quant)
+    clean_name = (model_name or "").strip()
+    if not _OLLAMA_MODEL_NAME_RE.match(clean_name):
+        raise ValueError(
+            f"invalid Ollama model name {model_name!r}; use letters, digits, '.', '_', ':', or '-'"
+        )
+    ollama_bin = shutil.which("ollama")
+    if not ollama_bin:
+        raise AIError(
+            "Ollama was not found on your computer. Download it from https://ollama.com, "
+            "open it once, and try again."
+        )
+    spec = LOCAL_MT_MODELS[q_norm]
+    dest_dir = _local_mt_dir()
+    gguf_path = dest_dir / spec.filename
+    if not _cached_gguf_verified(spec, gguf_path):
+        raise AIError(
+            f"The {spec.quant} translator file is not downloaded yet. "
+            "Download it first, then set it up in Ollama."
+        )
+    mf_path = dest_dir / f"Modelfile.{spec.quant}"
+    mf_path.write_text(render_ollama_modelfile(gguf_path), encoding="utf-8")
+    try:
+        proc = subprocess.run(
+            [ollama_bin, "create", clean_name, "-f", str(mf_path)],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        raise AIError(f"Ollama took longer than {int(timeout)}s to register {clean_name}.") from exc
+    except OSError as exc:
+        raise AIError(f"Could not launch Ollama ({ollama_bin}): {exc}") from exc
+
+    if proc.returncode != 0:
+        detail = (proc.stderr or proc.stdout or "").strip()
+        if len(detail) > 260:
+            detail = detail[:257] + "..."
+        raise AIError(
+            f"Ollama could not register {clean_name}: {detail or f'exit code {proc.returncode}'}. "
+            "Make sure the Ollama app is open and running."
+        )
+    return {
+        "ok": True,
+        "model_name": clean_name,
+        "quant": spec.quant,
+        "gguf_path": str(gguf_path),
+        "modelfile": str(mf_path),
+    }
+
+
 def _probe_one_server(name: str, base_url: str, timeout: float) -> dict[str, Any] | None:
     req = urllib.request.Request(
         f"{base_url}/models",
@@ -444,6 +596,7 @@ def local_mt_status(*, probe_servers: bool = False) -> dict[str, Any]:
             cached_tiers.append(entry)
 
     llama_cpp_installed = importlib.util.find_spec("llama_cpp") is not None
+    ollama_cli_found = shutil.which("ollama") is not None
     servers = probe_local_servers() if probe_servers else []
     env_url = os.environ.get("PYAEGEAN_LOCAL_URL", "").strip() or None
     env_model = os.environ.get("PYAEGEAN_LOCAL_MODEL", "").strip() or None
@@ -469,6 +622,7 @@ def local_mt_status(*, probe_servers: bool = False) -> dict[str, Any]:
         "cache_dir": str(cdir),
         "ready": ready,
         "llama_cpp_installed": llama_cpp_installed,
+        "ollama_cli_found": ollama_cli_found,
         "env_url": env_url,
         "env_model": env_model,
         "detected_servers": servers,
@@ -663,6 +817,60 @@ def _compact_scaffold_for_prompt(
     return "\n".join(out)
 
 
+_LOCAL_NEURAL_LOCK = threading.RLock()
+_LOCAL_NEURAL_CACHE: dict[str, Any] = {}
+
+
+def _analyze_sentences_isolated_offline(
+    segs: list[list[str]],
+    *,
+    schema: str,
+) -> list[Any] | None:
+    """Run grc-joint-v4 strictly offline without mutating global facade state.
+
+    Uses an already-active global ``joint.active()`` session when present;
+    otherwise lazily loads and caches a private isolated ``GreekPipeline.neural()``
+    instance keyed by ``cache_dir()`` so callers (such as ``aegean browse`` in
+    Baseline mode or concurrent test workers) are never silently switched into
+    neural mode.
+    """
+    try:
+        from ..greek import joint
+
+        if joint.active() is not None:
+            return joint.analyze_sentences(
+                segs,
+                batch_size=8,
+                length_bucket=True,
+                with_probs=False,
+                long_input="windowed",
+                schema=schema,
+            )
+        if not _is_grc_joint_cached_offline() or importlib.util.find_spec("onnxruntime") is None:
+            return None
+
+        cache_key = str(cache_dir().resolve())
+        with _LOCAL_NEURAL_LOCK:
+            pipe = _LOCAL_NEURAL_CACHE.get(cache_key)
+            if pipe is None:
+                from ..greek.runtime import GreekPipeline
+
+                pipe = GreekPipeline.neural()
+                _LOCAL_NEURAL_CACHE[cache_key] = pipe
+        return list(
+            pipe.analyze_sentences(
+                segs,
+                batch_size=8,
+                length_bucket=True,
+                with_probs=False,
+                long_input="windowed",
+                schema=schema,
+            )
+        )
+    except Exception:
+        return None
+
+
 def _build_offline_scaffold(
     text: str,
     *,
@@ -686,30 +894,10 @@ def _build_offline_scaffold(
     is_koine = register in _KOINE_REGISTERS
     schema = "koine_proiel" if is_koine else "agdt_perseus"
 
-    # Try cached grc-joint-v4 neural analysis strictly offline (no implicit network fetch)
+    # Try cached grc-joint-v4 neural analysis strictly offline without mutating global facade state
     segs = _split_for_scaffold(toks, max_non_punct=64, max_seg_len=48)
-    joint_analyses: list[Any] | None = None
-    backend_used = "baseline"
-
-    try:
-        from ..greek import joint
-
-        jm = joint.active()
-        if jm is None and _is_grc_joint_cached_offline() and importlib.util.find_spec("onnxruntime") is not None:
-            joint.use_neural_pipeline()
-            jm = joint.active()
-        if jm is not None:
-            joint_analyses = joint.analyze_sentences(
-                segs,
-                batch_size=8,
-                length_bucket=True,
-                with_probs=False,
-                long_input="windowed",
-                schema=schema,
-            )
-            backend_used = "grc-joint-v4"
-    except Exception:
-        joint_analyses = None
+    joint_analyses = _analyze_sentences_isolated_offline(segs, schema=schema)
+    backend_used = "grc-joint-v4" if joint_analyses is not None else "baseline"
 
     items: list[str] = []
     grounding_items: list[GroundingItem] = []
@@ -776,6 +964,320 @@ def _build_offline_scaffold(
     return compact, runtime, tuple(grounding_items)
 
 
+def _describe_tense_plain(kv: dict[str, str]) -> str:
+    t = kv.get("Tense", "")
+    a = kv.get("Aspect", "")
+    if t == "Imp" or (t == "Past" and a == "Imp"):
+        return "imperfect (ongoing past)"
+    if t == "Past":
+        return "aorist (completed past)"
+    if t == "Pres":
+        return "present"
+    if t == "Fut":
+        return "future"
+    if t == "Perf":
+        return "perfect (completed with ongoing effect)"
+    if t == "Pqp":
+        return "pluperfect"
+    return ""
+
+
+def _parse_feats_dict(feats: str | dict[str, str]) -> dict[str, str]:
+    if not feats or feats == "_":
+        return {}
+    if isinstance(feats, dict):
+        return dict(feats)
+    kv: dict[str, str] = {}
+    for part in feats.split("|"):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            kv[k] = v
+    return kv
+
+
+_STUDY_LEXICA_LOCK = threading.RLock()
+_STUDY_LEXICA_CACHE: dict[str, dict[str, Any]] = {}
+
+
+def _load_study_lexica_offline() -> dict[str, Any]:
+    """Load cached offline lexica for plain-English Study Notes without network I/O."""
+    from ..greek import koine, lexicons
+
+    cdir = cache_dir()
+    cache_key = str(cdir.resolve())
+    with _STUDY_LEXICA_LOCK:
+        cached = _STUDY_LEXICA_CACHE.get(cache_key)
+        loaded: dict[str, Any] = dict(cached) if cached is not None else {}
+
+    active_map = lexicons._active_map()
+    for lid in ("dodson", "abbott-smith", "cunliffe", "autenrieth", "middle-liddell"):
+        if lid in active_map:
+            loaded[lid] = active_map[lid]
+    if "dodson" not in loaded:
+        try:
+            loaded["dodson"] = lexicons._DodsonAdapter(koine.DodsonLexicon.load())
+        except Exception:
+            pass
+    for lid, asset_id in (
+        ("abbott-smith", "abbott-smith-index"),
+        ("cunliffe", "cunliffe-index"),
+        ("autenrieth", "autenrieth-index"),
+        ("middle-liddell", "middle-liddell-index"),
+    ):
+        if lid in loaded:
+            continue
+        spec = _REMOTE.get(asset_id)
+        if spec is None:
+            continue
+        paths = present_paths(spec, cdir)
+        if not paths:
+            continue
+        try:
+            from ..greek.lexindex import IndexLexicon, load_index
+
+            lex_spec = lexicons._SPECS[lid]
+            loaded[lid] = IndexLexicon(lex_spec.info, load_index(paths[0]))
+        except Exception:
+            continue
+    with _STUDY_LEXICA_LOCK:
+        _STUDY_LEXICA_CACHE[cache_key] = dict(loaded)
+    return loaded
+
+
+def _lookup_study_gloss_offline(lemma: str, lex_map: dict[str, Any], *, register: str) -> str:
+    from ..greek import lexicons
+
+    if not lemma or not lex_map:
+        return ""
+    clean_gloss_fn: Callable[[str], str | None] | None
+    try:
+        from ..browser._service import _clean_concise_gloss
+
+        clean_gloss_fn = _clean_concise_gloss
+    except Exception:
+        clean_gloss_fn = None
+
+    order: tuple[str, ...]
+    if register in _EPIC_REGISTERS:
+        order = ("cunliffe", "autenrieth", "dodson", "middle-liddell")
+    elif register in _KOINE_REGISTERS:
+        order = ("abbott-smith", "dodson", "middle-liddell")
+    else:
+        order = ("dodson", "abbott-smith", "middle-liddell", "cunliffe")
+
+    lemma_cands = [lemma]
+    if lemma.endswith("ω") and len(lemma) > 2:
+        lemma_cands.append(lemma[:-1] + "ομαι")
+    elif lemma.endswith("ομαι") and len(lemma) > 5:
+        lemma_cands.append(lemma[:-4] + "ω")
+
+    for lid in order:
+        lex = lex_map.get(lid)
+        if lex is None:
+            continue
+        entry = None
+        for cand in lemma_cands:
+            try:
+                entry = lexicons._direct_lookup(lex, cand)
+            except Exception:
+                entry = None
+            if entry is not None and entry.gloss:
+                break
+        if entry is None or not entry.gloss:
+            continue
+        raw = str(entry.gloss)
+        cleaned = (
+            (clean_gloss_fn(raw) or "")
+            if clean_gloss_fn is not None
+            else _clean_gloss(raw, max_len=64)
+        ).strip(" .,:;")
+        cleaned = _STUDY_ML_PREAMBLE_RE.sub("", cleaned).strip(" .,:;!")
+        cleaned = _STUDY_TRAILING_CITE_RE.sub("", cleaned).strip(" .,:;!")
+        if not cleaned or len(cleaned) < 3 or _JUNK_STUDY_GLOSS_RE.match(cleaned):
+            continue
+        alphas = [ch for ch in cleaned if ch.isalpha()]
+        if not alphas:
+            continue
+        lat = sum(1 for ch in alphas if "a" <= ch.lower() <= "z") / len(alphas)
+        if lat < 0.85:
+            continue
+        parts = [p.strip() for p in re.split(r"[;]", cleaned) if p.strip()]
+        parts = [_STUDY_TRAILING_CITE_RE.sub("", p).strip(" .,:;!") for p in parts]
+        parts = [p for p in parts if len(p) >= 3 and not _JUNK_STUDY_GLOSS_RE.match(p)]
+        if not parts:
+            continue
+        if len(parts) >= 2:
+            p0, p1 = parts[0].lower(), parts[1].lower()
+            if p1.startswith(p0):
+                concise = parts[1]
+            elif p0.startswith(p1):
+                concise = parts[0]
+            else:
+                concise = f"{parts[0]}; {parts[1]}"
+        else:
+            concise = parts[0]
+        if len(concise) > 48:
+            concise = parts[0][:48].rstrip(" ,;:")
+        if concise and not _JUNK_STUDY_GLOSS_RE.match(concise):
+            return concise
+    return ""
+
+
+def build_plain_study_notes(
+    text: str,
+    *,
+    register: str | None = None,
+    max_grammar: int = 4,
+    max_words: int = 6,
+) -> dict[str, Any]:
+    """Build deterministic, plain-English Study Notes strictly from offline local assets.
+
+    Combines cached ``grc-joint-v4`` (or pure-stdlib baseline when uncached),
+    Smyth/BDF grammatical construction recognition, and cleaned offline dictionary
+    glosses into everyday explanations with zero cryptic UD tag dumps.
+    """
+    from ..core.model import TokenKind
+    from ..greek.tokenize import tokenize
+
+    norm_text = unicodedata.normalize("NFC", (text or "").strip())
+    reg = (register or "classical").strip().lower()
+    if reg not in LOCAL_MT_REGISTERS:
+        reg = "classical"
+    toks = [
+        unicodedata.normalize("NFC", t.text)
+        for t in tokenize(norm_text)
+        if t.kind is TokenKind.PUNCT or any(ch.isalpha() for ch in t.text)
+    ]
+    if not toks or not any(any(ch.isalpha() for ch in t) for t in toks):
+        return {"grammar_highlights": [], "key_words": [], "markdown": "", "backend": "none"}
+
+    lex_map = _load_study_lexica_offline()
+    is_koine = reg in _KOINE_REGISTERS
+    schema = "koine_proiel" if is_koine else "agdt_perseus"
+    segs = _split_for_scaffold(toks, max_non_punct=72, max_seg_len=48)
+    joint_analyses = _analyze_sentences_isolated_offline(segs, schema=schema)
+    backend_used = "grc-joint-v4" if joint_analyses is not None else "baseline"
+
+    grammar_highlights: list[dict[str, str]] = []
+    key_words: list[dict[str, str]] = []
+    seen_c: set[tuple[str, str]] = set()
+    seen_lem: set[str] = set()
+
+    if joint_analyses is not None:
+        rec_fn: Callable[[Any], list[Any]] | None
+        try:
+            from ..greek import recognize_constructions
+
+            rec_fn = recognize_constructions
+        except Exception:
+            rec_fn = None
+
+        if rec_fn is not None:
+            for sa in joint_analyses:
+                if len(grammar_highlights) >= max_grammar:
+                    break
+                try:
+                    matches = rec_fn(sa)
+                except Exception:
+                    matches = []
+                for c in matches:
+                    if c.kind == "dative_of_means_or_manner":
+                        h_i = c.head_index - 1
+                        if 0 <= h_i < len(sa.upos) and sa.upos[h_i] == "PROPN":
+                            continue
+                        if (c.features or {}).get("governor_lemma", "") in _RECIPIENT_VERBS:
+                            continue
+                    ck = (c.kind, c.span_text)
+                    if ck in seen_c:
+                        continue
+                    seen_c.add(ck)
+                    ref = c.bdf_ref if (is_koine and c.bdf_ref) else c.smyth_ref
+                    grammar_highlights.append(
+                        {
+                            "label": str(c.label),
+                            "span": str(c.span_text),
+                            "explanation": _CONSTRUCTION_PLAIN.get(c.kind, str(c.explanation)),
+                            "reference": str(ref or ""),
+                        }
+                    )
+                    if len(grammar_highlights) >= max_grammar:
+                        break
+
+        for target_pos in (("VERB",), ("NOUN", "ADJ")):
+            for forms, sa in zip(segs, joint_analyses):
+                for i, form in enumerate(forms):
+                    upos = sa.upos[i]
+                    if upos not in target_pos:
+                        continue
+                    lemma = sa.lemma[i] or form
+                    lem_key = lemma.lower()
+                    if lem_key in seen_lem:
+                        continue
+                    gloss = _lookup_study_gloss_offline(lemma, lex_map, register=reg)
+                    if not gloss:
+                        continue
+                    seen_lem.add(lem_key)
+                    kv = _parse_feats_dict(sa.feats[i])
+                    if upos == "VERB":
+                        vf = kv.get("VerbForm", "")
+                        tense = _describe_tense_plain(kv)
+                        voice = _VOICE_PLAIN.get(kv.get("Voice", ""), "")
+                        if vf == "Part":
+                            gram = " ".join(x for x in (tense, voice, "participle") if x)
+                        elif vf == "Inf":
+                            gram = " ".join(x for x in (tense, voice, "infinitive") if x)
+                        else:
+                            mood = _MOOD_PLAIN.get(kv.get("Mood", ""), "")
+                            gram = " ".join(x for x in (tense, voice, mood) if x)
+                        gram = gram or "verb"
+                    else:
+                        case = _CASE_PLAIN.get(kv.get("Case", ""), "")
+                        num = _NUM_PLAIN.get(kv.get("Number", ""), "")
+                        gram = ", ".join(x for x in (case, num) if x) or upos.lower()
+                    key_words.append(
+                        {"form": form, "lemma": lemma, "gloss": gloss, "grammar": gram}
+                    )
+                    if len(key_words) >= max_words:
+                        break
+                if len(key_words) >= max_words:
+                    break
+            if len(key_words) >= max_words:
+                break
+    else:
+        from ..greek.lemmatize import lemmatize
+        from ..greek.pos import pos_tag
+
+        for form in [t for t in toks if any(ch.isalpha() for ch in t)]:
+            upos = pos_tag(form) or "X"
+            if upos not in ("VERB", "NOUN", "ADJ"):
+                continue
+            lemma = lemmatize(form) or form
+            lem_key = lemma.lower()
+            if lem_key in seen_lem:
+                continue
+            gloss = _lookup_study_gloss_offline(lemma, lex_map, register=reg)
+            if not gloss:
+                continue
+            seen_lem.add(lem_key)
+            pos_plain = {"VERB": "verb", "NOUN": "noun", "ADJ": "adjective"}.get(upos, upos.lower())
+            key_words.append({"form": form, "lemma": lemma, "gloss": gloss, "grammar": pos_plain})
+            if len(key_words) >= max_words:
+                break
+
+    md_lines: list[str] = []
+    for gh in grammar_highlights:
+        ref_part = f" ({gh['reference']})" if gh["reference"] else ""
+        md_lines.append(f"- **{gh['label']}** (`{gh['span']}`): {gh['explanation']}{ref_part}.")
+    for kw in key_words:
+        md_lines.append(f"- `{kw['form']}` ({kw['lemma']}, '{kw['gloss']}'): {kw['grammar']}.")
+    return {
+        "grammar_highlights": grammar_highlights,
+        "key_words": key_words,
+        "markdown": ("Study Notes:\n" + "\n".join(md_lines)) if md_lines else "",
+        "backend": backend_used,
+    }
+
+
 DEFAULT_CHUNK_CHARS = 900
 
 _TM_TARGETS_BY_REGISTER: dict[str, tuple[str, ...]] = {
@@ -788,6 +1290,7 @@ _TM_TARGETS_BY_REGISTER: dict[str, tuple[str, ...]] = {
     "drama": ("classical-greek", "nt"),
     "history_prose": ("classical-greek", "nt"),
     "philosophy_oratory": ("classical-greek", "nt"),
+    "technical": ("classical-greek", "nt"),
     "classical": ("classical-greek", "nt"),
     "verse": ("classical-greek", "nt"),
 }
@@ -1045,15 +1548,28 @@ def chunk_greek_passage(
     return chunks or [(clean, True)]
 
 
+def _normalize_style(style: str | None) -> str | None:
+    if style is None:
+        return None
+    s = style.strip().lower()
+    if not s:
+        return None
+    if s not in LOCAL_MT_STYLES:
+        known = ", ".join(sorted(LOCAL_MT_STYLES))
+        raise ValueError(f"unknown style {style!r}; expected one of: {known}")
+    return s
+
+
 def build_local_mt_prompt(
     text: str,
     *,
     register: str | None = None,
+    style: str | None = None,
     grounded: bool = True,
     translation_memory: bool = False,
     tm_limit: int = 2,
 ) -> tuple[str, dict[str, Any], tuple[GroundingItem, ...]]:
-    """Build the Option B v5 user prompt, runtime metadata, and grounding items."""
+    """Build the Option B user prompt, runtime metadata, and grounding items."""
     clean_text = unicodedata.normalize("NFC", text.strip())
     if not clean_text:
         raise ValueError("text to translate must not be empty")
@@ -1062,6 +1578,8 @@ def build_local_mt_prompt(
         known = ", ".join(sorted(LOCAL_MT_REGISTERS))
         raise ValueError(f"unknown register {register!r}; expected one of: {known}")
     reg_label = LOCAL_MT_REGISTERS[reg]
+    norm_style = _normalize_style(style)
+    style_line = f"Style: {LOCAL_MT_STYLES[norm_style]}\n" if norm_style else ""
 
     tm_matches: list[TranslationMemoryMatch] = []
     tm_block = ""
@@ -1094,23 +1612,26 @@ def build_local_mt_prompt(
             "mode": "raw",
             "backend": "none",
             "register": reg,
+            "style": norm_style,
             "lexica": [],
             "translation_memory": [m.to_dict() for m in tm_matches],
         }
-        prompt = f"Register: {reg_label}\nAncient Greek:\n{clean_text}\n\n{tm_block}Translate into English:"
+        prompt = f"Register: {reg_label}\n{style_line}Ancient Greek:\n{clean_text}\n\n{tm_block}Translate into English:"
         return prompt, runtime_raw, tuple(tm_items)
 
     scaffold, runtime, items = _build_offline_scaffold(clean_text, register=reg)
     runtime["register"] = reg
+    runtime["style"] = norm_style
     runtime["translation_memory"] = [m.to_dict() for m in tm_matches]
     all_items = (*items, *tm_items)
     if not scaffold:
-        prompt = f"Register: {reg_label}\nAncient Greek:\n{clean_text}\n\n{tm_block}Translate into English:"
+        prompt = f"Register: {reg_label}\n{style_line}Ancient Greek:\n{clean_text}\n\n{tm_block}Translate into English:"
         return prompt, runtime, all_items
 
     header_src = runtime.get("backend", "grc-joint-v4")
     prompt = (
         f"Register: {reg_label}\n"
+        f"{style_line}"
         f"Ancient Greek:\n{clean_text}\n\n"
         f"Key Morphosyntactic & Lexical Analysis ({header_src}):\n{scaffold}\n\n"
         f"{tm_block}"
@@ -1456,6 +1977,8 @@ def translate_local(
     text: str,
     *,
     register: str | None = None,
+    style: str | None = None,
+    include_notes: bool = False,
     grounded: bool = True,
     translation_memory: bool = False,
     chunk_chars: int = DEFAULT_CHUNK_CHARS,
@@ -1475,14 +1998,10 @@ def translate_local(
 
     Automatically splits long multi-paragraph or multi-sentence passages cleanly
     at paragraph/sentence boundaries (``chunk_chars=900``; pass ``0`` to disable),
-    builds Option B v5 morphosyntactic + lexical scaffolds per chunk from cached
+    builds Option B morphosyntactic + lexical scaffolds per chunk from cached
     ``grc-joint-v4`` and cached lexica (with optional offline ``grc-embed-v1``
-    translation-memory parallels via ``translation_memory=True``), and runs via:
-
-    - a loopback OpenAI-compatible server (Ollama, LM Studio, ``llama-server``) using
-      zero-dependency stdlib HTTP, or
-    - optional in-process ``llama-cpp-python`` (``pip install 'pyaegean[local-mt]'``).
-
+    translation-memory parallels via ``translation_memory=True``), and optionally
+    attaches deterministic plain-English Study Notes (``include_notes=True``).
     Always returns an explicitly labeled ``ExploratoryResult`` with full provenance.
     """
     if backend not in ("auto", "server", "llama_cpp"):
@@ -1492,6 +2011,7 @@ def translate_local(
     if temperature < 0:
         raise ValueError("temperature must be non-negative")
     _normalize_quant(quant)
+    norm_style = _normalize_style(style)
 
     chunks = chunk_greek_passage(text, max_chunk_chars=chunk_chars)
     built_chunks = [
@@ -1499,6 +2019,7 @@ def translate_local(
             *build_local_mt_prompt(
                 chunk_text,
                 register=register,
+                style=norm_style,
                 grounded=grounded,
                 translation_memory=translation_memory,
             ),
@@ -1519,6 +2040,7 @@ def translate_local(
     all_lexica: set[str] = set()
     all_tm: list[dict[str, Any]] = []
     first_rt = dict(built_chunks[0][1])
+    reg_resolved = str(first_rt.get("register", register or "classical"))
     translated_pieces: list[tuple[str, bool]] = []
 
     if resolved_backend == "server":
@@ -1548,6 +2070,18 @@ def translate_local(
         merged_rt["lexica"] = sorted(all_lexica)
         merged_rt["chunks"] = len(built_chunks)
         merged_rt["translation_memory"] = all_tm
+        data_srv: dict[str, Any] = {
+            "mode": "local_specialist",
+            "backend": "server",
+            "base_url": client.base_url,
+            "register": reg_resolved,
+            "style": norm_style,
+            "grounded": merged_rt.get("mode") == "grounded",
+            "chunks": len(built_chunks),
+            "translation_memory_hits": len(all_tm),
+        }
+        if include_notes:
+            data_srv["study_notes"] = build_plain_study_notes(text, register=reg_resolved)
         return ExploratoryResult(
             text=_join_translated_chunks(translated_pieces),
             kind="translate",
@@ -1556,15 +2090,7 @@ def translate_local(
             prompt_version=LOCAL_MT_PROMPT_VERSION,
             grounding=tuple(all_ground_items),
             exploratory=True,
-            data={
-                "mode": "local_specialist",
-                "backend": "server",
-                "base_url": client.base_url,
-                "register": merged_rt.get("register", register or "classical"),
-                "grounded": merged_rt.get("mode") == "grounded",
-                "chunks": len(built_chunks),
-                "translation_memory_hits": len(all_tm),
-            },
+            data=data_srv,
             grounding_runtime=merged_rt,
         )
 
@@ -1588,6 +2114,18 @@ def translate_local(
     merged_rt["lexica"] = sorted(all_lexica)
     merged_rt["chunks"] = len(built_chunks)
     merged_rt["translation_memory"] = all_tm
+    data_cpp: dict[str, Any] = {
+        "mode": "local_specialist",
+        "backend": "llama_cpp",
+        "gguf_path": str(resolved_gguf),
+        "register": reg_resolved,
+        "style": norm_style,
+        "grounded": merged_rt.get("mode") == "grounded",
+        "chunks": len(built_chunks),
+        "translation_memory_hits": len(all_tm),
+    }
+    if include_notes:
+        data_cpp["study_notes"] = build_plain_study_notes(text, register=reg_resolved)
     return ExploratoryResult(
         text=_join_translated_chunks(translated_pieces),
         kind="translate",
@@ -1596,15 +2134,7 @@ def translate_local(
         prompt_version=LOCAL_MT_PROMPT_VERSION,
         grounding=tuple(all_ground_items),
         exploratory=True,
-        data={
-            "mode": "local_specialist",
-            "backend": "llama_cpp",
-            "gguf_path": str(resolved_gguf),
-            "register": merged_rt.get("register", register or "classical"),
-            "grounded": merged_rt.get("mode") == "grounded",
-            "chunks": len(built_chunks),
-            "translation_memory_hits": len(all_tm),
-        },
+        data=data_cpp,
         grounding_runtime=merged_rt,
     )
 
@@ -1613,6 +2143,8 @@ def translate_local_stream(
     text: str,
     *,
     register: str | None = None,
+    style: str | None = None,
+    include_notes: bool = False,
     grounded: bool = True,
     translation_memory: bool = False,
     chunk_chars: int = DEFAULT_CHUNK_CHARS,
@@ -1642,6 +2174,7 @@ def translate_local_stream(
     if temperature < 0:
         raise ValueError("temperature must be non-negative")
     _normalize_quant(quant)
+    norm_style = _normalize_style(style)
 
     chunks = chunk_greek_passage(text, max_chunk_chars=chunk_chars)
     built_chunks = [
@@ -1649,6 +2182,7 @@ def translate_local_stream(
             *build_local_mt_prompt(
                 chunk_text,
                 register=register,
+                style=norm_style,
                 grounded=grounded,
                 translation_memory=translation_memory,
             ),
@@ -1690,6 +2224,8 @@ def translate_local_stream(
         "provider": provider_name,
         "model": model_label,
         "register": reg_resolved,
+        "style": norm_style,
+        "include_notes": bool(include_notes),
         "grounded": first_rt.get("mode") == "grounded",
         "exploratory": True,
     }
@@ -1755,6 +2291,7 @@ def translate_local_stream(
         "mode": "local_specialist",
         "backend": resolved_backend,
         "register": reg_resolved,
+        "style": norm_style,
         "grounded": merged_rt.get("mode") == "grounded",
         "chunks": total_chunks,
         "translation_memory_hits": len(all_tm),
@@ -1763,6 +2300,8 @@ def translate_local_stream(
         data_payload["base_url"] = client.base_url
     elif resolved_gguf is not None:
         data_payload["gguf_path"] = str(resolved_gguf)
+    if include_notes:
+        data_payload["study_notes"] = build_plain_study_notes(text, register=reg_resolved)
 
     final_res = ExploratoryResult(
         text=_join_translated_chunks(translated_pieces),
@@ -1781,20 +2320,24 @@ def translate_local_stream(
 __all__ = [
     "DEFAULT_CHUNK_CHARS",
     "LOCAL_MT_DEFAULT_QUANT",
+    "LOCAL_MT_FRIENDLY_REGISTERS",
     "LOCAL_MT_MODELS",
     "LOCAL_MT_PROMPT_VERSION",
     "LOCAL_MT_REGISTERS",
     "LOCAL_MT_REPO",
+    "LOCAL_MT_STYLES",
     "LOCAL_MT_SYSTEM_PROMPT",
     "LocalMTModelSpec",
     "TranslationMemoryMatch",
     "build_local_mt_prompt",
+    "build_plain_study_notes",
     "chunk_greek_passage",
     "download_local_mt_model",
     "local_mt_models",
     "local_mt_path",
     "local_mt_status",
     "probe_local_servers",
+    "register_ollama_model",
     "render_ollama_modelfile",
     "retrieve_translation_memory",
     "translate_local",

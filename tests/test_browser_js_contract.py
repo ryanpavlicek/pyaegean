@@ -445,7 +445,7 @@ globalThis.__PYAEGEAN_TEST_HOOK__ = (api) => { exported = api; };
     exported.state.offline = true;
   }
 
-  // 17. Local AI Draft drawer opens cleanly, fetches live /api/translate/local/status, and renders exploratory draft
+  // 17. Local Greek Translator drawer: guided Setup Card, tier switch, live offline Study Notes, and style+notes draft
   exported.openLocalMTDrawer(true);
   if (!exported.state.showLocalMT) {
     throw new Error("openLocalMTDrawer did not enable state.showLocalMT");
@@ -454,9 +454,39 @@ globalThis.__PYAEGEAN_TEST_HOOK__ = (api) => { exported = api; };
   if (!exported.state.localMTStatus || !Array.isArray(exported.state.localMTStatus.models) || exported.state.localMTStatus.models.length !== 4) {
     throw new Error("loadLocalMTStatus did not populate 4 GGUF model specs");
   }
+  // When no local server is running, Setup Guide auto-opens and tier toggle updates button + CLI command
+  if (!exported.state.localMTSetupOpen) {
+    throw new Error("loadLocalMTStatus should auto-open Setup Guide when no local server is running");
+  }
+  exported.setLocalMTQuant("Q4_K_M");
+  if (!String(getBySel("#btn-local-mt-download").textContent).includes("6.9 GB")) {
+    throw new Error("setLocalMTQuant('Q4_K_M') did not update download button size label");
+  }
+  if (!String(getBySel("#local-mt-cli-cmd").textContent).includes("--quant Q4_K_M")) {
+    throw new Error("setLocalMTQuant('Q4_K_M') did not update terminal command hint");
+  }
+
+  // Live zero-mock Study Notes hit against the real Python /api/translate/local/study-notes route
+  getBySel("#local-mt-input").value = "ἐν ἀρχῇ ἦν ὁ λόγος.";
+  await exported.runLocalStudyNotes();
+  const snOut = getBySel("#local-mt-output");
+  if (!snOut || !String(snOut.innerHTML).includes("Plain-English Study Notes") || !String(snOut.innerHTML).includes("Key Words")) {
+    throw new Error("runLocalStudyNotes did not render live plain-English Study Notes: " + (snOut ? snOut.innerHTML : "missing"));
+  }
+
+  // Output + Style toggles send style & include_notes cleanly
+  exported.state.localMTIncludeNotes = true;
+  exported.state.localMTStyle = "traditional";
+  exported.syncLocalMTControls();
+  if (getBySel("#btn-run-local-mt").textContent !== "Translate + Notes") {
+    throw new Error("syncLocalMTControls did not update Translate button label for Study Notes mode");
+  }
+
+  let capturedLocalMTBody = null;
   const prevFetch2 = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
     if (String(url).includes("/api/translate/local") && init && init.method === "POST") {
+      capturedLocalMTBody = JSON.parse(String(init.body || "{}"));
       return {
         ok: true,
         status: 200,
@@ -465,6 +495,14 @@ globalThis.__PYAEGEAN_TEST_HOOK__ = (api) => { exported = api; };
           exploratory: true,
           provider: "local",
           model: "pyaegean-grc-12b",
+          data: {
+            style: "traditional",
+            study_notes: {
+              grammar_highlights: [],
+              key_words: [{ form: "λόγος", lemma: "λόγος", gloss: "word, account", grammar: "subject (nominative), singular" }],
+              markdown: "Study Notes:\n- `λόγος` (λόγος, 'word, account'): subject (nominative), singular.",
+            },
+          },
           grounding_runtime: { mode: "grounded", backend: "baseline", lexica: ["dodson"] },
         }),
       };
@@ -475,8 +513,16 @@ globalThis.__PYAEGEAN_TEST_HOOK__ = (api) => { exported = api; };
     getBySel("#local-mt-input").value = "ἐν ἀρχῇ ἦν ὁ λόγος.";
     await exported.runLocalMT();
     const outEl = getBySel("#local-mt-output");
-    if (!outEl || !String(outEl.innerHTML).includes("Exploratory Local Draft") || !String(outEl.innerHTML).includes("In the beginning was the Word.")) {
-      throw new Error("runLocalMT did not render exploratory draft: " + (outEl ? outEl.innerHTML : "missing"));
+    if (!capturedLocalMTBody || capturedLocalMTBody.style !== "traditional" || capturedLocalMTBody.include_notes !== true) {
+      throw new Error("runLocalMT did not send style/include_notes payload: " + JSON.stringify(capturedLocalMTBody));
+    }
+    if (
+      !outEl ||
+      !String(outEl.innerHTML).includes("Exploratory Local Draft") ||
+      !String(outEl.innerHTML).includes("In the beginning was the Word.") ||
+      !String(outEl.innerHTML).includes("Key Words")
+    ) {
+      throw new Error("runLocalMT did not render exploratory draft + study notes: " + (outEl ? outEl.innerHTML : "missing"));
     }
   } finally {
     globalThis.fetch = prevFetch2;

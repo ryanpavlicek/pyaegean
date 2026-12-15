@@ -2318,7 +2318,7 @@
       "id": "local-greek-translation",
       "since": "0.83.0",
       "python_api": "aegean.translate.translate_local",
-      "summary": "Exploratory local Ancient Greek-to-English GGUF translator (pyaegean-grc-gemma4-12b, Q4_K_M/Q5_K_M/Q6_K/Q8_0) with parse-grounded grc-joint-v4 and cached lexicon prompting, SHA-256 GGUF download and Ollama Modelfile generation, zero-dependency loopback server support (Ollama, LM Studio, llama-server), optional in-process llama-cpp-python backend, CLI commands (aegean ai translate-local, aegean ai local-setup), and an exploratory Local AI Draft drawer in aegean browse.",
+      "summary": "Exploratory local Ancient Greek-to-English GGUF translator (pyaegean-grc-gemma4-12b, Q4_K_M/Q5_K_M/Q6_K/Q8_0) with parse-grounded grc-joint-v4 and cached lexicon prompting, Clear Modern and Traditional/Literary style options, instant offline plain-English Study Notes (build_plain_study_notes), SHA-256 GGUF download and one-click Ollama registration (register_ollama_model), zero-dependency loopback server support (Ollama, LM Studio, llama-server), optional in-process llama-cpp-python backend, CLI commands (aegean ai translate-local, aegean ai local-setup), and a guided Local Greek Translator drawer in aegean browse.",
       "surfaces": {
         "demo": {
           "status": "excluded",

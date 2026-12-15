@@ -434,7 +434,18 @@ def translate_local_cmd(
         "--register",
         "-r",
         help="Register hint: koine_nt, lxx_koine, epic_verse, drama, philosophy_oratory, "
-        "history_prose, patristic, classical, koine, documentary, or verse.",
+        "history_prose, technical, patristic, classical, koine, documentary, or verse.",
+    ),
+    style: str | None = typer.Option(
+        None,
+        "--style",
+        help="English style: modern (Clear Modern English) or traditional (Traditional / Literary English).",
+    ),
+    notes: bool = typer.Option(
+        False,
+        "--notes/--no-notes",
+        "--study-notes",
+        help="Include plain-English Study Notes (grammar highlights and key words) below the translation.",
     ),
     grounded: bool = typer.Option(
         True,
@@ -504,9 +515,10 @@ def translate_local_cmd(
     """Translate Ancient Greek locally via Ollama / LM Studio / llama-server or [local-mt] GGUF.
 
     Uses zero extra dependencies for local HTTP servers and automatically feeds
-    cached grc-joint-v4 parses and lexicon glosses in the Option B v5 specialist
+    cached grc-joint-v4 parses and lexicon glosses in the Option B specialist
     prompt format. Long multi-paragraph passages are chunked automatically at
-    paragraph/sentence boundaries. Output is always labeled exploratory.
+    paragraph/sentence boundaries. Pass --notes for plain-English Study Notes.
+    Output is always labeled exploratory.
     """
     import sys
 
@@ -525,6 +537,8 @@ def translate_local_cmd(
             for ev in tr_mod.translate_local_stream(
                 src_text,
                 register=register,
+                style=style,
+                include_notes=notes,
                 grounded=grounded,
                 translation_memory=translation_memory,
                 chunk_chars=chunk_chars,
@@ -559,6 +573,9 @@ def translate_local_cmd(
         sys.stdout.write("\n")
         sys.stdout.flush()
         if isinstance(final_dict, dict):
+            sn = (final_dict.get("data") or {}).get("study_notes")
+            if isinstance(sn, dict) and sn.get("markdown"):
+                console().print(f"\n{sn['markdown']}", markup=False)
             g_cnt = len(final_dict.get("grounding") or ())
             console().print(
                 f"exploratory · {final_dict.get('provider', 'local')}:{final_dict.get('model', 'local')} "
@@ -572,6 +589,8 @@ def translate_local_cmd(
         lambda: tr_mod.translate_local(
             src_text,
             register=register,
+            style=style,
+            include_notes=notes,
             grounded=grounded,
             translation_memory=translation_memory,
             chunk_chars=chunk_chars,
@@ -588,6 +607,11 @@ def translate_local_cmd(
         _write_ai_result(result, output, trace=trace)
         return
     _emit_result(result, json_out, trace)
+    if not json_out:
+        res_data = getattr(result, "data", None)
+        sn = res_data.get("study_notes") if isinstance(res_data, dict) else None
+        if isinstance(sn, dict) and sn.get("markdown"):
+            console().print(f"\n{sn['markdown']}", markup=False)
 
 
 @ai_app.command("local-setup")
@@ -607,6 +631,16 @@ def local_setup_cmd(
         False,
         "--force",
         help="Re-download even if the GGUF is already cached.",
+    ),
+    ollama: bool = typer.Option(
+        False,
+        "--ollama",
+        help="Automatically register the downloaded model in Ollama (no manual Modelfile step).",
+    ),
+    model_name: str = typer.Option(
+        "pyaegean-grc-12b",
+        "--model-name",
+        help="Model name to create in Ollama when --ollama is passed (default: pyaegean-grc-12b).",
     ),
     modelfile: Path | None = typer.Option(
         None,
@@ -651,11 +685,20 @@ def local_setup_cmd(
             with atomic_path(modelfile) as tmp:
                 tmp.write_text(mf_text, encoding="utf-8")
 
+    ollama_reg: dict[str, Any] | None = None
+    if ollama:
+        ollama_reg = cast(
+            dict[str, Any],
+            _run(lambda: tr_mod.register_ollama_model(quant, model_name=model_name)),
+        )
+
     status = tr_mod.local_mt_status(probe_servers=probe)
     if downloaded_path is not None:
         status["downloaded"] = str(downloaded_path)
     if modelfile is not None:
         status["modelfile"] = str(modelfile)
+    if ollama_reg is not None:
+        status["ollama_registered"] = ollama_reg
 
     if json_out:
         emit_json(status)
@@ -667,9 +710,15 @@ def local_setup_cmd(
         f"Local Ancient Greek Translator ({status['repo']})\n"
         f"  Cache dir: {status['cache_dir']}\n"
         f"  Ready now: {'yes' if status['ready'] else 'no'}  |  "
+        f"Ollama CLI: {'found' if status.get('ollama_cli_found') else 'not found'}  |  "
         f"llama-cpp-python: {'installed' if status['llama_cpp_installed'] else 'not installed (optional [local-mt])'}",
         markup=False,
     )
+    if ollama_reg is not None:
+        console().print(
+            f"  Registered in Ollama as '{ollama_reg['model_name']}' ({ollama_reg['quant']}).",
+            markup=False,
+        )
     servers = status.get("detected_servers") or []
     if servers:
         for srv in servers:
@@ -700,13 +749,12 @@ def local_setup_cmd(
         ],
     )
     gguf_show = downloaded_path or target_path
-    mf_show = modelfile or (gguf_show.parent / f"Modelfile.{quant.strip().upper()}")
+    q_up = quant.strip().upper()
     console().print(
         "\nQuick start:\n"
-        f"  1. Download:     aegean ai local-setup --download --quant {quant.strip().upper()}\n"
-        f"  2. Ollama:       ollama create pyaegean-grc-12b -f {mf_show}\n"
-        f"     or llama.cpp: llama-server -m {gguf_show} --jinja -ngl 99 -c 8192 --port 8080\n"
-        '  3. Translate:    aegean ai translate-local "μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος." -r epic_verse',
+        f"  1. One-step Ollama setup: aegean ai local-setup --download --ollama --quant {q_up}\n"
+        f"     or llama.cpp:          llama-server -m {gguf_show} --jinja -ngl 99 -c 8192 --port 8080\n"
+        '  2. Translate + notes:     aegean ai translate-local "μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος." -r epic_verse --notes',
         markup=False,
     )
 

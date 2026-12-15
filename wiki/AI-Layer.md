@@ -145,44 +145,49 @@ recommended default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB). See
 # 1. Inspect detected loopback servers and GGUF hardware tiers
 aegean ai local-setup
 
-# 2. Download the recommended Q5_K_M GGUF (SHA-256 verified) and generate an Ollama Modelfile
-aegean ai local-setup --download --quant Q5_K_M
+# 2. Download the recommended Q5_K_M GGUF (SHA-256 verified) and register in Ollama automatically
+aegean ai local-setup --download --ollama --quant Q5_K_M
 
-# 3. Register with Ollama (or load the GGUF in LM Studio / llama-server)
-ollama create pyaegean-grc -f ~/.cache/pyaegean/local-mt/Modelfile.Q5_K_M
+# 3. Translate locally with offline grc-joint-v4 parse + lexicon grounding and plain-English Study Notes
+aegean ai translate-local "Ἐν ἀρχῇ ἦν ὁ λόγος." --register koine_nt --style modern --notes
 
-# 4. Translate locally with offline grc-joint-v4 parse + lexicon grounding
-aegean ai translate-local "Ἐν ἀρχῇ ἦν ὁ λόγος." --register koine_nt
-
-# 5. Stream tokens live, attach offline translation memory, and control chunking
+# 4. Stream tokens live, attach offline translation memory, and control chunking
 aegean ai translate-local "Ἐν ἀρχῇ ἦν ὁ λόγος." --stream --translation-memory --chunk-chars 900
 ```
 
 ```python
 from aegean import translate
 
+# Instant offline plain-English Study Notes (works without downloading any LLM)
+notes = translate.build_plain_study_notes("Ἐν ἀρχῇ ἦν ὁ λόγος.", register="koine_nt")
+print(notes["markdown"])
+
 res = translate.translate_local(
     "μῆνιν ἄειδε θεά, Πηληϊάδεω Ἀχιλῆος",
     register="epic_verse",
+    style="modern",           # "modern" (Clear Modern) or "traditional" (Traditional / Literary)
+    include_notes=True,       # attaches deterministic offline Study Notes in res.data["study_notes"]
     grounded=True,            # uses cached grc-joint-v4 + cached lexica with zero implicit fetches
     translation_memory=True,  # attaches up to 2 offline grc-embed-v1 parallel examples if cached
     chunk_chars=900,          # automatic paragraph/sentence chunking (0 disables)
 )
 print(res.labeled())
 
-# Token-by-token streaming (yields chunk/delta/done event dicts):
-for event in translate.translate_local_stream("Ἐν ἀρχῇ ἦν ὁ λόγος.", register="koine_nt"):
-    if event["type"] == "delta":
-        print(event["text"], end="", flush=True)
+# Token-by-token streaming (yields start/chunk_start/delta/done event dicts):
+for ev in translate.translate_local_stream("Ἐν ἀρχῇ ἦν ὁ λόγος.", register="koine_nt"):
+    if ev["event"] == "delta":
+        print(ev["text"], end="", flush=True)
 ```
 
 `translate_local()` auto-routes to a detected loopback server (Ollama, LM
 Studio, or `llama-server`) with zero extra Python packages, or falls back to
 in-process `llama-cpp-python` when `pip install "pyaegean[local-mt]"` is
-installed alongside a cached GGUF. Long passages automatically split on
-paragraph and sentence boundaries (`chunk_chars=900`, `0` disables). Passing
-`translation_memory=True` (`--translation-memory`) queries
-`translate.retrieve_translation_memory()` to attach up to 2 offline
+installed alongside a cached GGUF. Use `translate.register_ollama_model()` (or
+`aegean ai local-setup --download --ollama`) to register a downloaded GGUF
+directly in Ollama without editing a Modelfile by hand. Long passages
+automatically split on paragraph and sentence boundaries (`chunk_chars=900`,
+`0` disables). Passing `translation_memory=True` (`--translation-memory`)
+queries `translate.retrieve_translation_memory()` to attach up to 2 offline
 `grc-embed-v1` parallel examples from already-cached NT, LXX, or Classical
 translation bundles with zero implicit network downloads. Every result returns
 an `ExploratoryResult` with `exploratory=True`. Verify grammar, nuance, and

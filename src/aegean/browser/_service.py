@@ -4939,24 +4939,185 @@ def syntax_search_payload(
 
 _MAX_LOCAL_TRANSLATE_CHARS = 24000
 
+_LOCAL_MT_DL_LOCK = threading.RLock()
+_LOCAL_MT_DL_STATE: dict[str, Any] = {
+    "status": "idle",
+    "quant": None,
+    "filename": None,
+    "bytes_done": 0,
+    "bytes_total": 0,
+    "percent": 0.0,
+    "error": None,
+    "path": None,
+    "ollama_registered": False,
+    "ollama_model_name": None,
+    "ollama_error": None,
+}
+
+
+def local_translate_download_status_payload() -> dict[str, Any]:
+    """Return a snapshot of the background local translator GGUF download state."""
+    with _LOCAL_MT_DL_LOCK:
+        return dict(_LOCAL_MT_DL_STATE)
+
+
+def start_local_translate_download(
+    quant: str = "Q5_K_M",
+    *,
+    auto_ollama: bool = False,
+    model_name: str = "pyaegean-grc-12b",
+    force: bool = False,
+) -> dict[str, Any]:
+    """Start a background, SHA-256-verified download of a pinned local translator GGUF.
+
+    Only pinned quant keys from ``LOCAL_MT_MODELS`` are accepted (no arbitrary URLs).
+    If a download is already running, returns the active progress snapshot cleanly.
+    """
+    import shutil
+
+    from ..translate import (
+        LOCAL_MT_MODELS,
+        download_local_mt_model,
+        register_ollama_model,
+    )
+    from ..translate._local import _OLLAMA_MODEL_NAME_RE, _normalize_quant
+
+    q_norm = _normalize_quant(quant)
+    clean_model = (model_name or "pyaegean-grc-12b").strip()
+    if not _OLLAMA_MODEL_NAME_RE.match(clean_model):
+        raise ValueError(
+            f"invalid Ollama model name {model_name!r}; use letters, digits, '.', '_', ':', or '-'"
+        )
+    spec = LOCAL_MT_MODELS[q_norm]
+
+    with _LOCAL_MT_DL_LOCK:
+        if _LOCAL_MT_DL_STATE.get("status") in ("downloading", "registering"):
+            return dict(_LOCAL_MT_DL_STATE)
+        _LOCAL_MT_DL_STATE.update(
+            {
+                "status": "downloading",
+                "quant": spec.quant,
+                "filename": spec.filename,
+                "bytes_done": 0,
+                "bytes_total": int(spec.bytes),
+                "percent": 0.0,
+                "error": None,
+                "path": None,
+                "ollama_registered": False,
+                "ollama_model_name": clean_model if auto_ollama else None,
+                "ollama_error": None,
+            }
+        )
+        initial = dict(_LOCAL_MT_DL_STATE)
+
+    def _progress(done: int, total: int) -> None:
+        denom = total if total > 0 else spec.bytes
+        pct = min(100.0, round((done / denom) * 100.0, 1)) if denom > 0 else 0.0
+        with _LOCAL_MT_DL_LOCK:
+            _LOCAL_MT_DL_STATE["bytes_done"] = int(done)
+            _LOCAL_MT_DL_STATE["bytes_total"] = int(denom)
+            _LOCAL_MT_DL_STATE["percent"] = pct
+
+    def _worker() -> None:
+        try:
+            dest = download_local_mt_model(
+                q_norm,
+                force=force,
+                write_modelfile=True,
+                progress_cb=_progress,
+            )
+            with _LOCAL_MT_DL_LOCK:
+                _LOCAL_MT_DL_STATE["bytes_done"] = int(spec.bytes)
+                _LOCAL_MT_DL_STATE["bytes_total"] = int(spec.bytes)
+                _LOCAL_MT_DL_STATE["percent"] = 100.0
+                _LOCAL_MT_DL_STATE["path"] = str(dest)
+
+            if auto_ollama and shutil.which("ollama") is not None:
+                with _LOCAL_MT_DL_LOCK:
+                    _LOCAL_MT_DL_STATE["status"] = "registering"
+                try:
+                    reg = register_ollama_model(q_norm, model_name=clean_model)
+                    with _LOCAL_MT_DL_LOCK:
+                        _LOCAL_MT_DL_STATE["ollama_registered"] = True
+                        _LOCAL_MT_DL_STATE["ollama_model_name"] = str(reg["model_name"])
+                except Exception as exc:
+                    with _LOCAL_MT_DL_LOCK:
+                        _LOCAL_MT_DL_STATE["ollama_error"] = str(exc)
+
+            with _LOCAL_MT_DL_LOCK:
+                _LOCAL_MT_DL_STATE["status"] = "done"
+        except Exception as exc:
+            with _LOCAL_MT_DL_LOCK:
+                _LOCAL_MT_DL_STATE["status"] = "error"
+                _LOCAL_MT_DL_STATE["error"] = str(exc)
+
+    thread = threading.Thread(
+        target=_worker,
+        name=f"pyaegean-local-mt-dl-{spec.quant}",
+        daemon=True,
+    )
+    thread.start()
+    return initial
+
+
+def local_translate_ollama_register_payload(
+    quant: str = "Q5_K_M",
+    *,
+    model_name: str = "pyaegean-grc-12b",
+) -> dict[str, Any]:
+    """Register a cached local translator GGUF with Ollama for the browser UI."""
+    from ..translate import register_ollama_model
+
+    return register_ollama_model(quant, model_name=model_name)
+
+
+def local_study_notes_payload(
+    text: str,
+    *,
+    register: str | None = None,
+) -> dict[str, Any]:
+    """Build deterministic plain-English Study Notes for an Ancient Greek passage."""
+    from ..translate import LOCAL_MT_REGISTERS, build_plain_study_notes
+
+    clean = (text or "").strip()
+    if not clean:
+        raise ValueError("'text' must be a non-empty Ancient Greek passage")
+    if len(clean) > _MAX_LOCAL_TRANSLATE_CHARS:
+        raise ValueError(
+            f"'text' exceeds {_MAX_LOCAL_TRANSLATE_CHARS} characters; select a shorter passage or single section"
+        )
+    if register is not None and register.strip().lower() not in LOCAL_MT_REGISTERS:
+        known = ", ".join(sorted(LOCAL_MT_REGISTERS))
+        raise ValueError(f"unknown register {register!r}; expected one of: {known}")
+    return build_plain_study_notes(clean, register=register)
+
 
 def local_translate_status_payload(*, probe_servers: bool = True) -> dict[str, Any]:
     """Return local Ancient Greek translation model/server readiness for the browser UI."""
-    from ..translate import local_mt_status
+    from ..translate import (
+        LOCAL_MT_FRIENDLY_REGISTERS,
+        LOCAL_MT_STYLES,
+        local_mt_status,
+    )
 
-    return local_mt_status(probe_servers=probe_servers)
+    payload = local_mt_status(probe_servers=probe_servers)
+    payload["download"] = local_translate_download_status_payload()
+    payload["styles"] = dict(LOCAL_MT_STYLES)
+    payload["friendly_registers"] = dict(LOCAL_MT_FRIENDLY_REGISTERS)
+    return payload
 
 
 def _validate_local_translate_args(
     text: str,
     *,
     register: str | None,
+    style: str | None,
     backend: str,
     base_url: str | None,
     max_tokens: int,
     chunk_chars: int,
 ) -> str:
-    from ..translate import LOCAL_MT_REGISTERS
+    from ..translate import LOCAL_MT_REGISTERS, LOCAL_MT_STYLES
 
     clean = text.strip()
     if not clean:
@@ -4968,6 +5129,9 @@ def _validate_local_translate_args(
     if register is not None and register.strip().lower() not in LOCAL_MT_REGISTERS:
         known = ", ".join(sorted(LOCAL_MT_REGISTERS))
         raise ValueError(f"unknown register {register!r}; expected one of: {known}")
+    if style is not None and style.strip() and style.strip().lower() not in LOCAL_MT_STYLES:
+        known_styles = ", ".join(sorted(LOCAL_MT_STYLES))
+        raise ValueError(f"unknown style {style!r}; expected one of: {known_styles}")
     if backend not in ("auto", "server", "llama_cpp"):
         raise ValueError("'backend' must be 'auto', 'server', or 'llama_cpp'")
     if max_tokens < 1 or max_tokens > 2048:
@@ -4992,6 +5156,8 @@ def local_translate_payload(
     text: str,
     *,
     register: str | None = None,
+    style: str | None = None,
+    include_notes: bool = False,
     grounded: bool = True,
     translation_memory: bool = False,
     chunk_chars: int = 900,
@@ -5007,6 +5173,7 @@ def local_translate_payload(
     clean = _validate_local_translate_args(
         text,
         register=register,
+        style=style,
         backend=backend,
         base_url=base_url,
         max_tokens=max_tokens,
@@ -5015,6 +5182,8 @@ def local_translate_payload(
     res = translate_local(
         clean,
         register=register,
+        style=style,
+        include_notes=include_notes,
         grounded=grounded,
         translation_memory=translation_memory,
         chunk_chars=chunk_chars,
@@ -5039,6 +5208,8 @@ def local_translate_stream_events(
     text: str,
     *,
     register: str | None = None,
+    style: str | None = None,
+    include_notes: bool = False,
     grounded: bool = True,
     translation_memory: bool = False,
     chunk_chars: int = 900,
@@ -5054,6 +5225,7 @@ def local_translate_stream_events(
     clean = _validate_local_translate_args(
         text,
         register=register,
+        style=style,
         backend=backend,
         base_url=base_url,
         max_tokens=max_tokens,
@@ -5062,6 +5234,8 @@ def local_translate_stream_events(
     return translate_local_stream(
         clean,
         register=register,
+        style=style,
+        include_notes=include_notes,
         grounded=grounded,
         translation_memory=translation_memory,
         chunk_chars=chunk_chars,

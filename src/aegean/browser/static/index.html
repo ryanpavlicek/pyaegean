@@ -884,46 +884,155 @@
       </section>
 
       <!-- Optional Exploratory Local Ancient Greek Translation Drawer -->
-      <section id="local-mt-drawer" class="feature-drawer hidden" aria-label="Exploratory local Ancient Greek translation">
-        <div class="drawer-header">
-          <span class="drawer-title">
-            Local AI Draft (pyaegean-grc-gemma4-12b)
-            <span class="restore-exp-badge">EXPLORATORY</span>
-          </span>
+      <section id="local-mt-drawer" class="feature-drawer hidden" aria-label="Local Ancient Greek translator">
+        <div class="drawer-header local-mt-header">
+          <div class="local-mt-title-group">
+            <span class="drawer-title">
+              Local Greek Translator
+              <span class="restore-exp-badge">AI DRAFT</span>
+            </span>
+            <span id="local-mt-status-pill" class="local-mt-status-pill" role="status" aria-live="polite">Checking…</span>
+          </div>
           <div class="drawer-actions">
-            <select id="local-mt-register" class="toolbar-select" aria-label="Greek register">
-              <option value="classical">Classical Greek</option>
-              <option value="epic_verse">Epic / Homeric Verse</option>
-              <option value="drama">Attic Drama</option>
-              <option value="history_prose">History &amp; Prose</option>
-              <option value="philosophy_oratory">Philosophy / Oratory</option>
-              <option value="koine_nt">New Testament (Koine)</option>
-              <option value="lxx_koine">Septuagint (LXX)</option>
-              <option value="patristic">Patristic Greek</option>
-              <option value="documentary">Documentary / Papyri</option>
-            </select>
-            <label class="restore-check-label" title="Attach cached grc-joint-v4 morphosyntactic parse and dictionary glosses">
-              <input id="local-mt-grounded" type="checkbox" checked />
-              Parse-grounded
-            </label>
-            <label id="local-mt-tm-label" class="restore-check-label" title="Retrieve up to 2 offline grc-embed-v1 parallel translations from cached NT/LXX/Classical bundles for terminology guidance">
-              <input id="local-mt-tm" type="checkbox" />
-              Translation Memory
-            </label>
-            <button id="btn-local-mt-from-doc" type="button" class="btn-subtle btn-sm">Use Selected / Active</button>
+            <button id="btn-local-mt-setup-toggle" type="button" class="btn-subtle btn-sm" aria-expanded="false">Setup Guide</button>
+            <button id="btn-local-mt-from-doc" type="button" class="btn-subtle btn-sm">Use Highlighted Text</button>
+            <button id="btn-local-mt-study-notes" type="button" class="btn-subtle btn-sm" title="Get instant plain-English grammar highlights and word meanings without needing a local AI download">Study Notes</button>
             <button id="btn-cancel-local-mt" type="button" class="btn-subtle btn-sm hidden">Cancel</button>
-            <button id="btn-run-local-mt" type="button" class="btn-primary btn-sm">Draft Translation</button>
+            <button id="btn-run-local-mt" type="button" class="btn-primary btn-sm">Translate</button>
           </div>
         </div>
-        <div class="restore-caveat-banner">
-          <strong>EXPLORATORY LOCAL DRAFT:</strong> Runs on your own machine (Ollama, LM Studio, <code>llama-server</code>, or <code>pyaegean[local-mt]</code>). Long passages chunk automatically at paragraph and sentence boundaries. Compare alongside scholarly translations, parses, and lexica.
+
+        <!-- Guided 3-Step Setup Card (auto-shown when local translator is not ready yet; toggleable anytime) -->
+        <div id="local-mt-setup-card" class="local-mt-setup-card hidden" aria-label="Local translator setup guide">
+          <div class="local-mt-setup-intro">
+            <strong>Private offline Ancient Greek translator</strong>
+            <span>Runs directly on your computer with no account, subscription, or internet connection needed once downloaded.</span>
+          </div>
+          <div class="local-mt-steps">
+            <div class="local-mt-step">
+              <span class="local-mt-step-num">1</span>
+              <div class="local-mt-step-body">
+                <div class="local-mt-step-title">Install a free local runner <span class="muted-meta">(one-time)</span></div>
+                <p class="local-mt-step-desc">
+                  Install <a href="https://ollama.com" target="_blank" rel="noopener noreferrer">Ollama</a> (easiest, automatic setup below) or <a href="https://lmstudio.ai" target="_blank" rel="noopener noreferrer">LM Studio</a>, then open it once.
+                </p>
+                <div id="local-mt-runner-status" class="local-mt-runner-status"></div>
+              </div>
+            </div>
+
+            <div class="local-mt-step">
+              <span class="local-mt-step-num">2</span>
+              <div class="local-mt-step-body">
+                <div class="local-mt-step-title">Download the Greek translator <span class="muted-meta">(one-time)</span></div>
+                <div class="local-mt-tier-grid" role="radiogroup" aria-label="Choose translator download size">
+                  <button type="button" class="local-mt-tier-card active" data-quant="Q5_K_M" aria-checked="true" role="radio">
+                    <div class="local-mt-tier-top">
+                      <strong>Recommended</strong>
+                      <span class="local-mt-tier-size">8.0 GB</span>
+                    </div>
+                    <span class="local-mt-tier-note">Best accuracy &amp; speed · fits most 16 GB computers</span>
+                  </button>
+                  <button type="button" class="local-mt-tier-card" data-quant="Q4_K_M" aria-checked="false" role="radio">
+                    <div class="local-mt-tier-top">
+                      <strong>Smaller &amp; Faster</strong>
+                      <span class="local-mt-tier-size">6.9 GB</span>
+                    </div>
+                    <span class="local-mt-tier-note">Lighter download for 8 GB graphics cards or tighter space</span>
+                  </button>
+                </div>
+                <div class="local-mt-setup-actions">
+                  <button id="btn-local-mt-download" type="button" class="btn-primary btn-sm">Download Translator (8.0 GB)</button>
+                  <button id="btn-local-mt-register-ollama" type="button" class="btn-subtle btn-sm hidden">Set Up in Ollama</button>
+                  <span id="local-mt-dl-status-text" class="muted-meta"></span>
+                </div>
+                <div id="local-mt-dl-bar-wrap" class="local-mt-dl-bar-wrap hidden" aria-hidden="true">
+                  <div id="local-mt-dl-bar-fill" class="local-mt-dl-bar-fill" style="width:0%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="local-mt-step">
+              <span class="local-mt-step-num">3</span>
+              <div class="local-mt-step-body">
+                <div class="local-mt-step-title">Connect &amp; translate</div>
+                <p class="local-mt-step-desc">Leave Ollama (or LM Studio) open in the background and click Check Again — PyAegean detects it automatically.</p>
+                <div class="local-mt-setup-actions">
+                  <button id="btn-local-mt-recheck" type="button" class="btn-subtle btn-sm">Check Again</button>
+                  <details class="local-mt-cli-details">
+                    <summary>Terminal / manual command</summary>
+                    <code id="local-mt-cli-cmd" class="local-mt-setup-code">aegean ai local-setup --download --ollama --quant Q5_K_M</code>
+                  </details>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="local-mt-endpoint-row">
-          <input id="local-mt-url" class="sidebar-input" type="text" autocomplete="off" placeholder="Auto-detect local server (e.g. http://127.0.0.1:11434/v1)" aria-label="Local server loopback URL" />
-          <input id="local-mt-model" class="sidebar-input" type="text" autocomplete="off" placeholder="Auto-detect model (e.g. pyaegean-grc-12b)" aria-label="Local model name" />
+
+        <!-- Clean Everyday Controls -->
+        <div class="local-mt-controls-bar">
+          <div class="local-mt-control-group">
+            <span class="local-mt-control-label">Output</span>
+            <div id="local-mt-mode-group" class="local-mt-seg" role="radiogroup" aria-label="Translation output mode">
+              <button type="button" class="local-mt-seg-btn active" data-notes="0" role="radio" aria-checked="true">Translation</button>
+              <button type="button" class="local-mt-seg-btn" data-notes="1" role="radio" aria-checked="false">Translation + Study Notes</button>
+            </div>
+          </div>
+          <div class="local-mt-control-group">
+            <span class="local-mt-control-label">Style</span>
+            <div id="local-mt-style-group" class="local-mt-seg" role="radiogroup" aria-label="English translation style">
+              <button type="button" class="local-mt-seg-btn active" data-style="modern" role="radio" aria-checked="true">Clear Modern</button>
+              <button type="button" class="local-mt-seg-btn" data-style="traditional" role="radio" aria-checked="false">Traditional / Literary</button>
+            </div>
+          </div>
+          <div class="local-mt-control-group local-mt-register-group">
+            <label for="local-mt-register" class="local-mt-control-label">Greek type</label>
+            <select id="local-mt-register" class="toolbar-select" aria-label="Type of Ancient Greek">
+              <option value="classical">General Classical Greek</option>
+              <option value="epic_verse">Homer &amp; Ancient Poetry</option>
+              <option value="drama">Greek Plays (Tragedy &amp; Comedy)</option>
+              <option value="history_prose">Ancient History &amp; Prose</option>
+              <option value="philosophy_oratory">Philosophy &amp; Speeches</option>
+              <option value="technical">Medicine, Science &amp; Math</option>
+              <option value="koine_nt">New Testament (Koine)</option>
+              <option value="lxx_koine">Septuagint / Greek Old Testament</option>
+              <option value="patristic">Church Fathers (Patristic)</option>
+              <option value="documentary">Ancient Letters, Contracts &amp; Inscriptions</option>
+            </select>
+          </div>
         </div>
-        <textarea id="local-mt-input" class="local-mt-textarea greek-inline" rows="3" placeholder="Paste, highlight in the reading sheet, or load an Ancient Greek passage…" aria-label="Ancient Greek passage for local translation"></textarea>
-        <div id="local-mt-meta" class="muted-meta"></div>
+
+        <textarea id="local-mt-input" class="local-mt-textarea greek-inline" rows="3" placeholder="Paste Ancient Greek here, or highlight any lines in the reading sheet and click Use Highlighted Text…" aria-label="Ancient Greek passage to translate"></textarea>
+
+        <div class="local-mt-foot-row">
+          <span class="local-mt-caveat-inline">Private on-device AI draft · compare with dictionaries and scholarly translations.</span>
+          <details class="local-mt-advanced">
+            <summary>Advanced settings</summary>
+            <div class="local-mt-advanced-body">
+              <div class="local-mt-advanced-checks">
+                <label class="restore-check-label" title="Feed PyAegean's local grammar parser and offline Greek dictionaries into the translator for better accuracy">
+                  <input id="local-mt-grounded" type="checkbox" checked />
+                  Use grammar &amp; dictionary analysis
+                </label>
+                <label id="local-mt-tm-label" class="restore-check-label" title="Automatically attaches up to 2 similar downloaded Greek/English passages for terminology consistency">
+                  <input id="local-mt-tm" type="checkbox" />
+                  Match wording with downloaded translations
+                </label>
+              </div>
+              <div class="local-mt-endpoint-row">
+                <label class="local-mt-field-label">
+                  <span>Local server address (optional)</span>
+                  <input id="local-mt-url" class="sidebar-input" type="text" autocomplete="off" placeholder="Auto-detect (e.g. http://127.0.0.1:11434/v1)" aria-label="Local server loopback URL" />
+                </label>
+                <label class="local-mt-field-label">
+                  <span>Model name (optional)</span>
+                  <input id="local-mt-model" class="sidebar-input" type="text" autocomplete="off" placeholder="Auto-detect (e.g. pyaegean-grc-12b)" aria-label="Local model name" />
+                </label>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div id="local-mt-meta" class="muted-meta local-mt-meta-line"></div>
         <div id="local-mt-output" class="local-mt-output hidden"></div>
       </section>
 

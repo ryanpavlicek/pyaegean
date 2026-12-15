@@ -452,13 +452,16 @@ aegean ai translate-local "Ἐν ἀρχῇ ἦν ὁ λόγος" --register koi
 ```
 
 For local specialist translation, `aegean ai translate-local` supports
-`--register`, `--grounded` / `--no-grounded`, `--translation-memory` (up to 2
-offline `grc-embed-v1` parallel examples from cached NT/LXX/Classical bundles
-with zero implicit downloads), `--chunk-chars` (default `900`, `0` disables),
-`--stream`, `--backend auto|server|llama_cpp`, `--url`, `--model`, `--quant`
-(`Q4_K_M`, `Q5_K_M`, `Q6_K`, `Q8_0`), and `--gguf`. Run `aegean ai local-setup`
-to inspect cached GGUF tiers, detect local servers, or download a verified GGUF
-from `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`.
+`--register`, `--style modern|traditional`, `--notes` / `--no-notes` (offline
+plain-English grammar and key-word Study Notes), `--grounded` / `--no-grounded`,
+`--translation-memory` (up to 2 offline `grc-embed-v1` parallel examples from
+cached NT/LXX/Classical bundles with zero implicit downloads), `--chunk-chars`
+(default `900`, `0` disables), `--stream`, `--backend auto|server|llama_cpp`,
+`--url`, `--model`, `--quant` (`Q4_K_M`, `Q5_K_M`, `Q6_K`, `Q8_0`), and
+`--gguf`. Run `aegean ai local-setup` to inspect cached GGUF tiers, detect
+local servers, download a verified GGUF from
+`ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`, or register it automatically in
+Ollama (`--ollama`).
 
 Shared CLI conventions (`-` for stdin, `--json`, `--output/-o`) are documented on
 [CLI](CLI).

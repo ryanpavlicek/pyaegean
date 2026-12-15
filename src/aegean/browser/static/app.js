@@ -12,7 +12,15 @@ import {
   state,
   syncReadingClasses,
 } from "./js/core.js";
-import { loadLocalMTStatus, openLocalMTDrawer, runLocalMT } from "./js/drawers.js";
+import {
+  loadLocalMTStatus,
+  openLocalMTDrawer,
+  runLocalMT,
+  runLocalStudyNotes,
+  setLocalMTQuant,
+  setLocalMTSetupVisible,
+  syncLocalMTControls,
+} from "./js/drawers.js";
 import { bindEvents } from "./js/events.js";
 import { renderLexiconTab, selectToken } from "./js/inspector.js";
 import { closeLibraryExplorer, openLibraryExplorer } from "./js/library.js";
@@ -62,6 +70,10 @@ if (typeof globalThis !== "undefined" && typeof globalThis.__PYAEGEAN_TEST_HOOK_
     openLocalMTDrawer,
     loadLocalMTStatus,
     runLocalMT,
+    runLocalStudyNotes,
+    setLocalMTQuant,
+    setLocalMTSetupVisible,
+    syncLocalMTControls,
     fetchLinearAAsset,
     looksLikeLinearAQuery,
     selectToken,
