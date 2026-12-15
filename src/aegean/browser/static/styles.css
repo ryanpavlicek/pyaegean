@@ -4345,6 +4345,78 @@ button:focus-visible {
   margin: 0 1px;
 }
 
+.local-mt-endpoint-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.local-mt-textarea {
+  width: 100%;
+  resize: vertical;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-sheet);
+  color: var(--ink-primary);
+  font-size: 0.96rem;
+  line-height: 1.5;
+  margin-bottom: 6px;
+}
+
+#local-mt-drawer {
+  max-height: 54vh;
+}
+
+.local-mt-output {
+  margin-top: 8px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
+  border-left: 2px solid var(--accent);
+  background: var(--bg-surface);
+  border-radius: 0 6px 6px 0;
+}
+
+.local-mt-output-meta {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.local-mt-output-meta > span {
+  min-width: 0;
+}
+
+.local-mt-output-meta > button {
+  flex-shrink: 0;
+}
+
+.local-mt-output-text {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.6;
+  color: var(--ink-primary);
+  white-space: pre-wrap;
+}
+
+.local-mt-setup-code {
+  display: block;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 4px;
+  background: var(--bg-sheet);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  overflow-x: auto;
+}
+
 @media (max-width: 1240px) {
   .topbar {
     gap: 8px;

@@ -190,24 +190,45 @@ class OpenRouterClient(_OpenAICompatibleClient):
     base_url = "https://openrouter.ai/api/v1"  # OpenAI-API-compatible gateway
 
 
+def _validate_http_url(url: str) -> str:
+    from urllib.parse import urlparse
+
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        raise ValueError(
+            f"local endpoint URL must use http:// or https:// with a host, got {url!r}"
+        )
+    return url.rstrip("/")
+
+
+def _is_gemma4_model(model: str) -> bool:
+    low = model.lower()
+    return "gemma-4" in low or "gemma4" in low or "pyaegean-grc" in low
+
+
 @register_provider
 class LocalClient(_OpenAICompatibleClient):
     """A locally hosted, OpenAI-API-compatible endpoint: Ollama, LM Studio, llama.cpp's
-    server, vLLM, LocalAI, or any server that speaks the OpenAI ``/v1/chat/completions``
-    API. Runs the model on your own machine, no API key or network required.
+    ``llama-server``, vLLM, LocalAI, or any server that speaks ``/v1/chat/completions``.
+    Runs on your own machine with no API key and **zero extra Python dependencies**
+    (uses Python's stdlib ``urllib.request`` directly when the optional ``openai`` SDK
+    is not installed).
 
-    Configure it with environment variables (or the usual ``model=`` / ``api_key=`` args):
+    Configure it with environment variables or constructor arguments:
 
-    - ``PYAEGEAN_LOCAL_URL``: the server's OpenAI-compatible base URL. Defaults to
-      Ollama's ``http://localhost:11434/v1``. LM Studio is ``http://localhost:1234/v1``,
-      llama.cpp's server ``http://localhost:8080/v1``.
-    - ``PYAEGEAN_LOCAL_MODEL``: the model name to request (e.g. an Ollama model you have
-      pulled). Required: there is no universal default.
-    - ``PYAEGEAN_LOCAL_API_KEY``: only if your server enforces one (vLLM's ``--api-key``);
-      most local servers ignore it, so a placeholder is sent when it is unset.
+    - ``PYAEGEAN_LOCAL_URL`` / ``base_url=``: OpenAI-compatible base URL. Defaults to
+      Ollama's ``http://localhost:11434/v1``. LM Studio uses ``http://localhost:1234/v1``,
+      ``llama-server`` uses ``http://localhost:8080/v1``.
+    - ``PYAEGEAN_LOCAL_MODEL`` / ``model=``: the model name to request (e.g.
+      ``pyaegean-grc-12b`` in Ollama or a loaded GGUF in ``llama-server``).
+    - ``PYAEGEAN_LOCAL_API_KEY`` / ``api_key=``: only if your server enforces one;
+      most local servers ignore it, so a placeholder is sent when unset.
+    - ``temperature=`` / ``extra_body=`` / ``timeout=``: optional sampling and request
+      overrides (for Gemma 4 / ``pyaegean-grc`` models, ``chat_template_kwargs``
+      automatically disables chain-of-thought reasoning unless explicitly overridden).
 
-    Uses the ``openai`` SDK, so ``pip install 'pyaegean[openai]'`` is all it needs. A local
-    model's output is exploratory like any other provider's: labeled, provenanced, grounded.
+    A local model's output is exploratory like any other provider's: labeled,
+    provenanced, and grounded.
     """
 
     provider = "local"
@@ -217,14 +238,112 @@ class LocalClient(_OpenAICompatibleClient):
 
     _DEFAULT_URL = "http://localhost:11434/v1"  # Ollama
 
-    def __init__(self, model: str | None = None, *, api_key: str | None = None, cache=None) -> None:  # type: ignore[no-untyped-def]
+    def __init__(
+        self,
+        model: str | None = None,
+        *,
+        api_key: str | None = None,
+        cache: ResponseCache | None = None,
+        base_url: str | None = None,
+        temperature: float | None = None,
+        extra_body: dict[str, Any] | None = None,
+        timeout: float = 180.0,
+    ) -> None:
         super().__init__(model, api_key=api_key, cache=cache)
         # base_url is per-instance here (it varies by server), unlike the fixed-gateway clients.
-        self.base_url = os.environ.get("PYAEGEAN_LOCAL_URL") or self._DEFAULT_URL
+        raw_url = (base_url or "").strip() or os.environ.get("PYAEGEAN_LOCAL_URL") or self._DEFAULT_URL
+        self.base_url = _validate_http_url(raw_url)
+        self._temperature = temperature
+        self._extra_body = dict(extra_body) if extra_body is not None else None
+        if timeout <= 0:
+            raise ValueError("timeout must be positive")
+        self._timeout = float(timeout)
 
     def _require_key(self) -> str:
         # Local servers usually accept any key; send the configured one or a harmless placeholder.
         return self._api_key or "local"
+
+    def _complete_stdlib(
+        self,
+        *,
+        prompt: str,
+        system: str | None,
+        max_tokens: int,
+    ) -> LLMResponse:
+        import json
+        import urllib.error
+        import urllib.request
+
+        assert self.base_url is not None
+        messages: list[dict[str, str]] = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": prompt})
+
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "max_tokens": max_tokens,
+        }
+        if self._temperature is not None:
+            payload["temperature"] = self._temperature
+        if self._extra_body is not None:
+            payload.update(self._extra_body)
+        elif _is_gemma4_model(self.model):
+            payload["chat_template_kwargs"] = {"enable_thinking": False}
+
+        endpoint = f"{self.base_url.rstrip('/')}/chat/completions"
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "Authorization": f"Bearer {self._require_key()}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self._timeout) as resp:
+                raw_bytes = resp.read()
+        except urllib.error.HTTPError as exc:
+            detail = ""
+            try:
+                body_text = exc.read(512).decode("utf-8", errors="replace").strip()
+                if body_text:
+                    detail = f" — {body_text}"
+            except Exception:
+                pass
+            raise ProviderCallError(
+                f"local request failed (HTTP {exc.code}, model {self.model!r}){detail}"
+            ) from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise ProviderCallError(
+                f"local request failed (model {self.model!r}): {exc}"
+            ) from exc
+
+        try:
+            data = json.loads(raw_bytes.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ProviderCallError(
+                f"local server returned invalid JSON (model {self.model!r}): {exc}"
+            ) from exc
+
+        if not isinstance(data, dict):
+            raise ProviderCallError(
+                f"local server returned unexpected response type (model {self.model!r})"
+            )
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices:
+            detail_err = data.get("error")
+            raise ProviderCallError(
+                f"local returned no choices (model {self.model!r})"
+                + (f": {detail_err}" if detail_err else "")
+            )
+        first = choices[0]
+        msg = first.get("message") if isinstance(first, dict) else None
+        text = str(msg.get("content") or "") if isinstance(msg, dict) else ""
+        return LLMResponse(text, self.provider, self.model, raw=data)
 
     def _complete(self, *, prompt: str, system: str | None, max_tokens: int) -> LLMResponse:
         if not self.model:
@@ -232,7 +351,15 @@ class LocalClient(_OpenAICompatibleClient):
                 "no model set for the 'local' provider; set $PYAEGEAN_LOCAL_MODEL or pass "
                 "model= (the name of a model your local server has, e.g. one you pulled in Ollama)"
             )
-        return super()._complete(prompt=prompt, system=system, max_tokens=max_tokens)
+        # Preserve openai SDK path when callers explicitly installed/mocked it without
+        # custom stdlib-only sampling/extra_body options; fall back cleanly to pure stdlib HTTP.
+        if self._temperature is None and self._extra_body is None:
+            try:
+                import openai  # noqa: F401
+            except ImportError:
+                return self._complete_stdlib(prompt=prompt, system=system, max_tokens=max_tokens)
+            return super()._complete(prompt=prompt, system=system, max_tokens=max_tokens)
+        return self._complete_stdlib(prompt=prompt, system=system, max_tokens=max_tokens)
 
 
 @register_provider

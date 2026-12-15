@@ -199,6 +199,7 @@ Fetched assets and why they stay outside the wheel:
 | Neural model (`grc-joint-v4`) | Joint multi-schema tagger, parser, lemmatizer | CC BY-SA 4.0 | Size (~179 MB); `[neural]` extra |
 | Dense semantic encoder (`grc-embed` / `grc-embed-v1`) | Cross-lingual and intertextual Greek embedding model | CC BY-SA 4.0 | Size (~115 MB); `[neural]` extra |
 | Exploratory lacuna restorer (`grc-restore` / `grc-restore-v1`) | Exact-length epigraphic & papyrological lacuna restorer | CC BY-SA 4.0 | Size (~134 MB); `[neural]` extra; all outputs `exploratory=True` |
+| Local Ancient Greek translator (`pyaegean-grc-gemma4-12b`) | Parse-grounded Ancient Greek-to-English GGUF translator (`Q4_K_M` to `Q8_0`) | Apache-2.0 | Size (6.90 to 11.83 GiB GGUF via Hugging Face); requires Ollama / LM Studio / `llama-server` or `[local-mt]`; all outputs `exploratory=True` |
 | Facsimile mirror | Linear A photos and drawings | © rightsholders | Redistribution restricted |
 
 Local bring-your-own editions are also supported: point
@@ -225,6 +226,7 @@ Open work is tracked on the [roadmap](Home#roadmap).
 | Syntactic search, grammatical construction recognition (`recognize_constructions`), SVG diagrams, and valency-frame sense narrowing (`narrow_lexicon_senses`) operate over parsed tokens rather than raw unparsed text. | Six pre-parsed SQLite syntax databases (`nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db`, `apostolic-fathers-syntax-db`, `patristic-core-syntax-db`, `hellenistic-imperial-syntax-db`; 5.10M tokens) are available on demand via `aegean library install syntax`; for other texts activate `use_neural_pipeline()` or load a parsed CoNLL-U / SQLite corpus. `narrow_lexicon_senses()` is a reading aid rather than automated word-sense disambiguation and leaves full entries intact. |
 | Cross-sentence pro-drop subject recovery and pronoun anaphora tracking (`greek.track_discourse`) are heuristic analyses over parsed text. | Always tagged `exploratory=True`; treat links and entity chains as hypotheses rather than verified philological ground truth. |
 | Epigraphic and papyrological lacuna restoration (`grc-restore-v1`) requires `[neural]`, a ~134 MB download, and an exact target character length (1 to 20 NFC characters); damaged contexts with ambiguous or unknown span lengths require trying multiple lengths. | Always tagged `exploratory=True`; every proposal is a ranked philological hypothesis requiring specialist verification against parallels, letter traces, and stoichedon spacing. See [Benchmarks](Benchmarks#exploratory-epigraphic-and-papyrological-lacuna-restoration-grc-restore-v1). |
+| Local Ancient Greek translation (`pyaegean-grc-gemma4-12b`) requires a 6.90 to 11.83 GiB GGUF download (`aegean ai local-setup --download`) and a local runner (Ollama, LM Studio, `llama-server`, or optional `pyaegean[local-mt]`). Quality varies across registers and degrades on damaged, elliptical, or specialized technical passages. | Always tagged `exploratory=True`; drafts aid reading and comparison alongside primary editions and lexica. See [Benchmarks](Benchmarks#exploratory-local-ancient-greek-translation-pyaegean-grc-gemma4-12b). |
 
 Offline catalog helpers list curated literary works, categorized collections,
 and biblical books without network access:
@@ -311,10 +313,12 @@ These choices are intentional architectural boundaries:
   | `viz-interactive` | `plotly` | Interactive findspot, timeline, and sign-network plots |
   | `mcp` | `mcp` | Model Context Protocol server |
   | `tui` | `textual` | `aegean tui` terminal interface |
-  | `anthropic` / `openai` / `gemini` / `grok` / `openrouter` / `local` | Provider SDK | Single AI provider |
-  | `ai` | All provider SDKs | All AI providers |
+  | `anthropic` / `openai` / `gemini` / `grok` / `openrouter` | Provider SDK | Single hosted AI provider |
+  | `local` | *(none; stdlib HTTP)* | Local OpenAI-compatible server (Ollama, LM Studio, `llama-server`, vLLM) |
+  | `local-mt` | `llama-cpp-python` | Optional in-process GGUF backend for `aegean.translate.translate_local()` |
+  | `ai` | All hosted provider SDKs | All hosted AI providers |
   | `spacy` / `stanza` / `cltk` / `interop` | Target framework(s) | Loss-aware document adapters (Stanza pulls PyTorch; CLTK requires Python 3.13+) |
-  | `all` | `ai,epidoc,geo,data,cli,viz,mcp,tui,neural` | Combined runtime stack (excludes `parquet`, `viz-interactive`, and framework adapters) |
+  | `all` | `ai,epidoc,geo,data,cli,viz,mcp,tui,neural` | Combined runtime stack (excludes `parquet`, `viz-interactive`, `local-mt`, and framework adapters) |
 
 - **Lossy vs. lossless serialization.** `to_dict()` emits a compact summary for
   quick inspection. Use `Corpus.to_json()` and `Corpus.from_json()` whenever

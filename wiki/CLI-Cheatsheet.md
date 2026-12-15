@@ -4,7 +4,7 @@ One-page index of every `aegean` command and its key flags with runnable
 examples. For guided explanations and worked outputs, see [CLI](CLI). If you are
 new to the terminal, start with [Getting Started](Getting-Started).
 
-> **Available in v0.82.4.** All commands, Greek library collections, Septuagint
+> **Available in v0.83.0.** All commands, Greek library collections, Septuagint
 > parity flags, semantic/hybrid search, intertextual parallels, research
 > bundles, multi-script workbench flags, TUI review options, and Greek pipeline
 > controls below match the current release.
@@ -12,7 +12,7 @@ new to the terminal, start with [Getting Started](Getting-Started).
 ```bash
 pip install "pyaegean[cli]"     # adds typer + rich; core library stays zero-dependency
 aegean --help                   # command map
-aegean --version                # pyaegean 0.82.4
+aegean --version                # pyaegean 0.83.0
 ```
 
 The core package installs the `aegean` entry point; executing commands requires
@@ -814,16 +814,18 @@ aegean db add cypriot -o lineara.db               # upsert by document id
 ## AI — `aegean ai …` (exploratory, key-gated)
 
 All outputs are labeled model hypotheses with grounding provenance, never
-citable findings or decipherments. Requires a provider extra (e.g.
-`pip install "pyaegean[anthropic]"`) and API key for hosted providers (`local`
-uses Ollama/LM Studio/llama.cpp with no key). Without a key, hosted commands
-exit `1` without making a network request. See [AI Layer](AI-Layer) and
-[Limitations](Limitations).
+citable findings or decipherments. Hosted providers require a provider extra
+(for example `pip install "pyaegean[anthropic]"`) and API key; `local` speaks
+pure stdlib HTTP to Ollama, LM Studio, or `llama-server` with zero extra
+dependencies and no API key. Without a key, hosted commands exit `1` without
+making a network request. See [AI Layer](AI-Layer) and [Limitations](Limitations).
 
 | Command | Purpose | Key flags | Example |
 |---|---|---|---|
 | `providers` | List registered AI providers | `--json` | `aegean ai providers` |
 | `translate` | Grounded translation with uncertainty, checking draft, and reported changes | `--script --target --style annotated\|concise --mode --greek-backend --greek-variant --greek-long-input --grounding-failure --glosses/--no-glosses --verify --check-policy --lexical-evidence --dictionary --source-context --source-context-file --max-tokens --provider --model --trace -o/--output --json` | `aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος" --style concise` |
+| `translate-local` | Local Ancient Greek-to-English draft via `pyaegean-grc-gemma4-12b` (Ollama, LM Studio, `llama-server`, or `[local-mt]`, `exploratory=True`) | `--register --grounded/--no-grounded --backend auto\|server\|llama-cpp --url --model --quant Q4_K_M\|Q5_K_M\|Q6_K\|Q8_0 --max-tokens --n-gpu-layers --trace -o/--output --json` | `aegean ai translate-local "ἐν ἀρχῇ ἦν ὁ λόγος" --register koine_nt` |
+| `local-setup` | Inspect loopback servers, list GGUF tiers, download SHA-256-verified GGUF weights, or emit an Ollama `Modelfile` | `--quant Q4_K_M\|Q5_K_M\|Q6_K\|Q8_0 --download --modelfile --force --json` | `aegean ai local-setup --download --quant Q5_K_M` |
 | `gloss` | Interlinear word-by-word gloss | `--source --provider --model --trace -o/--output --json` | `aegean ai gloss "μῆνιν ἄειδε θεά"` |
 | `summarize` | Short grounded passage summary | `--corpus --provider --model --trace -o/--output --json` | `aegean ai summarize "ἐν ἀρχῇ ἦν ὁ λόγος" --corpus nt` |
 | `hypotheses` | Exploratory decipherment hypotheses | `--corpus --provider --model --trace -o/--output --json` | `aegean ai hypotheses "A-TA-I-*301-WA-JA" --corpus lineara` |
@@ -833,6 +835,8 @@ exit `1` without making a network request. See [AI Layer](AI-Layer) and
 
 ```bash
 aegean ai providers                                      # anthropic / gemini / grok / local / openai / openrouter
+aegean ai local-setup                                    # detect Ollama/LM Studio/llama-server + list GGUF tiers
+aegean ai translate-local "μῆνιν ἄειδε θεά" --register epic_verse
 aegean ai translate "KU-RO 130" --script lineara         # exploratory (undeciphered)
 aegean ai ask "What is KU-RO?" --corpus lineara --trace  # answer + grounding provenance
 aegean ai extract "OLE S 1" --fields commodity,amount    # → {"commodity":"OLE","amount":…}

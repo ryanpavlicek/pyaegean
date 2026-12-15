@@ -502,6 +502,34 @@ By domain, length bucket, and diplomatic uppercase view on the locked test split
 
 Full per-corpus and span-boundary breakdowns appear in `docs/benchmarks.md`.
 
+## Exploratory local Ancient Greek translation (`pyaegean-grc-gemma4-12b`)
+
+`pyaegean-grc-gemma4-12b` (`aegean.translate.translate_local()`, `aegean ai translate-local`,
+Hugging Face `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`) is an Apache-2.0 fine-tune of
+`google/gemma-4-12B-it` with an extended 270,336-token polytonic Greek BPE vocabulary
+(+8,192 Greek tokens, tied embeddings) exported to four GGUF quantizations for local
+inference on Ollama, LM Studio, `llama-server`, or optional `llama-cpp-python`. Every output
+carries `exploratory=True`.
+
+Evaluated once on a work-disjoint balanced locked-test slice (`n = 270` passages: 45 per
+register across 6 registers and 13 unseen works; `llama-server --jinja`, greedy decoding,
+`enable_thinking=false`, `max_tokens=640`, NVIDIA L4; zero empty outputs and zero template
+leaks; evidence: `training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json`):
+
+| Model (GGUF) | Size | Raw chrF++ | Raw BLEU | Grounded chrF++ | Grounded BLEU | Grounded Probe Fidelity | Speed (raw / grounded tok/s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stock `google/gemma-4-12B-it` (`Q4_K_M`) | 6.87 GiB | 39.93 | 12.08 | 40.31 | 12.36 | 90.1% | 66.0 / 52.1 |
+| `pyaegean-grc-gemma4-12b` (`Q4_K_M`) | 6.90 GiB | 45.93 | 20.12 | 46.31 | 20.45 | **92.3%** | **71.3** / **56.2** |
+| **`pyaegean-grc-gemma4-12b` (`Q5_K_M`, default)** | **7.98 GiB** | 46.24 | **20.66** | **46.74** | 20.86 | 89.0% | 65.0 / 52.3 |
+| `pyaegean-grc-gemma4-12b` (`Q8_0`) | 11.83 GiB | **46.44** | 20.57 | 46.64 | **21.02** | **92.3%** | 50.3 / 42.6 |
+
+Grounded per-register gains (`Q5_K_M` vs. stock `Q4_K_M`, `n = 45` each): Septuagint Koine
+**60.38** / **41.96** vs. 46.78 / 22.89; New Testament Koine **68.01** / **50.71** vs.
+58.05 / 32.78; Epic verse **45.49** / **20.05** vs. 34.52 / 9.34; Philosophy and oratory
+**49.11** / **22.69** vs. 42.40 / 13.70; History prose **39.98** / **15.79** vs. 34.73 /
+8.22; Drama **44.82** / **15.89** vs. 40.28 / 9.77. Full quantization tiers (`Q4_K_M`,
+`Q5_K_M`, `Q6_K` 9.14 GiB, `Q8_0`) and register tables appear in `docs/benchmarks.md`.
+
 ## Reproduce the numbers
 
 Score the shipped neural pipeline with gold tokenization on the UD, NT,
@@ -531,12 +559,14 @@ aegean greek eval dbbe --neural
 aegean greek eval verse --neural
 ```
 
-The locked-test retrieval and restoration protocols, hashes, and slice breakdowns
-are recorded in
+The locked-test retrieval, restoration, and local translation protocols, hashes,
+and slice breakdowns are recorded in
 `training/results/grc-embed-v1-locked-test-qualification-2026-12-03.json`
-(`grc-embed-v1`) and
+(`grc-embed-v1`),
 `training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`
-(`grc-restore-v1`).
+(`grc-restore-v1`), and
+`training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json`
+(`pyaegean-grc-gemma4-12b`).
 Offline-baseline and held-out AGDT numbers reproduce with the pure-Python
 backends and `greek.evaluate_tagger()`, `greek.evaluate_lemmatizer()`, and
 `greek.evaluate_parser()`. See

@@ -27,11 +27,13 @@
     showScansion: false,
     showParallels: false,
     showRestore: false,
+    showLocalMT: false,
     diagramMode: "arcs",
     searchMode: "fts",
     retrievalMode: "lexical",
     embedStatus: null,
     restoreStatus: null,
+    localMTStatus: null,
     reviewerName: "scholar",
     greekFontRem: 1.38,
     worksOffset: 0,
@@ -202,12 +204,18 @@
       resBtn.classList.toggle("active", state.showRestore);
       resBtn.setAttribute("aria-checked", String(Boolean(state.showRestore)));
     }
+    const localMtBtn = $("#toggle-local-mt");
+    if (localMtBtn) {
+      localMtBtn.classList.toggle("active", state.showLocalMT);
+      localMtBtn.setAttribute("aria-checked", String(Boolean(state.showLocalMT)));
+    }
 
     const moreCount =
       (state.showPosColors ? 1 : 0) +
       (state.showUncertainty ? 1 : 0) +
       (state.showParallels ? 1 : 0) +
-      (state.showRestore ? 1 : 0);
+      (state.showRestore ? 1 : 0) +
+      (state.showLocalMT ? 1 : 0);
     const moreBtn = $("#btn-more-tools");
     const moreBadge = $("#more-tools-badge");
     if (moreBtn) moreBtn.classList.toggle("active", moreCount > 0);
@@ -223,6 +231,8 @@
     if (parDrawer) parDrawer.classList.toggle("hidden", !state.showParallels);
     const resDrawer = $("#restore-drawer");
     if (resDrawer) resDrawer.classList.toggle("hidden", !state.showRestore);
+    const localMtDrawer = $("#local-mt-drawer");
+    if (localMtDrawer) localMtDrawer.classList.toggle("hidden", !state.showLocalMT);
     renderCalibrationBanner();
     renderTranslationVisibility();
   }
@@ -252,12 +262,16 @@
       banner.classList.add("is-compact");
       banner.classList.remove("is-unavailable");
       const meta = [tr.source, tr.license ? `(${tr.license})` : ""].filter(Boolean).join(" ");
-      banner.innerHTML = `<div class="translation-banner-compact-row"><span class="translation-banner-label">Translation · ${esc(meta || "Cached English edition")}</span></div>`;
+      banner.innerHTML = `<div class="translation-banner-compact-row"><span class="translation-banner-label">Translation · ${esc(meta || "Cached English edition")}</span><button type="button" id="btn-banner-local-mt" class="btn-subtle btn-sm" title="Draft a local AI translation alongside the scholarly edition (exploratory)">Local AI Draft</button></div>`;
       banner.classList.remove("hidden");
+      const lmBtn = banner.querySelector("#btn-banner-local-mt");
+      if (lmBtn) lmBtn.addEventListener("click", () => openLocalMTDrawer(true));
     } else if (tr.available && tr.document_text) {
       banner.classList.remove("is-compact", "is-unavailable");
-      banner.innerHTML = `<div class="translation-banner-label">Parallel Translation · ${esc(tr.source)} (${esc(tr.license)})</div><p class="translation-banner-text">${esc(tr.document_text).replace(/\n/g, "<br/>")}</p>`;
+      banner.innerHTML = `<div class="translation-banner-compact-row"><span class="translation-banner-label">Parallel Translation · ${esc(tr.source)} (${esc(tr.license)})</span><button type="button" id="btn-banner-local-mt" class="btn-subtle btn-sm" title="Draft a local AI translation alongside the scholarly edition (exploratory)">Local AI Draft</button></div><p class="translation-banner-text">${esc(tr.document_text).replace(/\n/g, "<br/>")}</p>`;
       banner.classList.remove("hidden");
+      const lmBtn = banner.querySelector("#btn-banner-local-mt");
+      if (lmBtn) lmBtn.addEventListener("click", () => openLocalMTDrawer(true));
     } else {
       banner.classList.remove("is-compact");
       banner.classList.add("is-unavailable");
@@ -274,6 +288,7 @@
         <p class="translation-banner-text">${esc(reason)}</p>
         <div class="translation-banner-actions">
           ${dlBtnHtml}
+          <button type="button" id="btn-banner-local-mt" class="btn-subtle btn-sm">Local AI Draft (Exploratory)</button>
           <button type="button" id="btn-banner-custom-trans" class="btn-subtle btn-sm">+ Custom Translation</button>
         </div>`;
       banner.classList.remove("hidden");
@@ -293,6 +308,8 @@
           }
         });
       }
+      const lmBtn = banner.querySelector("#btn-banner-local-mt");
+      if (lmBtn) lmBtn.addEventListener("click", () => openLocalMTDrawer(true));
       const customBtn = banner.querySelector("#btn-banner-custom-trans");
       if (customBtn) {
         customBtn.addEventListener("click", () => {
@@ -767,6 +784,138 @@
       }
     } catch (_) {
       state.restoreStatus = null;
+    }
+  }
+
+  function inferLocalMTRegister(doc) {
+    if (!doc) return "classical";
+    const meta = doc.meta || {};
+    const corpus = String(meta.corpus || doc.corpus || "").toLowerCase();
+    const title = String(doc.title || "").toLowerCase();
+    if (corpus.includes("nt") || corpus.includes("gnt") || title.includes("gospel")) return "koine_nt";
+    if (corpus.includes("lxx") || corpus.includes("septuagint")) return "lxx_koine";
+    if (corpus.includes("patristic") || corpus.includes("apostolic") || corpus.includes("chrysostom")) return "patristic";
+    if (corpus.includes("papy") || corpus.includes("ddbdp") || corpus.includes("epig")) return "documentary";
+    if (title.includes("iliad") || title.includes("odyssey") || title.includes("hesiod") || title.includes("hymn")) return "epic_verse";
+    if (title.includes("sophocl") || title.includes("euripid") || title.includes("aeschyl") || title.includes("aristoph") || title.includes("oedipus") || title.includes("antigone") || title.includes("bacchae")) return "drama";
+    if (title.includes("plato") || title.includes("aristotle") || title.includes("lysias") || title.includes("demosthen") || title.includes("republic") || title.includes("crito")) return "philosophy_oratory";
+    if (title.includes("thucydid") || title.includes("herodot") || title.includes("xenophon") || title.includes("polybi") || title.includes("josephus")) return "history_prose";
+    return "classical";
+  }
+
+  function fillLocalMTFromDoc() {
+    const inp = $("#local-mt-input");
+    const regSel = $("#local-mt-register");
+    const { text } = activePassageForParallels();
+    if (inp && text) inp.value = text;
+    if (regSel && state.doc) regSel.value = inferLocalMTRegister(state.doc);
+  }
+
+  function openLocalMTDrawer(prefill = false) {
+    state.showLocalMT = true;
+    syncReadingClasses();
+    if (prefill) fillLocalMTFromDoc();
+    loadLocalMTStatus();
+    const inp = $("#local-mt-input");
+    if (inp) inp.focus();
+  }
+
+  async function loadLocalMTStatus() {
+    const meta = $("#local-mt-meta");
+    const urlInp = $("#local-mt-url");
+    const modelInp = $("#local-mt-model");
+    const btn = $("#btn-run-local-mt");
+    const out = $("#local-mt-output");
+    try {
+      const info = await apiGet("/api/translate/local/status");
+      state.localMTStatus = info;
+      const canUpdateMeta =
+        Boolean(meta) &&
+        !(btn && btn.disabled) &&
+        !(out && !out.classList.contains("hidden"));
+      const srvs = Array.isArray(info.detected_servers) ? info.detected_servers : [];
+      if (srvs.length > 0) {
+        const chosen =
+          srvs.find((s) => (s.models || []).some((m) => /pyaegean|grc/i.test(m))) || srvs[0];
+        if (urlInp && !urlInp.value) urlInp.value = chosen.base_url || "";
+        const pickModel =
+          (chosen.models || []).find((m) => /pyaegean|grc/i.test(m)) || (chosen.models || [])[0] || "";
+        if (modelInp && !modelInp.value && pickModel) modelInp.value = pickModel;
+        if (canUpdateMeta) {
+          meta.textContent = `Detected local server (${chosen.name}): ${chosen.base_url}${pickModel ? ` · model ${pickModel}` : ""}`;
+        }
+      } else if (info.llama_cpp_installed && Array.isArray(info.cached_models) && info.cached_models.length > 0) {
+        if (canUpdateMeta) {
+          meta.textContent = `Ready in-process via llama-cpp-python (${info.cached_models[0].filename}).`;
+        }
+      } else if (canUpdateMeta) {
+        meta.innerHTML =
+          `No local server detected on loopback (Ollama :11434, LM Studio :1234, llama-server :8080). ` +
+          `Setup: <code>aegean ai local-setup --download --quant Q5_K_M</code>`;
+      }
+    } catch (_) {
+      state.localMTStatus = null;
+    }
+  }
+
+  async function runLocalMT() {
+    const inp = $("#local-mt-input");
+    const regSel = $("#local-mt-register");
+    const grdChk = $("#local-mt-grounded");
+    const urlInp = $("#local-mt-url");
+    const modelInp = $("#local-mt-model");
+    const meta = $("#local-mt-meta");
+    const out = $("#local-mt-output");
+    const btn = $("#btn-run-local-mt");
+    if (!inp || !meta || !out) return;
+
+    const text = (inp.value || "").trim();
+    if (!text) {
+      meta.textContent = "Enter Ancient Greek text or click 'Use Active Text' first.";
+      out.classList.add("hidden");
+      return;
+    }
+    const payload = {
+      text,
+      register: regSel ? regSel.value : "classical",
+      grounded: grdChk ? Boolean(grdChk.checked) : true,
+    };
+    const rawUrl = urlInp ? urlInp.value.trim() : "";
+    const rawModel = modelInp ? modelInp.value.trim() : "";
+    if (rawUrl) payload.base_url = rawUrl;
+    if (rawModel) payload.model = rawModel;
+
+    if (btn) btn.disabled = true;
+    meta.textContent = "Drafting local Ancient Greek translation (exploratory)…";
+    try {
+      const data = await apiPost("/api/translate/local", payload);
+      const gr = data.grounding_runtime || {};
+      const lexList = Array.isArray(gr.lexica) && gr.lexica.length ? ` + ${gr.lexica.join("/")}` : "";
+      const grLabel =
+        gr.mode === "grounded"
+          ? `grounded (${gr.backend || "local"}${lexList})`
+          : "ungrounded (raw)";
+      out.innerHTML = `
+        <div class="local-mt-output-meta">
+          <span><strong>Exploratory Local Draft</strong> · ${esc(data.provider || "local")}:${esc(data.model || "local")} · ${esc(grLabel)}</span>
+          <button type="button" id="btn-dismiss-local-mt-out" class="btn-subtle btn-sm">Dismiss</button>
+        </div>
+        <p class="local-mt-output-text">${esc(data.text || "")}</p>`;
+      out.classList.remove("hidden");
+      meta.textContent = "Draft complete. Verify grammar and wording against primary editions and lexica.";
+      const dismissBtn = out.querySelector("#btn-dismiss-local-mt-out");
+      if (dismissBtn) {
+        dismissBtn.addEventListener("click", () => out.classList.add("hidden"));
+      }
+    } catch (err) {
+      meta.textContent = `Local translation unavailable: ${err.message}`;
+      out.innerHTML = `
+        <div class="local-mt-output-meta"><strong>Quick Setup</strong></div>
+        <div class="muted-meta">Start Ollama, LM Studio, or <code>llama-server</code> with a downloaded GGUF, or install <code>pyaegean[local-mt]</code>:</div>
+        <code class="local-mt-setup-code">aegean ai local-setup --download --quant Q5_K_M</code>`;
+      out.classList.remove("hidden");
+    } finally {
+      if (btn) btn.disabled = false;
     }
   }
 
@@ -5850,6 +5999,26 @@
         }
       });
     }
+    if ($("#toggle-local-mt")) {
+      $("#toggle-local-mt").addEventListener("click", () => {
+        state.showLocalMT = !state.showLocalMT;
+        syncReadingClasses();
+        if (state.showLocalMT) {
+          if ($("#local-mt-input") && !$("#local-mt-input").value.trim()) fillLocalMTFromDoc();
+          loadLocalMTStatus();
+        }
+      });
+    }
+    if ($("#btn-run-local-mt")) {
+      $("#btn-run-local-mt").addEventListener("click", runLocalMT);
+    }
+    if ($("#btn-local-mt-from-doc")) {
+      $("#btn-local-mt-from-doc").addEventListener("click", () => {
+        fillLocalMTFromDoc();
+        const inp = $("#local-mt-input");
+        if (inp) inp.focus();
+      });
+    }
     $("#btn-clear-lemma-filter").addEventListener("click", clearLemmaHighlight);
 
     $("#btn-font-dec").addEventListener("click", () => {
@@ -6558,6 +6727,9 @@
       closeLibraryExplorer,
       openLinearAStudio,
       closeLinearAStudio,
+      openLocalMTDrawer,
+      loadLocalMTStatus,
+      runLocalMT,
       fetchLinearAAsset,
       looksLikeLinearAQuery,
       selectToken,

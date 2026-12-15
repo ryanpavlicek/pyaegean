@@ -392,7 +392,7 @@ from the Fq series. Record the version, corpus fingerprint, and citation:
 import aegean
 
 damos = aegean.load("damos")
-print(aegean.__version__)          # 0.82.4
+print(aegean.__version__)          # 0.83.0
 print(damos.fingerprint()[:16])    # ca93e51fd26a8f6c
 print(damos.cite())
 # Aurora, F. (2015). DAMOS (Database of Mycenaean at Oslo). Annotating a fragmentarily
@@ -815,7 +815,7 @@ Registered providers and extras:
 | `gemini` | `pip install "pyaegean[gemini]"` | Gemini |
 | `grok` | `pip install "pyaegean[grok]"` | Grok |
 | `openrouter` | `pip install "pyaegean[openrouter]"` | multiple vendors via `vendor/model` ids |
-| `local` | `pip install "pyaegean[local]"` | Ollama / LM Studio / llama.cpp (OpenAI SDK), no key |
+| `local` | *(none; stdlib HTTP)* or `pip install "pyaegean[local-mt]"` | Ollama / LM Studio / `llama-server` (zero extra deps), `pyaegean-grc-gemma4-12b`, no key |
 
 Every generative output is an exploratory hypothesis. See [AI Layer](AI-Layer)
 and the
@@ -1282,7 +1282,7 @@ aegean data remove damos-corpus   # delete one dataset (--all clears all)
 ```python
 import aegean
 print(aegean.__version__, aegean.registered_scripts())
-# 0.82.4 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
+# 0.83.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
 Include `aegean --version` and the relevant rows from `aegean data versions` (or

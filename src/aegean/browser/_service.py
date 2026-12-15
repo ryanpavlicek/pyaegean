@@ -19,7 +19,7 @@ from collections import Counter, OrderedDict
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, cast
 
 from . import _workspace
 from ._translations import (
@@ -4940,4 +4940,73 @@ def syntax_search_payload(
         limit=limit,
         offline=offline,
     )
+
+
+_MAX_LOCAL_TRANSLATE_CHARS = 8000
+
+
+def local_translate_status_payload(*, probe_servers: bool = True) -> dict[str, Any]:
+    """Return local Ancient Greek translation model/server readiness for the browser UI."""
+    from ..translate import local_mt_status
+
+    return local_mt_status(probe_servers=probe_servers)
+
+
+def local_translate_payload(
+    text: str,
+    *,
+    register: str | None = None,
+    grounded: bool = True,
+    backend: str = "auto",
+    base_url: str | None = None,
+    model: str | None = None,
+    quant: str = "Q5_K_M",
+    max_tokens: int = 640,
+) -> dict[str, Any]:
+    """Run an exploratory local Ancient Greek translation for the browser Translation pane."""
+    from ..translate import translate_local
+
+    clean = text.strip()
+    if not clean:
+        raise ValueError("'text' must be a non-empty Ancient Greek passage")
+    if len(clean) > _MAX_LOCAL_TRANSLATE_CHARS:
+        raise ValueError(
+            f"'text' exceeds {_MAX_LOCAL_TRANSLATE_CHARS} characters; select a shorter passage or single page"
+        )
+    if backend not in ("auto", "server", "llama_cpp"):
+        raise ValueError("'backend' must be 'auto', 'server', or 'llama_cpp'")
+    if max_tokens < 1 or max_tokens > 2048:
+        raise ValueError("'max_tokens' must be between 1 and 2048")
+
+    # Guard against browser-origin SSRF: only allow loopback base_url overrides from browser UI
+    if base_url is not None and base_url.strip():
+        from urllib.parse import urlparse
+
+        parsed = urlparse(base_url.strip())
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme not in ("http", "https") or host not in ("localhost", "127.0.0.1", "::1"):
+            raise ValueError(
+                "browser local translation only accepts loopback URLs (localhost, 127.0.0.1, or ::1)"
+            )
+
+    res = translate_local(
+        clean,
+        register=register,
+        grounded=grounded,
+        backend=cast(Literal["auto", "server", "llama_cpp"], backend),
+        base_url=base_url,
+        model=model,
+        quant=quant,
+        max_tokens=max_tokens,
+    )
+    return {
+        "text": res.text,
+        "exploratory": True,
+        "provider": res.provider,
+        "model": res.model,
+        "prompt_version": res.prompt_version,
+        "data": res.data,
+        "grounding_runtime": res.grounding_runtime,
+    }
+
 

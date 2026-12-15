@@ -4,6 +4,22 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.83.0 (2026-12-15)
+
+### Added
+
+- **Local Ancient Greek-to-English specialist translator (`pyaegean-grc-gemma4-12b`)**:
+  - Published four Apache-2.0, SHA-256-verified GGUF quantizations of `pyaegean-grc-gemma4-12b` on Hugging Face (`ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`): `Q4_K_M` (6.90 GiB), `Q5_K_M` (7.98 GiB, default), `Q6_K` (9.14 GiB), and `Q8_0` (11.83 GiB), fine-tuned from `google/gemma-4-12B-it` with 8,192 added polytonic Greek BPE tokens (270,336 tied vocabulary). On a work-disjoint 270-passage locked-test slice across 6 registers and 13 unseen works, `Q5_K_M` scores 46.74 chrF++ (+6.43 over stock Gemma 4 12B) and 20.86 BLEU (+8.50 over stock), with zero empty outputs and zero template leaks.
+  - Added [`aegean.translate`](src/aegean/translate/_local.py) local translation helpers (`translate_local`, `build_local_mt_prompt`, `local_mt_models`, `local_mt_path`, `local_mt_status`, `probe_local_servers`, `download_local_mt_model`, `render_ollama_modelfile`, `LOCAL_MT_MODELS`, `LocalMTModelSpec`). Grounded prompts assemble offline `grc-joint-v4` morphosyntactic parses and cached Autenrieth, Middle Liddell, and Dodson lexica with zero implicit network fetches (falling back cleanly to the baseline analyzer when `grc-joint-v4` is absent). Every result returns an `ExploratoryResult` with `exploratory=True`.
+  - Added CLI commands `aegean ai translate-local` and `aegean ai local-setup` (including loopback server detection, hardware-tier inspection, atomic SHA-256-verified GGUF download, Ollama `Modelfile` generation, and shell tab completions).
+  - Added the **Local AI Draft (Exploratory)** drawer (`Tools` menu and translation banner) and loopback routes (`GET /api/translate/local/status`, `POST /api/translate/local`) in `aegean browse`, keeping scholarly parallel translations untouched and rejecting non-loopback `base_url` overrides with HTTP `400`.
+  - Added optional `pyaegean[local-mt]` (`llama-cpp-python`, excluded from `[all]`) for in-process GGUF execution alongside automatic loopback server routing.
+  - Added public qualification evidence (`training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json`), pinned claims in `training/results/published-claims.json`, model-card documentation in `review/MODEL_CARD.md`, and benchmark tables across `docs/benchmarks.md` and `wiki/Benchmarks.md`.
+
+### Changed
+
+- **Zero-dependency stdlib HTTP for `LocalClient` (`pyaegean[local]`)**: `aegean.ai.providers.LocalClient` now talks directly to local OpenAI-compatible servers (Ollama, LM Studio, `llama-server`, vLLM) using Python's `urllib.request` with zero extra third-party packages (`[local]` extra now installs no dependencies), while preserving backward compatibility when the `openai` SDK is installed.
+
 ## 0.82.4 (2026-12-08)
 
 ### Added

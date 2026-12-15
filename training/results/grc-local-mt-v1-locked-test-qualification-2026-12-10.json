@@ -1,0 +1,963 @@
+{
+  "format": "pyaegean-grc-local-mt-qualification/1",
+  "model_id": "ryanpavlicek/pyaegean-grc-gemma4-12b-gguf",
+  "base_model": "google/gemma-4-12B-it",
+  "base_license": "Apache-2.0",
+  "qualified_at_utc": "2026-12-10T05:02:42Z",
+  "locked_test_touched": true,
+  "exploratory": true,
+  "vocabulary": {
+    "base_vocab_size": 262144,
+    "added_polytonic_greek_tokens": 8192,
+    "extended_vocab_size": 270336,
+    "tied_embeddings": true,
+    "merge_parity": {
+      "verified": true,
+      "prompts": 4,
+      "top1_matches": 4,
+      "max_abs_logit_diffs": [
+        0.4375,
+        0.625,
+        0.375,
+        0.59375
+      ],
+      "worst_abs_diff": 0.625
+    }
+  },
+  "gguf_artifacts": [
+    {
+      "filename": "pyaegean-grc-gemma4-12b-Q4_K_M.gguf",
+      "quant": "Q4_K_M",
+      "bytes": 7407574720,
+      "sha256": "39abdab61b0f788ae9c1ca6451fc0ee085b69610c514196ba9ea970d4a8bf4c1"
+    },
+    {
+      "filename": "pyaegean-grc-gemma4-12b-Q5_K_M.gguf",
+      "quant": "Q5_K_M",
+      "bytes": 8573460160,
+      "sha256": "316155af56fe1103aa671d293d880cd6188535786e179be3325262b27538495a"
+    },
+    {
+      "filename": "pyaegean-grc-gemma4-12b-Q6_K.gguf",
+      "quant": "Q6_K",
+      "bytes": 9812213440,
+      "sha256": "835b84626a3fb5f8d23a3944de4dda458e50e63d2e6db8107a312153d9ab9a7a"
+    },
+    {
+      "filename": "pyaegean-grc-gemma4-12b-Q8_0.gguf",
+      "quant": "Q8_0",
+      "bytes": 12703456960,
+      "sha256": "d7bb0835b9403b296092df94c5cce9641c07ded83e2a1388085022076142ae95"
+    }
+  ],
+  "locked_test_slice": {
+    "source_file": "locked_test.jsonl",
+    "source_sha256": "a5cc532c8c012bc9a3d275a8c946b5864429391a87a44e650f4088bb9ffd9cd9",
+    "slice_sha256": "2fb052d97e7ef991ec43cfd37b7a1b2782dbaf49499bfbc28fad57f533ffe443",
+    "n_passages": 270,
+    "per_register": 45,
+    "seed": 42,
+    "registers": {
+      "drama": 45,
+      "epic_verse": 45,
+      "history_prose": 45,
+      "koine_nt": 45,
+      "lxx_koine": 45,
+      "philosophy_oratory": 45
+    },
+    "unique_works": 13,
+    "works": {
+      "lxx:Joel": 10,
+      "lxx:Jonah": 10,
+      "lxx:Mal": 11,
+      "lxx:Ruth": 14,
+      "nt:1John": 4,
+      "nt:Heb": 16,
+      "nt:Mark": 25,
+      "tlg0011.tlg004": 45,
+      "tlg0012.tlg002": 45,
+      "tlg0032.tlg002": 38,
+      "tlg0059.tlg003": 4,
+      "tlg0526.tlg004": 7,
+      "tlg0540.tlg012": 41
+    }
+  },
+  "protocol": {
+    "engine": "ggml-org/llama.cpp llama-server (--jinja -ngl 99 -c 16384 --parallel 4)",
+    "decoding": "greedy (temperature=0.0, top_p=1.0, top_k=1, max_tokens=640, enable_thinking=false)",
+    "grounding": "live grc-joint-v4 morphosyntactic parse + Autenrieth / Middle Liddell / Dodson lexica",
+    "hardware": "NVIDIA L4 (24 GB VRAM)",
+    "zero_empty_outputs": true,
+    "zero_template_leaks": true
+  },
+  "locked_test_results": {
+    "stock_gemma4_12b_q4_k_m": {
+      "gguf_file": "gemma4-12b-it-base-Q4_K_M.gguf",
+      "gguf_bytes": 7381377920,
+      "n_passages": 270,
+      "max_tokens": 640,
+      "raw": {
+        "overall": {
+          "n": 270,
+          "chrf_pp": 39.928,
+          "chrf": 41.624,
+          "bleu": 12.082
+        },
+        "per_register": {
+          "drama": {
+            "n": 45,
+            "chrf_pp": 39.934,
+            "bleu": 9.578
+          },
+          "epic_verse": {
+            "n": 45,
+            "chrf_pp": 33.05,
+            "bleu": 7.452
+          },
+          "history_prose": {
+            "n": 45,
+            "chrf_pp": 34.508,
+            "bleu": 8.191
+          },
+          "koine_nt": {
+            "n": 45,
+            "chrf_pp": 58.786,
+            "bleu": 35.384
+          },
+          "lxx_koine": {
+            "n": 45,
+            "chrf_pp": 47.717,
+            "bleu": 24.209
+          },
+          "philosophy_oratory": {
+            "n": 45,
+            "chrf_pp": 41.805,
+            "bleu": 12.546
+          }
+        },
+        "probes_weighted_fidelity": 0.9341,
+        "perf": {
+          "elapsed_s": 441.03,
+          "generated_tokens": 29107,
+          "tok_per_s": 66.0
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 270,
+          "chrf_pp": 40.315,
+          "chrf": 42.053,
+          "bleu": 12.364
+        },
+        "per_register": {
+          "drama": {
+            "n": 45,
+            "chrf_pp": 40.285,
+            "bleu": 9.774
+          },
+          "epic_verse": {
+            "n": 45,
+            "chrf_pp": 34.519,
+            "bleu": 9.337
+          },
+          "history_prose": {
+            "n": 45,
+            "chrf_pp": 34.732,
+            "bleu": 8.223
+          },
+          "koine_nt": {
+            "n": 45,
+            "chrf_pp": 58.047,
+            "bleu": 32.785
+          },
+          "lxx_koine": {
+            "n": 45,
+            "chrf_pp": 46.776,
+            "bleu": 22.894
+          },
+          "philosophy_oratory": {
+            "n": 45,
+            "chrf_pp": 42.398,
+            "bleu": 13.704
+          }
+        },
+        "probes_weighted_fidelity": 0.9011,
+        "perf": {
+          "elapsed_s": 562.11,
+          "generated_tokens": 29274,
+          "tok_per_s": 52.08
+        }
+      }
+    },
+    "pyaegean_v5_q4_k_m": {
+      "gguf_file": "pyaegean-grc-gemma4-12b-Q4_K_M.gguf",
+      "gguf_bytes": 7407574720,
+      "n_passages": 270,
+      "max_tokens": 640,
+      "vocab_check": {
+        "iliad_1_1": {
+          "tokens": 18,
+          "tok_per_word": 3.6,
+          "max_token_id": 269297,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "nt_john_1_1": {
+          "tokens": 14,
+          "tok_per_word": 1.167,
+          "max_token_id": 265274,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "attic_ovs": {
+          "tokens": 12,
+          "tok_per_word": 1.5,
+          "max_token_id": 269325,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "english": {
+          "tokens": 10,
+          "tok_per_word": 1.25,
+          "max_token_id": 236764,
+          "uses_extended_vocab": false,
+          "exact_roundtrip": true
+        }
+      },
+      "raw": {
+        "overall": {
+          "n": 270,
+          "chrf_pp": 45.927,
+          "chrf": 47.003,
+          "bleu": 20.123
+        },
+        "per_register": {
+          "drama": {
+            "n": 45,
+            "chrf_pp": 44.337,
+            "bleu": 15.986
+          },
+          "epic_verse": {
+            "n": 45,
+            "chrf_pp": 43.332,
+            "bleu": 18.416
+          },
+          "history_prose": {
+            "n": 45,
+            "chrf_pp": 40.134,
+            "bleu": 15.635
+          },
+          "koine_nt": {
+            "n": 45,
+            "chrf_pp": 65.68,
+            "bleu": 48.873
+          },
+          "lxx_koine": {
+            "n": 45,
+            "chrf_pp": 59.405,
+            "bleu": 39.763
+          },
+          "philosophy_oratory": {
+            "n": 45,
+            "chrf_pp": 47.777,
+            "bleu": 20.796
+          }
+        },
+        "probes_weighted_fidelity": 0.8901,
+        "perf": {
+          "elapsed_s": 411.59,
+          "generated_tokens": 29369,
+          "tok_per_s": 71.35
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 270,
+          "chrf_pp": 46.312,
+          "chrf": 47.353,
+          "bleu": 20.45
+        },
+        "per_register": {
+          "drama": {
+            "n": 45,
+            "chrf_pp": 44.348,
+            "bleu": 16.143
+          },
+          "epic_verse": {
+            "n": 45,
+            "chrf_pp": 45.454,
+            "bleu": 19.936
+          },
+          "history_prose": {
+            "n": 45,
+            "chrf_pp": 40.392,
+            "bleu": 16.056
+          },
+          "koine_nt": {
+            "n": 45,
+            "chrf_pp": 66.202,
+            "bleu": 49.263
+          },
+          "lxx_koine": {
+            "n": 45,
+            "chrf_pp": 58.961,
+            "bleu": 39.111
+          },
+          "philosophy_oratory": {
+            "n": 45,
+            "chrf_pp": 48.404,
+            "bleu": 21.302
+          }
+        },
+        "probes_weighted_fidelity": 0.9231,
+        "perf": {
+          "elapsed_s": 520.62,
+          "generated_tokens": 29250,
+          "tok_per_s": 56.18
+        }
+      }
+    },
+    "pyaegean_v5_q5_k_m": {
+      "gguf_file": "pyaegean-grc-gemma4-12b-Q5_K_M.gguf",
+      "gguf_bytes": 8573460160,
+      "n_passages": 270,
+      "max_tokens": 640,
+      "vocab_check": {
+        "iliad_1_1": {
+          "tokens": 18,
+          "tok_per_word": 3.6,
+          "max_token_id": 269297,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "nt_john_1_1": {
+          "tokens": 14,
+          "tok_per_word": 1.167,
+          "max_token_id": 265274,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "attic_ovs": {
+          "tokens": 12,
+          "tok_per_word": 1.5,
+          "max_token_id": 269325,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "english": {
+          "tokens": 10,
+          "tok_per_word": 1.25,
+          "max_token_id": 236764,
+          "uses_extended_vocab": false,
+          "exact_roundtrip": true
+        }
+      },
+      "raw": {
+        "overall": {
+          "n": 270,
+          "chrf_pp": 46.236,
+          "chrf": 47.315,
+          "bleu": 20.659
+        },
+        "per_register": {
+          "drama": {
+            "n": 45,
+            "chrf_pp": 44.639,
+            "bleu": 16.202
+          },
+          "epic_verse": {
+            "n": 45,
+            "chrf_pp": 43.509,
+            "bleu": 18.937
+          },
+          "history_prose": {
+            "n": 45,
+            "chrf_pp": 39.85,
+            "bleu": 16.152
+          },
+          "koine_nt": {
+            "n": 45,
+            "chrf_pp": 66.673,
+            "bleu": 49.898
+          },
+          "lxx_koine": {
+            "n": 45,
+            "chrf_pp": 59.237,
+            "bleu": 40.58
+          },
+          "philosophy_oratory": {
+            "n": 45,
+            "chrf_pp": 48.648,
+            "bleu": 22.055
+          }
+        },
+        "probes_weighted_fidelity": 0.8901,
+        "perf": {
+          "elapsed_s": 449.92,
+          "generated_tokens": 29228,
+          "tok_per_s": 64.96
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 270,
+          "chrf_pp": 46.742,
+          "chrf": 47.816,
+          "bleu": 20.863
+        },
+        "per_register": {
+          "drama": {
+            "n": 45,
+            "chrf_pp": 44.823,
+            "bleu": 15.887
+          },
+          "epic_verse": {
+            "n": 45,
+            "chrf_pp": 45.492,
+            "bleu": 20.052
+          },
+          "history_prose": {
+            "n": 45,
+            "chrf_pp": 39.985,
+            "bleu": 15.793
+          },
+          "koine_nt": {
+            "n": 45,
+            "chrf_pp": 68.007,
+            "bleu": 50.711
+          },
+          "lxx_koine": {
+            "n": 45,
+            "chrf_pp": 60.376,
+            "bleu": 41.96
+          },
+          "philosophy_oratory": {
+            "n": 45,
+            "chrf_pp": 49.108,
+            "bleu": 22.688
+          }
+        },
+        "probes_weighted_fidelity": 0.8901,
+        "perf": {
+          "elapsed_s": 568.7,
+          "generated_tokens": 29739,
+          "tok_per_s": 52.29
+        }
+      }
+    },
+    "pyaegean_v5_q8_0": {
+      "gguf_file": "pyaegean-grc-gemma4-12b-Q8_0.gguf",
+      "gguf_bytes": 12703456960,
+      "n_passages": 270,
+      "max_tokens": 640,
+      "vocab_check": {
+        "iliad_1_1": {
+          "tokens": 18,
+          "tok_per_word": 3.6,
+          "max_token_id": 269297,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "nt_john_1_1": {
+          "tokens": 14,
+          "tok_per_word": 1.167,
+          "max_token_id": 265274,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "attic_ovs": {
+          "tokens": 12,
+          "tok_per_word": 1.5,
+          "max_token_id": 269325,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "english": {
+          "tokens": 10,
+          "tok_per_word": 1.25,
+          "max_token_id": 236764,
+          "uses_extended_vocab": false,
+          "exact_roundtrip": true
+        }
+      },
+      "raw": {
+        "overall": {
+          "n": 270,
+          "chrf_pp": 46.439,
+          "chrf": 47.563,
+          "bleu": 20.571
+        },
+        "per_register": {
+          "drama": {
+            "n": 45,
+            "chrf_pp": 44.717,
+            "bleu": 15.762
+          },
+          "epic_verse": {
+            "n": 45,
+            "chrf_pp": 43.951,
+            "bleu": 19.031
+          },
+          "history_prose": {
+            "n": 45,
+            "chrf_pp": 40.268,
+            "bleu": 15.98
+          },
+          "koine_nt": {
+            "n": 45,
+            "chrf_pp": 66.581,
+            "bleu": 49.478
+          },
+          "lxx_koine": {
+            "n": 45,
+            "chrf_pp": 59.711,
+            "bleu": 41.515
+          },
+          "philosophy_oratory": {
+            "n": 45,
+            "chrf_pp": 48.842,
+            "bleu": 22.278
+          }
+        },
+        "probes_weighted_fidelity": 0.8901,
+        "perf": {
+          "elapsed_s": 591.49,
+          "generated_tokens": 29742,
+          "tok_per_s": 50.28
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 270,
+          "chrf_pp": 46.637,
+          "chrf": 47.733,
+          "bleu": 21.016
+        },
+        "per_register": {
+          "drama": {
+            "n": 45,
+            "chrf_pp": 44.231,
+            "bleu": 16.015
+          },
+          "epic_verse": {
+            "n": 45,
+            "chrf_pp": 46.431,
+            "bleu": 21.287
+          },
+          "history_prose": {
+            "n": 45,
+            "chrf_pp": 40.102,
+            "bleu": 15.711
+          },
+          "koine_nt": {
+            "n": 45,
+            "chrf_pp": 67.415,
+            "bleu": 49.64
+          },
+          "lxx_koine": {
+            "n": 45,
+            "chrf_pp": 60.828,
+            "bleu": 42.441
+          },
+          "philosophy_oratory": {
+            "n": 45,
+            "chrf_pp": 49.344,
+            "bleu": 23.042
+          }
+        },
+        "probes_weighted_fidelity": 0.9231,
+        "perf": {
+          "elapsed_s": 696.23,
+          "generated_tokens": 29682,
+          "tok_per_s": 42.63
+        }
+      }
+    }
+  },
+  "dev120_parity_results": {
+    "pyaegean_v5_q8_0": {
+      "gguf_file": "pyaegean-grc-gemma4-12b-Q8_0.gguf",
+      "gguf_bytes": 12703456960,
+      "n_passages": 120,
+      "max_tokens": 640,
+      "vocab_check": {
+        "iliad_1_1": {
+          "tokens": 18,
+          "tok_per_word": 3.6,
+          "max_token_id": 269297,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "nt_john_1_1": {
+          "tokens": 14,
+          "tok_per_word": 1.167,
+          "max_token_id": 265274,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "attic_ovs": {
+          "tokens": 12,
+          "tok_per_word": 1.5,
+          "max_token_id": 269325,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "english": {
+          "tokens": 10,
+          "tok_per_word": 1.25,
+          "max_token_id": 236764,
+          "uses_extended_vocab": false,
+          "exact_roundtrip": true
+        }
+      },
+      "raw": {
+        "overall": {
+          "n": 120,
+          "chrf_pp": 48.626,
+          "chrf": 50.117,
+          "bleu": 20.508
+        },
+        "per_register": {
+          "drama": {
+            "n": 20,
+            "chrf_pp": 33.814,
+            "bleu": 9.344
+          },
+          "epic_verse": {
+            "n": 20,
+            "chrf_pp": 50.291,
+            "bleu": 16.667
+          },
+          "history_prose": {
+            "n": 20,
+            "chrf_pp": 45.58,
+            "bleu": 20.503
+          },
+          "koine_nt": {
+            "n": 20,
+            "chrf_pp": 70.218,
+            "bleu": 54.518
+          },
+          "lxx_koine": {
+            "n": 20,
+            "chrf_pp": 61.331,
+            "bleu": 45.526
+          },
+          "philosophy_oratory": {
+            "n": 20,
+            "chrf_pp": 44.764,
+            "bleu": 20.048
+          }
+        },
+        "probes_weighted_fidelity": 0.8901,
+        "perf": {
+          "elapsed_s": 303.0,
+          "generated_tokens": 15146,
+          "tok_per_s": 49.99
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 120,
+          "chrf_pp": 48.854,
+          "chrf": 50.305,
+          "bleu": 20.511
+        },
+        "per_register": {
+          "drama": {
+            "n": 20,
+            "chrf_pp": 34.459,
+            "bleu": 9.372
+          },
+          "epic_verse": {
+            "n": 20,
+            "chrf_pp": 50.448,
+            "bleu": 16.831
+          },
+          "history_prose": {
+            "n": 20,
+            "chrf_pp": 47.216,
+            "bleu": 21.888
+          },
+          "koine_nt": {
+            "n": 20,
+            "chrf_pp": 68.828,
+            "bleu": 52.553
+          },
+          "lxx_koine": {
+            "n": 20,
+            "chrf_pp": 59.924,
+            "bleu": 42.311
+          },
+          "philosophy_oratory": {
+            "n": 20,
+            "chrf_pp": 44.668,
+            "bleu": 20.194
+          }
+        },
+        "probes_weighted_fidelity": 0.9231,
+        "perf": {
+          "elapsed_s": 349.76,
+          "generated_tokens": 15179,
+          "tok_per_s": 43.4
+        }
+      }
+    },
+    "pyaegean_v5_q5_k_m": {
+      "gguf_file": "pyaegean-grc-gemma4-12b-Q5_K_M.gguf",
+      "gguf_bytes": 8573460160,
+      "n_passages": 120,
+      "max_tokens": 640,
+      "vocab_check": {
+        "iliad_1_1": {
+          "tokens": 18,
+          "tok_per_word": 3.6,
+          "max_token_id": 269297,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "nt_john_1_1": {
+          "tokens": 14,
+          "tok_per_word": 1.167,
+          "max_token_id": 265274,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "attic_ovs": {
+          "tokens": 12,
+          "tok_per_word": 1.5,
+          "max_token_id": 269325,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "english": {
+          "tokens": 10,
+          "tok_per_word": 1.25,
+          "max_token_id": 236764,
+          "uses_extended_vocab": false,
+          "exact_roundtrip": true
+        }
+      },
+      "raw": {
+        "overall": {
+          "n": 120,
+          "chrf_pp": 48.535,
+          "chrf": 50.029,
+          "bleu": 20.455
+        },
+        "per_register": {
+          "drama": {
+            "n": 20,
+            "chrf_pp": 34.721,
+            "bleu": 9.483
+          },
+          "epic_verse": {
+            "n": 20,
+            "chrf_pp": 50.214,
+            "bleu": 17.016
+          },
+          "history_prose": {
+            "n": 20,
+            "chrf_pp": 45.084,
+            "bleu": 20.177
+          },
+          "koine_nt": {
+            "n": 20,
+            "chrf_pp": 68.624,
+            "bleu": 51.506
+          },
+          "lxx_koine": {
+            "n": 20,
+            "chrf_pp": 61.542,
+            "bleu": 45.915
+          },
+          "philosophy_oratory": {
+            "n": 20,
+            "chrf_pp": 44.646,
+            "bleu": 19.831
+          }
+        },
+        "probes_weighted_fidelity": 0.8901,
+        "perf": {
+          "elapsed_s": 235.45,
+          "generated_tokens": 15163,
+          "tok_per_s": 64.4
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 120,
+          "chrf_pp": 48.829,
+          "chrf": 50.283,
+          "bleu": 20.64
+        },
+        "per_register": {
+          "drama": {
+            "n": 20,
+            "chrf_pp": 34.832,
+            "bleu": 9.531
+          },
+          "epic_verse": {
+            "n": 20,
+            "chrf_pp": 50.401,
+            "bleu": 16.922
+          },
+          "history_prose": {
+            "n": 20,
+            "chrf_pp": 46.728,
+            "bleu": 21.348
+          },
+          "koine_nt": {
+            "n": 20,
+            "chrf_pp": 69.398,
+            "bleu": 52.916
+          },
+          "lxx_koine": {
+            "n": 20,
+            "chrf_pp": 59.795,
+            "bleu": 42.543
+          },
+          "philosophy_oratory": {
+            "n": 20,
+            "chrf_pp": 44.713,
+            "bleu": 20.748
+          }
+        },
+        "probes_weighted_fidelity": 0.8901,
+        "perf": {
+          "elapsed_s": 284.4,
+          "generated_tokens": 15127,
+          "tok_per_s": 53.19
+        }
+      }
+    },
+    "pyaegean_v5_q4_k_m": {
+      "gguf_file": "pyaegean-grc-gemma4-12b-Q4_K_M.gguf",
+      "gguf_bytes": 7407574720,
+      "n_passages": 120,
+      "max_tokens": 640,
+      "vocab_check": {
+        "iliad_1_1": {
+          "tokens": 18,
+          "tok_per_word": 3.6,
+          "max_token_id": 269297,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "nt_john_1_1": {
+          "tokens": 14,
+          "tok_per_word": 1.167,
+          "max_token_id": 265274,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "attic_ovs": {
+          "tokens": 12,
+          "tok_per_word": 1.5,
+          "max_token_id": 269325,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true
+        },
+        "english": {
+          "tokens": 10,
+          "tok_per_word": 1.25,
+          "max_token_id": 236764,
+          "uses_extended_vocab": false,
+          "exact_roundtrip": true
+        }
+      },
+      "raw": {
+        "overall": {
+          "n": 120,
+          "chrf_pp": 47.657,
+          "chrf": 49.148,
+          "bleu": 19.172
+        },
+        "per_register": {
+          "drama": {
+            "n": 20,
+            "chrf_pp": 33.106,
+            "bleu": 8.315
+          },
+          "epic_verse": {
+            "n": 20,
+            "chrf_pp": 49.503,
+            "bleu": 15.574
+          },
+          "history_prose": {
+            "n": 20,
+            "chrf_pp": 44.762,
+            "bleu": 19.654
+          },
+          "koine_nt": {
+            "n": 20,
+            "chrf_pp": 66.902,
+            "bleu": 50.523
+          },
+          "lxx_koine": {
+            "n": 20,
+            "chrf_pp": 60.743,
+            "bleu": 44.276
+          },
+          "philosophy_oratory": {
+            "n": 20,
+            "chrf_pp": 43.236,
+            "bleu": 18.337
+          }
+        },
+        "probes_weighted_fidelity": 0.8571,
+        "perf": {
+          "elapsed_s": 216.48,
+          "generated_tokens": 15298,
+          "tok_per_s": 70.67
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 120,
+          "chrf_pp": 48.074,
+          "chrf": 49.497,
+          "bleu": 19.628
+        },
+        "per_register": {
+          "drama": {
+            "n": 20,
+            "chrf_pp": 33.563,
+            "bleu": 9.02
+          },
+          "epic_verse": {
+            "n": 20,
+            "chrf_pp": 49.264,
+            "bleu": 15.503
+          },
+          "history_prose": {
+            "n": 20,
+            "chrf_pp": 46.559,
+            "bleu": 20.762
+          },
+          "koine_nt": {
+            "n": 20,
+            "chrf_pp": 68.619,
+            "bleu": 52.59
+          },
+          "lxx_koine": {
+            "n": 20,
+            "chrf_pp": 62.558,
+            "bleu": 45.51
+          },
+          "philosophy_oratory": {
+            "n": 20,
+            "chrf_pp": 44.48,
+            "bleu": 19.988
+          }
+        },
+        "probes_weighted_fidelity": 0.9231,
+        "perf": {
+          "elapsed_s": 265.09,
+          "generated_tokens": 15343,
+          "tok_per_s": 57.88
+        }
+      }
+    }
+  }
+}

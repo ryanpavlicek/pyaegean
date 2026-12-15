@@ -454,6 +454,43 @@ vm.runInNewContext(code, sandbox, { filename: appJsPath });
     exported.state.offline = true;
   }
 
+  // 17. Local AI Draft drawer opens cleanly, fetches live /api/translate/local/status, and renders exploratory draft
+  exported.openLocalMTDrawer(true);
+  if (!exported.state.showLocalMT) {
+    throw new Error("openLocalMTDrawer did not enable state.showLocalMT");
+  }
+  await exported.loadLocalMTStatus();
+  if (!exported.state.localMTStatus || !Array.isArray(exported.state.localMTStatus.models) || exported.state.localMTStatus.models.length !== 4) {
+    throw new Error("loadLocalMTStatus did not populate 4 GGUF model specs");
+  }
+  const prevFetch2 = sandbox.fetch;
+  sandbox.fetch = async (url, init) => {
+    if (String(url).includes("/api/translate/local") && init && init.method === "POST") {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          text: "In the beginning was the Word.",
+          exploratory: true,
+          provider: "local",
+          model: "pyaegean-grc-12b",
+          grounding_runtime: { mode: "grounded", backend: "baseline", lexica: ["dodson"] },
+        }),
+      };
+    }
+    return prevFetch2(url, init);
+  };
+  try {
+    getBySel("#local-mt-input").value = "ἐν ἀρχῇ ἦν ὁ λόγος.";
+    await exported.runLocalMT();
+    const outEl = getBySel("#local-mt-output");
+    if (!outEl || !String(outEl.innerHTML).includes("Exploratory Local Draft") || !String(outEl.innerHTML).includes("In the beginning was the Word.")) {
+      throw new Error("runLocalMT did not render exploratory draft: " + (outEl ? outEl.innerHTML : "missing"));
+    }
+  } finally {
+    sandbox.fetch = prevFetch2;
+  }
+
   console.log(JSON.stringify({
     ok: true,
     catalog_suggestions: catSug.suggestions.length,

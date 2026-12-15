@@ -10,7 +10,7 @@ a terminal, then return here.
 > flag on one page. This page walks through each command group with worked
 > examples.
 
-> **Available in v0.82.4.** All commands, flags, Greek library collections,
+> **Available in v0.83.0.** All commands, flags, Greek library collections,
 > Septuagint parity options, morpho-syntactic search, SVG diagrams, scholarly
 > handouts, dense semantic/hybrid search, intertextual parallels, research
 > bundle workflows, multi-script workbench controls, and TUI review options on
@@ -101,7 +101,7 @@ single quotes work too; on PowerShell, prefer double quotes.
 ## Command map
 
 ```bash
-aegean --version          # pyaegean 0.82.4
+aegean --version          # pyaegean 0.83.0
 ```
 
 | Group | Commands |
@@ -115,7 +115,7 @@ aegean --version          # pyaegean 0.82.4
 | **`aegean data …`** | `list` `fetch` `remove` `versions` `store` |
 | **`aegean db …`** | `build` `add` `index` `index-syntax` `search` `annotate` `job-status` (SQLite + FTS5 + lexical/syntactic indexes + resumable annotation jobs) |
 | **`aegean review …`** | `export` `merge` `apply` (human-in-the-loop annotation review, editable & calibrated-risk queues) |
-| **`aegean ai …`** | `providers` `translate` `gloss` `summarize` `hypotheses` `ask` `extract` `eval` (exploratory, key-gated) |
+| **`aegean ai …`** | `providers` `translate` `translate-local` `local-setup` `gloss` `summarize` `hypotheses` `ask` `extract` `eval` (exploratory) |
 | **`aegean-mcp`** | Separate console script exposing 31 read/analysis tools to AI agents over MCP stdio |
 
 ---

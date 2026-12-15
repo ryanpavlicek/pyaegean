@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 ai_app = typer.Typer(
     pretty_exceptions_show_locals=False,
-    help="Generative (exploratory; API key per hosted provider, none for local): translate, gloss, summarize, hypotheses, ask, extract, eval, providers.",
+    help="Generative (exploratory; API key per hosted provider, none/zero-dep for local): translate, translate-local, local-setup, gloss, summarize, hypotheses, ask, extract, eval, providers.",
     no_args_is_help=True,
 )
 
@@ -533,6 +533,216 @@ def eval(
             ]
             for r in getattr(report, "cases", ())
         ],
+    )
+
+
+@ai_app.command("translate-local")
+def translate_local_cmd(
+    text: str = typer.Argument(..., help="Ancient Greek text to translate ('-' reads stdin)."),
+    register: str | None = typer.Option(
+        None,
+        "--register",
+        "-r",
+        help="Register hint: koine_nt, lxx_koine, epic_verse, drama, philosophy_oratory, "
+        "history_prose, patristic, classical, koine, documentary, or verse.",
+    ),
+    grounded: bool = typer.Option(
+        True,
+        "--grounded/--raw",
+        help="Attach cached grc-joint-v4 morphosyntactic parse + Autenrieth / Middle Liddell / "
+        "Dodson glosses (default: grounded; zero implicit network downloads).",
+    ),
+    backend: str = typer.Option(
+        "auto",
+        "--backend",
+        help="Local backend: auto (default; detects Ollama/LM Studio/llama-server or cached GGUF), "
+        "server, or llama_cpp (optional [local-mt]).",
+    ),
+    url: str | None = typer.Option(
+        None,
+        "--url",
+        help="Local OpenAI-compatible base URL (e.g. http://localhost:11434/v1 or http://localhost:8080/v1).",
+    ),
+    model: str | None = typer.Option(
+        None,
+        "--model",
+        help="Local model name override (e.g. pyaegean-grc-12b).",
+    ),
+    quant: str = typer.Option(
+        "Q5_K_M",
+        "--quant",
+        help="Preferred cached GGUF quantization tier for llama_cpp: Q4_K_M, Q5_K_M (recommended), Q6_K, or Q8_0.",
+    ),
+    gguf: Path | None = typer.Option(
+        None,
+        "--gguf",
+        help="Explicit path to a local .gguf model file (uses the optional llama_cpp backend).",
+    ),
+    max_tokens: int = typer.Option(
+        640,
+        "--max-tokens",
+        min=1,
+        help="Maximum generated tokens (default: 640).",
+    ),
+    temperature: float = typer.Option(
+        0.0,
+        "--temperature",
+        min=0.0,
+        help="Sampling temperature (default: 0.0 for deterministic philological decoding).",
+    ),
+    output: Path | None = AI_OUTPUT_OPT,
+    trace: bool = TRACE_OPT,
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Translate Ancient Greek locally via Ollama / LM Studio / llama-server or [local-mt] GGUF.
+
+    Uses zero extra dependencies for local HTTP servers and automatically feeds
+    cached grc-joint-v4 parses and lexicon glosses in the Option B v5 specialist
+    prompt format. Output is always labeled exploratory.
+    """
+    from aegean import translate as tr_mod
+
+    if backend not in ("auto", "server", "llama_cpp"):
+        raise fail("backend must be auto, server, or llama_cpp")
+    src_text = read_text(text)
+    result = _run(
+        lambda: tr_mod.translate_local(
+            src_text,
+            register=register,
+            grounded=grounded,
+            backend=cast(Literal["auto", "server", "llama_cpp"], backend),
+            model=model,
+            base_url=url,
+            quant=quant,
+            gguf_path=gguf,
+            max_tokens=max_tokens,
+            temperature=temperature,
+        )
+    )
+    if output is not None:
+        _write_ai_result(result, output, trace=trace)
+        return
+    _emit_result(result, json_out, trace)
+
+
+@ai_app.command("local-setup")
+def local_setup_cmd(
+    quant: str = typer.Option(
+        "Q5_K_M",
+        "--quant",
+        help="Quantization tier: Q4_K_M (6.9 GiB, 8 GB VRAM), Q5_K_M (8.0 GiB, recommended), "
+        "Q6_K (9.1 GiB), or Q8_0 (11.8 GiB).",
+    ),
+    download: bool = typer.Option(
+        False,
+        "--download",
+        help="Download and SHA-256-verify the selected GGUF model into PYAEGEAN_CACHE/local-mt.",
+    ),
+    force: bool = typer.Option(
+        False,
+        "--force",
+        help="Re-download even if the GGUF is already cached.",
+    ),
+    modelfile: Path | None = typer.Option(
+        None,
+        "--modelfile",
+        help="Write a ready-to-run Ollama Modelfile at this path pointing to the selected GGUF.",
+    ),
+    probe: bool = typer.Option(
+        True,
+        "--probe/--no-probe",
+        help="Probe loopback Ollama / LM Studio / llama-server endpoints (default: probe).",
+    ),
+    json_out: bool = JSON_OPT,
+) -> None:
+    """Inspect local Ancient Greek GGUF tiers, detect local servers, or download a verified GGUF."""
+    from aegean import translate as tr_mod
+    from aegean._atomic import atomic_path
+
+    try:
+        target_path = tr_mod.local_mt_path(quant)
+    except ValueError as exc:
+        raise fail(str(exc)) from None
+
+    downloaded_path: Path | None = None
+    if download:
+        def _progress(done: int, total: int) -> None:
+            if not json_out and total > 0 and (done == total or done % (128 << 20) < (1 << 20)):
+                pct = (done / total) * 100.0
+                console().print(
+                    f"  downloading {target_path.name}: {done / 1024**3:.2f} / {total / 1024**3:.2f} GiB ({pct:.1f}%)",
+                    style="dim",
+                    markup=False,
+                )
+
+        downloaded_path = cast(
+            Path,
+            _run(lambda: tr_mod.download_local_mt_model(quant, force=force, progress_cb=_progress)),
+        )
+
+    if modelfile is not None:
+        mf_text = tr_mod.render_ollama_modelfile(downloaded_path or target_path)
+        with writing(modelfile):
+            with atomic_path(modelfile) as tmp:
+                tmp.write_text(mf_text, encoding="utf-8")
+
+    status = tr_mod.local_mt_status(probe_servers=probe)
+    if downloaded_path is not None:
+        status["downloaded"] = str(downloaded_path)
+    if modelfile is not None:
+        status["modelfile"] = str(modelfile)
+
+    if json_out:
+        emit_json(status)
+        return
+
+    from ._common import table
+
+    console().print(
+        f"Local Ancient Greek Translator ({status['repo']})\n"
+        f"  Cache dir: {status['cache_dir']}\n"
+        f"  Ready now: {'yes' if status['ready'] else 'no'}  |  "
+        f"llama-cpp-python: {'installed' if status['llama_cpp_installed'] else 'not installed (optional [local-mt])'}",
+        markup=False,
+    )
+    servers = status.get("detected_servers") or []
+    if servers:
+        for srv in servers:
+            models_str = ", ".join(srv.get("models") or ()) or "(no models listed)"
+            console().print(
+                f"  Server ({srv['name']}): {srv['base_url']} -> {models_str}",
+                markup=False,
+            )
+    else:
+        console().print(
+            "  Servers: none detected on loopback (Ollama :11434, LM Studio :1234, llama-server :8080)",
+            style="dim",
+            markup=False,
+        )
+
+    table(
+        "pinned GGUF tiers",
+        ["quant", "size", "VRAM / RAM", "cached", "notes"],
+        [
+            [
+                f"{m['quant']}*" if m["recommended"] else str(m["quant"]),
+                f"{m['gib']:.2f} GiB",
+                f"{m['min_vram_gb']} GB / {m['min_ram_gb']} GB",
+                "yes" if m["cached"] else "no",
+                str(m["summary"]),
+            ]
+            for m in status["models"]
+        ],
+    )
+    gguf_show = downloaded_path or target_path
+    mf_show = modelfile or (gguf_show.parent / f"Modelfile.{quant.strip().upper()}")
+    console().print(
+        "\nQuick start:\n"
+        f"  1. Download:     aegean ai local-setup --download --quant {quant.strip().upper()}\n"
+        f"  2. Ollama:       ollama create pyaegean-grc-12b -f {mf_show}\n"
+        f"     or llama.cpp: llama-server -m {gguf_show} --jinja -ngl 99 -c 8192 --port 8080\n"
+        '  3. Translate:    aegean ai translate-local "μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος." -r epic_verse',
+        markup=False,
     )
 
 

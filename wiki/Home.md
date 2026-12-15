@@ -5,7 +5,7 @@ alphabetic Greek, Linear A, Linear B, Cypriot, and Cypro-Minoan. It combines a
 script-agnostic corpus layer, Greek NLP, quantitative analysis tools, grounded
 translation, and an optional multi-provider AI layer.
 
-> **Latest PyPI release: v0.82.4 (beta).** The API may still shift before 1.0.
+> **Latest PyPI release: v0.83.0 (beta).** The API may still shift before 1.0.
 > This wiki documents the current release. See the
 > [changelog](https://github.com/ryanpavlicek/pyaegean/blob/main/CHANGELOG.md)
 > for release history.
@@ -82,12 +82,12 @@ greek.accentuation("λόγος").classification    # 'paroxytone'
 | [`aegean.io`](Architecture) | Import and export: load plain text or CSV (`from_text` / `from_text_file` / `from_text_dir` / `from_csv`, `aegean import`); export to EpiDoc (TEI), CSV, Parquet, CoNLL-U, Turtle, JSON-LD, workbench JSON bundles, and zero-dependency LaTeX, Markdown, OOXML DOCX, and BibTeX handouts/commentaries; [loss-aware adapters](Interoperability) preserve analyses across spaCy, Stanza, and CLTK |
 | [`aegean.bundle`](Data-and-Provenance) | Portable, SHA-256-verified, license-clean research bundles (`aegean.bundle` / `aegean bundle create\|inspect\|verify\|extract\|hydrate`) packaging redistributable corpora (or retrieval pointers for NC-licensed datasets), citations, editable review tables, and analysis receipts into one `.zip` archive |
 | [CLI & TUI](CLI) | Interactive shell (bare `aegean`) with predictive completion, `aegean quickstart`, one-stop staged downloader (`aegean setup`), 9-screen TUI (`aegean tui`) with interactive annotation and conflict review (`r` / `aegean tui --review`) and browser launch (`v`), unified resource manager (`aegean library`), search (`aegean find`), bundles (`aegean bundle`), diagnostics (`aegean doctor`), JSON output, and stdin piping |
-| [Greek Visual Browser](Greek-Browser) | `aegean.browser` / `aegean browse`: zero-dependency loopback Greek reader and scholarly workspace with interlinear glosses, inline and side-by-side parallel translations, universal predictive autocomplete across all 13 search and filter inputs, English/Greek title lookup (such as `"Iliad 1.1-5"`), bounded-memory batched neural reading, calibrated uncertainty highlighting, SVG arc/clause diagrams, Smyth/BDF construction chips, frame-narrowed LSJ/Abbott-Smith senses, exploratory discourse tracking, and inline annotation editing (saved to SQLite or `aegean.bundle`). Includes lexical/semantic/hybrid search, an Intertextual Parallels drawer, an exploratory Restore Lacuna drawer (`grc-restore-v1`), syntax search, LaTeX/Markdown/DOCX/BibTeX exports, Strong's/commentary inspectors, metrical scansion, live NLP toggles, and a collapsible 6-tab Library Explorer with One-Stop Staged Setup |
+| [Greek Visual Browser](Greek-Browser) | `aegean.browser` / `aegean browse`: zero-dependency loopback Greek reader and scholarly workspace with interlinear glosses, inline and side-by-side parallel translations, universal predictive autocomplete across all 13 search and filter inputs, English/Greek title lookup (such as `"Iliad 1.1-5"`), bounded-memory batched neural reading, calibrated uncertainty highlighting, SVG arc/clause diagrams, Smyth/BDF construction chips, frame-narrowed LSJ/Abbott-Smith senses, exploratory discourse tracking, and inline annotation editing (saved to SQLite or `aegean.bundle`). Includes lexical/semantic/hybrid search, an Intertextual Parallels drawer, an exploratory Restore Lacuna drawer (`grc-restore-v1`), an exploratory Local AI Draft translation drawer (`pyaegean-grc-gemma4-12b`), syntax search, LaTeX/Markdown/DOCX/BibTeX exports, Strong's/commentary inspectors, metrical scansion, live NLP toggles, and a collapsible 6-tab Library Explorer with One-Stop Staged Setup |
 | [MCP Server](MCP) | `aegean-mcp` (`[mcp]` extra): Model Context Protocol server exposing 31 read, search, corpus, lexicon, transliteration, and analysis tools over stdio |
 | [`aegean.library`](Data-and-Provenance) | Primary resource manager across Python, CLI (`aegean library`, `aegean setup`), TUI (`l`), and browser (`aegean browse`), alongside low-level `aegean data`: inspect bundled vs downloaded items, search hosted datasets, 3,844 Greek collection works, 1,778 Perseus/First1KGreek works, 112 commentaries, 9 lexica, and models, install **12 named packs** (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`) or run 8-stage setup (`setup()`), and remove cached files |
 | [Geography](Geography) | `aegean.geo`: convert a corpus into a geopandas GeoDataFrame (per-inscription or per-site points) from a bundled, Pleiades-aligned Mediterranean and Aegean gazetteer (`144` sites, `unmapped_sites()` coverage audit) |
 | `aegean.viz` ([Analysis](Analysis)) | One-line plots (`[viz]` extra): frequency bars, dispersion/keyness charts, co-occurrence networks, accounting diagonals, scansion grids, and `aegean plot` |
-| [AI Layer](AI-Layer) | Multi-provider clients (Anthropic, OpenAI, Grok, Gemini, OpenRouter, and a local Ollama/LM Studio/llama.cpp option), grounding, caching, exploratory-labeled outputs, hybrid translation, and multi-register translation fidelity evaluation |
+| [AI Layer](AI-Layer) | Multi-provider clients (Anthropic, OpenAI, Grok, Gemini, OpenRouter, and zero-dependency stdlib HTTP for local Ollama, LM Studio, and `llama-server`), grounding, caching, exploratory-labeled outputs, hybrid translation, multi-register fidelity evaluation, and the local Ancient Greek GGUF translator (`pyaegean-grc-gemma4-12b`, `Q5_K_M` default 7.98 GiB, measured at **46.7 chrF++** / **+6.4** and **20.9 BLEU** / **+8.5** over stock Gemma 4 12B on 270 work-disjoint locked-test passages across 6 registers) |
 | [Data & Provenance](Data-and-Provenance) | Bundled data, 62 remote datasets (SHA-256-pinned on download), citation and licensing |
 
 The **[API reference](https://pyaegean.xyz/api/)** documents the supported facade modules,
@@ -96,14 +96,15 @@ with public classes and functions generated from docstrings and type hints.
 ## Install
 
 ```bash
-pip install pyaegean            # core + Linear A + Greek
+pip install pyaegean            # core + Linear A + Greek + stdlib local-server client
 pip install "pyaegean[cli]"     # + the `aegean` command line
 pip install "pyaegean[tui]"     # + the `aegean tui` terminal UI (including annotation review)
 pip install "pyaegean[neural]"  # + local ONNX neural models (parsing, embeddings, lacuna restoration)
-pip install "pyaegean[ai]"      # + Anthropic / OpenAI / Grok / Gemini / OpenRouter clients (openai also drives local Ollama)
+pip install "pyaegean[local-mt]" # + optional in-process llama-cpp-python backend for GGUF translation
+pip install "pyaegean[ai]"      # + Anthropic / OpenAI / Grok / Gemini / OpenRouter clients
 pip install "pyaegean[mcp]"     # + the `aegean-mcp` Model Context Protocol server (31 tools)
 pip install "pyaegean[interop]" # + Python adapters; combine with [cli] for interop CLI commands
-pip install "pyaegean[all]"     # bundled runtime extras, including neural (excludes Parquet, viz-interactive, and framework adapters)
+pip install "pyaegean[all]"     # bundled runtime extras, including neural (excludes Parquet, viz-interactive, local-mt, and framework adapters)
 ```
 
 See [Installation](Installation) for the full extras matrix, and
@@ -116,10 +117,9 @@ changes and completed work. Only open tracks remain below.
 
 ### Current priorities
 
-- [ ] **Parse-grounded local Ancient Greek translation and philology model:** build an optional,
-  locally runnable translation and grammatical-commentary model grounded on `grc-joint-v4` parses,
-  lexicon senses, and semantic translation memory, targeting untranslated patristic, documentary,
-  and technical Greek.
+- [ ] **Local philology and documentary translation expansion:** extend `pyaegean-grc-gemma4-12b`
+  with grammatical commentary, semantic translation memory retrieval, and broader documentary,
+  patristic, and technical Greek coverage.
 
 ### Later tracks
 

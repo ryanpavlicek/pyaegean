@@ -81,7 +81,7 @@ Additional options:
   python -c "import aegean; print(aegean.__version__)"
   ```
 
-- **Pin a release** for reproducibility: `pip install pyaegean==0.82.4`.
+- **Pin a release** for reproducibility: `pip install pyaegean==0.83.0`.
 - **Cached datasets persist across upgrades.** Downloaded assets live in your
   cache directory (see
   [Where are downloaded/fetched files stored?](#where-are-downloadedfetched-files-stored))
@@ -528,8 +528,9 @@ exploratory hypotheses). Every analysis, scansion, corpus, and neural NLP
 feature runs without an API key. To use a hosted provider, install its extra
 and set its key (e.g. `pip install "pyaegean[anthropic]"` and
 `ANTHROPIC_API_KEY`). To run an LLM locally with no API key, use the `local`
-provider (Ollama, LM Studio, llama.cpp, vLLM): `pip install "pyaegean[local]"`
-and set `PYAEGEAN_LOCAL_MODEL`. See
+provider (Ollama, LM Studio, `llama-server`, vLLM) with zero extra Python
+packages (`aegean ai local-setup`, `aegean ai translate-local`, or set
+`PYAEGEAN_LOCAL_MODEL`). See
 [AI Layer → Using a local model](AI-Layer#using-a-local-model-ollama-lm-studio-llamacpp-vllm).
 
 ### Where are downloaded/fetched files stored?

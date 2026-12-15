@@ -755,6 +755,13 @@
                 </span>
                 <span class="menu-check" aria-hidden="true"></span>
               </button>
+              <button id="toggle-local-mt" type="button" class="menu-item menu-toggle-item" role="menuitemcheckbox" aria-checked="false" title="Draft an English translation locally via Ollama, LM Studio, llama-server, or [local-mt] GGUF (EXPLORATORY)">
+                <span class="menu-item-main">
+                  <span class="menu-item-title">Local AI Draft <span class="menu-tag-exp">Exploratory</span></span>
+                  <span class="menu-item-desc">Local GGUF Ancient Greek translator with live parse grounding</span>
+                </span>
+                <span class="menu-check" aria-hidden="true"></span>
+              </button>
               <div class="menu-divider" role="separator"></div>
               <button id="btn-custom-trans" type="button" class="menu-item menu-toggle-item" role="menuitem" title="Attach or edit a custom parallel translation">
                 <span class="menu-item-main">
@@ -874,6 +881,45 @@
         </form>
         <div id="restore-meta" class="muted-meta"></div>
         <div id="restore-results" class="restore-results"></div>
+      </section>
+
+      <!-- Optional Exploratory Local Ancient Greek Translation Drawer -->
+      <section id="local-mt-drawer" class="feature-drawer hidden" aria-label="Exploratory local Ancient Greek translation">
+        <div class="drawer-header">
+          <span class="drawer-title">
+            Local AI Draft (pyaegean-grc-gemma4-12b)
+            <span class="restore-exp-badge">EXPLORATORY</span>
+          </span>
+          <div class="drawer-actions">
+            <select id="local-mt-register" class="toolbar-select" aria-label="Greek register">
+              <option value="classical">Classical Greek</option>
+              <option value="epic_verse">Epic / Homeric Verse</option>
+              <option value="drama">Attic Drama</option>
+              <option value="history_prose">History &amp; Prose</option>
+              <option value="philosophy_oratory">Philosophy / Oratory</option>
+              <option value="koine_nt">New Testament (Koine)</option>
+              <option value="lxx_koine">Septuagint (LXX)</option>
+              <option value="patristic">Patristic Greek</option>
+              <option value="documentary">Documentary / Papyri</option>
+            </select>
+            <label class="restore-check-label" title="Attach cached grc-joint-v4 morphosyntactic parse and dictionary glosses">
+              <input id="local-mt-grounded" type="checkbox" checked />
+              Parse-grounded
+            </label>
+            <button id="btn-local-mt-from-doc" type="button" class="btn-subtle btn-sm">Use Active Text</button>
+            <button id="btn-run-local-mt" type="button" class="btn-primary btn-sm">Draft Translation</button>
+          </div>
+        </div>
+        <div class="restore-caveat-banner">
+          <strong>EXPLORATORY LOCAL DRAFT:</strong> Runs on your own machine (Ollama, LM Studio, <code>llama-server</code>, or <code>pyaegean[local-mt]</code>). Compare alongside scholarly translations, parses, and lexica.
+        </div>
+        <div class="local-mt-endpoint-row">
+          <input id="local-mt-url" class="sidebar-input" type="text" autocomplete="off" placeholder="Auto-detect local server (e.g. http://127.0.0.1:11434/v1)" aria-label="Local server loopback URL" />
+          <input id="local-mt-model" class="sidebar-input" type="text" autocomplete="off" placeholder="Auto-detect model (e.g. pyaegean-grc-12b)" aria-label="Local model name" />
+        </div>
+        <textarea id="local-mt-input" class="local-mt-textarea greek-inline" rows="3" placeholder="Paste or load an Ancient Greek passage from the active reading sheet…" aria-label="Ancient Greek passage for local translation"></textarea>
+        <div id="local-mt-meta" class="muted-meta"></div>
+        <div id="local-mt-output" class="local-mt-output hidden"></div>
       </section>
 
       <!-- Scrollable Reading Sheet -->

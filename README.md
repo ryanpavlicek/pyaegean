@@ -9,7 +9,7 @@ small, zero-dependency-core library.
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](https://github.com/ryanpavlicek/pyaegean/blob/main/LICENSE)
 [![CI](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml/badge.svg)](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml)
 
-> **Latest PyPI release: v0.82.4 (beta).** The API may still shift before 1.0.
+> **Latest PyPI release: v0.83.0 (beta).** The API may still shift before 1.0.
 > The bundled Linear A corpus is a normalized transcription without full epigraphic
 > apparatus; for edition-grade readings consult GORILA or SigLA.
 
@@ -115,6 +115,9 @@ All three models install via `pip install "pyaegean[neural]"`, download on deman
 | **`grc-embed-v1`** (~115 MB) | Dense semantic search, hybrid keyword + meaning (RRF) search, and intertextual parallel discovery across Greek and English (`greek.use_embedder()`, `greek.find_parallels()`, 768d / 256d Matryoshka embeddings) | 6,531 work-disjoint pairs: **0.796 MRR@10**, **87.2% R@5**, **98.2%** hard-negative win (vs. **0.209** lexical baseline) |
 | **`grc-restore-v1`** (~134 MB) | Exploratory exact-length (1 to 20 NFC characters) lacuna restoration for Greek inscriptions and papyri, including diplomatic uppercase (`greek.use_restorer()`, `aegean greek restore`; every output marked `exploratory=True`) | 5,725 document-disjoint spans: **55.0% CER**, **47.9% Top-5** (vs. **71.0%** lexical CER) |
 
+### Optional local Ancient Greek translation model (GGUF)
+`pyaegean-grc-gemma4-12b` (`ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`, Apache-2.0) is an exploratory local Ancient Greek-to-English translator fine-tuned from `google/gemma-4-12B-it` with 8,192 added polytonic Greek BPE tokens and parse-grounded `grc-joint-v4` prompting. It ships in four SHA-256-verified GGUF sizes (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB), connects over pure stdlib HTTP to Ollama, LM Studio, or `llama-server` (or runs in-process via optional `pyaegean[local-mt]`), and integrates into `aegean.translate.translate_local()`, `aegean ai translate-local`, `aegean ai local-setup`, and the `aegean browse` Local AI Draft drawer (every output carries `exploratory=True`). On a balanced 270-passage locked test slice across 6 registers and 13 unseen works, `Q5_K_M` scores **46.7 chrF++** (**+6.4** over stock Gemma 4 12B) and **20.9 BLEU** (**+8.5** over stock).
+
 Full evaluation tables, cross-tool comparisons, protocols, and caveats live in [docs/benchmarks.md](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/benchmarks.md) and [Choosing a Pipeline](https://github.com/ryanpavlicek/pyaegean/wiki/Choosing-a-Pipeline).
 
 ## Where to start
@@ -146,10 +149,9 @@ changes and completed work. Only open tracks remain below.
 
 ### Current priorities
 
-- [ ] **Parse-grounded local Ancient Greek translation and philology model:** build an optional,
-  locally runnable translation and grammatical-commentary model grounded on `grc-joint-v4` parses,
-  lexicon senses, and semantic translation memory, targeting untranslated patristic, documentary,
-  and technical Greek.
+- [ ] **Local philology and documentary translation expansion:** extend `pyaegean-grc-gemma4-12b`
+  with grammatical commentary, semantic translation memory retrieval, and broader documentary,
+  patristic, and technical Greek coverage.
 
 ### Later tracks
 
@@ -184,7 +186,7 @@ If pyaegean helped with published work, please cite both layers:
   author  = {Pavlicek, Ryan},
   title   = {{pyaegean: a Python toolkit for Ancient Greek and the Aegean syllabic scripts}},
   year    = {2026},
-  version = {0.82.4},
+  version = {0.83.0},
   url     = {https://github.com/ryanpavlicek/pyaegean}
 }
 ```

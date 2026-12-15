@@ -2912,6 +2912,34 @@
           "note": "Reachable via the TUI command console (aegean setup) and the one-click One-Stop Staged Setup panel in aegean browse."
         }
       }
+    },
+    {
+      "id": "local-greek-translation",
+      "since": "0.83.0",
+      "python_api": "aegean.translate.translate_local",
+      "summary": "Exploratory local Ancient Greek-to-English GGUF translator (pyaegean-grc-gemma4-12b, Q4_K_M/Q5_K_M/Q6_K/Q8_0) with parse-grounded grc-joint-v4 and cached lexicon prompting, SHA-256 GGUF download and Ollama Modelfile generation, zero-dependency loopback server support (Ollama, LM Studio, llama-server), optional in-process llama-cpp-python backend, CLI commands (aegean ai translate-local, aegean ai local-setup), and an exploratory Local AI Draft drawer in aegean browse.",
+      "surfaces": {
+        "demo": {
+          "status": "excluded",
+          "reason": "needs-neural-model",
+          "note": "Requires a 6.90 to 11.83 GiB local GGUF model running on Ollama, LM Studio, llama-server, or llama-cpp-python, which cannot run in Pyodide."
+        },
+        "mcp": {
+          "status": "excluded",
+          "reason": "needs-neural-model",
+          "note": "The local MCP server intentionally loads no large generative models; local translation is exposed via Python (aegean.translate.translate_local), CLI (aegean ai translate-local), and aegean browse."
+        },
+        "notebooks": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Documented with runnable Python, CLI, and server setup examples in docs/benchmarks.md, wiki/AI-Layer.md, wiki/CLI-AI.md, and wiki/Greek-Browser.md."
+        },
+        "tui": {
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "Reachable via the TUI command console (aegean ai translate-local, aegean ai local-setup) and the Local AI Draft drawer in aegean browse (v)."
+        }
+      }
     }
   ]
 }

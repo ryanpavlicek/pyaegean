@@ -1,8 +1,8 @@
 # Greek NLP benchmarks
 
 Locked-test accuracy for pyaegean's neural models (`grc-joint-v4`, `grc-embed-v1`,
-`grc-restore-v1`) and pure-Python baseline, followed by published numbers from other
-pipelines, the evaluation protocol, and leakage controls.
+`grc-restore-v1`, and `pyaegean-grc-gemma4-12b`) and pure-Python baseline, followed by
+published numbers from other pipelines, the evaluation protocol, and leakage controls.
 
 ## Metric definitions
 
@@ -434,6 +434,48 @@ By lacuna length bucket (`n = 5,725` locked test, polytonic):
   dev parity slice, CPU ONNX matches CUDA EP at **100.00% top-1** (200/200), **100.00%
   top-5** (1,000/1,000), and **0.00 pp CER drift**; against fp32 PyTorch it reaches **96.0%
   top-1**, **96.3% top-5**, and **0.33 pp** polytonic (**0.26 pp** folded) CER drift.
+
+## Exploratory local Ancient Greek translation (`pyaegean-grc-gemma4-12b`)
+
+`pyaegean-grc-gemma4-12b` (`aegean.translate.translate_local()`, `aegean ai translate-local`,
+Hugging Face `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`, Apache-2.0) is a local Ancient
+Greek-to-English translator fine-tuned from `google/gemma-4-12B-it` with an extended
+270,336-token polytonic Greek BPE vocabulary (+8,192 Greek tokens, tied embeddings, 4/4 top-1
+merge logit parity). Every output carries `exploratory=True`; verify wording, syntax, and
+technical terminology against primary editions and lexica.
+
+Locked-test qualification (`n = 270` passages: 45 per register across 6 registers and 13
+unseen works, work-disjoint from training; `llama-server --jinja`, greedy decoding,
+`enable_thinking=false`, `max_tokens=640`, NVIDIA L4; zero empty outputs and zero template
+leaks; evidence: `training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json`):
+
+| Model (GGUF) | Size | Raw chrF++ | Raw BLEU | Raw Probe Fidelity | Grounded chrF++ | Grounded BLEU | Grounded Probe Fidelity | Speed (raw / grounded tok/s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Stock `google/gemma-4-12B-it` (`Q4_K_M`) | 6.87 GiB | 39.93 | 12.08 | **93.4%** | 40.31 | 12.36 | 90.1% | 66.0 / 52.1 |
+| `pyaegean-grc-gemma4-12b` (`Q4_K_M`) | 6.90 GiB | 45.93 | 20.12 | 89.0% | 46.31 | 20.45 | **92.3%** | **71.3** / **56.2** |
+| **`pyaegean-grc-gemma4-12b` (`Q5_K_M`, default)** | **7.98 GiB** | 46.24 | **20.66** | 89.0% | **46.74** | 20.86 | 89.0% | 65.0 / 52.3 |
+| `pyaegean-grc-gemma4-12b` (`Q8_0`) | 11.83 GiB | **46.44** | 20.57 | 89.0% | 46.64 | **21.02** | **92.3%** | 50.3 / 42.6 |
+
+Grounded per-register scores (`n = 45` per register; `grc-joint-v4` morphosyntactic parse +
+Autenrieth / Middle Liddell / Dodson lexica):
+
+| Register | Stock `Q4_K_M` chrF++ | `Q5_K_M` chrF++ | Gain | Stock `Q4_K_M` BLEU | `Q5_K_M` BLEU | Gain |
+|---|---:|---:|---:|---:|---:|---:|
+| Septuagint Koine (`lxx_koine`) | 46.78 | **60.38** | +13.60 | 22.89 | **41.96** | +19.07 |
+| Epic verse (`epic_verse`) | 34.52 | **45.49** | +10.97 | 9.34 | **20.05** | +10.71 |
+| New Testament Koine (`koine_nt`) | 58.05 | **68.01** | +9.96 | 32.78 | **50.71** | +17.93 |
+| Philosophy and oratory (`philosophy_oratory`) | 42.40 | **49.11** | +6.71 | 13.70 | **22.69** | +8.98 |
+| History prose (`history_prose`) | 34.73 | **39.98** | +5.25 | 8.22 | **15.79** | +7.57 |
+| Drama (`drama`) | 40.28 | **44.82** | +4.54 | 9.77 | **15.89** | +6.11 |
+
+- **Quantization tiers and hardware guidance:** four SHA-256-pinned GGUF files are hosted on
+  Hugging Face (`aegean ai local-setup --download --quant <TIER>`): `Q4_K_M` (**6.90 GiB**,
+  8 GB VRAM or 16 GB RAM), `Q5_K_M` (**7.98 GiB**, recommended default, 12 GB VRAM or 16 GB
+  RAM), `Q6_K` (**9.14 GiB**, 16 GB VRAM or 24 GB RAM), and `Q8_0` (**11.83 GiB**, 16 to 24 GB
+  VRAM or 32 GB RAM).
+- **Local runtimes:** connects over pure stdlib HTTP (`LocalClient`) to Ollama, LM Studio, or
+  `llama-server` with zero extra Python packages, or runs in-process via optional
+  `pip install "pyaegean[local-mt]"` (`llama-cpp-python`).
 
 ## Pure-Python offline baseline
 

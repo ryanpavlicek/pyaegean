@@ -10,12 +10,13 @@ Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [CLI: Corpora
 ## AI — `aegean ai …` (exploratory, key-gated)
 
 Every output from `aegean ai` is **exploratory**: a labeled model hypothesis
-paired with its grounding evidence, never a citable fact or decipherment. Each
-command requires a provider SDK extra (such as
-`pip install "pyaegean[anthropic]"`) and, for hosted providers, that provider's
-API key in the environment. The `local` provider connects to a local server
-(Ollama, LM Studio, llama.cpp) and requires no key. Without a key, hosted
-commands exit `1` with an error message and make no network request.
+paired with its grounding evidence, never a citable fact or decipherment. Hosted
+providers require a provider SDK extra (such as
+`pip install "pyaegean[anthropic]"`) and that provider's API key in the
+environment. The `local` provider connects over Python's standard library to a
+local OpenAI-compatible server (Ollama, LM Studio, `llama-server`) with zero
+extra packages and no API key. Without a key, hosted commands exit `1` with an
+error message and make no network request.
 
 ```bash
 aegean ai providers
@@ -27,9 +28,12 @@ aegean ai providers
 # openrouter
 ```
 
-Commands (all take `--provider` and `--model`; most take `--trace`):
+Commands (all hosted commands take `--provider` and `--model`; most take `--trace`):
 
 ```bash
+aegean ai local-setup                                          # inspect local servers + GGUF tiers
+aegean ai local-setup --download --quant Q5_K_M                # download SHA-256-verified GGUF + Ollama Modelfile
+aegean ai translate-local "ἐν ἀρχῇ ἦν ὁ λόγος" --register koine_nt
 aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος"                      # grounded hybrid translation
 aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος" --mode full          # + rare-word glosses in grounding
 aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος" --greek-backend neural --verify --trace
@@ -41,6 +45,19 @@ aegean ai ask "What is KU-RO?" --corpus lineara --trace       # answer from supp
 aegean ai extract "OLE S 1" --fields commodity,amount         # structured JSON for jq
 aegean ai eval --provider anthropic                           # grounding-fidelity eval
 ```
+
+`local-setup` probes local loopback servers (Ollama `:11434`, LM Studio `:1234`,
+`llama-server` `:8080`), lists the four SHA-256-pinned `pyaegean-grc-gemma4-12b`
+GGUF quantizations (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB default, `Q6_K` 9.14 GiB,
+`Q8_0` 11.83 GiB), downloads a verified GGUF on request (`--download`), and
+emits a ready-to-use Ollama `Modelfile` (`--modelfile`). `translate-local`
+builds a strictly offline morphosyntactic and lexical prompt from cached
+`grc-joint-v4` plus Autenrieth / Middle Liddell / Dodson (falling back to the
+zero-dependency baseline when `grc-joint-v4` is absent) and auto-routes to a
+running loopback server or optional in-process `llama-cpp-python`
+(`pyaegean[local-mt]`). Pass `--no-grounded` to send raw Ancient Greek,
+`--backend server|llama-cpp` to lock the runtime, or `-` as input to read from
+stdin.
 
 `--corpus NAME` grounds the prompt on that corpus's frequent words. `--trace`
 prints the grounding provenance beneath the answer, grouped by source (local

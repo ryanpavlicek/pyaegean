@@ -394,6 +394,14 @@ def _make_handler(
                     self._send_json(200, _service.restore_status_payload())
                     return
 
+                if route == "/api/translate/local/status":
+                    probe_flag = self._qs_bool(qs, "probe", True)
+                    self._send_json(
+                        200,
+                        _service.local_translate_status_payload(probe_servers=probe_flag),
+                    )
+                    return
+
                 if route == "/api/restore":
                     raw_len = self._qs_first(qs, "lacuna_length", "")
                     lac_len_opt = int(raw_len) if raw_len else None
@@ -1046,6 +1054,37 @@ def _make_handler(
                     )
                     return
 
+                if route == "/api/translate/local":
+                    raw_text = body.get("text")
+                    if not isinstance(raw_text, str):
+                        raise ValueError("'text' must be a string")
+                    raw_reg = body.get("register")
+                    if raw_reg is not None and not isinstance(raw_reg, str):
+                        raise ValueError("'register' must be a string or null")
+                    raw_url = body.get("base_url") if "base_url" in body else body.get("url")
+                    if raw_url is not None and not isinstance(raw_url, str):
+                        raise ValueError("'base_url' must be a string or null")
+                    raw_model = body.get("model")
+                    if raw_model is not None and not isinstance(raw_model, str):
+                        raise ValueError("'model' must be a string or null")
+                    raw_max_tok = body.get("max_tokens", 640)
+                    if isinstance(raw_max_tok, bool):
+                        raise ValueError("'max_tokens' must be an integer")
+                    self._send_json(
+                        200,
+                        _service.local_translate_payload(
+                            raw_text,
+                            register=(raw_reg.strip() or None) if raw_reg is not None else None,
+                            grounded=bool(body.get("grounded", True)),
+                            backend=str(body.get("backend") or "auto"),
+                            base_url=(raw_url.strip() or None) if raw_url is not None else None,
+                            model=(raw_model.strip() or None) if raw_model is not None else None,
+                            quant=str(body.get("quant") or "Q5_K_M"),
+                            max_tokens=int(raw_max_tok),
+                        ),
+                    )
+                    return
+
                 if route == "/api/export":
                     raw_sentences = body.get("sentences")
                     raw_blocks = body.get("blocks")
@@ -1123,6 +1162,9 @@ def _make_handler(
                     "EmbedBundleError",
                     "RestorerNotLoadedError",
                     "RestoreBundleError",
+                    "AIError",
+                    "ProviderCallError",
+                    "ProviderNotInstalled",
                 ):
                     self._send_error_json(503, str(exc), kind=ename)
                 else:

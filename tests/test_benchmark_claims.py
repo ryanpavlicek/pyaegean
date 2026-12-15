@@ -664,3 +664,85 @@ def test_grc_restore_v1_claims_match_evidence_and_docs() -> None:
             assert tok in text, f"grc-restore-v1 echo {tok} missing from {rel}"
 
 
+def test_grc_local_mt_v1_claims_match_evidence_and_docs() -> None:
+    """The pyaegean-grc-gemma4-12b local translation locked-test benchmarks stay pinned across
+    published-claims.json, the evidence JSON, LOCAL_MT_MODELS, and docs."""
+    from aegean.translate import LOCAL_MT_DEFAULT_QUANT, LOCAL_MT_MODELS, LOCAL_MT_REPO
+
+    reg = _claims()["grc_local_mt_v1"]
+    ev = json.loads(_read(reg["source_evidence"]))
+    assert ev["locked_test_touched"] is True
+    assert ev["exploratory"] is True
+    assert reg["exploratory"] is True
+    assert reg["model_id"] == ev["model_id"] == LOCAL_MT_REPO
+    assert reg["default_quant"] == LOCAL_MT_DEFAULT_QUANT == "Q5_K_M"
+    assert reg["extended_vocab_size"] == ev["vocabulary"]["extended_vocab_size"] == 270336
+    assert reg["added_polytonic_greek_tokens"] == ev["vocabulary"]["added_polytonic_greek_tokens"] == 8192
+    assert reg["n_passages"] == ev["locked_test_slice"]["n_passages"] == 270
+    assert reg["per_register"] == ev["locked_test_slice"]["per_register"] == 45
+    assert reg["unique_works"] == ev["locked_test_slice"]["unique_works"] == 13
+    assert reg["zero_empty_outputs"] is ev["protocol"]["zero_empty_outputs"] is True
+    assert reg["zero_template_leaks"] is ev["protocol"]["zero_template_leaks"] is True
+
+    ev_arts = {a["quant"]: a for a in ev["gguf_artifacts"]}
+    for q in ("Q4_K_M", "Q5_K_M", "Q6_K", "Q8_0"):
+        assert reg["artifacts"][q]["bytes"] == ev_arts[q]["bytes"] == LOCAL_MT_MODELS[q].bytes, q
+        assert reg["artifacts"][q]["sha256"] == ev_arts[q]["sha256"] == LOCAL_MT_MODELS[q].sha256, q
+
+    for variant in (
+        "stock_gemma4_12b_q4_k_m",
+        "pyaegean_v5_q4_k_m",
+        "pyaegean_v5_q5_k_m",
+        "pyaegean_v5_q8_0",
+    ):
+        for mode in ("raw", "grounded"):
+            ev_m = ev["locked_test_results"][variant][mode]
+            reg_m = reg[variant][mode]
+            assert reg_m["chrf_pp"] == round(ev_m["overall"]["chrf_pp"], 2), f"{variant}.{mode}.chrf_pp"
+            assert reg_m["bleu"] == round(ev_m["overall"]["bleu"], 2), f"{variant}.{mode}.bleu"
+            assert reg_m["probes_weighted_fidelity"] == round(
+                ev_m["probes_weighted_fidelity"] * 100, 1
+            ), f"{variant}.{mode}.fidelity"
+            assert reg_m["tok_per_s"] == round(ev_m["perf"]["tok_per_s"], 1), f"{variant}.{mode}.tok_per_s"
+
+    ev_q5_reg = ev["locked_test_results"]["pyaegean_v5_q5_k_m"]["grounded"]["per_register"]
+    ev_st_reg = ev["locked_test_results"]["stock_gemma4_12b_q4_k_m"]["grounded"]["per_register"]
+    for rname, reg_r in reg["by_register_grounded_q5_k_m"].items():
+        assert reg_r["chrf_pp"] == round(ev_q5_reg[rname]["chrf_pp"], 2), rname
+        assert reg_r["bleu"] == round(ev_q5_reg[rname]["bleu"], 2), rname
+        assert reg_r["stock_chrf_pp"] == round(ev_st_reg[rname]["chrf_pp"], 2), rname
+        assert reg_r["stock_bleu"] == round(ev_st_reg[rname]["bleu"], 2), rname
+
+    for rel in ("docs/benchmarks.md", "wiki/Benchmarks.md"):
+        text = _read(rel)
+        assert reg["source_evidence"] in text, rel
+        for tok in (
+            "pyaegean-grc-gemma4-12b",
+            f"{reg['pyaegean_v5_q5_k_m']['grounded']['chrf_pp']:.2f}",
+            f"{reg['pyaegean_v5_q5_k_m']['grounded']['bleu']:.2f}",
+            f"{reg['pyaegean_v5_q4_k_m']['grounded']['chrf_pp']:.2f}",
+            f"{reg['pyaegean_v5_q4_k_m']['grounded']['bleu']:.2f}",
+            f"{reg['pyaegean_v5_q8_0']['grounded']['chrf_pp']:.2f}",
+            f"{reg['pyaegean_v5_q8_0']['grounded']['bleu']:.2f}",
+            f"{reg['stock_gemma4_12b_q4_k_m']['grounded']['chrf_pp']:.2f}",
+            f"{reg['stock_gemma4_12b_q4_k_m']['grounded']['bleu']:.2f}",
+            "7.98 GiB",
+            "6.90 GiB",
+            "exploratory=True",
+        ):
+            assert tok in text, f"grc_local_mt_v1 metric {tok} missing from {rel}"
+
+    # 1-decimal headline echoes (rounded directly from full precision) in README and wiki/Home
+    ev_q5 = ev["locked_test_results"]["pyaegean_v5_q5_k_m"]["grounded"]["overall"]
+    ev_st = ev["locked_test_results"]["stock_gemma4_12b_q4_k_m"]["grounded"]["overall"]
+    hl_chrf = f"{ev_q5['chrf_pp']:.1f}"
+    hl_bleu = f"{ev_q5['bleu']:.1f}"
+    hl_d_chrf = f"+{ev_q5['chrf_pp'] - ev_st['chrf_pp']:.1f}"
+    hl_d_bleu = f"+{ev_q5['bleu'] - ev_st['bleu']:.1f}"
+    for rel in ("README.md", "wiki/Home.md"):
+        text = _read(rel)
+        for tok in ("pyaegean-grc-gemma4-12b", hl_chrf, hl_bleu, hl_d_chrf, hl_d_bleu):
+            assert tok in text, f"grc_local_mt_v1 echo {tok} missing from {rel}"
+
+
+

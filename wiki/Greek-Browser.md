@@ -142,6 +142,15 @@ The browser renders a three-pane scholarly reader:
      selection (`unknown`, `epigraphy`, `papyrus`, `diplomatic_upper`),
      diplomatic uppercase stone folding, calibrated confidence bars, inline
      Leiden previews, and mandatory `EXPLORATORY` warnings.
+   - **Exploratory Local AI Draft drawer (`Tools` → `Local AI Draft`, `EXPLORATORY`):**
+     runs `pyaegean-grc-gemma4-12b` locally against a detected loopback server
+     (Ollama `:11434`, LM Studio `:1234`, `llama-server` `:8080`) or optional
+     in-process `llama-cpp-python` (`GET /api/translate/local/status`,
+     `POST /api/translate/local`). Includes register selection, a toggle for
+     offline `grc-joint-v4` parse + lexicon grounding, a **Use Active Text**
+     button, and a `Local AI Draft` shortcut inside the translation banner.
+     Scholarly parallel translations stay intact, and `/api/translate/local`
+     rejects non-loopback `base_url` values with HTTP `400`.
    - **Parallel English translations & NT editions:** align cached open-licensed
      English translations inline beneath passages (`aegean library install
      translations`, covering the World English Bible NT, Updated Brenton
@@ -151,9 +160,10 @@ The browser renders a three-pane scholarly reader:
      (such as `1.1–4`), a **Side-by-Side** (`c`) two-column toggle for reading
      Greek on the left and English on the right, and source/license attribution.
      When a passage lacks a cached translation, toggling **Translation**
-     displays an explicit banner with a one-click Download button and `+ Custom
-     Translation` shortcut. Also compare across 9 Greek NT editions (`compare_editions`) and 13 early
-     manuscript witnesses (`01`–`05`, `032`, `P45`–`P75`).
+     displays an explicit banner with a one-click Download button, a `Local AI
+     Draft` button, and a `+ Custom Translation` shortcut. Also compare across 9
+     Greek NT editions (`compare_editions`) and 13 early manuscript witnesses
+     (`01`–`05`, `032`, `P45`–`P75`).
    - **Hover & click highlighting:** hovering over a token highlights the word
      and, when parsed, its syntactic head and dependents; clicking pins the word
      in the right inspector.

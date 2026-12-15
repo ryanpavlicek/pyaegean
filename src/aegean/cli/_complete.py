@@ -469,7 +469,7 @@ def _option_value_choices(
             ("grok", "xAI Grok"),
             ("gemini", "Google Gemini"),
             ("openrouter", "OpenRouter"),
-            ("local", "local OpenAI-compatible server (Ollama/vLLM)"),
+            ("local", "local OpenAI-compatible server (Ollama/LM Studio/llama-server)"),
         ], False
     if opt == "--mode" and cmd_path == ("ai", "translate"):
         return [
@@ -477,6 +477,31 @@ def _option_value_choices(
             ("full", "morphology + concise gated glosses"),
             ("lemma", "legacy lemma lines + gated LSJ glosses"),
             ("none", "no local philological grounding"),
+        ], False
+    if opt == "--register" and cmd_path == ("ai", "translate-local"):
+        return [
+            ("classical", "general Classical prose or verse (default)"),
+            ("epic_verse", "Archaic / Homeric hexameter verse"),
+            ("drama", "Attic tragedy and comedy"),
+            ("history_prose", "Classical and Hellenistic historiography"),
+            ("philosophy_oratory", "philosophical dialogues and Attic oratory"),
+            ("koine_nt", "New Testament Koine Greek"),
+            ("lxx_koine", "Septuagint Koine Greek"),
+            ("patristic", "Patristic Greek"),
+            ("byzantine", "Byzantine Greek"),
+        ], False
+    if opt == "--backend" and cmd_path == ("ai", "translate-local"):
+        return [
+            ("auto", "prefer loopback server, fall back to llama-cpp-python (default)"),
+            ("server", "local OpenAI-compatible server only"),
+            ("llama-cpp", "in-process llama-cpp-python only"),
+        ], False
+    if opt == "--quant" and cmd_path in (("ai", "translate-local"), ("ai", "local-setup")):
+        return [
+            ("Q5_K_M", "7.98 GiB recommended default (12-16 GB RAM/VRAM)"),
+            ("Q4_K_M", "6.90 GiB compact laptop tier (8-12 GB RAM/VRAM)"),
+            ("Q6_K", "9.14 GiB high-fidelity tier (16 GB+ RAM/VRAM)"),
+            ("Q8_0", "11.83 GiB near-lossless research tier (16-24 GB RAM/VRAM)"),
         ], False
     if (
         (cmd_path == ("setup",) and opt in ("-p", "--profile"))

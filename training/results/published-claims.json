@@ -588,5 +588,132 @@
   },
   "source_evidence": "training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json",
   "protocol": "One-shot canonical CPU locked-test qualification (CPUExecutionProvider, beam_size=5, top_k=5, exact length L=1..20) of the frozen grc-restore-v1 ONNX bundle against the exact-length 5-gram character lexical baseline on the document- and TM-ID-disjoint held-out test split (5,725 strictly attested certain-target spans across DDbDP papyri and I.Sicily, IOSPE, Aphrodisias, EDH + matched 1,000-span diplomatic uppercase slice; zero train/dev/test overlap; zero NC corpora; zero editorial restorations). All outputs carry exploratory=True."
+ },
+ "grc_local_mt_v1": {
+  "model_id": "ryanpavlicek/pyaegean-grc-gemma4-12b-gguf",
+  "base_model": "google/gemma-4-12B-it",
+  "default_quant": "Q5_K_M",
+  "exploratory": true,
+  "extended_vocab_size": 270336,
+  "added_polytonic_greek_tokens": 8192,
+  "n_passages": 270,
+  "per_register": 45,
+  "unique_works": 13,
+  "zero_empty_outputs": true,
+  "zero_template_leaks": true,
+  "artifacts": {
+   "Q4_K_M": {
+    "bytes": 7407574720,
+    "sha256": "39abdab61b0f788ae9c1ca6451fc0ee085b69610c514196ba9ea970d4a8bf4c1"
+   },
+   "Q5_K_M": {
+    "bytes": 8573460160,
+    "sha256": "316155af56fe1103aa671d293d880cd6188535786e179be3325262b27538495a"
+   },
+   "Q6_K": {
+    "bytes": 9812213440,
+    "sha256": "835b84626a3fb5f8d23a3944de4dda458e50e63d2e6db8107a312153d9ab9a7a"
+   },
+   "Q8_0": {
+    "bytes": 12703456960,
+    "sha256": "d7bb0835b9403b296092df94c5cce9641c07ded83e2a1388085022076142ae95"
+   }
+  },
+  "stock_gemma4_12b_q4_k_m": {
+   "raw": {
+    "chrf_pp": 39.93,
+    "bleu": 12.08,
+    "probes_weighted_fidelity": 93.4,
+    "tok_per_s": 66.0
+   },
+   "grounded": {
+    "chrf_pp": 40.31,
+    "bleu": 12.36,
+    "probes_weighted_fidelity": 90.1,
+    "tok_per_s": 52.1
+   }
+  },
+  "pyaegean_v5_q4_k_m": {
+   "raw": {
+    "chrf_pp": 45.93,
+    "bleu": 20.12,
+    "probes_weighted_fidelity": 89.0,
+    "tok_per_s": 71.3
+   },
+   "grounded": {
+    "chrf_pp": 46.31,
+    "bleu": 20.45,
+    "probes_weighted_fidelity": 92.3,
+    "tok_per_s": 56.2
+   }
+  },
+  "pyaegean_v5_q5_k_m": {
+   "raw": {
+    "chrf_pp": 46.24,
+    "bleu": 20.66,
+    "probes_weighted_fidelity": 89.0,
+    "tok_per_s": 65.0
+   },
+   "grounded": {
+    "chrf_pp": 46.74,
+    "bleu": 20.86,
+    "probes_weighted_fidelity": 89.0,
+    "tok_per_s": 52.3
+   }
+  },
+  "pyaegean_v5_q8_0": {
+   "raw": {
+    "chrf_pp": 46.44,
+    "bleu": 20.57,
+    "probes_weighted_fidelity": 89.0,
+    "tok_per_s": 50.3
+   },
+   "grounded": {
+    "chrf_pp": 46.64,
+    "bleu": 21.02,
+    "probes_weighted_fidelity": 92.3,
+    "tok_per_s": 42.6
+   }
+  },
+  "by_register_grounded_q5_k_m": {
+   "drama": {
+    "chrf_pp": 44.82,
+    "bleu": 15.89,
+    "stock_chrf_pp": 40.28,
+    "stock_bleu": 9.77
+   },
+   "epic_verse": {
+    "chrf_pp": 45.49,
+    "bleu": 20.05,
+    "stock_chrf_pp": 34.52,
+    "stock_bleu": 9.34
+   },
+   "history_prose": {
+    "chrf_pp": 39.98,
+    "bleu": 15.79,
+    "stock_chrf_pp": 34.73,
+    "stock_bleu": 8.22
+   },
+   "koine_nt": {
+    "chrf_pp": 68.01,
+    "bleu": 50.71,
+    "stock_chrf_pp": 58.05,
+    "stock_bleu": 32.78
+   },
+   "lxx_koine": {
+    "chrf_pp": 60.38,
+    "bleu": 41.96,
+    "stock_chrf_pp": 46.78,
+    "stock_bleu": 22.89
+   },
+   "philosophy_oratory": {
+    "chrf_pp": 49.11,
+    "bleu": 22.69,
+    "stock_chrf_pp": 42.4,
+    "stock_bleu": 13.7
+   }
+  },
+  "source_evidence": "training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json",
+  "protocol": "One-shot locked-test qualification of pyaegean-grc-gemma4-12b GGUF exports (Q4_K_M, Q5_K_M, Q8_0) vs. stock google/gemma-4-12B-it Q4_K_M on a balanced 270-passage slice (45 passages x 6 registers across 13 unseen works, work-disjoint from training) via llama.cpp llama-server (--jinja, greedy decoding, enable_thinking=false, max_tokens=640) in both raw and grc-joint-v4 parse-grounded modes. All outputs carry exploratory=True."
  }
 }

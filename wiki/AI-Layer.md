@@ -67,13 +67,14 @@ models running on your own machine without an API key or network access.
 | xAI Grok | `grok` | `pyaegean[grok]` | `XAI_API_KEY` | `XAI_MODEL` | `grok-2-latest` |
 | Google Gemini | `gemini` | `pyaegean[gemini]` | `GEMINI_API_KEY` | `GEMINI_MODEL` | `gemini-2.5-pro` |
 | OpenRouter | `openrouter` | `pyaegean[openrouter]` | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL` | `openai/gpt-4o-mini` |
-| Local (Ollama, …) | `local` | `pyaegean[local]` | `PYAEGEAN_LOCAL_API_KEY` (optional) | `PYAEGEAN_LOCAL_MODEL` | none (set explicitly) |
+| Local (Ollama, …) | `local` | *(none; stdlib HTTP)* | `PYAEGEAN_LOCAL_API_KEY` (optional) | `PYAEGEAN_LOCAL_MODEL` | none (set explicitly) |
 
 > Override any default model without editing code (see
-> [Model selection](#model-selection)). Grok, OpenRouter, and `local` call
-> OpenAI-compatible endpoints through the `openai` SDK. OpenRouter routes to
-> multiple vendors with `vendor/model` ids (such as `anthropic/claude-3.5-sonnet`)
-> set via `OPENROUTER_MODEL`.
+> [Model selection](#model-selection)). Grok and OpenRouter call
+> OpenAI-compatible endpoints through the `openai` SDK, while `local` uses
+> Python's standard library HTTP client directly with zero extra packages.
+> OpenRouter routes to multiple vendors with `vendor/model` ids (such as
+> `anthropic/claude-3.5-sonnet`) set via `OPENROUTER_MODEL`.
 
 List registered providers and construct a client:
 
@@ -85,7 +86,7 @@ ai.list_providers()                         # ['anthropic', 'gemini', 'grok', 'l
 client = ai.get_client("anthropic")         # requires pyaegean[anthropic] + API key
 client = ai.get_client("openai", model="gpt-4o")
 client = ai.get_client("gemini", api_key="…")
-client = ai.get_client("local", model="llama3.1")  # a model pulled in Ollama
+client = ai.get_client("local", model="pyaegean-grc")  # zero extra deps (Ollama / LM Studio / llama-server)
 ```
 
 From the shell:
@@ -102,20 +103,20 @@ aegean ai providers
 
 ### Using a local model (Ollama, LM Studio, llama.cpp, vLLM)
 
-The `local` provider connects to any server exposing OpenAI `/v1/chat/completions`,
-running locally with no API key, external network traffic, or per-token fee. It
-uses the `openai` SDK (`pip install "pyaegean[local]"` or `pyaegean[openai]`).
+The `local` provider connects over Python's standard library (`urllib.request`)
+to any server exposing OpenAI `/v1/chat/completions`, running locally with zero
+extra Python packages, no API key, no external network traffic, and no per-token
+fee.
 
 | Server | Startup | `PYAEGEAN_LOCAL_URL` |
 | --- | --- | --- |
-| **Ollama** | `ollama serve`, then `ollama pull llama3.1` | `http://localhost:11434/v1` (default) |
-| **LM Studio** | start its local server | `http://localhost:1234/v1` |
-| **llama.cpp** | `llama-server -m model.gguf` | `http://localhost:8080/v1` |
+| **Ollama** | `ollama serve`, then `ollama create pyaegean-grc -f Modelfile.Q5_K_M` | `http://localhost:11434/v1` (default) |
+| **LM Studio** | load GGUF and start its local server | `http://localhost:1234/v1` |
+| **llama.cpp** | `llama-server -m pyaegean-grc-gemma4-12b-Q5_K_M.gguf --jinja` | `http://localhost:8080/v1` |
 | **vLLM / LocalAI** | per server docs | that server's base URL |
 
 ```bash
-pip install "pyaegean[local]"            # installs the OpenAI SDK
-export PYAEGEAN_LOCAL_MODEL=llama3.1     # model available on your local server
+export PYAEGEAN_LOCAL_MODEL=pyaegean-grc     # model served locally
 # PYAEGEAN_LOCAL_URL defaults to Ollama's http://localhost:11434/v1
 aegean ai translate --provider local "μῆνιν ἄειδε θεά"
 ```
@@ -123,17 +124,55 @@ aegean ai translate --provider local "μῆνιν ἄειδε θεά"
 ```python
 from aegean import ai, translate
 
-client = ai.get_client("local", model="llama3.1")
+client = ai.get_client("local", model="pyaegean-grc")
 translate.translate("μῆνιν ἄειδε θεά", client=client)
 ```
 
-A model name is required (`PYAEGEAN_LOCAL_MODEL` or `model=`) because no universal
-local default exists. Most local servers ignore the API key, so `local` sends a
-placeholder unless `PYAEGEAN_LOCAL_API_KEY` is set (for example, vLLM started with
-`--api-key`). Grounding, exploratory labeling, provenance, response caching, and
-`translate(verify=True)` behave identically to hosted providers. Small local models
-make more grammatical and lexical mistakes than frontier models, so inspect their
-grounding traces carefully.
+A model name is required (`PYAEGEAN_LOCAL_MODEL` or `model=`) for general
+`ai.get_client("local")` calls because no universal local default exists. Most
+local servers ignore the API key, so `local` sends a placeholder unless
+`PYAEGEAN_LOCAL_API_KEY` is set (for example, vLLM started with `--api-key`).
+
+### Local Ancient Greek specialist translator (`pyaegean-grc-gemma4-12b`)
+
+For dedicated offline Ancient Greek-to-English drafting, pyaegean provides a
+fine-tuned 12B Gemma 4 model (`ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`,
+Apache-2.0, extended 270,336-token polytonic Greek BPE vocabulary) in four
+SHA-256-verified GGUF quantizations (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB
+recommended default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB). See
+[Benchmarks](Benchmarks) for locked-test scores across six registers.
+
+```bash
+# 1. Inspect detected loopback servers and GGUF hardware tiers
+aegean ai local-setup
+
+# 2. Download the recommended Q5_K_M GGUF (SHA-256 verified) and generate an Ollama Modelfile
+aegean ai local-setup --download --quant Q5_K_M
+
+# 3. Register with Ollama (or load the GGUF in LM Studio / llama-server)
+ollama create pyaegean-grc -f ~/.cache/pyaegean/local-mt/Modelfile.Q5_K_M
+
+# 4. Translate locally with offline grc-joint-v4 parse + lexicon grounding
+aegean ai translate-local "Ἐν ἀρχῇ ἦν ὁ λόγος." --register koine_nt
+```
+
+```python
+from aegean import translate
+
+res = translate.translate_local(
+    "μῆνιν ἄειδε θεά, Πηληϊάδεω Ἀχιλῆος",
+    register="epic_verse",
+    grounded=True,   # uses cached grc-joint-v4 + cached lexica with zero implicit network fetches
+)
+print(res.labeled())
+```
+
+`translate_local()` auto-routes to a detected loopback server (Ollama, LM
+Studio, or `llama-server`) with zero extra Python packages, or falls back to
+in-process `llama-cpp-python` when `pip install "pyaegean[local-mt]"` is
+installed alongside a cached GGUF. Every result returns an `ExploratoryResult`
+with `exploratory=True`. Verify grammar, nuance, and technical terms against
+primary editions and lexica.
 
 ### `get_client` arguments
 

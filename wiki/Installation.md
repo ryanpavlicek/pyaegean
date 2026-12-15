@@ -90,7 +90,8 @@ Complete extras matrix:
 | `pyaegean[openai]` | `openai>=1.55.3` | OpenAI provider |
 | `pyaegean[grok]` | `openai>=1.55.3` | xAI Grok (OpenAI-API-compatible) |
 | `pyaegean[openrouter]` | `openai>=1.55.3` | OpenRouter gateway (OpenAI-API-compatible) |
-| `pyaegean[local]` | `openai>=1.55.3` | local OpenAI-compatible server (Ollama, LM Studio, llama.cpp, vLLM; no API key) |
+| `pyaegean[local]` | *(none; stdlib HTTP)* | local OpenAI-compatible server (Ollama, LM Studio, `llama-server`, vLLM; zero extra dependencies, no API key) |
+| `pyaegean[local-mt]` | `llama-cpp-python` | optional in-process GGUF backend for `aegean.translate.translate_local()` (excluded from `[all]` because it compiles C++ extensions on some platforms) |
 | `pyaegean[gemini]` | `google-genai>=0.3` | Google Gemini provider |
 | `pyaegean[ai]` | `anthropic`, `openai`, `google-genai` | all AI providers |
 | `pyaegean[epidoc]` | `lxml>=5.0` | Linear B DAMOS EpiDoc reader and schema validation (writing and generic `io.from_epidoc` use the stdlib) |
@@ -101,14 +102,14 @@ Complete extras matrix:
 | `pyaegean[cli]` | `typer>=0.16`, `rich>=13`, `prompt_toolkit>=3.0` | [`aegean` command line](CLI), including interactive shell (`aegean` / `aegean repl`) and `aegean browse` |
 | `pyaegean[tui]` | `textual>=8.0` + `cli` deps | [`aegean tui`](TUI) 9-screen terminal UI (home, corpus browser, Greek workbench, Biblical Greek, library manager, interactive annotation & conflict review, data store, works, command console) |
 | `pyaegean[mcp]` | `mcp>=2` | `aegean-mcp` Model Context Protocol server for AI agents |
-| `pyaegean[all]` | `ai`, `epidoc`, `geo`, `data`, `cli`, `viz`, `mcp`, `tui`, `neural` | full runtime stack; excludes `parquet`, `viz-interactive`, and framework adapters |
+| `pyaegean[all]` | `ai`, `epidoc`, `geo`, `data`, `cli`, `viz`, `mcp`, `tui`, `neural` | full runtime stack; excludes `parquet`, `viz-interactive`, `local-mt`, and framework adapters |
 
-- **`[all]` includes `[neural]` and omits `[parquet]`, `[viz-interactive]`, and `[interop]`.**
+- **`[all]` includes `[neural]` and omits `[parquet]`, `[viz-interactive]`, `[local-mt]`, and `[interop]`.**
   It installs ONNX Runtime, Tokenizers, and NumPy, while neural model weights
   still download on first use with SHA-256 verification. Parquet (`pyarrow`),
-  interactive plots (`plotly`), and framework adapters (Stanza brings PyTorch)
-  remain separate extras. See [Interoperability](Interoperability) for
-  target-specific installs.
+  interactive plots (`plotly`), in-process `llama-cpp-python` (`[local-mt]`),
+  and framework adapters (Stanza brings PyTorch) remain separate extras. See
+  [Interoperability](Interoperability) for target-specific installs.
 - **GPU inference for `[neural]`.** Replace the CPU wheel with a GPU wheel
   (`pip uninstall onnxruntime`, then `pip install onnxruntime-gpu` for NVIDIA or
   `onnxruntime-directml` on Windows). Provider selection detects the GPU and
@@ -116,12 +117,13 @@ Complete extras matrix:
   `onnxruntime-gpu` targets CUDA 13; on CUDA 12, install
   `onnxruntime-gpu==1.25.*`. Override provider order with
   `PYAEGEAN_ORT_PROVIDERS`; see [Greek NLP](Greek-NLP#gpu-execution-and-batching).
-- **`[grok]`, `[openrouter]`, `[local]`, and `[openai]` share the `openai` SDK**
-  because all four use the OpenAI chat-completions API with different endpoints
-  and keys (no key for `local`).
+- **`[grok]`, `[openrouter]`, and `[openai]` share the `openai` SDK**, while
+  `local` speaks OpenAI-compatible HTTP directly with Python's standard library
+  and requires zero extra packages.
 - **The AI layer is key-gated and exploratory.** Installing `[ai]` provides the
-  client SDKs; you supply your own API key at runtime unless you use `local`
-  (Ollama, LM Studio, llama.cpp). See [AI Layer](AI-Layer).
+  hosted provider SDKs; you supply your own API key at runtime unless you use
+  `local` (Ollama, LM Studio, `llama-server`) or `pyaegean[local-mt]` for
+  in-process GGUF translation. See [AI Layer](AI-Layer).
 
 ### Extras that add console commands
 
@@ -132,7 +134,7 @@ installation:
 ```bash
 pip install "pyaegean[cli]"
 aegean --version
-# pyaegean 0.82.4
+# pyaegean 0.83.0
 ```
 
 ### One-stop full setup (packages + all hosted assets)
@@ -164,7 +166,7 @@ Run this offline check against the bundled data:
 
 ```python
 import aegean
-print(aegean.__version__)                 # 0.82.4
+print(aegean.__version__)                 # 0.83.0
 print(aegean.registered_scripts())        # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 print(len(aegean.load("lineara")))        # 1721
 print(len(aegean.load("greek")))          # 5  (bundled offline sample; full works
@@ -181,7 +183,7 @@ With `[cli]` installed:
 
 ```bash
 aegean --version
-# pyaegean 0.82.4
+# pyaegean 0.83.0
 
 aegean info lineara
 ```
