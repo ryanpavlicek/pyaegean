@@ -33,8 +33,6 @@ jobs:
       - run: pip install -e .
       - name: Pinned asset URLs resolve
         run: python scripts/check_assets.py
-      - name: Gazetteer find-sites match their Pleiades points
-        run: python scripts/check_gazetteer.py
       - name: Published offline-benchmark numbers still reproduce
         run: python scripts/check_benchmarks.py
       - name: Corpus facts registry matches the live corpora

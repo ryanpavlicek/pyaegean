@@ -330,74 +330,16 @@ def cite_corpus(
     }
 
 
-def geo_sites(corpus: str, word: str | None = None) -> dict[str, Any]:
-    """Find-site geography for a corpus: coordinates (WGS84), Pleiades ids, and the
-    contested-provenance flag; with ``word``, the per-site attestation counts of that
-    word (case-insensitive) instead.
-
-    Bundled gazetteer (144 sites), offline. Covers the Aegean inscription corpora
-    (lineara, linearb, cypriot, cyprominoan, sigla, damos) and the seven openly-licensed
-    Greek epigraphy corpora (isicily, iip, iospe, igcyr, aphrodisias, crete, edh);
-    literary Greek corpora (greek, nt) carry no find-spot and yield no rows. A non-empty
-    ``contested`` value is the reason a find-spot is disputed; treat such sites as
-    unverified provenance."""
-    from ..geo import _fold_word, _normalize_site, site_coordinates
-
-    c, err = _load_corpus(corpus)
-    if err is not None:
-        return err
-    coords = site_coordinates()
-    name_by_norm = {_normalize_site(k): k for k in coords}
-    if word is not None:
-        from collections import Counter
-
-        counts: Counter[str] = Counter()
-        target = _fold_word(word)
-        for d in c:
-            resolved = name_by_norm.get(_normalize_site(d.meta.site)) if d.meta.site else None
-            if resolved is not None and any(_fold_word(t.text) == target for t in d.words):
-                counts[resolved] += 1
-        wrows = [
-            {"site": s, "lat": coords[s].lat, "lon": coords[s].lon, "count": n}
-            for s, n in counts.most_common()
-        ]
-        payload: dict[str, Any] = {"corpus": corpus, "word": word, "sites": wrows}
-        if not wrows:
-            payload["note"] = f"{word!r} is not attested at any mapped find-site"
-        return payload
-    sites = {d.meta.site for d in c if d.meta.site}
-    rows = [
-        {
-            "site": s,
-            "lat": coords[s].lat,
-            "lon": coords[s].lon,
-            "pleiades": coords[s].pleiades,
-            "pleiades_uri": coords[s].pleiades_uri,
-            "contested": coords[s].contested,
-        }
-        for s in sorted(sites)
-        if s in coords
-    ]
-    payload = {"corpus": corpus, "sites": rows, "total_sites": len(sites), "located": len(rows)}
-    if not rows:
-        payload["note"] = (
-            "no find-spots in this corpus matched the bundled 144-site Aegean and "
-            "Mediterranean gazetteer (literary corpora carry no find-spot metadata; "
-            "use aegean.geo.unmapped_sites() to inspect omitted inscription find-places)"
-        )
-    return payload
-
-
 def data_status() -> dict[str, Any]:
-    """The local data store: all 62 fetchable datasets with their downloaded state, on-disk
+    """The local data store: all fetchable datasets with their downloaded state, on-disk
     size, size note, and license.
 
-    Read-only (nothing is downloaded or deleted here). Covers all 25 fetch-on-demand
+    Read-only (nothing is downloaded or deleted here). Covers fetch-on-demand
     corpora (Aegean inscriptions, Greek epigraphy, papyri, Biblical/Koine, Patristic,
     Classical through Byzantine literary collections), hosted lexica, neural models, and
     prebuilt indexes. A dataset that is not downloaded is fetched automatically
     (sha256-verified) on first use, or explicitly from the shell with
-    ``aegean data fetch NAME``."""
+    ``aegean library install NAME``."""
     from ..data import _REMOTE, cache_dir, downloaded_bytes, is_downloaded
 
     root = cache_dir()
@@ -405,7 +347,7 @@ def data_status() -> dict[str, Any]:
     for name, spec in sorted(_REMOTE.items()):
         # Route through is_downloaded/downloaded_bytes (not a bare root/name probe) so a
         # dataset that lands under a different filename via an index/extract fetch is seen
-        # as downloaded, matching `aegean data list` / `aegean doctor`.
+        # as downloaded, matching `aegean library list` / `aegean doctor`.
         downloaded = is_downloaded(spec, root)
         size = downloaded_bytes(spec, root) if downloaded else None
         datasets.append(
@@ -545,7 +487,7 @@ def search_text(
         if not is_downloaded(_REMOTE["ddbdp-corpus"], cache_dir()):
             return {
                 "error": "ddbdp-corpus is not downloaded in the local data store "
-                "(search_text is offline-only); run `aegean data fetch ddbdp-corpus` first"
+                "(search_text is offline-only); run `aegean library install ddbdp-corpus` first"
             }
     else:
         from ._common import _TLG_TARGET_RE

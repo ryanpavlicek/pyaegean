@@ -1,4 +1,4 @@
-"""Focused regression tests for §11 EpiDoc, RDF, interop, and merged-tree review fixes."""
+"""Focused regression tests for §11 EpiDoc and merged-tree review fixes."""
 
 from __future__ import annotations
 
@@ -6,7 +6,6 @@ import csv
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from types import SimpleNamespace
 
 import pytest
 
@@ -18,9 +17,6 @@ import _epidoc  # noqa: E402
 from aegean.core.corpus import Corpus  # noqa: E402
 from aegean.core.model import Document, DocumentMeta, ReadingStatus, Token, TokenKind  # noqa: E402
 from aegean.io import epidoc as io_epidoc  # noqa: E402
-from aegean.io import rdf as io_rdf  # noqa: E402
-from aegean.io._interop_spacy import _lossy_document as spacy_lossy_document  # noqa: E402
-from aegean.io._interop_stanza import _lossy_document as stanza_lossy_document  # noqa: E402
 from aegean.io.review import apply_merged, merge_review_tables, to_review_table  # noqa: E402
 
 
@@ -49,50 +45,6 @@ def test_io_epidoc_skips_del_and_surplus_in_subst(tmp_path: Path) -> None:
     )
     corpus = io_epidoc.from_epidoc(xml_path, script_id="greek")
     assert [t.text for t in corpus.documents[0].tokens] == ["εν", "καί"]
-
-
-def test_rdf_coords_accepts_space_and_comma_and_rejects_out_of_range() -> None:
-    assert io_rdf._coords("37.0755, 15.2866") == ("37.0755", "15.2866")
-    assert io_rdf._coords("37.0755 15.2866") == ("37.0755", "15.2866")
-    assert io_rdf._coords("95.0 15.2866") is None
-    assert io_rdf._coords("37.0755 190.0") is None
-    assert io_rdf._coords("Athens") is None
-
-
-def test_spacy_lossy_unparsed_sentence_preserves_none_heads() -> None:
-    # Unparsed spaCy Doc: every token is self-headed with dep_ == ""
-    t0 = SimpleNamespace(i=0, text="λόγος", lemma_="λόγος", pos_="NOUN", tag_="", morph="", dep_="", is_sent_start=True)
-    t1 = SimpleNamespace(i=1, text="ἐστί", lemma_="εἰμί", pos_="VERB", tag_="", morph="", dep_="", is_sent_start=False)
-    t0.head = t0
-    t1.head = t1
-
-    class _FakeDoc:
-        text = "λόγος ἐστί"
-
-        def __iter__(self):
-            return iter((t0, t1))
-
-        def __getitem__(self, sl):
-            return SimpleNamespace(text="λόγος ἐστί")
-
-    interop_doc = spacy_lossy_document(_FakeDoc())
-    toks = interop_doc.ud_document.sentences[0].tokens
-    assert [t.head for t in toks] == [None, None]
-    assert [t.deprel for t in toks] == ["_", "_"]
-
-
-def test_stanza_lossy_unparsed_sentence_preserves_none_heads() -> None:
-    w1 = SimpleNamespace(id=1, text="λόγος", lemma="λόγος", upos="NOUN", xpos="_", feats="_", head=None, deprel=None, deps=None, misc=None)
-    w2 = SimpleNamespace(id=2, text="ἐστί", lemma="εἰμί", upos="VERB", xpos="_", feats="_", head=None, deprel=None, deps=None, misc=None)
-    sent = SimpleNamespace(
-        sent_id="s1",
-        text="λόγος ἐστί",
-        tokens=[SimpleNamespace(id=(1,), text="λόγος", words=[w1]), SimpleNamespace(id=(2,), text="ἐστί", words=[w2])],
-    )
-    doc = SimpleNamespace(text="λόγος ἐστί", sentences=[sent])
-    interop_doc = stanza_lossy_document(doc)
-    toks = interop_doc.ud_document.sentences[0].tokens
-    assert [t.head for t in toks] == [None, None]
 
 
 def test_merge_review_tables_catches_combined_cycle_and_cleans_rolled_back_notes(tmp_path: Path) -> None:

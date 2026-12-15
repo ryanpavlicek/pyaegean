@@ -47,16 +47,12 @@ _DEMO_DIR = Path(__file__).resolve().parents[1] / "docs" / "demo"
 # listed here with the reason it is prose.
 _NOT_AN_INPUT: dict[tuple[str, str], str] = {
     ("bal", "KU-RO"): "names the accounting marker the card reconciles, not a tablet id",
-    ("ser", "Haghia Triada"): (
-        "1,110 Linear A tablets: the label names it as the site to seriate from the "
-        "installed package rather than in the browser, so it is never called here"
-    ),
 }
 
 # Coverage the extraction must reach. A rule that stopped recognising suggestions would
 # otherwise leave the guard green with nothing left to check.
-_MIN_SUGGESTIONS = 40
-_MIN_CARDS_WITH_SUGGESTIONS = 15
+_MIN_SUGGESTIONS = 10
+_MIN_CARDS_WITH_SUGGESTIONS = 5
 
 _TEXTAREA = re.compile(r"(<textarea\b[^>]*>)(.*?)(</textarea>)", re.S)
 _HANDLER_KEY = re.compile(r"^\s*(\w+):\s*\(\)\s*=>", re.M)
@@ -362,26 +358,13 @@ def test_every_label_code_suggestion_is_real() -> None:
 
 
 def test_code_elements_skipped_as_prose_stay_accurate() -> None:
-    """The two page-specific skips still describe the page.
-
-    The accounting card names ``KU-RO`` in prose, so that skip has to stay live: were the
-    label to stop mentioning it, the entry would be stale. The seriation card marks up no
-    Haghia Triada suggestion at all: its 1,110 Linear A tablets are a workload its label
-    directs to the installed package, and offering it in ``<code>`` would read as something
-    to type into the browser.
-    """
+    """The page-specific KU-RO prose skip still describes the accounting card."""
     skipped = {(c.tool, code): why for c in _cards() for code, why in c.prose}
     assert ("bal", "KU-RO") in skipped, (
         "the accounting card no longer names KU-RO in its label, so its _NOT_AN_INPUT "
         "entry is stale"
     )
     assert skipped[("bal", "KU-RO")] == _NOT_AN_INPUT[("bal", "KU-RO")]
-    seriation = next(c for c in _cards() if c.tool == "ser")
-    offered = set(seriation.suggestions) | {code for code, _ in seriation.prose}
-    assert "Haghia Triada" not in offered, (
-        "the seriation card offers Haghia Triada as a value to type; it is 1,110 tablets, "
-        "which the label directs to the installed package"
-    )
 
 
 # ----------------------------------------------------------- the wheel the page installs

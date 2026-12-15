@@ -13,7 +13,6 @@ from __future__ import annotations
 import pytest
 
 from aegean.greek.ud import UDDocument, UDSentence, UDToken
-from aegean.io._interop_bundle import bundle_from_document
 from aegean.io.interop import (
     SIDECAR_COMMENT_PREFIX,
     InteropSchemaError,
@@ -64,13 +63,6 @@ def test_conllu_sidecar_round_trips_through_unicode_line_separator(name: str, se
     assert restored.value.source_text == source
     # And re-exporting is byte-identical: no metadata was lost or fabricated.
     assert to_conllu(restored.value).value == exported.value
-
-
-@pytest.mark.parametrize("name,separator", _LINE_SEPARATORS, ids=[n for n, _ in _LINE_SEPARATORS])
-def test_conllu_bundle_builds_over_unicode_line_separator(name: str, separator: str) -> None:
-    doc = _document("de" + separator + "x")
-    bundle = bundle_from_document(doc, target="conllu")  # previously raised on hash mismatch
-    assert bundle.report.lossless
 
 
 def test_ordinary_text_still_round_trips() -> None:

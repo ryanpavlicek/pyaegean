@@ -134,7 +134,6 @@ def test_every_destructive_or_mutating_cli_all_flag_rejects_explicit_target(
             f"{cmd_str} raised uncaught exception: {res.exception!r}"
         )
 
-    assert "aegean data remove" in checked
     assert "aegean library remove" in checked
     assert "aegean library install" in checked
 
@@ -151,8 +150,6 @@ def test_every_destructive_or_mutating_cli_all_flag_rejects_explicit_target(
         ["keyness", "lineara", "--reference", "linearb", "--top", "-1"],
         ["find", "λόγος", "greek", "--offline", "--limit", "-3"],
         ["find", "λόγος", "greek", "--offline", "--dim", "-1"],
-        ["plot", "freq", "lineara", "-o", "out.png", "--top", "-1"],
-        ["plot", "network", "lineara", "--word", "KU-RO", "-o", "out.png", "--min-count", "0"],
         ["bible", "search", "λόγος", "--offline", "--limit", "-1"],
         ["bible", "word-study", "λόγος", "--offline", "--limit", "-1"],
         ["greek", "catalog", "--limit", "-1"],

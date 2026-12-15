@@ -210,7 +210,7 @@ def test_groupC_offline_cold_cache_reports_empty_store_not_kept_partial(
     assert str(data.cache_dir()) in msg
     # NEXT STEP: an offline-appropriate action and a real command to inspect.
     assert "network" in msg.lower()
-    assert "aegean data list" in msg
+    assert "aegean library list" in msg
     assert "Traceback" not in msg
     # And the disk state the message describes is the true one: no .part.
     assert not (data.cache_dir() / "blobmiss.part").exists()
@@ -241,8 +241,8 @@ def test_groupC_truncated_transfer_keeps_resumable_partial_wording(tmp_path) -> 
     assert dest_part.read_bytes() == b"partialbytes"
 
 
-# ── group: neural-extra activation ordering (greek/joint.py, greek/neural_lemmatizer.py) ──
-# use_neural_pipeline / use_neural_lemmatizer must check the [neural] extra BEFORE fetching
+# ── group: neural-extra activation ordering (greek/joint.py) ──
+# use_neural_pipeline must check the [neural] extra BEFORE fetching
 # the model bundle (~173 MB). On a fresh machine with no cached model and no extra, the old
 # fetch-first ordering surfaced a network/fetch error telling the user to retry the download,
 # never that they must `pip install 'pyaegean[neural]'` (the actual, cheap, local fix).
@@ -254,7 +254,6 @@ from collections.abc import Iterator  # noqa: E402
 from contextlib import contextmanager  # noqa: E402
 
 from aegean.greek import joint as _joint  # noqa: E402
-from aegean.greek import neural_lemmatizer as _neural_lemmatizer  # noqa: E402
 
 
 @contextmanager
@@ -298,51 +297,26 @@ def test_neuralextra_pipeline_checks_extra_before_fetch(monkeypatch) -> None:  #
     assert _joint.active() is None
 
 
-def test_neuralextra_lemmatizer_checks_extra_before_fetch(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """use_neural_lemmatizer raises the missing-extra error and never reaches fetch()."""
-    fetch_calls: list[object] = []
-    monkeypatch.setattr(
-        _neural_lemmatizer, "fetch", lambda *a, **k: fetch_calls.append((a, k))
-    )
-
-    with _neuralextra_block_imports("onnxruntime", "tokenizers"):
-        with pytest.raises(_neural_lemmatizer.NeuralLemmatizerNotLoadedError) as excinfo:
-            _neural_lemmatizer.use_neural_lemmatizer()
-
-    msg = str(excinfo.value)
-    assert "pip install 'pyaegean[neural]'" in msg
-    assert "optional dependencies" in msg
-    assert fetch_calls == []
-    assert _neural_lemmatizer.active() is None
-
-
 def test_neuralextra_probe_passes_when_extra_present() -> None:
     """With the [neural] extra installed (the dev env), the probe is a no-op — it must not
     false-positive and block a real activation before the model even fetches. The assertion
-    is that neither call raises. Skips where the extra genuinely is absent (the plain CI
+    is that the call does not raise. Skips where the extra genuinely is absent (the plain CI
     cells): there the probe raising is the correct behavior, covered by the tests above."""
     pytest.importorskip("onnxruntime")
     pytest.importorskip("tokenizers")
     _joint._require_neural_extra()
-    _neural_lemmatizer._require_neural_extra()
 
 
 def test_neuralextra_error_is_not_a_fetch_error(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """The raised type is the actionable NeuralPipeline/Lemmatizer error, not the
+    """The raised type is the actionable NeuralPipeline error, not the
     DataNotAvailableError the old fetch-first ordering surfaced."""
     from aegean.data import DataNotAvailableError
 
     monkeypatch.setattr(_joint, "fetch", lambda *a, **k: pytest.fail("fetch reached"))
-    monkeypatch.setattr(
-        _neural_lemmatizer, "fetch", lambda *a, **k: pytest.fail("fetch reached")
-    )
     with _neuralextra_block_imports("onnxruntime", "tokenizers"):
         with pytest.raises(_joint.NeuralPipelineNotLoadedError) as p:
             _joint.use_neural_pipeline()
-        with pytest.raises(_neural_lemmatizer.NeuralLemmatizerNotLoadedError) as le:
-            _neural_lemmatizer.use_neural_lemmatizer()
     assert not isinstance(p.value, DataNotAvailableError)
-    assert not isinstance(le.value, DataNotAvailableError)
 
 
 def test_neuralextra_block_helper_restores_modules() -> None:
@@ -513,11 +487,11 @@ def test_dbmsg_cli_info_on_foreign_db_is_one_clean_line(tmp_path) -> None:  # ty
     assert "Traceback" not in res.output
 
 
-# ── group onnxcorrupt: greek/joint.py + greek/neural_lemmatizer.py — corrupt model ──
+# ── group onnxcorrupt: greek/joint.py — corrupt model ──
 # A truncated/corrupt cached model .onnx (an interrupted extract, disk corruption, or
 # a legacy pre-0.29 extract cache that fetch() trusts without re-hashing) made
 # onnxruntime raise a bare protobuf/parse traceback straight out of the library API
-# (use_neural_pipeline / use_neural_lemmatizer). The InferenceSession construction is
+# (use_neural_pipeline). The InferenceSession construction is
 # now wrapped — like the tokenizer.json load beside it — into the module's own
 # *NotLoadedError with a WHAT + WHERE + re-fetch NEXT STEP. The raw onnxruntime error
 # stays chained (__cause__) for debugging, but is not the type that escapes.
@@ -525,7 +499,7 @@ def test_dbmsg_cli_info_on_foreign_db_is_one_clean_line(tmp_path) -> None:  # ty
 
 def _onnxcorrupt_extra_or_skip() -> None:
     """Skip unless the [neural] extra (onnxruntime/tokenizers/numpy) is installed — the
-    _JointModel/_NeuralModel constructors import all three before building the session."""
+    _JointModel constructor imports all three before building the session."""
     pytest.importorskip("onnxruntime")
     pytest.importorskip("tokenizers")
     pytest.importorskip("numpy")
@@ -560,28 +534,9 @@ def test_onnxcorrupt_joint_model_is_wrapped(
     assert "model.onnx" in msg
     assert "corrupt or incompletely downloaded" in msg
     # NEXT STEP: a real remediation command + the force re-fetch call (both verified real).
-    assert "aegean data remove grc-joint" in msg
+    assert "aegean library remove grc-joint" in msg
     assert "use_neural_pipeline(force=True)" in msg
     # The raw onnxruntime error is chained for debugging, not leaked as the raised type.
-    assert exc.value.__cause__ is not None
-    assert type(exc.value.__cause__).__module__.startswith("onnxruntime")
-    assert "Traceback" not in msg
-
-
-def test_onnxcorrupt_lemmatizer_model_is_wrapped(tmp_path) -> None:  # type: ignore[no-untyped-def]
-    _onnxcorrupt_extra_or_skip()
-    from aegean.greek import neural_lemmatizer as nl
-
-    # The encoder session is built first, so a corrupt encoder_model.onnx is what is named.
-    (tmp_path / "encoder_model.onnx").write_bytes(b"not a real onnx protobuf " * 64)
-    with pytest.raises(nl.NeuralLemmatizerNotLoadedError) as exc:
-        nl._NeuralModel(tmp_path)
-    msg = str(exc.value)
-    assert "could not load the neural lemmatizer model at" in msg
-    assert "encoder_model.onnx" in msg  # WHERE: the exact failing file
-    assert "corrupt or incompletely downloaded" in msg
-    assert "aegean data remove grc-lemma-neural" in msg
-    assert "use_neural_lemmatizer(force=True)" in msg
     assert exc.value.__cause__ is not None
     assert type(exc.value.__cause__).__module__.startswith("onnxruntime")
     assert "Traceback" not in msg
@@ -600,7 +555,7 @@ def test_onnxcorrupt_cli_activation_keeps_next_step(monkeypatch) -> None:  # typ
         raise NeuralPipelineNotLoadedError(
             "could not load the joint model at /c/grc-joint/model.onnx "
             "(onnxruntime: INVALID_PROTOBUF) — the cached model looks corrupt or "
-            "incompletely downloaded. Re-fetch it: run `aegean data remove grc-joint` "
+            "incompletely downloaded. Re-fetch it: run `aegean library remove grc-joint` "
             "and retry, or call use_neural_pipeline(force=True)."
         )
 
@@ -609,7 +564,7 @@ def test_onnxcorrupt_cli_activation_keeps_next_step(monkeypatch) -> None:  # typ
     assert res.exit_code != 0
     out = res.output
     assert "could not activate the neural joint pipeline" in out
-    assert "aegean data remove grc-joint" in out
+    assert "aegean library remove grc-joint" in out
     assert "use_neural_pipeline(force=True)" in out
     assert "Traceback" not in out
 

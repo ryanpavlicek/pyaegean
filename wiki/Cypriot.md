@@ -5,7 +5,7 @@ The Cypriot syllabary wrote Arcado-Cypriot Greek from roughly the 11th to the
 non-Greek language. The bundled *Inscriptiones Graecae* XV 1 corpus contains
 both Greek and Eteocypriot inscriptions. Like [Linear B](Linear-B), the sign
 values are deciphered: Greek inscriptions read as Greek, while Eteocypriot
-inscriptions transliterate cleanly without a known translation.
+inscriptions transliterate directly without a known translation.
 
 pyaegean supports Cypriot through the standard `Script` plugin interface: a
 55-sign inventory, transliteration to phonetic Latin, a source-cited Greek-lemma
@@ -337,8 +337,8 @@ Two illustrative documents accompany the *IG* XV 1 snapshot:
 | `cypriot-dedication` | `O-NA-SI-LO-SE TO-I A-PO-LO-NI` | "Onasilos, to Apollo" |
 | `cypriot-formula` | `A-KA-TA TU-KA` | ἀγαθᾷ τύχᾳ, "with good fortune" |
 
-All standard corpus commands (`aegean search`, `aegean stats`, `aegean export`,
-`aegean geo`) operate directly on `cypriot`.
+All standard corpus commands (`aegean search`, `aegean stats`, `aegean export`)
+operate directly on `cypriot`.
 
 ---
 

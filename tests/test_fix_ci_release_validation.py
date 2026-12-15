@@ -16,8 +16,8 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 CI_JOBS = (
-    "quality", "test", "geo", "interop", "neural-integration", "demo-released-wheel",
-    "notebooks", "build", "footprint", "cross-platform", "extras-ai-viz",
+    "quality", "test", "neural-integration", "demo-released-wheel",
+    "notebooks", "build", "footprint", "cross-platform", "extras-ai",
 )
 SELECTED_SHA = "1" * 40
 OTHER_SHA = "2" * 40

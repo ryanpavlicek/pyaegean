@@ -215,64 +215,6 @@ def test_db_group_help_mentions_append(app) -> None:  # type: ignore[no-untyped-
     assert "append to" in res.output  # the group one-liner covers add, not just build/search
 
 
-# ── plot: clean failures, guarded write, honest help ─────────────────────────
-def test_plot_meter_help_names_every_meter_scan_line_accepts() -> None:
-    from aegean.cli import _viz
-    from aegean.greek import meter
-
-    for name in meter._SCANNERS:  # hexameter … trimeter + the seven aeolic lines
-        assert name in _viz._METER_HELP
-
-
-def test_plot_help_names_the_viz_extra_literally(app) -> None:  # type: ignore[no-untyped-def]
-    res = runner.invoke(app, ["plot", "--help"])
-    assert res.exit_code == 0
-    assert "pyaegean[viz]" in res.output  # rich must not eat the bracketed extra
-
-
-def test_plot_unknown_corpus_prints_exactly_one_error_line(app, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
-    pytest.importorskip("matplotlib")
-    target = tmp_path / "f.png"
-    res = runner.invoke(app, ["plot", "freq", "nosuchcorpus", "-o", str(target)])
-    assert res.exit_code == 1
-    out = _output(res)
-    assert "unknown corpus" in out
-    assert out.count("aegean:") == 1  # no spurious second 'aegean: Exit' line
-    assert not target.exists()
-
-
-def test_plot_bad_image_extension_fails_cleanly(app, tiny_json: Path, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
-    pytest.importorskip("matplotlib")
-    target = tmp_path / "out.xyz"
-    res = runner.invoke(app, ["plot", "freq", str(tiny_json), "-o", str(target)])
-    assert res.exit_code == 1
-    out = _output(res)
-    assert "xyz" in out  # matplotlib's readable unsupported-format message
-    assert "Traceback" not in out
-    assert not target.exists()
-
-
-def test_plot_negative_dpi_fails_cleanly(app, tiny_json: Path, tmp_path: Path) -> None:  # type: ignore[no-untyped-def]
-    pytest.importorskip("matplotlib")
-    target = tmp_path / "out.png"
-    res = runner.invoke(app, ["plot", "freq", str(tiny_json), "-o", str(target), "--dpi=-5"])
-    assert res.exit_code == 1
-    out = _output(res)
-    assert "dpi" in out and "Traceback" not in out
-    assert not target.exists()
-
-
-def test_plot_creates_missing_parent_directories_on_success(
-    app, tiny_json: Path, tmp_path: Path  # type: ignore[no-untyped-def]
-) -> None:
-    pytest.importorskip("matplotlib")
-    target = tmp_path / "new" / "deep" / "out.png"
-    res = runner.invoke(app, ["plot", "freq", str(tiny_json), "-o", str(target)])
-    assert res.exit_code == 0, _output(res)
-    assert target.exists() and target.stat().st_size > 0
-    assert f"wrote {target}" in res.output
-
-
 # ── workbench: port validation ───────────────────────────────────────────────
 @pytest.mark.parametrize("port", ["0", "65536", "99999", "-1"])
 def test_workbench_rejects_out_of_range_ports_up_front(app, port: str) -> None:  # type: ignore[no-untyped-def]
@@ -283,33 +225,33 @@ def test_workbench_rejects_out_of_range_ports_up_front(app, port: str) -> None: 
     assert "Traceback" not in out and "OverflowError" not in out
 
 
-# ── data fetch / remove: one-line unknown-name errors with did-you-mean ─────
-def test_data_fetch_unknown_name_is_one_fail_line_with_a_suggestion(app) -> None:  # type: ignore[no-untyped-def]
-    res = runner.invoke(app, ["data", "fetch", "damso"])
+# ── library install / remove: one-line unknown-name errors with did-you-mean ──
+def test_library_install_unknown_name_is_one_fail_line_with_a_suggestion(app) -> None:  # type: ignore[no-untyped-def]
+    res = runner.invoke(app, ["library", "install", "damso"])
     assert res.exit_code == 1  # fail(), not typer.BadParameter's usage-error exit 2
     out = _output(res)
-    assert "unknown dataset 'damso'" in out
-    assert "did you mean" in out and "damos-corpus" in out  # the stem still finds it
-    assert "aegean data list" in out
+    assert "unknown or ambiguous target 'damso'" in out
+    assert "did you mean" in out and "damos-corpus" in out
+    assert "aegean library search" in out
     assert "Usage:" not in out  # one line, no boxed usage panel
 
 
-def test_data_remove_unknown_name_suggests_the_registered_name(app) -> None:  # type: ignore[no-untyped-def]
-    res = runner.invoke(app, ["data", "remove", "damoss"])
+def test_library_remove_unknown_name_suggests_the_registered_name(app) -> None:  # type: ignore[no-untyped-def]
+    res = runner.invoke(app, ["library", "remove", "damoss"])
     assert res.exit_code == 1
     out = _output(res)
-    assert "unknown dataset 'damoss'" in out and "damos-corpus" in out
+    assert "unknown or ambiguous target 'damoss'" in out and "damos-corpus" in out
 
 
-def test_data_fetch_unknown_name_without_a_close_match_points_at_data_list(app) -> None:  # type: ignore[no-untyped-def]
-    res = runner.invoke(app, ["data", "fetch", "zzz-qqq-xyz"])
+def test_library_install_unknown_name_without_a_close_match_points_at_library_list(app) -> None:  # type: ignore[no-untyped-def]
+    res = runner.invoke(app, ["library", "install", "zzz-qqq-xyz"])
     assert res.exit_code == 1
     out = _output(res)
-    assert "unknown dataset" in out and "aegean data list" in out
+    assert "unknown target" in out and "aegean library list" in out
     assert "did you mean" not in out  # nothing is close: no fabricated suggestion
 
 
-def test_data_fetch_prints_the_next_command_hint_off_stdout(
+def test_library_install_json_keeps_stdout_clean_and_info_shows_open_hint(
     app, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # type: ignore[no-untyped-def]
 ) -> None:
     from aegean import data
@@ -321,18 +263,18 @@ def test_data_fetch_prints_the_next_command_hint_off_stdout(
         data._REMOTE, "nt-corpus", data.DataSpec(name="nt-corpus", url="", license="x")
     )
     monkeypatch.setenv(data._env_url_var("nt-corpus"), src.as_uri())
-    res = runner.invoke(app, ["data", "fetch", "nt-corpus"])
-    assert res.exit_code == 0
+    res = runner.invoke(app, ["library", "install", "nt-corpus", "--json"])
+    assert res.exit_code == 0, _output(res)
     stored = tmp_path / "cache" / "pyaegean" / "nt-corpus"
-    stderr = _stderr(res)
-    if stderr is not None:
-        assert _stdout(res).strip() == str(stored)  # stdout stays the bare path (scripting)
-        assert "load it:  aegean info nt" in stderr
-    else:
-        assert "load it:  aegean info nt" in _output(res)
+    payload = json.loads(_stdout(res))
+    assert payload[0]["id"] == "nt-corpus"
+    assert payload[0]["status"] == "installed"
+    assert payload[0]["path"] == str(stored)
+    info = runner.invoke(app, ["library", "info", "nt-corpus"])
+    assert info.exit_code == 0 and "aegean info nt" in _output(info)
 
 
-def test_data_fetch_of_an_unmapped_asset_prints_no_hint(
+def test_library_info_of_an_unmapped_asset_prints_no_open_hint(
     app, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # type: ignore[no-untyped-def]
 ) -> None:
     from aegean import data
@@ -342,14 +284,15 @@ def test_data_fetch_of_an_unmapped_asset_prints_no_hint(
     src.write_bytes(b"y" * 16)
     monkeypatch.setitem(data._REMOTE, "blob", data.DataSpec(name="blob", url="", license="x"))
     monkeypatch.setenv(data._env_url_var("blob"), src.as_uri())
-    res = runner.invoke(app, ["data", "fetch", "blob"])
-    assert res.exit_code == 0
-    out = _output(res)
-    assert "load it:" not in out and "serve it:" not in out
+    res = runner.invoke(app, ["library", "install", "blob"])
+    assert res.exit_code == 0, _output(res)
+    info = runner.invoke(app, ["library", "info", "blob"])
+    assert info.exit_code == 0
+    assert "Open:" not in _output(info)
 
 
-# ── data store (renamed) + the deprecated cache alias ────────────────────────
-def test_data_store_reports_location_and_entries(
+# ── library store ────────────────────────────────────────────────────────────
+def test_library_store_reports_location_and_entries(
     app, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # type: ignore[no-untyped-def]
 ) -> None:
     monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path / "cache"))
@@ -358,35 +301,19 @@ def test_data_store_reports_location_and_entries(
     root = cache_dir()
     root.mkdir(parents=True, exist_ok=True)  # cache_dir() may already create it
     (root / "thing.bin").write_bytes(b"z" * 100)
-    res = runner.invoke(app, ["data", "store", "--json"])
+    res = runner.invoke(app, ["library", "store", "--json"])
     assert res.exit_code == 0
     payload = json.loads(_stdout(res))
+    assert payload["store"] == str(root)
     assert payload["cache_dir"] == str(root)
     assert payload["entries"] == [{"name": "thing.bin", "mb": 0.0}]
 
 
-def test_data_cache_is_a_deprecated_alias_that_names_the_replacement(
-    app, tmp_path: Path, monkeypatch: pytest.MonkeyPatch  # type: ignore[no-untyped-def]
-) -> None:
-    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path / "cache"))
-    from aegean.data import cache_dir
-
-    root = cache_dir()
-    root.mkdir(parents=True, exist_ok=True)  # cache_dir() may already create it
-    (root / "thing.bin").write_bytes(b"z" * 100)
-    res = runner.invoke(app, ["data", "cache", "--json"])
-    assert res.exit_code == 0  # the existing alias warns and names its replacement
-    store_res = runner.invoke(app, ["data", "store", "--json"])
-    assert json.loads(_stdout(res)) == json.loads(_stdout(store_res))  # same payload
-    out = _output(res)
-    assert "deprecated" in out and "aegean data store" in out  # names the replacement
-
-
 # ── ai: stdin notes, eval -o, the surfaced lemmatizer warning ────────────────
-def test_ai_ask_and_hypotheses_help_note_stdin(app) -> None:  # type: ignore[no-untyped-def]
+def test_ai_text_commands_help_note_stdin(app) -> None:  # type: ignore[no-untyped-def]
     cmd = typer.main.get_command(app)
     ai_grp = cmd.commands["ai"]
-    for name, arg in (("ask", "question"), ("hypotheses", "text")):
+    for name, arg in (("translate", "text"), ("gloss", "text"), ("hypotheses", "text")):
         param = next(p for p in ai_grp.commands[name].params if p.name == arg)
         assert "'-' reads stdin" in (param.help or ""), name
 

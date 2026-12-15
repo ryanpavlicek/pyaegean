@@ -1,8 +1,7 @@
-"""Regression tests for CLI, TUI, REPL, completions, and MCP audit fixes."""
+"""Regression tests for CLI, REPL, completions, and MCP audit fixes."""
 
 from __future__ import annotations
 
-import asyncio
 import csv
 import gzip
 import json
@@ -52,14 +51,7 @@ def _invoke(*args: str, env: dict[str, str] | None = None) -> Any:
 # ── Task 1: CLI Part 1 ────────────────────────────────────────────────────────
 
 
-def test_data_remove_rejects_name_with_all(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
-    res = _invoke("data", "remove", "damos-corpus", "--all")
-    assert res.exit_code == 1
-    assert "--all" in res.output
-
-
-def test_data_store_hides_sidecars_and_formats_human_sizes(
+def test_library_store_hides_sidecars_and_formats_human_sizes(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     from aegean.data import cache_dir
@@ -70,27 +62,18 @@ def test_data_store_hides_sidecars_and_formats_human_sizes(
     (store / "sample.bin.lock").write_text("", encoding="utf-8")
     (store / "sample.bin.sha256").write_text("deadbeef", encoding="utf-8")
 
-    human = _invoke("data", "store")
+    human = _invoke("library", "store")
     assert human.exit_code == 0, human.output
     assert "sample.bin" in human.output
-    assert "17.0 kB" in human.output
+    assert "17.0 KB" in human.output
     assert "0.0 MB" not in human.output
     assert ".lock" not in human.output
     assert ".sha256" not in human.output
 
-    as_json = _invoke("data", "store", "--json")
+    as_json = _invoke("library", "store", "--json")
     assert as_json.exit_code == 0, as_json.output
     payload = json.loads(as_json.stdout)
     assert payload["entries"] == [{"name": "sample.bin", "mb": 0.0}]
-
-
-def test_data_module_does_not_evaluate_fetch_hints_at_import() -> None:
-    import aegean.cli._data as data_mod
-
-    assert "_FETCH_HINTS" not in data_mod.__dict__
-    hints = data_mod._FETCH_HINTS
-    assert isinstance(hints, dict)
-    assert len(hints) > 0
 
 
 def test_library_remove_rejects_targets_with_all(
@@ -209,17 +192,6 @@ def test_workbench_help_and_flush_on_startup() -> None:
     )
 
 
-def test_tui_validates_review_paths_before_launching(tmp_path: Path) -> None:
-    missing = tmp_path / "missing.csv"
-    res = _invoke("tui", "--review", str(missing))
-    assert res.exit_code == 1
-    assert "not found" in res.output
-
-    res_dir = _invoke("tui", "--review", str(tmp_path))
-    assert res_dir.exit_code == 1
-    assert "not a file" in res_dir.output
-
-
 def test_bundle_create_accepts_sqlite_and_sqlite3(tmp_path: Path) -> None:
     import aegean
     from aegean.core.corpus import Corpus
@@ -302,9 +274,7 @@ def test_corpus_fast_path_info_and_cite_on_collection(
     assert "Classical Greek Collection (3 works)" in cite_data["citation"]
 
 
-def test_corpus_query_geo_json_output_and_validation(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_corpus_query_json_output_and_validation(tmp_path: Path) -> None:
     q_out = tmp_path / "q.json"
     q_res = _invoke(
         "query", "lineara", "--where", "site-is=Haghia Triada", "-o", str(q_out), "--json"
@@ -318,29 +288,6 @@ def test_corpus_query_geo_json_output_and_validation(
     bad_bool = _invoke("query", "lineara", "--where", "has-image=maybe")
     assert bad_bool.exit_code == 1
     assert "boolean" in bad_bool.output.lower()
-
-    # Fake GeoDataFrame so geo -o --json is tested offline without requiring [geo].
-    class _FakeGDF:
-        def __len__(self) -> int:
-            return 2
-
-        def to_json(self) -> str:
-            return '{"type":"FeatureCollection","features":[]}'
-
-    import aegean.geo as geo_mod
-
-    monkeypatch.setattr(geo_mod, "to_geodataframe", lambda c, level="site": _FakeGDF())
-    monkeypatch.setattr(geo_mod, "word_distribution", lambda c, word: _FakeGDF())
-
-    geo_out = tmp_path / "sites.geojson"
-    g1 = _invoke("geo", "lineara", "-o", str(geo_out), "--json")
-    assert g1.exit_code == 0, g1.output
-    assert json.loads(g1.stdout) == {"written": 2, "path": str(geo_out)}
-
-    geo_out2 = tmp_path / "word.geojson"
-    g2 = _invoke("geo", "lineara", "--word", "KU-RO", "-o", str(geo_out2), "--json")
-    assert g2.exit_code == 0, g2.output
-    assert json.loads(g2.stdout) == {"written": 2, "path": str(geo_out2)}
 
 
 def test_sign_uses_static_inventory_and_help_example(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -383,7 +330,7 @@ def test_corpus_module_lazy_imports_io() -> None:
     assert proc.returncode == 0, proc.stderr
 
 
-def test_find_and_viz_validation_and_bounds() -> None:
+def test_find_and_cli_validation_and_bounds() -> None:
     bad_dim = _invoke("find", "λόγος", "lineara", "--dim", "999")
     assert bad_dim.exit_code == 1
     assert "128" in bad_dim.output
@@ -399,19 +346,12 @@ def test_find_and_viz_validation_and_bounds() -> None:
     src = Path("src/aegean/cli/_search.py").read_text(encoding="utf-8")
     assert 'replace("offline=True", "--offline")' in src
 
-    assert _invoke("plot", "freq", "lineara", "--top", "-1").exit_code != 0
-    assert _invoke("plot", "freq", "lineara", "--top", "0").exit_code != 0
-    viz_h = _invoke("plot", "--help")
-    assert viz_h.exit_code == 0
-    assert "signnet" in viz_h.output
-
     # Consistent min=0/min=1 bounds across corpus/analyze/greek/bible.
     assert _invoke("stats", "lineara", "--top", "-1").exit_code != 0
     assert _invoke("query", "lineara", "--limit", "-1").exit_code != 0
     assert _invoke("dispersion", "lineara", "--min-frequency", "0").exit_code != 0
     assert _invoke("keyness", "lineara", "--min-target", "0").exit_code != 0
     assert _invoke("analyze", "clusters", "lineara", "--min-size", "0").exit_code != 0
-    assert _invoke("analyze", "hands", "lineara", "--min-docs", "0").exit_code != 0
     assert _invoke("greek", "rarity", "λόγος", "--top", "0").exit_code != 0
     assert _invoke("greek", "transliterate", "logos", "--limit", "-1").exit_code != 0
     assert _invoke("bible", "strongs", "love", "--search", "--limit", "-1").exit_code != 0
@@ -562,10 +502,10 @@ def test_greek_pre_validation_before_model_load_and_cli_flags(
     assert _invoke("greek", "stream", str(tmp_path / "missing.jsonl")).exit_code == 1
     assert _invoke("greek", "parse", "   ", "--neural").exit_code == 1
 
-    # handout exposes --neural / --parser; missing-forms exposes --treebank.
+    # handout exposes --neural; missing-forms exposes --treebank.
     handout_h = _invoke("greek", "handout", "--help")
     assert handout_h.exit_code == 0
-    assert "--neural" in handout_h.output and "--parser" in handout_h.output
+    assert "--neural" in handout_h.output
 
     mf_h = _invoke("greek", "missing-forms", "--help")
     assert mf_h.exit_code == 0
@@ -624,94 +564,11 @@ def test_greek_sandhi_alternatives_index_semantic_status_and_work_json(
     assert w_out.is_file()
 
 
-# ── Task 3: TUI screens markup=False ──────────────────────────────────────────
-
-
-def test_tui_screens_disable_rich_markup_for_leiden_and_tags() -> None:
-    from textual.app import App
-    from textual.widgets import Static
-
-    from aegean.tui.screens.corpus import CorpusBrowserScreen
-    from aegean.tui.screens.data import DataStoreScreen
-    from aegean.tui.screens.greek import GreekWorkbenchScreen
-    from aegean.tui.screens.works import WorksScreen
-
-    async def _check() -> None:
-        # 1. GreekWorkbenchScreen: Leiden `[/]` must not crash, and `[unresolved]` / `[dodson]` survive verbatim.
-        class _GreekApp(App[None]):
-            def on_mount(self) -> None:
-                self.push_screen(GreekWorkbenchScreen())
-
-        async with _GreekApp().run_test() as pilot:
-            scr = pilot.app.screen
-            assert isinstance(scr, GreekWorkbenchScreen)
-            for wid in (
-                "#greek-pipeline",
-                "#greek-lexicon",
-                "#greek-scansion",
-                "#greek-syllables",
-                "#greek-ipa",
-            ):
-                widget = scr.query_one(wid, Static)
-                widget.update("Leiden [/] and [unresolved] and [dodson]")
-                rendered = str(widget.render())
-                assert "[/]" in rendered
-                assert "[unresolved]" in rendered
-                assert "[dodson]" in rendered
-
-        # 2. CorpusBrowserScreen #corpus-status
-        class _State:
-            selected_corpus = None
-
-        class _CorpusApp(App[None]):
-            state = _State()
-
-            def set_corpus(self, cid: str) -> None:
-                self.state.selected_corpus = cid
-
-            def set_doc(self, did: str) -> None:
-                pass
-
-            def on_mount(self) -> None:
-                self.push_screen(CorpusBrowserScreen())
-
-        async with _CorpusApp().run_test() as pilot:
-            w = pilot.app.screen.query_one("#corpus-status", Static)
-            w.update("0 of 10 documents match id '[/]' [restored]")
-            rendered = str(w.render())
-            assert "[/]" in rendered and "[restored]" in rendered
-
-        # 3. WorksScreen #works-status
-        class _WorksApp(App[None]):
-            def on_mount(self) -> None:
-                self.push_screen(WorksScreen())
-
-        async with _WorksApp().run_test() as pilot:
-            w = pilot.app.screen.query_one("#works-status", Static)
-            w.update("could not fetch [/]: [error]")
-            rendered = str(w.render())
-            assert "[/]" in rendered and "[error]" in rendered
-
-        # 4. DataStoreScreen #data-status
-        class _DataApp(App[None]):
-            def on_mount(self) -> None:
-                self.push_screen(DataStoreScreen())
-
-        async with _DataApp().run_test() as pilot:
-            w = pilot.app.screen.query_one("#data-status", Static)
-            w.update("status [/] [ok]")
-            rendered = str(w.render())
-            assert "[/]" in rendered and "[ok]" in rendered
-
-    asyncio.run(_check())
-
-
-# ── Task 4: MCP server tools ──────────────────────────────────────────────────
+# ── Task 3: MCP server tools ──────────────────────────────────────────────────
 
 
 def test_mcp_greek_and_bible_input_validation_and_docstrings() -> None:
     from aegean.core.catalog import CORPORA
-    from aegean.data import _REMOTE
     from aegean.mcp import _bible as mcp_bible
     from aegean.mcp import _corpora as mcp_corpora
     from aegean.mcp import _greek as mcp_greek
@@ -750,15 +607,15 @@ def test_mcp_greek_and_bible_input_validation_and_docstrings() -> None:
     assert "error" in mcp_bible.biblical_lxx("Gen", query="θεός", limit=-1)
     assert "error" in mcp_bible.biblical_commentary("John", limit=-1)
 
-    # _corpora.py docstrings match live corpus and dataset counts.
+    # _corpora.py docstrings match live corpus counts and point to `aegean library install`.
     assert str(len(CORPORA)) in (mcp_corpora.list_corpora.__doc__ or "")
     assert str(len(CORPORA)) in (mcp_corpora.corpus_info.__doc__ or "")
     assert str(len(CORPORA)) in (mcp_corpora.corpus_diagnose.__doc__ or "")
     assert str(len(CORPORA)) in (mcp_corpora.search_text.__doc__ or "")
-    assert str(len(_REMOTE)) in (mcp_corpora.data_status.__doc__ or "")
+    assert "aegean library install" in (mcp_corpora.data_status.__doc__ or "")
 
 
-# ── Task 5: REPL & Completions ────────────────────────────────────────────────
+# ── Task 4: REPL & Completions ────────────────────────────────────────────────
 
 
 def test_completions_and_repl_sync(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -800,8 +657,8 @@ def test_completions_and_repl_sync(monkeypatch: pytest.MonkeyPatch) -> None:
     assert repl_mod._CORPUS_FIRST == comp._CORPUS_FIRST_PATHS
     for expected in (
         ("doctor", "corpus"),
-        ("analyze", "hand"),
-        ("analyze", "dossiers"),
+        ("analyze", "clusters"),
+        ("analyze", "structure"),
         ("greek", "missing-forms"),
         ("review", "export"),
         ("review", "apply"),
@@ -828,5 +685,5 @@ def test_completions_and_repl_sync(monkeypatch: pytest.MonkeyPatch) -> None:
     cats = dict(comp._library_category_choices())
     assert "8" in cats["bible"]
     assert "6" in cats["classical"]
-    assert "6" in cats["model"]
-    assert "1,701" in cats["work"]
+    assert "5" in cats["model"]
+    assert "1,778" in cats["work"]

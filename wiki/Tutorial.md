@@ -220,8 +220,8 @@ buckets = classify_corpus(corpus)
 ```
 
 **Where next:** [Analysis](Analysis) covers phonetic distance, alignment,
-morphological clustering, collocation statistics, and multivariate methods;
-[Linear A](Linear-A) documents the script module in full.
+morphological clustering, and collocation statistics; [Linear A](Linear-A)
+documents the script module in full.
 
 ---
 
@@ -413,9 +413,9 @@ enable the **neural pipeline** (`greek.use_neural_pipeline()`); see
 
 ### Run all stages in one call
 
-`pipeline` runs tokenization, tagging, lemmatization, morphology, and (when a
-parser or the neural backend is active) dependency parsing in one call,
-returning one `TokenRecord` per token:
+`pipeline` runs tokenization, tagging, lemmatization, morphology, and (when the
+neural backend is active) dependency parsing in one call, returning one
+`TokenRecord` per token:
 
 ```python
 for r in greek.pipeline("ἐν ἀρχῇ ἦν ὁ λόγος.")[:3]:
@@ -435,9 +435,8 @@ Each Greek stage runs independently or through `pipeline()`, recording the
 evidence source (`lemma_source`) for every token. **Where next:**
 [Greek NLP](Greek-NLP) covers IPA phonology, prosody, benchmarking,
 [treebank mode](Greek-NLP#treebank-backed-mode-opt-in),
-[dictionaries](Greek-NLP#more-dictionaries-the-lexicon-registry), the
-[neural pipeline](Greek-NLP#the-neural-pipeline-opt-in), and
-[dependency parsing](Greek-NLP#dependency-parsing-opt-in-baseline). The
+[dictionaries](Greek-NLP#more-dictionaries-the-lexicon-registry), and the
+[neural pipeline](Greek-NLP#the-neural-pipeline-opt-in). The
 [AI Layer](AI-Layer) adds exploratory grounded translation.
 
 ---
@@ -637,10 +636,10 @@ browser, run `aegean browse` ([Greek Visual Browser](Greek-Browser)); to render
 SVG syntax diagrams or export LaTeX/DOCX handouts, use `aegean greek diagram`
 and `aegean greek handout`; to run cross-lingual hybrid search or intertextual
 parallel retrieval (`[neural]`), use `aegean find --mode hybrid` and
-`aegean greek parallels`; to review machine annotations interactively, launch
-`aegean tui --review` (`r` in `aegean tui`); to archive a reproducible snapshot
-with citations and SHA-256 checksums, use `aegean bundle create`
-(`aegean.bundle`).
+`aegean greek parallels`; to review machine annotations, export a review sheet
+with `aegean review export` or edit inline in `aegean browse`; to archive a
+reproducible snapshot with citations and SHA-256 checksums, use
+`aegean bundle create` (`aegean.bundle`).
 
 **Where next:** [Greek NLP](Greek-NLP) for every pipeline stage,
 [Recipes](Recipes) for end-to-end research tasks, and

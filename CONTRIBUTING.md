@@ -59,8 +59,6 @@ architecture: each has an obvious home and an obvious test:
 - **A sign-inventory fact.** A sound value, variant glyph, or attribute
   correction for a Linear A/B, Cypriot, or Cypro-Minoan sign
   (`src/aegean/data/bundled/<script>/signs.json`), with a source.
-- **A gazetteer alignment.** A find-site missing its Pleiades ID
-  (`src/aegean/data/bundled/geo/site_coordinates.json`): cite the Pleiades URI.
 - **A collocation / statistics measure.** A new association measure in
   `src/aegean/analysis/collocation.py` with a literature reference and a
   golden-value test.
@@ -84,7 +82,7 @@ profile, dependencies, and reviewer. Useful slices include:
 | Documentation and evidence links | One guide plus its integrity or staleness test | Clean link/anchor check, docs profile, and strict site build | New behavior or unmeasured claims |
 | Offline correctness fixture | One small module or fixture plus focused tests | Exact regression, hostile-input case, and code profile | Unrelated refactors or neural claims |
 | Sourced data fact | One data record, citation, notice if needed, and focused test | Upstream authority, compatible license, regenerated fact check | Bulk unsourced cleanup |
-| Interoperability projection | One adapter path, report field, and round-trip test | Native/sidecar/loss report for a concrete object | Installing every optional framework in routine development |
+| Interchange format | One CoNLL-U, EpiDoc, or bundle path, report field, and round-trip test | Native/sidecar/loss report for a concrete document | Adding third-party framework wrappers |
 | Neural development evidence | One frozen development contract or candidate report | Content identities, leakage checks, declared gate, and independent review | Locked-test inspection or public promotion without its separate gate |
 | Release maintenance | One release surface or gate improvement | Focused release test and the applicable final checkpoint | Changing published evidence by convenience |
 
@@ -94,7 +92,7 @@ repository. A maintainer task defines work; it does not weaken those gates.
 
 ## Contributing sourced data
 
-Additions to the bundled lexica, sign tables, gazetteer, and benchmark gold are
+Additions to the bundled lexica, sign tables, and benchmark gold are
 welcome when each is a single fact backed by a citation. This is the path for the
 Greek coverage additions in particular: a missing lemma (a form the lemmatizer
 does not resolve), a wrong lemma (a form it resolves incorrectly), missing
@@ -222,18 +220,17 @@ Two more dimensions ship WITH the correctness tests, in the same change:
 ## Surface parity
 
 Every user-facing capability is carried by the two primary surfaces (the Python API
-and the `aegean` CLI), and then deliberately either surfaced or not on each of the
-four secondary surfaces: the browser demo (`docs/demo/`), the MCP server
-(`aegean.mcp_server`), the walkthrough notebooks (`notebooks/`), and the terminal UI
-(`aegean tui`). `scripts/surface-manifest.json` is the ledger of those decisions: one
-entry per capability with, for all four secondary surfaces, either `covered` (naming
-where) or `excluded` (naming a reason from the manifest's controlled vocabulary).
+and the `aegean` CLI), and then explicitly covered or excluded on each of the
+three secondary surfaces: the browser demo (`docs/demo/`), the MCP server
+(`aegean.mcp_server`), and the walkthrough notebooks (`notebooks/`).
+`scripts/surface-manifest.json` is the ledger of those decisions: one entry per
+capability with, for all three secondary surfaces, either `covered` (naming where)
+or `excluded` (naming a reason from the manifest's controlled vocabulary).
 
 A new capability updates the manifest in the same change: add its entry and choose a
-covered-or-excluded verdict per surface. Excluding a surface is an explicit choice,
-not an omission: record the reason (needs a fetch, needs the neural model, needs an
-API key, a heavy dependency, a filesystem path the surface cannot offer, or simply
-not applicable there). `tests/test_surface_parity.py` diffs the demo's registered
+covered-or-excluded verdict per surface. Every excluded surface records an explicit
+reason (needs a fetch, needs the neural model, needs an API key, a heavy dependency,
+a filesystem path the surface cannot offer, or inapplicable there). `tests/test_surface_parity.py` diffs the demo's registered
 functions and `aegean.mcp_server.TOOLS` against the manifest in both directions, so a
 new demo card or MCP tool without a manifest entry fails, and it fails any capability
 that leaves a surface undecided or uses a reason outside the vocabulary.

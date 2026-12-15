@@ -80,7 +80,7 @@ def test_every_group_help_lists_every_registered_command(app, root) -> None:  # 
     groups = _groups(root)
     # the documented group set: a new group must be picked up automatically,
     # and the known five plus the root must all be present
-    assert {p for p in groups if p} >= {("greek",), ("analyze",), ("data",), ("db",), ("ai",)}
+    assert {p for p in groups if p} >= {("greek",), ("analyze",), ("library",), ("db",), ("ai",)}
     for path, group in groups.items():
         res = runner.invoke(app, [*path, "--help"], env={"COLUMNS": "200"})
         assert res.exit_code == 0, f"{' '.join(path) or 'root'} --help failed"
@@ -104,19 +104,16 @@ def test_group_one_liners_in_root_help_name_every_group(app, root) -> None:  # t
 
 # ── 2. the top-level --json claim ────────────────────────────────────────────
 # Commands that legitimately have no --json, by reason:
-#   file/DB/image writers whose output IS the file .... export, plot, db build,
-#                                                       db add
+#   file/DB writers whose output IS the file .......... export, db build, db add
 #   plain text transforms (stdout is the datum) ....... greek normalize,
 #                                                       greek betacode,
 #                                                       greek strip, greek ipa
 #   interactive / guided / long-running ............... repl, quickstart,
-#                                                       tui, browse, workbench
+#                                                       browse, workbench
 _NON_DATA_PRODUCING = {
     ("export",),
-    ("plot",),
     ("repl",),
     ("quickstart",),
-    ("tui",),
     ("browse",),
     ("workbench",),
     ("db", "build"),
@@ -159,7 +156,7 @@ def test_every_data_producing_command_emits_parseable_json_for_a_sample(app) -> 
         ["info", "lineara", "--json"],
         ["greek", "syllabify", "εἰσφέρω", "--json"],
         ["analyze", "distance", "KU-RO", "KI-RO", "--json"],
-        ["data", "list", "--json"],
+        ["library", "list", "--json"],
     ):
         res = runner.invoke(app, argv)
         assert res.exit_code == 0, f"{argv} exited {res.exit_code}"

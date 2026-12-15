@@ -174,7 +174,7 @@ def _ensure_lxx_book(
     if not allow_fetch:
         raise DataNotAvailableError(
             f"cached lxx-corpus bundle (v1, 55 books) does not include {required_book!r} — "
-            "run `aegean data fetch lxx-corpus --force` to upgrade to v2 (56 books)"
+            "run `aegean library install lxx-corpus --force` to upgrade to v2 (56 books)"
         )
     return _load_lxx_bundle(allow_fetch=True, force=True)
 
@@ -527,7 +527,7 @@ def load_lxx(
         if book is not None and book_specs[0].name not in _OFFLINE_LXX_SAMPLE:
             raise DataNotAvailableError(
                 f"Septuagint book {book_specs[0].name!r} is not in the offline sample "
-                "(Gen 1:1–5, Ps 22:1–6) — run `aegean data fetch lxx-corpus` or omit offline=True"
+                "(Gen 1:1–5, Ps 22:1–6) — run `aegean library install lxx-corpus` or omit offline=True"
             )
         book_specs = [b for b in book_specs if b.name in _OFFLINE_LXX_SAMPLE]
 
@@ -544,7 +544,7 @@ def load_lxx(
             if using_sample:
                 raise DataNotAvailableError(
                     f"{exc} in the offline LXX sample (Gen 1:1–5, Ps 22:1–6) — "
-                    "run `aegean data fetch lxx-corpus` or omit offline=True"
+                    "run `aegean library install lxx-corpus` or omit offline=True"
                 ) from exc
             raise
 

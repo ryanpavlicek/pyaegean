@@ -94,30 +94,24 @@ def test_sign_inventory_accessors_return_independent_copies(script):
 
 # ── CLASS: every neural ONNX session takes its providers from the one shared resolver ──
 def test_neural_sessions_share_the_provider_resolver():
-    """Every neural InferenceSession (the joint pipeline's one, the GreTa lemmatizer's
-    encoder AND decoder) must take ``providers=`` from `aegean.greek._ort.resolve_providers`
-    — never a hard-coded list — so provider policy (the PYAEGEAN_ORT_PROVIDERS override,
-    GPU auto-detect, the CPU fallback, the TensorRT exclusion) cannot drift between the
-    two backends."""
+    """Every neural InferenceSession (joint, embed, restore) must take ``providers=``
+    from `aegean.greek._ort.resolve_providers` — never a hard-coded list — so provider
+    policy (PYAEGEAN_ORT_PROVIDERS, GPU auto-detect, CPU fallback, TensorRT exclusion)
+    cannot drift across models."""
     import inspect
 
-    from aegean.greek import _ort, embed, joint, neural_lemmatizer, restore
+    from aegean.greek import _ort, embed, joint, restore
 
-    for mod, n_sessions in ((joint, 1), (neural_lemmatizer, 2), (embed, 1), (restore, 2)):
+    for mod, n_sessions in ((joint, 1), (embed, 1), (restore, 2)):
         src = inspect.getsource(mod)
         assert mod._ort is _ort, mod.__name__            # the same shared module
         assert src.count("InferenceSession(") == n_sessions, mod.__name__
         assert "_ort.resolve_providers()" in src, mod.__name__
         # a literal provider list at a constructor is exactly the drift being guarded
         assert '["CPUExecutionProvider"]' not in src, mod.__name__
-    # each module resolves once, ahead of the wrapped session construction (so a bad
-    # PYAEGEAN_ORT_PROVIDERS surfaces its own ValueError, not the corrupt-model message)
     joint_src = inspect.getsource(joint)
     assert "providers = _ort.resolve_providers()" in joint_src
     assert "providers=providers" in joint_src
-    lem_src = inspect.getsource(neural_lemmatizer)
-    assert "prov = _ort.resolve_providers()" in lem_src
-    assert lem_src.count("providers=prov") == 2
     emb_src = inspect.getsource(embed)
     assert "_ort.resolve_providers()" in emb_src
     assert "providers=chosen_providers" in emb_src
@@ -149,7 +143,7 @@ def test_hash_keys_are_injective_no_separator_collision():
 # ── CLASS: every MCP corpus tool returns a structured error, never a raw exception ──
 def test_mcp_corpus_tools_return_structured_error_on_bad_input():
     """Each MCP tool taking a corpus must return {"error": ...} for an unknown corpus,
-    not raise (the class fixed on greek_gloss, then _load_corpus for the 7 corpus tools)."""
+    not raise (the class fixed on greek_gloss, then _load_corpus for the corpus tools)."""
     from aegean import mcp_server
 
     bad = "definitely-not-a-corpus"
@@ -158,7 +152,6 @@ def test_mcp_corpus_tools_return_structured_error_on_bad_input():
         (mcp_server.corpus_info, (bad,)),
         (mcp_server.balance_accounts, (bad,)),
         (mcp_server.search_signs, (bad, "KU-*")),
-        (mcp_server.geo_sites, (bad,)),
         (mcp_server.show_document, (bad, "HT13")),
     ]
     for tool, args in calls:
@@ -500,86 +493,27 @@ def test_every_provider_reaches_the_cli_help_and_doctor_extras():
     assert not missing_doctor, f"aegean doctor extras map omits providers {missing_doctor}"
 
 
-# ── CLASS: corpus ids — every registered corpus is classified on every surface ──
-# A new corpus loader must reach the TUI browser (CORPUS_IDS + a blurb) and the CLI
-# data surfaces (a fetch-on-demand corpus needs a fetch hint reachable through the
-# stem resolver). ddbdp is the one documented exclusion from the TUI browser (its
-# materialisation is too heavy). Adding corpus 15 without these fails here.
-_TUI_EXCLUDED_CORPORA = {
-    "ddbdp",
-    "patrologia",
-    "chrysostom",
-    "church-fathers-early",
-    "church-fathers-late",
-    "classical-greek",
-    "hellenistic-greek",
-    "imperial-greek",
-    "late-antique-greek",
-    "byzantine-lit",
-}  # documented: multi-million-token archives searched via FTS5 / aegean.open(), not full-load TUI browser
-
-
-def test_registered_corpora_match_the_tui_browser_ids_and_blurbs():
-    """The registered corpus loaders, the TUI ``CORPUS_IDS``, and the TUI blurb map
-    must agree: the browser lists every registered corpus except the documented heavy
-    exclusion (ddbdp), and every browsable corpus has exactly one blurb.
-
-    The SHIPPED registry is enumerated in a fresh interpreter: several tests register
-    throwaway loaders into the live registry without cleanup, so an in-process
-    enumeration is order-dependent under xdist (the subprocess-probe pattern)."""
-    import subprocess
-    import sys
-
-    out = subprocess.run(
-        [sys.executable, "-c",
-         "import aegean; from aegean.core.corpus import _LOADERS; "
-         "print(','.join(sorted(_LOADERS)))"],
-        capture_output=True, text=True, check=True,
-    )
-    from aegean.tui.data import CORPUS_IDS, _CORPUS_BLURB
-
-    registered = set(out.stdout.strip().split(","))
-    browser = set(CORPUS_IDS)
-    assert browser <= registered, f"TUI lists unregistered corpora: {sorted(browser - registered)}"
-    assert registered - browser == _TUI_EXCLUDED_CORPORA, (
-        "TUI corpus browser drifted from the loader registry — unlisted registered "
-        f"corpora: {sorted(registered - browser - _TUI_EXCLUDED_CORPORA)}"
-    )
-    assert set(_CORPUS_BLURB) == browser, (
-        "every browsable corpus needs a blurb and every blurb a browsable corpus; "
-        f"drift: {sorted(set(_CORPUS_BLURB) ^ browser)}"
-    )
-
-
+# ── CLASS: corpus ids — every registered fetchable corpus has a CLI fetch hint ──
 def test_every_fetchable_corpus_has_a_cli_fetch_hint():
-    """Every registered corpus whose id resolves (via the CLI stem resolver) to a
-    fetchable ``_REMOTE`` asset must carry a ``_FETCH_HINTS`` entry, so a fetch prints
-    its next step (the index-fetch/friendly-guidance class, 0.22.0). Bundled corpora
-    resolve to a non-asset name and need no hint. Adding a fetch-on-demand corpus
-    without a fetch hint fails here."""
-    pytest.importorskip("typer", reason="the CLI data surfaces need the [cli] extra")
+    """Every registered fetch-on-demand corpus must carry a CLI fetch hint in
+    ``aegean.core.catalog.cli_fetch_hints()``, so an install prints its next step."""
     import aegean  # noqa: F401 — register the loaders
-    from aegean.cli._data import _FETCH_HINTS, _resolve_name
-    from aegean.core.corpus import _LOADERS
+    from aegean.core.catalog import CORPORA, cli_fetch_hints
     from aegean.data import _REMOTE
 
-    for cid in _LOADERS:
-        resolved = _resolve_name(cid)
-        if resolved in _REMOTE:  # a fetch-on-demand corpus (its stem resolves to an asset)
-            assert resolved in _FETCH_HINTS, (
-                f"corpus {cid!r} fetches {resolved!r} but has no CLI fetch hint"
+    hints = cli_fetch_hints()
+    for entry in CORPORA:
+        if entry.asset_name and entry.asset_name in _REMOTE:
+            assert entry.asset_name in hints, (
+                f"corpus {entry.id!r} fetches {entry.asset_name!r} but has no CLI fetch hint"
             )
-        # a bundled corpus (resolved not in _REMOTE) is always available: no hint needed
 
 
 # ── CLASS: export formats — the io.EXPORT_FORMATS registry reaches help and the wiki ──
 # The canonical set is the ``aegean.io.EXPORT_FORMATS`` constant (the single source of
 # truth). cli._corpus.export() validates against it and derives its --format help from
 # it; the --format help and the wiki CLI-Cheatsheet formats table must both enumerate
-# it. The RDF formats (ttl/jsonld, 0.36.0) reached the CLI but not the cheatsheet table
-# (reported as a doc gap). Anchoring here on the constant (not the CLI source) means the
-# CLI needs no rewrite for this guard, and a new writer added to the registry is checked
-# against the help and the wiki in the same commit.
+# it.
 def _export_formats() -> tuple[str, ...]:
     from aegean.io import EXPORT_FORMATS
 
@@ -603,8 +537,7 @@ def test_export_formats_enumerated_in_the_cli_format_help():
 
 def test_export_formats_enumerated_in_the_wiki_cheatsheet_table():
     """The wiki CLI-Cheatsheet ``export — formats`` table must list every format the
-    ``export`` command validates (the 0.36.0 RDF formats ttl/jsonld reached the CLI
-    validation and help but not this table until the table was pinned here)."""
+    ``export`` command validates."""
     pytest.importorskip("typer", reason="reads the CLI export() validation tuple")
     formats = _export_formats()
     cheat = _read_wiki("CLI-Cheatsheet.md")
@@ -630,7 +563,7 @@ def test_export_formats_enumerated_in_the_wiki_cheatsheet_table():
 # ── CLASS: DataSpec.on_disk — a distinct on-disk artifact is always declared ──
 # The index-fetch class (0.27.2): a single-file dataset whose backend stores it under
 # its built-index filename (lsj-index -> lsj-perseus-index.json.gz) must declare
-# ``on_disk``, or `data list` / `doctor` probe cache_dir()/name (the wrong place) and
+# ``on_disk``, or `library list` / `doctor` probe cache_dir()/name (the wrong place) and
 # report a present dataset as not-downloaded, and `remove` cannot see it.
 def test_extract_false_on_disk_matches_the_hosted_artifact_name():
     """Every ``extract=False`` DataSpec that declares ``on_disk`` belongs to one of two
@@ -641,7 +574,7 @@ def test_extract_false_on_disk_matches_the_hosted_artifact_name():
     class (0.44.0): the raw archive stays at ``cache_dir()/<name>`` (first entry == the
     dataset name, which keeps ``fetch()``'s single-file rename path off) plus the
     decompressed artifact(s) the fold's ``*_path()`` writes into a subdir, so
-    ``data list`` counts and ``data remove`` reclaims the materialization."""
+    ``library list`` counts and ``library remove`` reclaims the materialization."""
     from aegean.data import _REMOTE
 
     for name, spec in _REMOTE.items():
@@ -699,36 +632,21 @@ def test_every_prebuilt_index_backend_declares_matching_on_disk():
 
 
 def test_every_sign_counting_surface_uses_the_same_rule():
-    """What counts as a sign is decided in ONE place.
+    """What counts as a sign is decided in ONE place (``aegean.analysis.stats._items_of``).
 
-    The rule (skip the marks an edition writes between the signs, and skip a token whose
-    reading is not attested) lived in three independent copies: the library's item stream,
-    the co-occurrence graph, and the ``aegean stats --signs`` command. Only one of them was
-    corrected, so two commands in the same CLI answered the same question differently and
-    the graph's own docstring claimed a parity it no longer had.
-
-    This enumerates the surfaces LIVE and compares their output on a real corpus, so a
-    fourth copy, or a change to one of these three, fails here rather than in a user's
-    frequency table.
+    This enumerates the library and CLI surfaces LIVE and compares their output on a real
+    corpus, so any divergence fails here rather than in a user's frequency table.
     """
     from collections import Counter
 
     import aegean
-    from aegean.analysis.graph import _items
     from aegean.analysis.stats import _bears_signs, _items_of
 
     corpus = aegean.load("lineara")
 
     library = Counter()
-    graph = Counter()
     for document in corpus.documents:
         library.update(_items_of(document, "signs"))
-        graph.update(_items(document.tokens, "sign"))
-
-    assert library == graph, (
-        "aegean.analysis.graph._items and aegean.analysis.stats._items_of disagree about "
-        "what a sign is; cooccurrence_graph nodes would not match the frequency table"
-    )
 
     # The CLI is compared by BEHAVIOUR, not by reading its source: a source check passes
     # as long as the helper is imported somewhere, even if nothing calls it.

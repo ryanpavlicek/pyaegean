@@ -88,10 +88,10 @@ def _stdout(res) -> str:  # type: ignore[no-untyped-def]
 
 
 def _list_row(app, name: str) -> dict:  # type: ignore[no-untyped-def]
-    res = runner.invoke(app, ["data", "list", "--json"])
+    res = runner.invoke(app, ["library", "list", "--json"])
     assert res.exit_code == 0, _output(res)
     rows = json.loads(_stdout(res))
-    return next(r for r in rows if r["name"] == name)
+    return next(r for r in rows if r["id"] == name)
 
 
 def _doctor_dataset(app, name: str) -> dict:  # type: ignore[no-untyped-def]
@@ -179,7 +179,7 @@ def test_agdt_derived_detected_from_the_extract_dir(store) -> None:  # type: ign
     assert downloaded_bytes(spec, store) == size
 
 
-# ── (1b) end-to-end: `data list` and `doctor` agree, every shape ─────────────
+# ── (1b) end-to-end: `library list` and `doctor` agree, every shape ──────────
 def test_list_and_doctor_report_each_planted_shape_downloaded(app, store) -> None:  # type: ignore[no-untyped-def]
     # An extract dataset (directory), an index dataset (.json.gz under its real
     # name), and a plain-file dataset — the three fetch() shapes.
@@ -193,7 +193,7 @@ def test_list_and_doctor_report_each_planted_shape_downloaded(app, store) -> Non
         ("nt-corpus", 777),
     ):
         row = _list_row(app, name)
-        assert row["downloaded"] is True, name
+        assert row["installed"] is True, name
         assert row["bytes"] == size, name
         doc = _doctor_dataset(app, name)
         assert doc["downloaded"] is True, name
@@ -201,20 +201,20 @@ def test_list_and_doctor_report_each_planted_shape_downloaded(app, store) -> Non
 
 
 def test_list_human_table_shows_the_index_dataset_downloaded(app, store) -> None:  # type: ignore[no-untyped-def]
-    """The rendered table (not just --json) must say yes with a size."""
+    """The rendered table (not just --json) must say installed with a size."""
     _plant_gz(store, "lsj-perseus-index.json.gz", {"a": 1})
-    res = runner.invoke(app, ["data", "list"])
+    res = runner.invoke(app, ["library", "list"], env={"COLUMNS": "200"})
     assert res.exit_code == 0, _output(res)
     out = _output(res)
-    # the lsj-index row must carry a "yes (...)" downloaded marker
+    # the lsj-index row must carry an "installed (...)" marker
     line = next(ln for ln in out.splitlines() if "lsj-index" in ln)
-    assert "yes" in line  # downloaded, where the old bare-path probe said "no"
+    assert "installed" in line  # downloaded, where the old bare-path probe said available
 
 
 def test_undownloaded_index_still_reads_not_downloaded(app, store) -> None:  # type: ignore[no-untyped-def]
     """No false positives: nothing planted → the index reads not downloaded."""
     row = _list_row(app, "middle-liddell-index")
-    assert row["downloaded"] is False and row["bytes"] is None
+    assert row["installed"] is False and row["bytes"] is None
     doc = _doctor_dataset(app, "middle-liddell-index")
     assert doc["downloaded"] is False and doc["bytes"] is None
 
@@ -261,7 +261,7 @@ def test_versions_marks_a_genuinely_unpinned_dataset(store) -> None:  # type: ig
 
 def test_versions_cli_table_flags_the_overridden_dataset(app, store, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     monkeypatch.setenv(data._env_url_var("nt-corpus"), "file:///some/mirror.json")
-    res = runner.invoke(app, ["data", "versions"])
+    res = runner.invoke(app, ["library", "versions"], env={"COLUMNS": "200"})
     assert res.exit_code == 0, _output(res)
     out = _output(res)
     line = next(ln for ln in out.splitlines() if "nt-corpus" in ln)

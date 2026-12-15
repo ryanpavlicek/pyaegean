@@ -1,11 +1,11 @@
 """``aegean library …``: unified corpus, text, lexicon, and model manager.
 
 One command group for every resource pyaegean supports: bundled corpora,
-downloadable corpora, Biblical & Koine Greek bundles, all 1,701 Perseus /
+downloadable corpora, Biblical & Koine Greek bundles, all 1,778 Perseus /
 First1KGreek literary works, 112 Greek patristic commentaries, lexica, models,
 and named packs (``biblical``, ``church-fathers``, ``patristic``,
 ``ancient-greek``, ``byzantine-pack``, ``aegean``, ``epigraphy``, ``literary``,
-``lexica``, ``neural``).
+``lexica``, ``translations``, ``neural``, ``syntax``).
 """
 
 from __future__ import annotations
@@ -157,7 +157,7 @@ def list_cmd(
     installed: bool = typer.Option(False, "--installed", "-i", help="Show bundled and downloaded items."),
     downloaded: bool = typer.Option(False, "--downloaded", "-d", help="Show downloaded items only."),
     available: bool = typer.Option(False, "--available", "-a", help="Show not-yet-downloaded items only."),
-    show_all: bool = typer.Option(False, "--all", help="Include all 1,701 Perseus / First1KGreek literary works."),
+    show_all: bool = typer.Option(False, "--all", help="Include all 1,778 Perseus / First1KGreek literary works."),
     query: str | None = typer.Option(None, "--query", "-q", help="Filter by id, title, author, or alias."),
     limit: int | None = typer.Option(None, "--limit", "--top", "-n", min=0, help="Cap the number of rows displayed (0 = all)."),
     json_out: bool = JSON_OPT,
@@ -230,7 +230,7 @@ def search_cmd(
     limit: int = typer.Option(30, "--limit", "--top", "-n", min=0, help="Maximum matches to show (0 = all)."),
     json_out: bool = JSON_OPT,
 ) -> None:
-    """Search across all corpora, Biblical bundles, 1,701 Perseus/First1K works, 3,844 collection works, commentaries, lexica, and models."""
+    """Search across all corpora, Biblical bundles, 1,778 Perseus/First1K works, 3,844 collection works, commentaries, lexica, and models."""
     from aegean.library import search
 
     try:
@@ -444,6 +444,11 @@ def install_cmd(
         help="Preview what would be downloaded without downloading.",
     ),
     force: bool = typer.Option(False, "--force", help="Re-download even if already installed."),
+    version: str | None = typer.Option(
+        None,
+        "--version",
+        help="Fetch a pinned historical dataset release (see `aegean library versions`).",
+    ),
     json_out: bool = JSON_OPT,
 ) -> None:
     """Download and install corpora, Biblical bundles, packs, literary works, lexica, or models."""
@@ -453,6 +458,8 @@ def install_cmd(
     if install_all:
         if targets:
             raise fail("do not combine explicit targets with --all")
+        if version is not None:
+            raise fail("do not combine --version with --all")
         _run_staged_setup_cli(
             profile=profile,
             exclude_nc=exclude_nc,
@@ -499,8 +506,8 @@ def install_cmd(
             print(msg, file=sys.stderr, flush=True)
 
     try:
-        results = install(targets, force=force, progress=_on_progress)
-    except LookupError as exc:
+        results = install(targets, force=force, version=version, progress=_on_progress)
+    except (LookupError, ValueError) as exc:
         raise fail(str(exc)) from None
     except FetchAborted as exc:
         raise fail(str(exc)) from None
@@ -576,6 +583,11 @@ def remove_cmd(
         autocompletion=shell_complete_library_remove_target,
     ),
     remove_all: bool = typer.Option(False, "--all", help="Delete every downloaded dataset and Greek work."),
+    version: str | None = typer.Option(
+        None,
+        "--version",
+        help="Remove only one cached historical dataset release (see `aegean library versions`).",
+    ),
     json_out: bool = JSON_OPT,
 ) -> None:
     """Delete downloaded datasets, corpora, works, commentaries, or packs to reclaim disk space."""
@@ -583,11 +595,13 @@ def remove_cmd(
 
     if targets and remove_all:
         raise fail("do not combine explicit targets with --all")
+    if version is not None and remove_all:
+        raise fail("do not combine --version with --all")
     if not targets and not remove_all:
         raise fail("specify target(s) to remove or pass --all (see `aegean library list --downloaded`)")
 
     try:
-        results = remove(targets, remove_all=remove_all)
+        results = remove(targets, remove_all=remove_all, version=version)
     except (LookupError, ValueError) as exc:
         raise fail(str(exc)) from None
 
@@ -627,3 +641,70 @@ def remove_cmd(
         c.print(f"Reclaimed {format_size(total_reclaimed)} across {removed_count} items.")
     if failed:
         raise typer.Exit(1)
+
+
+@library_app.command("store")
+def store_cmd(json_out: bool = JSON_OPT) -> None:
+    """Show the local data store directory and every downloaded entry on disk."""
+    from aegean.data import cache_dir
+    from aegean.library import format_size
+
+    root = cache_dir()
+    entries: list[dict[str, object]] = []
+    display_rows: list[list[str]] = []
+    if root.exists():
+        for child in sorted(root.iterdir()):
+            if child.name.endswith((".lock", ".sha256")):
+                continue
+            size = (
+                sum(f.stat().st_size for f in child.rglob("*") if f.is_file())
+                if child.is_dir()
+                else child.stat().st_size
+            )
+            entries.append({"name": child.name, "mb": round(size / 1e6, 1)})
+            display_rows.append([child.name, format_size(size)])
+    if json_out:
+        emit_json({"store": str(root), "cache_dir": str(root), "entries": entries})
+        return
+    table(
+        f"local data store: {root} (override with PYAEGEAN_CACHE)",
+        ["entry", "size"],
+        display_rows,
+    )
+    print(
+        "entries are permanent local downloads: nothing is re-fetched, evicted, or "
+        "expires; delete with `aegean library remove NAME` (or --all)."
+    )
+
+
+@library_app.command("versions")
+def versions_cmd(json_out: bool = JSON_OPT) -> None:
+    """Show the dataset reproducibility manifest (every pinned version and SHA-256)."""
+    from aegean.data import versions as _versions
+
+    manifest = _versions()
+    if json_out:
+        emit_json(manifest)
+        return
+    rows = [["package", str(manifest["package"]), ""]]
+    rows += [
+        [f"bundled/{name}", str(info["sha256"])[:16] + "…", f"{info['bytes']} B"]
+        for name, info in manifest["bundled"].items()
+    ]
+    for name, info in manifest["fetched"].items():
+        if info["sha256"]:
+            sha = str(info["sha256"])[:16] + "…"
+        elif info.get("url_overridden"):
+            sha = "(overridden: sha not enforced)"
+        else:
+            sha = "(unpinned)"
+        rows.append(
+            [f"fetched/{name}", sha, "cached" if info["cached"] else "not cached"]
+        )
+        for pin in info.get("history", []):
+            status = "cached" if pin.get("cached") else "not cached"
+            note = f"{status} (superseded by {pin['superseded']})" if pin.get("superseded") else status
+            rows.append(
+                [f"fetched/{name}@{pin['version']}", str(pin["sha256"])[:16] + "…", note]
+            )
+    table("library versions (pin with --json for reproducibility)", ["dataset", "sha256", "status"], rows)

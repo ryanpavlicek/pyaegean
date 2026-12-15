@@ -150,10 +150,6 @@ def pos_tag(word: str) -> str:
         attested = lex.pos(word)
         if attested is not None:
             return attested
-    from . import tagger
-
-    if tagger.active() is not None:  # trained generalizer for unseen forms
-        return tagger.tag_pos([word])[0]
     bare = _strip(word)
     if bare.endswith(_VERB_SUFFIXES):
         return "VERB"
@@ -161,11 +157,13 @@ def pos_tag(word: str) -> str:
 
 
 def pos_tags(text: str) -> list[tuple[str, str]]:
-    """``(token, tag)`` pairs for a text, in order (punctuation tagged PUNCT). When the
-    trained tagger is active it tags the whole sentence **in context**, with the
-    closed-class lexicon and the treebank lookup still taking precedence per token."""
+    """``(token, tag)`` pairs for a text, in order (punctuation tagged PUNCT).
+
+    Uses the joint neural pipeline when active (``aegean.greek.use_neural_pipeline``),
+    otherwise the offline closed-class lexicon, optional treebank, and suffix rules.
+    """
     from ..core.model import TokenKind
-    from . import joint, tagger, treebank
+    from . import joint
 
     if joint.active() is not None:  # tag sentence-by-sentence in context, preserving flat order
         from .sentence_segmentation import segment_text
@@ -207,24 +205,7 @@ def pos_tags(text: str) -> list[tuple[str, str]]:
         all_words = [tok_text for tok_text, _kind, _start, _end in spans]
         return list(zip(all_words, _tag_words(all_words)))
     toks = tokenize(text)
-    if tagger.active() is None:
-        return [
-            (t.text, _non_greek_tag(t.text) if t.kind is TokenKind.PUNCT else pos_tag(t.text))
-            for t in toks
-        ]
-
-    context_tags = tagger.tag_pos([t.text for t in toks])
-    lex = treebank.active()
-    out: list[tuple[str, str]] = []
-    for tok, ctx in zip(toks, context_tags):
-        looked_up = lex.pos(tok.text) if lex is not None else None
-        if tok.kind is TokenKind.PUNCT:
-            tag = _non_greek_tag(tok.text)
-        elif _norm(tok.text) in _LEXICON:
-            tag = _LEXICON[_norm(tok.text)]
-        elif looked_up is not None:
-            tag = looked_up
-        else:
-            tag = ctx
-        out.append((tok.text, tag))
-    return out
+    return [
+        (t.text, _non_greek_tag(t.text) if t.kind is TokenKind.PUNCT else pos_tag(t.text))
+        for t in toks
+    ]

@@ -36,14 +36,13 @@ for r in greek.pipeline("ἐν ἀρχῇ ἦν ὁ λόγος"):
 | `lemma_verified` | `True` when an imported human lemma correction (`user`) is recorded |
 | `review_recommended` | `True` when `lemma_source` is `identity` or `unresolved` (not a general error detector) |
 | `lemma_known` | Deprecated alias for `lemma_resolved` |
-| `head`, `relation` | Syntactic head (`index`; `0` = root) and dependency relation; populated when a parser or the neural pipeline is active |
+| `head`, `relation` | Syntactic head (`index`; `0` = root) and dependency relation; populated when the neural pipeline is active |
 | `xpos`, `feats` | Fine-grained morphological tag and UD feature string; populated by the neural pipeline |
 | `lemma_source_path` | Internal neural lemma branch when exposed (`lookup_form_upos`, `lookup_form`, `lookup_folded_upos`, `lookup_koine_upos`, `lookup_koine_any`, `edit_script`, `lookup_lower`, `identity_fallback`, or `oov_rerank:<route>`) |
 | `token_confidence`, `sentence_confidence` | Optional typed confidence evidence carrying task, source, domain, and explicit unavailability reasons |
 
 Under the zero-dependency baseline, `head`, `relation`, `xpos`, and `feats` are
-`None`. Activating `greek.use_parser()` or `greek.use_neural_pipeline()`
-populates them.
+`None`. Activating `greek.use_neural_pipeline()` populates them.
 
 ## Provenance classes: `lemma_source`
 

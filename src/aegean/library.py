@@ -1,8 +1,8 @@
 """Unified corpus, text, lexicon, and model manager for pyaegean.
 
 Provides one consistent interface across Python, the CLI (``aegean library``),
-the interactive REPL, and the TUI for discovering, inspecting, downloading, and
-removing every resource pyaegean supports:
+the interactive REPL, and the local browser (``aegean browse``) for discovering,
+inspecting, downloading, and removing every resource pyaegean supports:
 
 - **Bundled corpora** (5): Linear A, Linear B sample, Cypriot, Cypro-Minoan,
   Greek sample texts.
@@ -23,8 +23,8 @@ removing every resource pyaegean supports:
   biblical commentary volumes, and John Chrysostom homilies.
 - **Lexica** (8): LSJ, Middle Liddell, Cunliffe, Autenrieth, Bétant, Mather,
   Thayer, Abbott-Smith.
-- **Models & tables** (6): ``grc-joint``, ``grc-embed``, ``grc-restore``,
-  ``grc-lemma-neural``, ``agdt-derived``, ``grc-paradigms``.
+- **Models & tables** (5): ``grc-joint``, ``grc-embed``, ``grc-restore``,
+  ``agdt-derived``, ``grc-paradigms``.
 - **Named packs** (11): ``biblical``, ``church-fathers``, ``patristic``,
   ``ancient-greek``, ``byzantine-pack``, ``aegean``, ``epigraphy``, ``literary``,
   ``lexica``, ``neural``, ``syntax`` for one-command installation of related assets,
@@ -738,6 +738,7 @@ def install(
     targets: str | Sequence[str],
     *,
     force: bool = False,
+    version: str | None = None,
     progress: Callable[[str], None] | None = None,
     byte_progress: Callable[[int, int], None] | None = None,
     abort: Callable[[], bool] | None = None,
@@ -747,12 +748,16 @@ def install(
 
     Accepts any target string recognized by :func:`resolve_targets`. Bundled
     items and already-installed items (when ``force=False``) are skipped
-    cleanly without hitting the network.
+    cleanly without hitting the network. Pass ``version`` to fetch a pinned
+    historical dataset release (single remote dataset target only).
     """
     from .data import _REMOTE, DataNotAvailableError, FetchAborted, _use_store_root, cache_dir, downloaded_bytes, fetch
     from .scripts.greek import perseus
 
     items = resolve_targets(targets, root=root)
+    if version is not None and (len(items) != 1 or items[0].asset_name is None):
+        raise ValueError("version requires a single remote dataset target")
+
     results: list[InstallResult] = []
     total = len(items)
     store_root = cache_dir() if root is None else root
@@ -774,7 +779,7 @@ def install(
                 )
                 continue
 
-            if item.installed and not force:
+            if item.installed and not force and version is None:
                 results.append(
                     InstallResult(
                         id=item.id,
@@ -794,6 +799,7 @@ def install(
                     path = fetch(
                         item.asset_name,
                         force=force,
+                        version=version,
                         abort=abort,
                         progress=byte_progress,
                     )
@@ -875,15 +881,17 @@ def remove(
     targets: str | Sequence[str] | None = None,
     *,
     remove_all: bool = False,
+    version: str | None = None,
     root: Path | None = None,
 ) -> list[RemoveResult]:
     """Remove downloaded datasets, corpora, works, commentaries, or packs from disk.
 
     Bundled items are never deleted and report ``status="bundled"``. When
-    ``remove_all=True``, removes every downloaded dataset and downloaded Greek
-    work/commentary from the local store.
+    ``remove_all=True``, removes every downloaded dataset (including versioned
+    historical pins) and downloaded Greek work/commentary from the local store.
+    Pass ``version`` to remove a single cached historical pin of one dataset.
     """
-    from .data import DataNotAvailableError, remove_dataset
+    from .data import _REMOTE, DataNotAvailableError, cache_dir, remove_dataset, versioned_entry_paths
     from .scripts.greek.perseus import remove_fetched_works
 
     has_targets = (
@@ -893,14 +901,27 @@ def remove(
     )
     if remove_all and has_targets:
         raise ValueError("cannot combine explicit targets with remove_all=True")
+    if remove_all and version is not None:
+        raise ValueError("cannot combine version with remove_all=True")
     if remove_all:
         items = [
             it
             for it in list_items(status="downloaded", include_works=True, root=root)
             if not it.source.startswith("collection:")
         ]
+        # Also include datasets that only have versioned historical pins cached on disk.
+        store_root = cache_dir() if root is None else root
+        seen_assets = {it.asset_name for it in items if it.asset_name is not None}
+        for name in _REMOTE:
+            if name not in seen_assets and versioned_entry_paths(name, store_root):
+                it_obj = get_item(name, root=root)
+                if it_obj is not None:
+                    items.append(it_obj)
+                    seen_assets.add(name)
     elif targets is not None:
         items = resolve_targets(targets, root=root)
+        if version is not None and (len(items) != 1 or items[0].asset_name is None):
+            raise ValueError("version requires a single remote dataset target")
     else:
         raise ValueError("specify at least one target to remove, or pass remove_all=True")
 
@@ -920,7 +941,7 @@ def remove(
 
         if item.kind == "dataset" and item.asset_name is not None:
             try:
-                res = remove_dataset(item.asset_name, root=root)
+                res = remove_dataset(item.asset_name, version=version, root=root)
             except DataNotAvailableError as exc:
                 results.append(
                     RemoveResult(
@@ -1026,7 +1047,7 @@ def missing_for_bible(
 ) -> list[LibraryItem]:
     """Return the missing :class:`LibraryItem`(s) needed for a Biblical Greek action.
 
-    Used by the TUI ``BiblicalScreen`` and CLI ``aegean bible`` commands to offer
+    Used by ``aegean browse`` and CLI ``aegean bible`` commands to offer
     one-click / one-command downloads right where a missing text is encountered.
     """
     by_id = {it.id: it for it in _dataset_items(root=root)}

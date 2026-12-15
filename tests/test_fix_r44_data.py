@@ -31,12 +31,7 @@ from typer.testing import CliRunner  # noqa: E402
 
 from aegean import data  # noqa: E402
 from aegean.cli import _build_app  # noqa: E402
-from aegean.data import (  # noqa: E402
-    DataNotAvailableError,
-    DataSpec,
-    HistoricalPin,
-    sha256_file,
-)
+from aegean.data import DataNotAvailableError  # noqa: E402
 from aegean.greek.dbbe import dbbe_path  # noqa: E402
 from aegean.greek.papygreek import (  # noqa: E402
     papygreek_dev_path,
@@ -126,7 +121,7 @@ def test_on_disk_covers_raw_and_materialized(name, path_fn, monkeypatch) -> None
     )
 
 
-def test_data_list_counts_materialized_bytes(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_library_list_counts_materialized_bytes(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     root = data.cache_dir()
     monkeypatch.setattr(data, "fetch", _fake_fetch(root))
     mat = papygreek_path()
@@ -134,14 +129,14 @@ def test_data_list_counts_materialized_bytes(app, monkeypatch) -> None:  # type:
     raw = root / "papygreek-fold"
     expected = raw.stat().st_size + mat.stat().st_size + stamp.stat().st_size
 
-    res = runner.invoke(app, ["data", "list", "--json"])
+    res = runner.invoke(app, ["library", "list", "--json"])
     assert res.exit_code == 0, _out(res)
-    row = next(r for r in json.loads(res.output) if r["name"] == "papygreek-fold")
-    assert row["downloaded"] is True
+    row = next(r for r in json.loads(res.stdout) if r["id"] == "papygreek-fold")
+    assert row["installed"] is True
     assert row["bytes"] == expected  # the pre-fix value was the raw .gz alone
 
 
-def test_data_remove_reclaims_raw_materialized_and_stamp(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
+def test_library_remove_reclaims_raw_materialized_and_stamp(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
     root = data.cache_dir()
     monkeypatch.setattr(data, "fetch", _fake_fetch(root))
     mat = papygreek_path()
@@ -150,9 +145,9 @@ def test_data_remove_reclaims_raw_materialized_and_stamp(app, monkeypatch) -> No
     subdir = mat.parent
     expected = raw.stat().st_size + mat.stat().st_size + stamp.stat().st_size
 
-    res = runner.invoke(app, ["data", "remove", "papygreek-fold", "--json"])
+    res = runner.invoke(app, ["library", "remove", "papygreek-fold", "--json"])
     assert res.exit_code == 0, _out(res)
-    payload = json.loads(res.output)
+    payload = json.loads(res.stdout)
     assert payload["reclaimed_bytes"] == expected
 
     assert not raw.exists() and not mat.exists() and not stamp.exists()
@@ -170,43 +165,12 @@ def test_remove_one_fold_leaves_a_sibling_in_the_shared_subdir(app, monkeypatch)
     orig = papygreek_orig_path()
     assert fold.parent == orig.parent  # shared subdir
 
-    res = runner.invoke(app, ["data", "remove", "papygreek-fold", "--json"])
+    res = runner.invoke(app, ["library", "remove", "papygreek-fold", "--json"])
     assert res.exit_code == 0, _out(res)
 
     assert not fold.exists() and not (root / "papygreek-fold").exists()
     assert orig.exists() and (root / "papygreek-fold-orig").exists()
     assert orig.parent.exists()  # shared subdir NOT pruned (still holds orig)
-
-
-# ── FIX 2: the versioned-fetch load hint ─────────────────────────────────────────
-def _pin_history(monkeypatch, name, tmp_path):  # type: ignore[no-untyped-def]
-    """Register `name` (current, url-less) + a v1 historical pin at a file:// source."""
-    src = tmp_path / f"{name}-v1.json"
-    src.write_bytes(b"historical-bytes")
-    monkeypatch.setitem(data._REMOTE, name, DataSpec(name=name, url="", license="x"))
-    monkeypatch.setitem(
-        data._REMOTE_HISTORY,
-        name,
-        [HistoricalPin(version="v1", url=src.as_uri(), sha256=sha256_file(src), superseded="v2")],
-    )
-
-
-def test_versioned_fetch_hint_points_at_load_for_a_loadable_corpus(app, monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    _pin_history(monkeypatch, "isicily-corpus", tmp_path)
-    res = runner.invoke(app, ["data", "fetch", "isicily", "--version", "v1"])
-    assert res.exit_code == 0, _out(res)
-    assert "aegean.load('isicily', version='v1')" in _out(res)
-
-
-def test_versioned_fetch_hint_guides_for_a_nonloadable_dataset(app, monkeypatch, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    """sigla keeps historical pins but has no aegean.load(version=): the hint must NOT
-    print a load command that would error."""
-    _pin_history(monkeypatch, "sigla-corpus", tmp_path)
-    res = runner.invoke(app, ["data", "fetch", "sigla", "--version", "v1"])
-    assert res.exit_code == 0, _out(res)
-    out = _out(res)
-    assert "no versioned aegean.load()" in out
-    assert "aegean.load('sigla', version=" not in out  # the broken hint is gone
 
 
 # ── FIX 3: aegean.load(id, version=...) error honesty ────────────────────────────
@@ -223,7 +187,7 @@ def test_load_version_sigla_names_the_fetch_command() -> None:
         data.load_corpus_version("sigla", "v2")
     msg = str(ei.value)
     assert "versioned load is not supported for 'sigla'" in msg
-    assert "aegean data fetch sigla-corpus --version" in msg
+    assert "aegean library install sigla-corpus --version" in msg
     assert "has none" not in msg
 
 

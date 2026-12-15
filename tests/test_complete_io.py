@@ -1,7 +1,7 @@
-"""Completion-pass correctness tests for aegean.io / aegean.db / aegean.geo / aegean.data.
+"""Completion-pass correctness tests for aegean.io / aegean.db / aegean.data.
 
 Most of this module group already has strong correctness coverage (see test_io.py,
-test_db.py, test_db_append.py, test_geo.py, test_data.py, test_file_import.py,
+test_db.py, test_db_append.py, test_data.py, test_file_import.py,
 test_io_workbench.py). This file backfills the public functions that were UNTESTED there:
 
   * aegean.data.load_bundled_json / cache_dir / bundled_data_version / versions /
@@ -54,9 +54,9 @@ def test_load_bundled_json_equals_raw_bytes_parse() -> None:
 
     Expected value is derived by reading the same bundled file via importlib.resources
     and parsing it independently — an identity invariant, not a snapshot of behavior."""
-    raw = files("aegean.data").joinpath("bundled", "geo", "site_coordinates.json").read_bytes()
+    raw = files("aegean.data").joinpath("bundled", "lineara", "manifest.json").read_bytes()
     expected = json.loads(raw.decode("utf-8"))
-    assert load_bundled_json("geo", "site_coordinates.json") == expected
+    assert load_bundled_json("lineara", "manifest.json") == expected
 
 
 def test_load_bundled_json_returns_structured_data() -> None:
@@ -128,7 +128,7 @@ def test_versions_bundled_sha256_and_bytes_are_correct() -> None:
     hashlib — the manifest's whole purpose is byte-level reproducibility, so this asserts
     that promise rather than echoing the function's output."""
     v = versions()
-    key = "geo/site_coordinates.json"
+    key = "lineara/manifest.json"
     sub, name = key.split("/")
     blob = files("aegean.data").joinpath("bundled", sub, name).read_bytes()
     assert v["bundled"][key]["sha256"] == hashlib.sha256(blob).hexdigest()

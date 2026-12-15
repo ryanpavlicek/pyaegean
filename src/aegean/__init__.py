@@ -5,11 +5,10 @@ Provides a script-agnostic corpus data layer with lossless JSON/SQLite persisten
 resumable annotation jobs (``aegean.db``); a deep Ancient Greek NLP track (offline
 baseline, joint neural tagger/parser/lemmatizer with opt-in OOV lemma reranking and
 calibrated confidence, a multi-dictionary registry, metrical scansion, and a benchmark
-harness); spreadsheet review and multi-reviewer merge workflows (``aegean.io``); an
-exploratory multi-provider AI/translation layer (``aegean.ai``, ``aegean.translate``);
-and optional geographic mapping (``aegean.geo``, the ``[geo]`` extra). The core is
-dependency-free and imports instantly; heavier backends and corpora are opt-in and
-fetched to cache.
+harness); spreadsheet review and multi-reviewer merge workflows (``aegean.io``); and an
+exploratory multi-provider AI/translation layer (``aegean.ai``, ``aegean.translate``).
+The core is dependency-free and imports instantly; heavier backends and corpora are
+opt-in and fetched to cache.
 """
 
 from __future__ import annotations
@@ -19,7 +18,7 @@ from typing import TYPE_CHECKING
 
 # Keep top-level import independent of importlib.metadata's comparatively large
 # discovery stack. The release gate pins this value to pyproject.toml.
-__version__ = "0.83.0"
+__version__ = "0.84.0"
 
 from . import scripts  # noqa: F401 — registers built-in scripts (Linear A, Greek)
 from ._log import set_verbosity  # opt-in library logging (off by default; stdlib logging)
@@ -50,13 +49,11 @@ if TYPE_CHECKING:
         browser,
         bundle,
         cache,
-        geo,
         greek,
         io,
         library,
         search,
         translate,
-        viz,
     )
     from .core.diagnose import DiagnoseReport, diagnose
     from .core.resolve import open_corpus as open
@@ -70,13 +67,11 @@ _LAZY_SUBMODULES: frozenset[str] = frozenset(
         "browser",
         "bundle",
         "cache",
-        "geo",
         "greek",
         "io",
         "library",
         "search",
         "translate",
-        "viz",
     }
 )
 _LAZY_ATTRS: dict[str, tuple[str, str]] = {
@@ -169,13 +164,11 @@ __all__ = [
     "browser",
     "bundle",
     "cache",
-    "geo",
     "greek",
     "ai",
     "io",
     "library",
     "search",
     "translate",
-    "viz",
     "__version__",
 ]

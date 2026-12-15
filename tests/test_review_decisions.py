@@ -298,7 +298,7 @@ def test_cli_hints_quote_paths_and_use_persisted_export_analysis(
         args += [str(alice), str(bob), "--corpus", str(source)]
     else:
         args += [str(source)]
-    args += ["-o", str(output), "--annotate", "--tagger", "--lemmatizer", "--neural-lemmatizer", "--neural"]
+    args += ["-o", str(output), "--annotate", "--neural"]
     result = CliRunner().invoke(_build_app(), args)
     assert result.exit_code == 0, result.output
     hint = next(line for line in result.output.splitlines() if "then:" in line).split("then:", 1)[1].strip()
@@ -312,5 +312,5 @@ def test_cli_hints_quote_paths_and_use_persisted_export_analysis(
     else:
         assert shlex.split(hint) == [
             "aegean", "review", "apply", str(source), str(output), "-o", "corrected.json",
-            "--annotate", "--tagger", "--lemmatizer", "--neural-lemmatizer", "--neural",
+            "--annotate", "--neural",
         ]

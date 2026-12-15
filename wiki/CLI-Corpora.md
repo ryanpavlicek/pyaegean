@@ -1,10 +1,10 @@
-# CLI: Corpora, Library, Analysis & Data
+# CLI: Corpora, Library & Analysis
 
-Reference for the library manager (`aegean library`), top-level corpus commands
-(`info`, `load`, `show`, `find`, `search`, `query`, `stats`, `dispersion`,
-`keyness`, `balance`, `cite`, `export`, `combine`, `import`, `geo`, `sign`,
-`bridge`, `plot`, `workbench`), research bundles (`aegean bundle`), statistical
-analysis (`aegean analyze`), the local data store (`aegean data`), and SQLite
+Reference for the unified library manager and local data store (`aegean library`,
+`aegean setup`), top-level corpus commands (`info`, `load`, `show`, `find`,
+`search`, `query`, `stats`, `dispersion`, `keyness`, `balance`, `cite`,
+`export`, `combine`, `import`, `sign`, `bridge`, `workbench`), research bundles
+(`aegean bundle`), statistical analysis (`aegean analyze`), and SQLite
 full-text databases (`aegean db`).
 
 Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [CLI: Greek NLP & Review](CLI-Greek) · [CLI: Biblical & Koine Greek](CLI-Bible) · [CLI: AI & MCP](CLI-AI)
@@ -14,7 +14,7 @@ Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [CLI: Greek N
 ## Library manager (`aegean library …`)
 
 `aegean library` manages all local and downloadable resources in one command
-group: 5 bundled corpora, 62 hosted datasets across Aegean scripts, Greek
+group: 5 bundled corpora, 61 hosted datasets across Aegean scripts, Greek
 epigraphy, Biblical, Patristic, Classical, Hellenistic, Imperial, Late Antique,
 and Byzantine corpora, pre-parsed Greek syntactic databases, 3,844 categorized
 Greek collection works, ~1,778 Perseus and First1KGreek works, 112 Greek
@@ -32,11 +32,13 @@ aegean library install church-fathers       # John Chrysostom (155) + Early/Late
 aegean library install damos Iliad          # install by alias, title, TLG/OGC ID, or author:<name>
 aegean library install author:Homer         # download every catalogued work by Homer
 aegean setup --dry-run                      # preview the 8-stage one-stop download sequence
-aegean setup --profile core                 # 5 stages (~817 MB): lexica, Aegean, Biblical, core models, syntax DBs
-aegean setup --profile scholar              # 7 stages (~1.3 GB): core plus all literary, patristic, epigraphic & papyrus corpora
-aegean library install --all                # same as `aegean setup` (all 57 downloadable hosted datasets across 8 stages)
+aegean setup --profile core                 # 5 stages (~819 MB): lexica, Aegean, Biblical, core models, syntax DBs
+aegean setup --profile scholar              # 7 stages (~1.8 GB): core plus all literary, patristic, epigraphic & papyrus corpora
+aegean library install --all                # same as `aegean setup` (all 60 downloadable hosted datasets across 8 stages)
 aegean library remove damos                 # delete cached files and report reclaimed space
 aegean library remove biblical              # remove all datasets in a pack (bundled corpora stay intact)
+aegean library store                        # show local store path and cached entries
+aegean library versions --json              # reproducibility manifest (pinned versions + SHA-256)
 ```
 
 | Pack | Aliases | Contents | Size |
@@ -50,6 +52,7 @@ aegean library remove biblical              # remove all datasets in a pack (bun
 | `epigraphy` | `inscriptions` | `isicily-corpus`, `iip-corpus`, `iospe-corpus`, `igcyr-corpus`, `aphrodisias-corpus`, `crete-corpus`, `edh-corpus` | ~9.1 MB |
 | `literary` | `epic`, `scholia` | `homer-scholia-corpus`, `byzantine-corpus` | ~8.0 MB |
 | `lexica` | `dictionaries`, `lexicons` | `lsj-index`, `middle-liddell-index`, `cunliffe-index`, `autenrieth-index`, `abbott-smith-index`, `thayer-index`, `betant-index`, `mather-index` | ~21.9 MB |
+| `translations` | `english`, `parallel-translations`, `en` | `nt-translations`, `lxx-translations`, `classical-translations` | ~23.9 MB |
 | `neural` | `models`, `nlp` | `grc-joint`, `grc-paradigms` | ~179 MB |
 | `syntax` | `syntax-db`, `syntactic` | `nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db`, `apostolic-fathers-syntax-db`, `patristic-core-syntax-db`, `hellenistic-imperial-syntax-db` | ~778 MB |
 
@@ -61,8 +64,8 @@ restorer `grc-restore` (`grc-restore-v1`, ~134 MB) install individually via
 datasets.
 
 In Python, `aegean.library` exposes `summary()`, `list_packs()`, `list_items()`,
-`search()`, `install()`, `setup_plan()`, `setup()`, and `remove()`. In the TUI
-(`aegean tui`), press `l`.
+`search()`, `install()`, `setup_plan()`, `setup()`, and `remove()`. In the
+visual browser (`aegean browse`), open **Explore Library** (`l`).
 
 ---
 
@@ -461,27 +464,24 @@ aegean cite lineara --site "Haghia Triada"
 
 `--style` accepts `plain` (default), `bibtex`, or `apa`.
 
-### `export` — JSON, CSV, Parquet, EpiDoc, SQLite, Workbench, RDF
+### `export` — JSON, CSV, EpiDoc, SQLite, Workbench
 
 ```bash
 aegean export lineara -f csv -o lineara.csv               # → "wrote 1721 documents to lineara.csv (csv)"
 aegean export greek -f epidoc -o greek.xml                # EpiDoc TEI
 aegean export lineara -f sqlite -o lineara.db             # same DB as `aegean db build`
 aegean export lineara -f workbench -o wb.json             # Linear A Workbench JSON
-aegean export edh -f ttl -o edh.ttl                       # Linked Open Data (Turtle)
 ```
 
 | `--format` | Output | Dependency |
 |---|---|---|
 | `json` | Lossless, round-trippable corpus | core |
 | `csv` | One row per document, token, or word (`--level`) | core |
-| `parquet` | Columnar equivalent of CSV | `[parquet]` extra |
 | `epidoc` | EpiDoc TEI XML (directory with one file per document) | core |
 | `sqlite` | SQLite database with FTS5 | core |
 | `workbench` | Linear A Research Workbench JSON (text and surface metadata round-trip; reading statuses, annotations, and typed forms are lossy) | core |
-| `ttl` / `jsonld` | Linked Open Data (Turtle / JSON-LD) with authoritative subject URIs (papyri.info for DDbDP with Trismegistos `rdfs:seeAlso`, Trismegistos for EDH, I.Sicily URIs, or `urn:` / `--base-uri`), Dublin Core terms, WGS84 coordinates, and per-document licenses | core |
 
-`--level token` (CSV/Parquet) emits one row per token and expands token
+`--level token` (`csv`) emits one row per token and expands token
 annotations (lemma, morph, Strong's, gloss) into columns. Two optional column
 blocks are written only when at least one token uses them: sixteen `form_*`
 columns (`form_diplomatic`, `form_regularized`, `form_normalized`,
@@ -495,7 +495,6 @@ columns (`form_diplomatic`, `form_regularized`, `form_normalized`,
 ```bash
 aegean export cypriot -f json -o cypriot.json         # wrote 180 documents to cypriot.json (json)
 aegean export cypriot -f csv -o cypriot.csv           # wrote 180 documents to cypriot.csv (csv)
-aegean export cypriot -f parquet -o cypriot.parquet   # wrote 180 documents to cypriot.parquet (parquet)
 aegean export cypriot -f epidoc -o cypriot-epidoc/    # wrote 180 documents to cypriot-epidoc (epidoc)
 aegean export cypriot -f sqlite -o cypriot.db         # wrote 180 documents to cypriot.db (sqlite)
 aegean export lineara -f workbench -o wb.json         # wrote 1721 documents to wb.json (workbench)
@@ -510,23 +509,6 @@ head -2 nt-tokens.csv
 # doc_id,line_no,position,text,kind,status,site,period,lemma,morph,strongs,normalized,upos,ref,gloss
 # Matt 1,1,0,Βίβλος,word,certain,,Koine,βίβλος,N-NSF,976,Βίβλος,NOUN,Matt.1.1,"a written book, roll, or volume"
 ```
-
-### `greek interop` — portable annotation bundles
-
-Converts a strict CoNLL-U document to and from a portable JSON bundle containing
-the target projection, a SHA-256-bound sidecar, and a loss report, without
-running any model. Install `[cli,interop]` (or `[cli]` plus `[spacy]`,
-`[stanza]`, or `[cltk]`):
-
-```bash
-aegean greek interop export treebank.conllu --target spacy -o treebank.spacy.json
-aegean greek interop report treebank.spacy.json
-aegean greek interop import treebank.spacy.json -o treebank-restored.conllu
-```
-
-`report` verifies the bundle and prints target/version, round-trip losslessness,
-and per-field transport status. `import` reconstructs the CoNLL-U file from
-pyaegean's portable JSON bundle format.
 
 ### `combine` — merge corpora
 
@@ -585,34 +567,6 @@ directly to `stats` or `load` exits `1` with the `aegean import` command. Python
 equivalents: `aegean.io.from_text`, `from_text_file`, `from_text_dir`, and
 `from_csv` (accepting `token_view="all"|"words"` and `meta_cols=`).
 
-### `geo` — find-site coordinates and word maps
-
-```bash
-aegean geo lineara
-```
-```text
-             lineara: 52 located site(s) of 52
-┌──────────────────┬───────┬───────┬───────────┬───────────┐
-│ site             │ lat   │ lon   │ pleiades  │ contested │
-├──────────────────┼───────┼───────┼───────────┼───────────┤
-│ Apodoulou        │ 35.16 │ 24.73 │ 119143959 │           │
-│ Arkhalkhori      │ 35.15 │ 25.27 │ 220781958 │           │
-│ Armenoi          │ 35.3  │ 24.5  │           │           │
-│ …                │       │       │           │           │
-└──────────────────┴───────┴───────┴───────────┴───────────┘
-```
-
-Add `-o sites.geojson` (`.json`/`.geojson`; requires `[geo]` extra) to export
-GeoJSON. `--word` maps case-insensitive per-site attestations (no extra required
-for table output):
-
-```bash
-aegean geo lineara --word KU-RO
-aegean geo damos --word po-ti-ni-ja
-```
-
-See [Geography](Geography) for coordinate provenance and Pleiades alignment.
-
 ### `sign` — inspect a single sign
 
 Prints glyph, Unicode codepoint, phonetic value, and script attributes:
@@ -643,7 +597,7 @@ aegean bridge linearb po-me
 ### `cache` — opt-in analysis cache
 
 Inspects or clears the optional analysis memoization cache (distinct from the
-download store in `aegean data store`):
+download store in `aegean library store`):
 
 ```bash
 aegean cache
@@ -671,7 +625,7 @@ aegean doctor
 │    │ check    │ value                     │
 ├────┼──────────┼───────────────────────────┤
 │ OK │ python   │ 3.14.4                    │
-│ OK │ pyaegean │ 0.83.0                    │
+│ OK │ pyaegean │ 0.84.0                    │
 │ OK │ platform │ Windows-11-10.0.26200-SP0 │
 └────┴──────────┴───────────────────────────┘
 …four more tables: optional extras, data store, neural model bundles, analysis cache…
@@ -692,28 +646,6 @@ anomalies, review state, and with `--deep` sign-frequency outliers), run
 ```bash
 aegean doctor corpus lineara --deep
 aegean doctor corpus nt --json -o nt-health.json
-```
-
-### `plot` — generate static figures (`[viz]` extra)
-
-Writes one `.png`, `.svg`, or `.pdf` figure to `--output/-o`.
-
-| `KIND` | Figure |
-|---|---|
-| `freq` | Top-N sign or word frequencies |
-| `dispersion` | DP scatter plot (annotates top N) |
-| `keyness` | Keyness bars (subset vs rest, or vs `--reference`) |
-| `network` | Co-occurrence network (`--word` for ego network) |
-| `balance` | Accounting reconciliation chart |
-| `scansion` | Metrical scansion grid for one Greek line (`-` reads stdin) |
-| `findspots` | Find-site map |
-| `timeline` | Date histogram (`--bin-width` in years) |
-| `signnet` | Sign/word co-occurrence network (`--scope document\|line`) |
-
-```bash
-pip install "pyaegean[viz]"
-aegean plot keyness lineara --site Zakros -o zakros.png
-aegean plot scansion "ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ" -o scan.svg --meter hexameter
 ```
 
 ### `workbench` — serve the multi-script Aegean Research Workbench locally
@@ -744,7 +676,7 @@ corpus with `aegean.io.to_workbench_bundle()` (preserving `_meta.script`,
 `/api/local/corpus.json`, and automatically appends `?script=<script_id>` to
 the launch URL whenever the corpus is not Linear A.
 
-Pass `--fetch-images` (or `aegean data fetch lineara-images`) to mount the
+Pass `--fetch-images` (or `aegean library install lineara-images`) to mount the
 ~116 MB Linear A facsimile archive at `/upstream/images/`. Pass
 `--state workspace.json` to enable loopback-only `GET`/`PUT` workspace
 persistence at `/api/local/backup` (readable in Python via
@@ -834,7 +766,7 @@ aegean analyze nearest qa-si-re-u greek --top 5 --json
 `--script-a` and `--script-b` accept `greek`, `lineara`, `linearb`, and
 `cypriot`. `--fold-aspiration` folds θ/φ/χ → t/p/k for comparison against
 defective syllabic spelling. Treat alignments and rankings as exploratory
-evidence, not etymological proof.
+statistical evidence.
 
 ### Association and co-occurrence
 
@@ -843,26 +775,16 @@ aegean analyze assoc lineara KU-RO KI-RO    # χ², log-likelihood, Fisher, PMI
 aegean analyze cooccur lineara KU-RO        # words co-occurring on the same tablet, ranked
 ```
 
-### Morphology, structure, scribal hands, dossiers, and Cypriot profiles
+### Morphology, structure, and Cypriot profiles
 
 ```bash
 aegean analyze clusters lineara             # stem + productive-suffix clusters
 aegean analyze structure lineara            # accounting / libation / list / text / other census
 aegean analyze structure lineara HT13       # classify one document
-aegean analyze hands damos                  # scribal-hand profiles (requires scribe metadata)
-aegean analyze hands damos --hand 103       # one hand's characteristic vocabulary (keyness)
-aegean analyze hand damos 117               # one hand's descriptive profile (tablets, sites, series, top words)
-aegean analyze dossiers damos --min-docs 5  # Linear B (site, series) archival dossiers
 aegean analyze syllabary cypriot            # Cypriot sign frequency grid and unattested gaps
 aegean analyze bridge cypriot               # Cypriot Greek-reading lexicon coverage by reading status
 ```
 
-- `analyze hand CORPUS HAND_ID` (`--top/--limit`, `-o/--output`, `--json`)
-  summarizes one scribal hand's tablets, find-sites, archival series, and top
-  words (descriptive companion to `hands --hand`).
-- `analyze dossiers CORPUS` (`--top/--limit`, `--min-docs`, `--site`,
-  `--period`, `--scribe`, `--support`, `-o/--output`, `--json`) groups Linear B
-  tablets by `(site, series)` archival dossiers.
 - `analyze syllabary [CORPUS]` (`--top/--limit`, `-o/--output`, `--json`) counts
   Cypriot syllabograms and lists unattested grid gaps (descriptive: a gap means
   unattested in the corpus).
@@ -871,10 +793,9 @@ aegean analyze bridge cypriot               # Cypriot Greek-reading lexicon cove
   down by editorial reading status.
 
 > **Saving analysis outputs:** `assoc`, `cooccur`, `clusters`, `structure`,
-> `hands`, `hand`, `dossiers`, `syllabary`, `bridge`, and `nearest` accept
-> `--output/-o` (`.json`, `.csv`, or `.txt`), and ranked tables accept
-> `--top 0`. `structure`, `hands`, and `dossiers` also accept `--site`,
-> `--period`, `--scribe`, and `--support`:
+> `syllabary`, `bridge`, and `nearest` accept `--output/-o` (`.json`, `.csv`,
+> or `.txt`), and ranked tables accept `--top 0`. `structure` also accepts
+> `--site`, `--period`, `--scribe`, and `--support`:
 >
 > ```bash
 > aegean analyze cooccur lineara KU-RO -o ku-ro-neighbours.json
@@ -883,62 +804,61 @@ aegean analyze bridge cypriot               # Cypriot Greek-reading lexicon cove
 
 ---
 
-## Data — `aegean data …`
+## Local data store & versions — `aegean library …`
 
-Manages the persistent, SHA-256-verified download store. Cached datasets do not
+`aegean library` also manages the persistent, SHA-256-verified download store.
+Cached datasets do not
 expire automatically: valid entries matching the current pin are reused; a
-changed pin, stale integrity stamp, or `fetch --force` triggers a replacement
+changed pin, stale integrity stamp, or `install --force` triggers a replacement
 download, and `remove` deletes entries explicitly.
 
 ```bash
-aegean data list                                   # all fetchable datasets + status/size
-aegean data fetch grc-joint                        # download or reuse cached pin
-aegean data fetch damos                            # stem alias for damos-corpus
-aegean data remove grc-joint                       # delete one dataset (--all clears all)
-aegean data versions --json > data-versions.json   # SHA-256 manifest for reproducibility
-aegean data store                                  # store path + contents (override: PYAEGEAN_CACHE)
+aegean library list                                   # corpora, datasets, lexica, and models + status/size
+aegean library install grc-joint                      # download or reuse cached pin (--version v1 for historical pins)
+aegean library install damos                          # alias for damos-corpus
+aegean library remove grc-joint                       # delete one dataset (--all clears all; --version v1 for one pin)
+aegean library versions --json > data-versions.json   # SHA-256 manifest for reproducibility
+aegean library store                                  # store path + contents (override: PYAEGEAN_CACHE)
 ```
 
-For Linear B, fetch DAMOS (`aegean data fetch damos`, ~5,900 tablets, CC
+For Linear B, fetch DAMOS (`aegean library install damos`, ~5,900 tablets, CC
 BY-NC-SA 4.0). LiBER (`liber.cnr.it`) is rights-restricted and browse-only. To
 load your own licensed Linear B export, use
 `aegean import x.xml --epidoc --script linearb` or set
 `PYAEGEAN_LINEARB_CORPUS_URL`.
 
-(`aegean data cache` is a deprecated alias for `aegean data store`.)
-
 ### Worked store round trip
 
 ```bash
-aegean data remove nt-corpus
+aegean library remove nt-corpus
 # removed nt-corpus: C:\Users\you\.cache\pyaegean\nt-corpus (15.8 MB reclaimed)
 
-aegean data list        # nt-corpus row now reads:
-# │ nt-corpus         │ no             │ Greek New          │ CC0-1.0           │
+aegean library list bible        # nt-corpus row now reads not downloaded
 
-aegean data fetch nt    # stems resolve: nt = nt-corpus (also damos, sigla)
+aegean library install nt        # aliases resolve: nt = nt-corpus (also damos, sigla)
 # C:\Users\you\.cache\pyaegean\nt-corpus
 # load it:  aegean info nt        [stderr]
 
-aegean data list        # downloaded again with on-disk size:
-# │ nt-corpus         │ yes (15.8 MB)  │ Greek New          │ CC0-1.0           │
+aegean library store             # shows nt-corpus on disk with its size
 ```
 
-`aegean data list` shows the full live registry (currently 62 entries), with
-on-disk sizes for cached datasets. Datasets download on demand and are never
-bundled in the Apache-2.0 wheel.
+`aegean library list` and `aegean library versions` expose the full remote
+registry (currently 61 entries), with on-disk sizes for cached datasets.
+Datasets download on demand and are never bundled in the Apache-2.0 wheel.
 
-To install groups by research area, use `aegean library`:
+To install groups by research area or staged profile:
 
 ```bash
 aegean library packs                  # 12 packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, aegean, epigraphy, literary, lexica, translations, neural, syntax
 aegean library install epigraphy      # all 7 Greek inscription corpora
 aegean library install patristic      # Apostolic Fathers, OT Pseudepigrapha, Patrologia Graeca
+aegean setup --profile core           # staged core profile (5 stages)
 ```
 
-`aegean data versions --json` writes a SHA-256 reproducibility manifest covering
-bundled and fetched datasets. See [Data & Provenance](Data-and-Provenance) for
-the full 55-dataset table of sizes, build scripts, and licenses.
+`aegean library versions --json` writes a SHA-256 reproducibility manifest
+covering bundled and fetched datasets. See
+[Data & Provenance](Data-and-Provenance) for the full 61-dataset table of sizes,
+build scripts, and licenses.
 
 ---
 

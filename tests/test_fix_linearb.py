@@ -2,14 +2,13 @@
 
 The on-demand DAMOS corpus transliterates in lowercase (to-so, o-pe-ro) while the
 canonical marker sets are uppercase; exact-match comparison found zero totals across
-the whole corpus and leaked the markers into account_dossiers as "holders". These
-tests pin the case-folded matching, the to-so-de total formula, and that Linear A
-KU-RO behavior is untouched.
+the whole corpus. These tests pin the case-folded matching, the to-so-de total formula,
+and that Linear A KU-RO behavior is untouched.
 """
 
 from __future__ import annotations
 
-from aegean.analysis import account_dossiers, balance_check
+from aegean.analysis import balance_check
 from aegean.core.model import Document, DocumentMeta, Token, TokenKind
 from aegean.core.numerals import (
     LINEAR_A_MARKERS,
@@ -117,22 +116,3 @@ class TestBalanceCheckRouting:
 
     def test_markers_for_linearb_totals(self) -> None:
         assert markers_for("linearb").total == frozenset({"TO-SO", "TO-SA", "TO-SO-DE"})
-
-
-class TestDossierExclusion:
-    def test_lowercase_markers_never_dossiers(self) -> None:
-        # every marker heads a counted line; none may surface as an account holder
-        doc = _doc(
-            [
-                ["e-ko-to", "VIR", "3"],
-                ["to-so", "VIR", "3"],
-                ["to-sa", "GRA", "2"],
-                ["to-so-de", "GRA", "5"],
-                ["o-pe-ro", "GRA", "1"],
-            ],
-            script_id="linearb", doc_id="KN Xx 2", site="Knossos",
-        )
-        ds = account_dossiers([doc])
-        assert [d.word for d in ds] == ["e-ko-to"]
-        assert ds[0].entry_count == 1
-        assert ds[0].total_value == 3

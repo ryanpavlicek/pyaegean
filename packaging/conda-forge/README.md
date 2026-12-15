@@ -20,15 +20,11 @@ This directory holds the conda-forge v1 (`rattler-build`) recipe for
 
 The base `pyaegean` feedstock installs the zero-dependency core (including
 bundled corpora, Greek rule-based NLP, and the stdlib local visual corpus
-browser). Optional extras install cleanly from `conda-forge`
-alongside `pyaegean`:
+browser). Optional extras install from `conda-forge` alongside `pyaegean`:
 
 | Feature | conda-forge packages |
 |---|---|
 | CLI (`aegean`) | `typer >=0.16` `rich >=13` `prompt_toolkit >=3.0` |
-| TUI (`aegean tui`) | `textual >=8.0` + CLI packages |
 | Neural Greek NLP (`[neural]`) | `onnxruntime >=1.23` `tokenizers >=0.20` `numpy >=1.24` |
-| DataFrames & Parquet (`[data,parquet]`) | `pandas >=2.2.2` `pyarrow >=16.1` |
-| Geospatial (`[geo]`) | `geopandas >=0.14` `shapely >=2.0.4` |
+| DataFrames (`[data]`) | `pandas >=2.2.2` |
 | EpiDoc XML (`[epidoc]`) | `lxml >=5.0` |
-| Plots (`[viz]`) | `matplotlib-base >=3.8` |

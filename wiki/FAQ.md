@@ -15,7 +15,7 @@ or pyaegean? Start with [Getting Started](Getting-Started).
 Run **`aegean doctor`** (requires `[cli]`). It checks your environment offline
 and prints each detected problem with its fix: missing extras show their
 `pip install "pyaegean[…]"` command, leftover partial downloads show the
-`aegean data remove NAME` command to clean them up, and an unwritable
+`aegean library remove NAME` command to clean them up, and an unwritable
 `PYAEGEAN_CACHE` directory fails immediately with an explicit message. Exit code
 `0` means all checks passed; exit code `1` means at least one issue was found.
 Pass `--json` for machine-readable output:
@@ -59,8 +59,8 @@ Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
 ### `ImportError` mentioning pandas
 
 The core library has zero third-party dependencies. `pandas` is optional and
-used only for DataFrame export (`corpus.to_dataframe()`): install it with
-`pip install "pyaegean[data]"`.
+used only for DataFrame export (`corpus.to_dataframe()` and `io.to_csv()`):
+install it with `pip install "pyaegean[data]"`.
 
 ### How do I update to a newer version with pip?
 
@@ -81,7 +81,7 @@ Additional options:
   python -c "import aegean; print(aegean.__version__)"
   ```
 
-- **Pin a release** for reproducibility: `pip install pyaegean==0.83.0`.
+- **Pin a release** for reproducibility: `pip install pyaegean==0.84.0`.
 - **Cached datasets persist across upgrades.** Downloaded assets live in your
   cache directory (see
   [Where are downloaded/fetched files stored?](#where-are-downloadedfetched-files-stored))
@@ -91,11 +91,9 @@ Additional options:
 ### How do I install optional features ("extras")?
 
 Optional features are grouped into bracketed extras: `pip install "pyaegean[cli]"`,
-`pip install "pyaegean[tui]"`, `pip install "pyaegean[neural,viz]"`, or
-`pip install "pyaegean[all]"`. `[all]` installs `neural`, `cli`, `tui`, `mcp`,
-`ai`, `data`, `epidoc`, `geo`, and `viz`; it excludes `parquet`,
-`viz-interactive`, `interop` (spaCy/Stanza/CLTK), and contributor extras
-(`dev`, `docs`).
+`pip install "pyaegean[neural]"`, or `pip install "pyaegean[all]"`. `[all]`
+installs `neural`, `cli`, `mcp`, `ai`, `data`, and `epidoc`; it excludes
+`local-mt` and contributor extras (`dev`, `docs`).
 
 See [Installation](Installation) for the complete extras matrix. `aegean doctor`
 lists which runtime extras are importable and gives the install command for any
@@ -132,8 +130,8 @@ corpora by ID:
   LXX books including Ecclesiastes, and 112 commentaries), and literary/scholia
   (`byzantine`, `homer-scholia`).
 
-Inspect local status and install named packs with `aegean library` (the primary
-resource manager) or inspect the 55 raw remote pins with `aegean data`:
+Inspect local status, all 61 remote datasets, and named packs with
+`aegean library` (or fetch staged sets with `aegean setup`):
 
 ```bash
 aegean library status     # installed vs available assets and disk usage
@@ -149,7 +147,7 @@ aegean.registered_scripts()
 # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
-See [Data & Provenance](Data-and-Provenance) for all 62 hosted datasets with
+See [Data & Provenance](Data-and-Provenance) for all 61 hosted datasets with
 sizes and licenses.
 
 ### How do I find which Greek works and books I can load?
@@ -483,16 +481,15 @@ local cache and work offline thereafter:
   `homer-scholia`.
 - Literary works fetched via `greek.load_work(...)` (pinned upstream commits).
 - Prebuilt Greek backend artifacts: `greek.use_lsj()` (~15 MB index) and
-  `greek.use_treebank()` / `use_tagger()` / `use_lemmatizer()` / `use_parser()`
-  (one shared ~15 MB AGDT-derived bundle), each falling back to building from
-  upstream source if unreachable.
-- Neural models under `[neural]`: `greek.use_neural_lemmatizer()` (~232 MB),
-  `greek.use_neural_pipeline()` (`grc-joint-v4`, ~179 MB, quantized, requiring
-  `onnxruntime>=1.23`), `greek.use_embedder()` (`grc-embed-v1`, ~115 MB tar.gz
-  / 110.1 MiB, quantized bi-encoder for dense semantic and intertextual
-  retrieval), and `greek.use_restorer()` (`grc-restore-v1`, ~134 MB tar.gz /
-  128.1 MiB, quantized two-graph encoder + countdown decoder for exploratory
-  exact-length epigraphic and papyrological lacuna restoration).
+  `greek.use_treebank()` (one shared ~15 MB AGDT-derived bundle), each falling
+  back to building from upstream source if unreachable.
+- Neural models under `[neural]`: `greek.use_neural_pipeline()`
+  (`grc-joint-v4`, ~179 MB, quantized, requiring `onnxruntime>=1.23`),
+  `greek.use_embedder()` (`grc-embed-v1`, ~115 MB tar.gz / 110.1 MiB, quantized
+  bi-encoder for dense semantic and intertextual retrieval), and
+  `greek.use_restorer()` (`grc-restore-v1`, ~134 MB tar.gz / 128.1 MiB,
+  quantized two-graph encoder + countdown decoder for exploratory exact-length
+  epigraphic and papyrological lacuna restoration).
 - Optional assets: Linear A facsimile imagery (`data.fetch`) and the local
   multi-script browser workbench (`workbench-app-v2.1.0`).
 
@@ -503,14 +500,14 @@ datasets before working offline.
 
 Use **`aegean setup`** (or `aegean.library.setup()` and `library.setup_plan()`
 in Python) to fetch hosted assets in smallest-first order. Interrupted runs
-resume cleanly, verified files are skipped, and unhosted bring-your-own slots
+resume from partial downloads, verified files are skipped, and unhosted bring-your-own slots
 (`linearb-corpus`) are skipped automatically:
 
 ```bash
 aegean setup --dry-run                   # preview all 8 stages without downloading
 aegean setup --profile core              # 5 stages (~817 MB): lexica, Aegean, Biblical, models, syntax DBs
 aegean setup --profile scholar           # 7 stages (~1.3 GB): core + all literary, patristic, epigraphic & papyrus corpora
-aegean setup --profile all               # 8 stages (~1.6 GB): all 57 downloadable hosted assets
+aegean setup --profile all               # 8 stages (~1.6 GB): all 60 downloadable hosted assets
 aegean setup --profile all --exclude-nc  # skip NonCommercial and academic-only datasets
 ```
 
@@ -540,17 +537,15 @@ from aegean import data
 data.cache_dir()      # cache path (override with PYAEGEAN_CACHE)
 ```
 
-Manage installed packs, datasets, and disk space with `aegean library` and
-`aegean data`:
+Manage installed packs, datasets, and disk space with `aegean library`:
 
 ```bash
 aegean library status       # installed packs, corpora, works, models, disk usage
 aegean library install PACK # download a themed pack (or individual target)
 aegean library remove NAME  # delete cached datasets, works, or packs
-aegean data store           # cache path and per-entry sizes
-aegean data list            # all 62 remote datasets with download state and sizes
-aegean data remove NAME     # delete one raw dataset (--all clears all datasets)
-aegean data versions        # reproducibility manifest (version + sha256 per dataset)
+aegean library store        # cache path and per-entry sizes
+aegean library list         # all 61 remote datasets and corpora with download state and sizes
+aegean library versions     # reproducibility manifest (version + sha256 per dataset)
 ```
 
 Upgrading pyaegean leaves this cache intact. Unchanged valid assets are reused;
@@ -612,18 +607,15 @@ Opt-in backends raise accuracy above that baseline:
   matched 1,000-span diplomatic uppercase slice). Every output carries
   `exploratory=True` and must be verified against parallels, letter traces, and
   stoichedon spacing before citing (see [Benchmarks](Benchmarks)).
-- **Lighter tiers:** `greek.use_treebank()` returns attested, accented lemmas,
-  morphology, and gold POS for forms present in AGDT; `greek.use_tagger()`
-  reaches ~84% POS accuracy on unseen forms; `greek.use_neural_lemmatizer()`
-  (GreTa seq2seq) reaches 76.3% on unseen forms; pure-Python
-  `greek.use_lemmatizer()` reaches ~40%; pure-Python `greek.use_parser()`
-  reaches ~0.63 UAS / 0.53 LAS on projective AGDT.
+- **Offline treebank & paradigms:** `greek.use_treebank()` returns attested,
+  accented lemmas, morphology, and gold POS for forms present in AGDT;
+  `greek.use_paradigms()` adds curated UniMorph nominal paradigms offline.
 
 Measure any configuration against your own gold set with
-`greek.benchmark.compare_modes()`, and review or adjudicate machine annotations
-interactively with `aegean tui --review` (`r` in `aegean tui`). For dictionary
-definitions, enable `greek.use_lsj()` or another registry lexicon. See
-[Greek NLP](Greek-NLP).
+`greek.benchmark.compare_modes()`, proof Greek passages inline in
+`aegean browse`, or export and adjudicate review spreadsheets with
+`aegean review`. For dictionary definitions, enable `greek.use_lsj()` or
+another registry lexicon. See [Greek NLP](Greek-NLP).
 
 ### How do I cite pyaegean and its data in a paper?
 
@@ -671,6 +663,6 @@ archival sharing, use `aegean bundle create` (`aegean.bundle`). See
 - **Module references:** [Linear A](Linear-A), [Analysis](Analysis),
   [Greek NLP](Greek-NLP), [Greek Visual Browser](Greek-Browser),
   [Biblical & Koine Greek](New-Testament), [AI Layer](AI-Layer),
-  [Greek Works & Books](Greek-Works-and-Books), [CLI](CLI), [TUI](TUI).
+  [Greek Works & Books](Greek-Works-and-Books), [CLI](CLI).
 - **Scope and limits:** [Limitations](Limitations).
 - **Contributing:** [Development](Development).

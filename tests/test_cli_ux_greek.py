@@ -142,32 +142,25 @@ def test_eval_batch_size_rejected_where_no_batched_loop_exists(app):
 
 
 def test_eval_saves_result_with_output(app, monkeypatch, tmp_path):
-    monkeypatch.setattr("aegean.greek.evaluate_tagger", lambda: {"accuracy": 0.5})
+    monkeypatch.setattr("aegean.greek.evaluate_on_proiel", lambda progress=None: {"upos": 0.9})
     out_file = tmp_path / "metrics.json"
-    out = ok(app, "greek", "eval", "tagger", "-o", str(out_file))
-    assert json.loads(out_file.read_text(encoding="utf-8")) == {"accuracy": 0.5}
+    out = ok(app, "greek", "eval", "proiel", "-o", str(out_file))
+    assert json.loads(out_file.read_text(encoding="utf-8")) == {"upos": 0.9}
     assert f"wrote {out_file}" in out  # write_result's single confirmation
 
 
-# ── the four formerly bare activation sites ──────────────────────────────────
-def test_parse_parser_activation_failure_is_one_clean_line(app, monkeypatch):
-    monkeypatch.setattr("aegean.greek.use_parser", _boom)
-    msg = err(app, "greek", "parse", "λόγος", "--parser")
-    assert "could not activate the dependency parser: boom" in msg
+# ── backend activation failure sites ─────────────────────────────────────────
+def test_parse_neural_activation_failure_is_one_clean_line(app, monkeypatch):
+    monkeypatch.setattr("aegean.greek.use_neural_pipeline", _boom)
+    msg = err(app, "greek", "parse", "λόγος", "--neural")
+    assert "could not activate the neural joint pipeline: boom" in msg
     assert "Traceback" not in msg
 
 
-def test_pipeline_parser_activation_failure_is_one_clean_line(app, monkeypatch):
-    monkeypatch.setattr("aegean.greek.use_parser", _boom)
-    msg = err(app, "greek", "pipeline", "λόγος", "--parse", "--parser")
-    assert "could not activate the dependency parser: boom" in msg
-    assert "Traceback" not in msg
-
-
-def test_eval_parser_activation_failure_is_one_clean_line(app, monkeypatch):
-    monkeypatch.setattr("aegean.greek.use_parser", _boom)
-    msg = err(app, "greek", "eval", "parser")
-    assert "could not activate the dependency parser: boom" in msg
+def test_pipeline_neural_activation_failure_is_one_clean_line(app, monkeypatch):
+    monkeypatch.setattr("aegean.greek.use_neural_pipeline", _boom)
+    msg = err(app, "greek", "pipeline", "λόγος", "--parse", "--neural")
+    assert "could not activate the neural joint pipeline: boom" in msg
     assert "Traceback" not in msg
 
 

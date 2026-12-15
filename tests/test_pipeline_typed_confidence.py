@@ -183,8 +183,17 @@ def _policy(name: str = "test") -> AbstentionPolicy:
 def test_greek_reexports_complete_confidence_surface() -> None:
     from aegean.greek import confidence
 
+    submodule_only = {
+        "brier_score",
+        "canonical_json",
+        "canonical_sha256",
+        "coverage_risk_curve",
+    }
     for name in confidence.__all__:
-        assert getattr(greek, name) is getattr(confidence, name)
+        if name in submodule_only:
+            assert hasattr(confidence, name)
+        else:
+            assert getattr(greek, name) is getattr(confidence, name)
     assert greek.use_calibration_registry is greek.calibrate.use_calibration_registry
     assert greek.active_registry is greek.calibrate.active_registry
 

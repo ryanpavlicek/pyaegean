@@ -11,12 +11,10 @@ through ``__file__`` (no repo root on ``sys.path``).
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 _REPO = Path(__file__).resolve().parents[1]
 _NOTICE = _REPO / "NOTICE"
-_MANIFEST = _REPO / "scripts" / "surface-manifest.json"
 _DATA_PROV = _REPO / "wiki" / "Data-and-Provenance.md"
 _WORKS = _REPO / "wiki" / "Greek-Works-and-Books.md"
 _CLI_GREEK = _REPO / "wiki" / "CLI-Greek.md"
@@ -57,43 +55,6 @@ def test_mcp_greek_work_docstring_documents_milestones() -> None:
     assert "1447a10" in doc, "docstring omits the Bekker line milestone"
     assert "1447a" in doc, "docstring omits the whole Bekker page-column"
     assert "comma list" in doc, "docstring omits comma-list refs"
-
-
-# ── FIX 3: surface-manifest.json notes ───────────────────────────────────────
-def _capability(cid: str) -> dict:
-    data = json.loads(_MANIFEST.read_text(encoding="utf-8"))
-    for cap in data["capabilities"]:
-        if cap["id"] == cid:
-            return cap
-    raise AssertionError(f"no capability {cid!r} in the manifest")
-
-
-def test_manifest_tui_notes_do_not_claim_console_reachability() -> None:
-    """seriation/allographs are Python-API-only: the notes must not claim the
-    command console reaches them, and must state the true reason."""
-    for cid in ("seriation", "allographs"):
-        note = _capability(cid)["surfaces"]["tui"]["note"]
-        assert "reachable via the command console" not in note, (
-            f"{cid}: TUI note still falsely claims console reachability"
-        )
-        assert "no CLI command" in note, f"{cid}: TUI note omits the true reason"
-        assert "Python-API only" in note, f"{cid}: TUI note omits Python-API-only"
-
-
-def test_manifest_note_premise_no_cli_command_exists() -> None:
-    """The note's premise, verified against the live CLI: there is genuinely no
-    ``analyze seriate`` / ``analyze allographs`` command, so the command console
-    (which mirrors the CLI) cannot reach these tools."""
-    from aegean.cli._analyze import analyze_app
-
-    names = {
-        (c.name or (c.callback.__name__ if c.callback else ""))
-        for c in analyze_app.registered_commands
-    }
-    assert "seriate" not in names, "an 'analyze seriate' CLI command now exists — update the note"
-    assert "allographs" not in names, (
-        "an 'analyze allographs' CLI command now exists — update the note"
-    )
 
 
 # ── FIX 4: Data-and-Provenance completeness ──────────────────────────────────

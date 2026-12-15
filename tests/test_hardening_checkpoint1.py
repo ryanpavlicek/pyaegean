@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import re
 from pathlib import Path
 
@@ -21,25 +20,6 @@ def test_demo_scan_handler_uses_text_content_not_inner_html() -> None:
     body = match.group(1)
     assert "innerHTML" not in body
     assert "textContent" in body
-
-
-def test_demo_epidoc_import_cleans_up_tempdir(monkeypatch: pytest.MonkeyPatch) -> None:
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location("demo_mod", ROOT / "docs" / "demo" / "demo.py")
-    assert spec is not None and spec.loader is not None
-    demo = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(demo)
-
-    xml = (
-        '<TEI xmlns="http://www.tei-c.org/ns/1.0">'
-        "<text><body><div type='edition'><w>λόγος</w></div></body></text></TEI>"
-    )
-    out = json.loads(demo.epidoc_import(xml))
-    assert out["tokens"] == 1
-    assert out["preview"] == ["λόγος"]
-    source = (ROOT / "docs" / "demo" / "demo.py").read_text(encoding="utf-8")
-    assert "tempfile.mkdtemp()" not in source
 
 
 def test_wrap_untrusted_avoids_delimiter_collision() -> None:

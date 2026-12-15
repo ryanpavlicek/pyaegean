@@ -1,14 +1,13 @@
 """Tests for the v0.70.0 architectural refactor (R1–R3):
 
 - Declarative corpus catalog (``aegean.core.catalog``) as single source of truth
-  for loaders, TUI metadata, CLI fetch hints, and Library Manager.
+  for loaders, CLI fetch hints, and Library Manager.
 - Lazy SQLite FTS5 sidecar full-text search (``aegean.search``) with Greek
   diacritic folding, volume/book scoping, and automatic cache invalidation.
 - Universal ``aegean.open()`` front door and fluent ``Corpus.search()`` /
   ``Corpus.export()`` methods.
 - Unified CLI ``aegean find`` command and predictive target completion.
-- Modular MCP server (29 tools) including path-rejection security invariant.
-- Upgraded TUI ``BiblicalScreen`` (9 NT editions + ``LXX & Patristics`` / PG).
+- Modular MCP server (30 tools) including path-rejection security invariant.
 """
 
 from __future__ import annotations
@@ -28,14 +27,10 @@ from aegean.core.model import Document, Token, TokenKind
 
 
 def test_declarative_catalog_drives_all_surfaces() -> None:
-    from aegean.cli._data import _FETCH_HINTS
     from aegean.library import _BUNDLED_CORPORA, _DATASET_META
-    from aegean.tui import data as tui_data
 
     assert len(catalog.CORPORA) == 30
-    assert tui_data.CORPUS_IDS == catalog.tui_browsable_ids()
-    assert tui_data._CORPUS_BLURB == catalog.tui_blurbs()
-    assert tui_data.UNDECIPHERED == catalog.UNDECIPHERED_IDS
+    hints = catalog.cli_fetch_hints()
 
     bundled_ids = {row["id"] for row in _BUNDLED_CORPORA}
     assert bundled_ids == {c.id for c in catalog.CORPORA if c.bundled}
@@ -44,7 +39,7 @@ def test_declarative_catalog_drives_all_surfaces() -> None:
         if spec.asset_name:
             assert spec.asset_name in _DATASET_META
             if spec.fetch_hint:
-                assert _FETCH_HINTS[spec.asset_name] == spec.fetch_hint
+                assert hints[spec.asset_name] == spec.fetch_hint
 
 
 def test_fts5_search_on_json_gz_and_cache_invalidation(
@@ -226,7 +221,7 @@ def test_open_corpus_and_fluent_methods(tmp_path: Path) -> None:
     assert hits
     assert any("John.1.1" in h.ref for h in hits)
 
-    # 4. Fluent Corpus.export() across JSON, DB, XML, Turtle, JSON-LD
+    # 4. Fluent Corpus.export() across JSON, CSV, DB, XML
     doc = Document(
         id="TEST1",
         script_id="greek",
@@ -234,7 +229,7 @@ def test_open_corpus_and_fluent_methods(tmp_path: Path) -> None:
         lines=[[0]],
     )
     mini = Corpus([doc], script_id="greek")
-    for name in ("out.json", "out.db", "out.xml", "out.ttl", "out.jsonld"):
+    for name in ("out.json", "out.csv", "out.db", "out.xml"):
         out = mini.export(tmp_path / name)
         assert out.exists() and out.stat().st_size > 0
 
@@ -277,7 +272,7 @@ def test_cli_find_and_predictive_completion(tmp_path: Path) -> None:
 
 
 def test_new_mcp_parity_tools_and_path_security() -> None:
-    assert len(m.TOOLS) == 31
+    assert len(m.TOOLS) == 30
     assert "biblical_lxx" in m.__all__
     assert "greek_transliterate" in m.__all__
     assert "library_setup_plan" in m.__all__
@@ -306,19 +301,3 @@ def test_new_mcp_parity_tools_and_path_security() -> None:
     assert eds["count"] == 9
     comms = m.biblical_catalog("commentaries")
     assert comms["count"] == 112
-
-
-def test_tui_biblical_screen_9_editions_and_pg_patristics() -> None:
-    pytest.importorskip("textual")
-    from aegean.tui.screens.bible import _EDITIONS
-
-    ed_ids = [eid for _, eid in _EDITIONS]
-    assert len(ed_ids) == 9
-    for expected in ("nestle1904", "sblgnt", "srgnt", "bhp", "tisch", "wh", "byz", "antoniades", "tr"):
-        assert expected in ed_ids
-
-    from aegean.tui._bible_data import bible_lxx_and_catenae_text
-
-    txt = bible_lxx_and_catenae_text("PG073")
-    assert "PG073" in txt
-    assert "11 Fathers / traditions" in txt

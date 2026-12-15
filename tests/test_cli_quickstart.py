@@ -86,10 +86,10 @@ def test_scan_step_shows_the_ddsdds_hexameter(tour) -> None:  # type: ignore[no-
 
 def test_data_step_is_cut_to_first_rows(tour) -> None:  # type: ignore[no-untyped-def]
     part = _slice(tour.output, 7)
-    assert "fetchable datasets" in part
-    assert "abbott-smith" in part  # the first row (alphabetical) is shown
-    assert "workbench-app" not in part  # the last row is elided
-    assert "more rows" in part and "aegean data list" in part  # the honest cut note
+    assert "Library items" in part
+    assert "lineara" in part  # the first row is shown
+    assert "workbench-app" not in part  # later rows are elided
+    assert "more rows" in part and "aegean library list" in part  # the honest cut note
 
 
 def test_closing_step_names_the_pointers(tour) -> None:  # type: ignore[no-untyped-def]
@@ -122,13 +122,13 @@ def test_no_run_prints_the_script_without_executing(app) -> None:  # type: ignor
     assert "$ aegean balance lineara ht13" in out
     assert '$ aegean search lineara "KU-*-RO"' in out
     assert '$ aegean greek pipeline "μῆνιν ἄειδε θεὰ"' in out
-    assert "$ aegean data list" in out
+    assert "$ aegean library list" in out
     # ... but no command ran: no tables, no tablet content, no scansion, no datasets
     assert "│" not in out and "└" not in out
     assert "KU-MA-RO" not in out
     assert "μῆνις" not in out
     assert "⏑" not in out
-    assert "fetchable datasets" not in out
+    assert "Library items" not in out
     # the closing pointers are script, not execution: still shown
     assert "aegean doctor" in out
     assert "https://github.com/ryanpavlicek/pyaegean/wiki" in out
@@ -144,12 +144,12 @@ def test_step_list_is_pinned() -> None:
         ("search", "lineara", "KU-*-RO"),
         ("greek", "pipeline", "μῆνιν ἄειδε θεὰ"),
         ("greek", "scan", "μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος"),
-        ("data", "list"),
+        ("library", "list"),
         None,
     ]
     assert len(STEPS) == 8
     assert sum(1 for s in STEPS if s.args is not None) == 7
-    # only the data list step is row-capped
+    # only the library list step is row-capped
     assert [s.max_rows for s in STEPS if s.max_rows is not None] == [4]
 
 

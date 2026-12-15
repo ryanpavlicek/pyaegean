@@ -1,9 +1,8 @@
 """The `aegean greek` group: the full Greek NLP pipeline from the shell, plus
 dictionary glossing.
 
-Backend flags mirror the `use_*` activation functions: ``--treebank``,
-``--tagger``, ``--lemmatizer``, ``--neural-lemmatizer``, ``--neural`` (the joint
-pipeline). Each activation may download its data/model to the cache on
+Backend flags mirror the `use_*` activation functions: ``--treebank`` and
+``--neural`` (the joint pipeline). Each activation may download its data/model to the cache on
 first use (a note goes to stderr); afterwards everything is offline. The lexicon
 commands (`gloss`, `lexica`, `lexicon-link`) reach the dictionary registry;
 `gloss --dict <id>` picks which dictionary to use. `stream` consumes
@@ -52,18 +51,6 @@ from ._greek_interop import (
 from ._greek_interop import (
     inspect as inspect,
 )
-from ._greek_interop import (
-    interop_app as interop_app,
-)
-from ._greek_interop import (
-    interop_export as interop_export,
-)
-from ._greek_interop import (
-    interop_import as interop_import,
-)
-from ._greek_interop import (
-    interop_report as interop_report,
-)
 from ._greek_works import (
     _bare_textpart as _bare_textpart,
 )
@@ -93,16 +80,7 @@ TEXT_ARG = typer.Argument(..., help="Greek text ('-' reads stdin).")
 WORD_ARG = typer.Argument(..., help="One Greek word.")
 
 TREEBANK_OPT = typer.Option(False, "--treebank", help="Activate the Perseus AGDT lexicon (~75 MB fetch on first use).")
-TAGGER_OPT = typer.Option(False, "--tagger", help="Activate the generalizing POS tagger (trains from the AGDT on first use).")
-LEMMATIZER_OPT = typer.Option(False, "--lemmatizer", help="Activate the edit-tree lemmatizer (trains from the AGDT on first use).")
-NEURAL_LEMM_OPT = typer.Option(False, "--neural-lemmatizer", help="Activate the seq2seq lemmatizer (~232 MB model, \\[neural] extra).")
 NEURAL_OPT = typer.Option(False, "--neural", help="Activate the joint neural pipeline (~179 MB model, \\[neural] extra).")
-NEURAL_VARIANT_OPT = typer.Option(
-    "default",
-    "--neural-variant",
-    help="Joint-model runtime variant: default, fast, compact, or balanced. "
-    "Reserved labels fail until a qualified artifact is released.",
-)
 CONFIDENCE_OPT = typer.Option(
     False, "--confidence",
     help="Attach calibrated confidence (loads the shipped calibration). Needs --neural: "
@@ -194,33 +172,16 @@ def _load_confidence_policy(path: Path) -> Any:
         raise fail(f"could not load confidence policy {path}: {exc}") from None
 
 
-def _backend_already_active(key: str, *, neural_variant: str = "default") -> bool:
+def _backend_already_active(key: str) -> bool:
     """Return True when the requested Greek backend is already loaded in-process."""
     if key == "treebank":
         from aegean.greek import treebank as _tb
 
         return _tb.active() is not None
-    if key == "tagger":
-        from aegean.greek import tagger as _tg
-
-        return _tg.active() is not None
-    if key == "lemmatizer":
-        from aegean.greek import lemmatizer as _lm
-
-        return _lm.active() is not None
-    if key == "neural_lemmatizer":
-        from aegean.greek import neural_lemmatizer as _nlm
-
-        return _nlm.active() is not None
     if key == "neural":
         from aegean.greek import joint as _jt
 
-        cur = _jt.active()
-        if cur is None:
-            return False
-        rv = getattr(cur, "runtime_variant", None)
-        cur_label = getattr(rv, "label", "default") if rv is not None else "default"
-        return cur_label == neural_variant
+        return _jt.active() is not None
     if key == "lsj":
         from aegean.data import cache_dir
         from aegean.greek import lexicon as _lx
@@ -230,53 +191,29 @@ def _backend_already_active(key: str, *, neural_variant: str = "default") -> boo
             return False
         expected = (cache_dir() / _lx._INDEX_NAME).resolve()
         return getattr(cur_lx, "_source_path", None) == expected
-    if key == "parser":
-        from aegean.greek import syntax as _sx
-
-        return _sx.active() is not None
     return False
 
 
 def _activate(
     *,
     treebank: bool = False,
-    tagger: bool = False,
-    lemmatizer: bool = False,
-    neural_lemmatizer: bool = False,
     neural: bool = False,
-    neural_variant: str = "default",
     lsj: bool = False,
-    parser: bool = False,
 ) -> None:
     """Run the requested use_* activations, skipping already-active backends."""
     from collections.abc import Callable
 
     from aegean import greek
 
-    if not neural and neural_variant != "default":
-        raise fail("--neural-variant requires --neural")
-
-    def activate_neural() -> None:
-        greek.use_neural_pipeline(variant=neural_variant)
-
-    neural_name = (
-        "neural joint pipeline"
-        if neural_variant == "default"
-        else f"neural joint pipeline ({neural_variant})"
-    )
     steps: list[tuple[bool, str, str, Callable[[], object | None]]] = [
         (treebank, "treebank", "treebank (Perseus AGDT)", greek.use_treebank),
-        (tagger, "tagger", "POS tagger", greek.use_tagger),
-        (lemmatizer, "lemmatizer", "edit-tree lemmatizer", greek.use_lemmatizer),
-        (neural_lemmatizer, "neural_lemmatizer", "neural lemmatizer", greek.use_neural_lemmatizer),
-        (neural, "neural", neural_name, activate_neural),
+        (neural, "neural", "neural joint pipeline", greek.use_neural_pipeline),
         (lsj, "lsj", "LSJ lexicon", greek.use_lsj),
-        (parser, "parser", "dependency parser", greek.use_parser),
     ]
     for wanted, key, name, fn in steps:
         if not wanted:
             continue
-        if _backend_already_active(key, neural_variant=neural_variant):
+        if _backend_already_active(key):
             continue
         print(f"aegean: activating the {name} (first use may download/build)…", file=sys.stderr)
         try:
@@ -547,11 +484,7 @@ def missing_forms_cmd(
     corpus: str = typer.Argument(..., help="A corpus id, .json/.db file, work id, or -."),
     limit: int = typer.Option(0, "--limit", "--top", min=0, help="Cap the list (0 = all)."),
     treebank: bool = TREEBANK_OPT,
-    tagger: bool = TAGGER_OPT,
-    lemmatizer: bool = LEMMATIZER_OPT,
-    neural_lemmatizer: bool = NEURAL_LEMM_OPT,
     neural: bool = NEURAL_OPT,
-    neural_variant: str = NEURAL_VARIANT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
     """The Greek word forms the active lemmatizer cannot resolve, ranked by frequency.
@@ -559,17 +492,13 @@ def missing_forms_cmd(
     Each row is a candidate for a sourced contribution (see CONTRIBUTING's "Contributing
     sourced data"): confirm the form against a dictionary or edition before adding it. The
     result reflects whichever lemmatizer backends are active (the offline baseline by
-    default; --treebank/--neural etc. resolve more).
+    default; --treebank/--neural resolve more).
     """
     from aegean import greek
 
     _activate(
         treebank=treebank,
-        tagger=tagger,
-        lemmatizer=lemmatizer,
-        neural_lemmatizer=neural_lemmatizer,
         neural=neural,
-        neural_variant=neural_variant,
     )
     c = load_corpus(corpus)
     forms = greek.missing_forms(c, limit=limit)
@@ -666,9 +595,7 @@ def sandhi(
 def tag(
     text: str = TEXT_ARG,
     treebank: bool = TREEBANK_OPT,
-    tagger: bool = TAGGER_OPT,
     neural: bool = NEURAL_OPT,
-    neural_variant: str = NEURAL_VARIANT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
     """POS-tag a text (UD coarse tags), with the activated backends."""
@@ -676,9 +603,7 @@ def tag(
 
     _activate(
         treebank=treebank,
-        tagger=tagger,
         neural=neural,
-        neural_variant=neural_variant,
     )
     try:
         pairs = greek.pos_tags(read_text(text))
@@ -694,10 +619,7 @@ def tag(
 def lemmatize(
     text: str = TEXT_ARG,
     treebank: bool = TREEBANK_OPT,
-    lemmatizer: bool = LEMMATIZER_OPT,
-    neural_lemmatizer: bool = NEURAL_LEMM_OPT,
     neural: bool = NEURAL_OPT,
-    neural_variant: str = NEURAL_VARIANT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
     """Lemmatize every word of a text, with the activated backends."""
@@ -707,9 +629,8 @@ def lemmatize(
 
     raw = read_text(text)
     _activate(
-        treebank=treebank, lemmatizer=lemmatizer,
-        neural_lemmatizer=neural_lemmatizer, neural=neural,
-        neural_variant=neural_variant,
+        treebank=treebank,
+        neural=neural,
     )
     rows: list[dict[str, Any]] = []
     try:
@@ -892,23 +813,19 @@ def usage(
 def parse(
     sentence: str = TEXT_ARG,
     neural: bool = NEURAL_OPT,
-    neural_variant: str = NEURAL_VARIANT_OPT,
-    parser: bool = typer.Option(
-        False, "--parser", help="Activate the pure-Python arc-eager parser (trains on first use)."
-    ),
     json_out: bool = JSON_OPT,
 ) -> None:
-    """Dependency-parse a sentence (UD relations with --neural; AGDT with --parser)."""
+    """Dependency-parse a sentence (UD relations with --neural)."""
     from aegean import greek
 
     raw = read_text(sentence)
     if not raw.strip():
         raise fail("input sentence is empty")
-    _activate(neural=neural, neural_variant=neural_variant, parser=parser)
+    _activate(neural=neural)
     try:
         tree = greek.parse(raw)
     except greek.ParserNotLoadedError:
-        raise fail("no parser active — pass --neural (best) or --parser") from None
+        raise fail("no parser active — pass --neural (or activate greek.use_neural_pipeline())") from None
     except greek.NeuralInputTooLongError as exc:
         raise fail(str(exc)) from None
     if json_out:
@@ -1074,7 +991,6 @@ def stream(
         metavar="PATH",
         help="Abstention policy JSON (requires --with-probs).",
     ),
-    neural_variant: str = NEURAL_VARIANT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
     """Stream neural analyses from JSONL token arrays to JSONL stdout.
@@ -1110,7 +1026,7 @@ def stream(
             raise fail(f"could not open JSONL input {source!r}: path is a directory")
 
     loaded_policy = _load_confidence_policy(policy) if policy is not None else None
-    _activate(neural=True, neural_variant=neural_variant)
+    _activate(neural=True)
     if with_probs:
         _ensure_calibration()
 
@@ -1136,14 +1052,9 @@ def stream(
 @greek_app.command()
 def pipeline(
     text: str = TEXT_ARG,
-    parse: bool = typer.Option(False, "--parse", help="Also dependency-parse (needs --neural or --parser)."),
-    parser: bool = typer.Option(False, "--parser", help="Activate the arc-eager parser for --parse."),
+    parse: bool = typer.Option(False, "--parse", help="Also dependency-parse (needs --neural)."),
     treebank: bool = TREEBANK_OPT,
-    tagger: bool = TAGGER_OPT,
-    lemmatizer: bool = LEMMATIZER_OPT,
-    neural_lemmatizer: bool = NEURAL_LEMM_OPT,
     neural: bool = NEURAL_OPT,
-    neural_variant: str = NEURAL_VARIANT_OPT,
     confidence: bool = CONFIDENCE_OPT,
     confidence_domain: str | None = typer.Option(
         None,
@@ -1191,9 +1102,8 @@ def pipeline(
     )
 
     _activate(
-        treebank=treebank, tagger=tagger, lemmatizer=lemmatizer,
-        neural_lemmatizer=neural_lemmatizer, neural=neural,
-        neural_variant=neural_variant, parser=parser,
+        treebank=treebank,
+        neural=neural,
     )
     if confidence:
         _ensure_calibration()
@@ -1210,14 +1120,14 @@ def pipeline(
             pipeline_kwargs["confidence_policy"] = loaded_policy
         records = greek.pipeline(read_text(text), **pipeline_kwargs)
     except greek.ParserNotLoadedError:
-        raise fail("--parse needs a parser — pass --neural (best) or --parser") from None
+        raise fail("--parse needs the neural parser — pass --neural") from None
     except (greek.NeuralInputTooLongError, greek.NeuralWindowingError) as exc:
         raise fail(str(exc)) from None
     except ValueError as exc:
         raise fail(str(exc)) from None
     from aegean._view import format_confidence, pipeline_rows_from_records
 
-    rows = pipeline_rows_from_records(records)  # the row shape shared with the TUI
+    rows = pipeline_rows_from_records(records)
     warning = next((r["analysis_warning"] for r in rows if r["analysis_warning"]), None)
     if warning:
         typer.echo(f"warning: {warning}", err=True)
@@ -1248,11 +1158,7 @@ def pipeline(
 def explain(
     text: str = TEXT_ARG,
     treebank: bool = TREEBANK_OPT,
-    tagger: bool = TAGGER_OPT,
-    lemmatizer: bool = LEMMATIZER_OPT,
-    neural_lemmatizer: bool = NEURAL_LEMM_OPT,
     neural: bool = NEURAL_OPT,
-    neural_variant: str = NEURAL_VARIANT_OPT,
     confidence: bool = CONFIDENCE_OPT,
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
@@ -1271,9 +1177,8 @@ def explain(
     from aegean.greek.explain import explain_pipeline, render_explanations
 
     _activate(
-        treebank=treebank, tagger=tagger, lemmatizer=lemmatizer,
-        neural_lemmatizer=neural_lemmatizer, neural=neural,
-        neural_variant=neural_variant,
+        treebank=treebank,
+        neural=neural,
     )
     if confidence:
         _ensure_calibration()

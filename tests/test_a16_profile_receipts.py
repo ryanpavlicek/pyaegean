@@ -16,7 +16,6 @@ from aegean.greek.lemmatize import LemmaSource
 from aegean.greek.neural_contract import AnalysisReceipt, ReceiptMismatchError
 from aegean.greek.paradigms import ParadigmLexicon
 from aegean.greek.pipeline import TokenRecord
-from aegean.io import bundle_from_document, dumps_interop_bundle, loads_interop_bundle
 from aegean.io.interop import InteropSchemaError, from_conllu, from_token_records, to_conllu
 
 
@@ -333,15 +332,6 @@ def test_interop_roundtrip_requires_one_output_profile_for_the_document() -> Non
     assert {
         metadata.analysis_receipt.output_profile_sha256
         for metadata in imported.sentence_metadata.values()
-        if metadata.analysis_receipt is not None
-    } == {profile.sha256}
-
-    portable = loads_interop_bundle(
-        dumps_interop_bundle(bundle_from_document(document, target="conllu"))
-    ).document
-    assert {
-        metadata.analysis_receipt.output_profile_sha256
-        for metadata in portable.sentence_metadata.values()
         if metadata.analysis_receipt is not None
     } == {profile.sha256}
 

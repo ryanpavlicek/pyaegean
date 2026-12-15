@@ -7,10 +7,10 @@ client) can browse corpora, run compound queries, reconcile Linear A accounts,
 scan Greek verse, gloss words, search Biblical and patristic texts, and load
 Greek works without writing Python.
 
-The server exposes **31 read-only tools** backed by the same code paths as the
-[CLI](CLI) and [TUI](TUI). No tool accepts a filesystem path or mutates a
-corpus, and domain misses return structured JSON errors instead of raw
-tracebacks.
+The server exposes **30 read-only tools** backed by the same code paths as the
+[CLI](CLI) and [Greek Visual Browser](Greek-Browser). No tool accepts a
+filesystem path or mutates a corpus, and domain misses return structured JSON
+errors instead of raw tracebacks.
 
 > `aegean-mcp` is **not** the generative AI layer. It exposes the deterministic
 > analysis surface, calls no model provider, requires no API key, and returns no
@@ -69,7 +69,7 @@ command line:
 claude mcp add pyaegean -- aegean-mcp
 ```
 
-Once connected, the client discovers all 31 tools below.
+Once connected, the client discovers all 30 tools below.
 
 ## The tools
 
@@ -89,7 +89,6 @@ Greek.
 | `balance_accounts` | `corpus`, `doc_id=None`, `exact=False`, `tolerance=0.10`, `limit=0`, `offset=0` | Accounting reconciliation with optional rational equality, intact-account eligibility tolerance, and pagination. |
 | `query_corpus` | `corpus`, `where`, `output_kind="inscriptions"`, `limit=50`, `offset=0`, `view=None`, `count_unit="document"`, `statuses=None` | Compound query engine with explicit word view, counting population, pagination metadata, and citation. |
 | `cite_corpus` | `corpus`, `style="plain"`, `site`, `period`, `scribe`, `support` | Cite a corpus or filtered subset as plain text, BibTeX, or APA. |
-| `geo_sites` | `corpus`, `word=None` | Find-site coordinates (WGS84), Pleiades ids, and contested-provenance flags; with `word`, per-site attestation counts. |
 | `data_status` | (none) | Local data store status: every fetchable dataset, downloaded state, on-disk size, and license (read-only). |
 | `corpus_diagnose` | `corpus`, `deep=False` | Descriptive corpus-health report: reading-status profile (including alternate-reading tokens), provenance and citability, accounting reconciliation, numeral anomalies, review state, and with `deep` a sign scan. |
 
@@ -97,7 +96,7 @@ Greek.
 
 | Tool | Arguments | Purpose |
 | --- | --- | --- |
-| `library_status` | (none) | Read-only summary of all 5 bundled corpora, 62 hosted datasets, 12 themed packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`), 3,844 Greek collection works, cached works, and disk footprint. |
+| `library_status` | (none) | Read-only summary of all 5 bundled corpora, 61 hosted datasets, 12 themed packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`), 3,844 Greek collection works, cached works, and disk footprint. |
 | `library_search` | `query`, `category=None`, `installed_only=False`, `limit=25` | Offline read-only search across all corpora, Biblical bundles, 3,844 categorized Greek collection works, 1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, and neural models. |
 | `library_setup_plan` | `profile="all"`, `exclude_nc=False` | Inspect the predetermined 8-stage setup plan (`core`, `scholar`, or `all`) with per-stage installed/missing counts, estimated sizes, and skipped BYO/NonCommercial items (strictly read-only). |
 
@@ -214,9 +213,9 @@ and stay offline afterward:
   bundled Dodson lexicon with no download.
 
 All downloads are SHA-256 verified. Pre-fetch datasets or packs from the shell
-with `aegean library install PACK` or `aegean data fetch NAME` (see
+with `aegean library install PACK` or `aegean setup` (see
 [Data & Provenance](Data-and-Provenance) and
-[CLI: Corpora, Library, Analysis & Data](CLI-Corpora)).
+[CLI: Corpora, Library & Analysis](CLI-Corpora)).
 
 ## See also
 

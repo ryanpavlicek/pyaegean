@@ -1,15 +1,14 @@
 """Unified predictive command, option, and domain-value completion for pyaegean.
 
-Shared by three surfaces so they can never drift:
+Shared by two surfaces so they can never drift:
 
 1. ``aegean`` / ``aegean repl`` (``prompt_toolkit`` live dropdown + dim inline ghost-text);
-2. ``aegean tui`` command console (``:`` screen floating dropdown + inline ghost-text);
-3. Native shell tab-completion (``aegean --install-completion`` via Typer/Click callbacks).
+2. Native shell tab-completion (``aegean --install-completion`` via Typer/Click callbacks).
 
-All value providers are strictly offline and read only bundled/static metadata (30 registered
-corpus IDs, 62 remote dataset names, 27 NT books, 56 LXX books, 9 NT editions, 13
-early manuscript witnesses, 10 Greek meters, 9 hosted dictionaries, etc.) so keystroke
-prediction stays instantaneous and never triggers a network fetch.
+All value providers are strictly offline and read only bundled/static metadata (registered
+corpus IDs, remote dataset names, 27 NT books, 56 LXX books, 9 NT editions, 13 early
+manuscript witnesses, 10 Greek meters, hosted dictionaries, etc.) so keystroke prediction
+stays instantaneous and never triggers a network fetch.
 """
 
 from __future__ import annotations
@@ -20,7 +19,7 @@ from typing import Any
 
 import typer
 
-# Shell-only directives shared by `aegean repl` and the TUI `:` console.
+# Shell-only directives for `aegean repl`.
 SHELL_DIRECTIVES: tuple[tuple[str, str], ...] = (
     ("use ", "set a session corpus (corpus-first commands default to it)"),
     (":examples", "copyable starter command lines"),
@@ -41,7 +40,6 @@ _CORPUS_FIRST_PATHS: frozenset[tuple[str, ...]] = frozenset(
         ("balance",),
         ("cite",),
         ("export",),
-        ("geo",),
         ("sign",),
         ("db", "build"),
         ("db", "add"),
@@ -50,9 +48,6 @@ _CORPUS_FIRST_PATHS: frozenset[tuple[str, ...]] = frozenset(
         ("analyze", "cooccur"),
         ("analyze", "clusters"),
         ("analyze", "structure"),
-        ("analyze", "hands"),
-        ("analyze", "hand"),
-        ("analyze", "dossiers"),
         ("greek", "handout"),
         ("greek", "missing-forms"),
         ("review", "export"),
@@ -105,8 +100,8 @@ def walk_command_paths(
     """Recursively enumerate every command path in ``group`` to arbitrary nesting depth.
 
     Covers top-level commands, 2-level subcommands (``bible read``, ``greek scan``), and
-    3-level subcommands (``greek interop export``, ``greek conllu inspect``,
-    ``greek annotation-profiles list``), plus the shell directives when requested.
+    3-level subcommands (``greek conllu inspect``, ``greek annotation-profiles list``),
+    plus the shell directives when requested.
     """
     ctx = typer.Context(group, info_name="aegean")
     out: list[tuple[str, str]] = []
@@ -426,8 +421,6 @@ def _option_value_choices(
                 ("perseus", "UD Ancient Greek Perseus"),
                 ("proiel", "UD Ancient Greek PROIEL"),
             ], False
-        if opt == "--target":
-            return [("spacy", "spaCy Doc"), ("stanza", "Stanza Document"), ("cltk", "CLTK Doc")], False
         if opt == "--source":
             return [
                 ("auto", "search Perseus then First1KGreek"),
@@ -442,12 +435,9 @@ def _option_value_choices(
         descs = {
             "json": "lossless corpus JSON",
             "csv": "tabular CSV",
-            "parquet": "Apache Parquet",
             "epidoc": "EpiDoc TEI XML",
             "sqlite": "SQLite corpus database",
             "workbench": "Linear A Research Workbench JSON",
-            "ttl": "RDF Turtle",
-            "jsonld": "RDF JSON-LD",
         }
         return [(fmt, descs.get(fmt, fmt)) for fmt in EXPORT_FORMATS], False
     if opt == "--style" and cmd_path == ("cite",):
@@ -524,11 +514,11 @@ def _library_category_choices() -> list[tuple[str, str]]:
         ("patristics", "5 Greek Church Fathers & Patristic collections"),
         ("classical", "6 Archaic, Classical, Hellenistic, Imperial & Late Antique collections"),
         ("byzantine", "2 Byzantine Greek collections (up to 1453 + vernacular)"),
-        ("work", "3,844 collection works + 1,701 Perseus / First1KGreek works"),
+        ("work", "3,844 collection works + 1,778 Perseus / First1KGreek works"),
         ("commentary", "112 Greek patristic commentaries (11 Fathers/traditions)"),
         ("lexicon", "8 downloadable hosted Greek dictionaries (+ bundled Dodson)"),
-        ("model", "6 NLP & neural models"),
-        ("other", "10 benchmarks, images, and web app"),
+        ("model", "5 NLP & neural models"),
+        ("other", "11 benchmarks, images, commentary, and web app"),
     ]
 
 
@@ -613,8 +603,6 @@ def _positional_choices(
     if pos_index == 0:
         if cmd_path in _CORPUS_FIRST_PATHS:
             return _corpus_choices()
-        if cmd_path in (("data", "fetch"), ("data", "remove")):
-            return _dataset_choices()
         if cmd_path == ("library", "list"):
             return _library_category_choices()
         if cmd_path == ("library", "info"):

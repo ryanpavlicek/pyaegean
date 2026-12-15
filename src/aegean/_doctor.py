@@ -4,10 +4,6 @@ Measures Python/pyaegean versions, which optional extras are importable, the loc
 data-store state (per-dataset download state, leftover partial downloads, writability),
 the neural model bundles, and the opt-in analysis cache. Entirely offline; nothing heavy
 is imported (extras are detected with find_spec only).
-
-Deliberately free of CLI dependencies: both the ``aegean doctor`` command and the
-terminal UI's data screen render this same report, and the TUI must be able to build it
-in a ``[tui]``-only environment (no typer).
 """
 
 from __future__ import annotations
@@ -19,34 +15,22 @@ from typing import Any
 _MIN_PYTHON = (3, 10)
 
 # extra -> (modules that must be importable, what the extra unlocks). Detection
-# is find_spec-only, so nothing heavy is actually imported: onnxruntime,
-# geopandas, matplotlib and friends all stay unloaded while doctor runs.
+# is find_spec-only, so nothing heavy is actually imported: onnxruntime and
+# friends stay unloaded while doctor runs.
 _EXTRAS: tuple[tuple[str, tuple[str, ...], str], ...] = (
     ("data", ("pandas",), "DataFrame interop (to_dataframe)"),
     ("neural", ("onnxruntime", "tokenizers", "numpy"), "the neural Greek pipeline"),
-    ("spacy", ("spacy",), "loss-aware spaCy Doc interoperability"),
-    ("stanza", ("stanza",), "loss-aware Stanza Document interoperability"),
-    ("cltk", ("cltk",), "loss-aware CLTK Doc and Process interoperability"),
-    (
-        "interop",
-        ("spacy", "stanza", "cltk"),
-        "spaCy and Stanza adapters, plus CLTK on Python 3.13+",
-    ),
     ("anthropic", ("anthropic",), "the Anthropic provider (aegean.ai)"),
     ("openai", ("openai",), "the OpenAI, Grok, OpenRouter, and local providers (aegean.ai)"),
     ("gemini", ("google.genai",), "the Gemini provider (aegean.ai)"),
     ("epidoc", ("lxml",), "schema-valid EpiDoc export"),
-    ("geo", ("geopandas", "shapely"), "the geospatial layer (aegean.geo)"),
-    ("viz", ("matplotlib",), "one-line plots (aegean plot)"),
-    ("parquet", ("pyarrow",), "Parquet export"),
     ("cli", ("typer", "rich", "prompt_toolkit"), "this command-line interface"),
     ("mcp", ("mcp",), "the aegean-mcp server"),
-    ("tui", ("textual",), "the terminal UI (aegean tui)"),
 )
 
 # The fetchable neural model bundles, surfaced in their own section (they are
 # regular datasets; this answers "are the models here?" directly).
-_MODEL_BUNDLES = ("grc-joint", "grc-embed", "grc-restore", "grc-lemma-neural")
+_MODEL_BUNDLES = ("grc-joint", "grc-embed", "grc-restore")
 
 # Store files that only exist mid-download, mid-extraction, or mid-swap; found at rest
 # they are leftovers from an interrupted fetch (``.old`` is a superseded extraction the
@@ -212,7 +196,7 @@ def _store_section(issues: list[dict[str, Any]]) -> dict[str, Any]:
             fix = f"delete {child}"
             message = f"superseded extraction left behind: {name}"
         else:
-            fix = f"aegean data remove {dataset}" if dataset in _REMOTE else f"delete {child}"
+            fix = f"aegean library remove {dataset}" if dataset in _REMOTE else f"delete {child}"
             message = f"leftover partial download: {name}"
         orphans.append({"file": name, "dataset": dataset, "fix": fix})
         issues.append({"section": "data store", "message": message, "fix": fix})
@@ -225,11 +209,11 @@ def _store_section(issues: list[dict[str, Any]]) -> dict[str, Any]:
         return size
 
     datasets = []
-    for name in sorted(_REMOTE):  # the same per-dataset state `aegean data list` reports
+    for name in sorted(_REMOTE):  # the same per-dataset state `aegean library list` reports
         spec = _REMOTE[name]
         # Probe the real on-disk footprint (prebuilt indexes land under their
         # built-index filename, agdt-derived members are copied out), matching
-        # `aegean data list`; a bare root/name check missed those.
+        # `aegean library list`; a bare root/name check missed those.
         present = present_paths(spec, root)
         downloaded = bool(present)
         nbytes = (
@@ -273,7 +257,7 @@ def _models_section(store: dict[str, Any]) -> list[dict[str, Any]]:
                 "name": name,
                 "downloaded": downloaded,
                 "note": spec.note if spec is not None else "",
-                "fetch": f"aegean data fetch {name}",
+                "fetch": f"aegean library install {name}",
             }
         )
     return out

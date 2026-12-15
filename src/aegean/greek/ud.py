@@ -1226,25 +1226,20 @@ def write_conllu(
 
 
 def _tag_forms(forms: list[str]) -> list[str]:
-    """UPOS per gold token, mirroring `aegean.greek.pos_tags`'s cascade without
-    re-tokenizing: closed-class lexicon → treebank lookup → context tagger → heuristic."""
-    from . import tagger, treebank
+    """UPOS per gold token, mirroring ``aegean.greek.pos_tags`` without
+    re-tokenizing: closed-class lexicon → treebank lookup → heuristic."""
+    from . import treebank
     from .pos import _LEXICON, _norm, pos_tag
 
-    context: list[str] | None = None
-    if tagger.active() is not None:
-        context = tagger.tag_pos(forms)
     lex = treebank.active()
     out: list[str] = []
-    for i, form in enumerate(forms):
+    for form in forms:
         if not any(ch.isalpha() for ch in form):
             out.append(pos_tag(form))  # PUNCT / NUM
         elif _norm(form) in _LEXICON:
             out.append(_LEXICON[_norm(form)])
         elif lex is not None and lex.pos(form) is not None:
             out.append(lex.pos(form) or "X")
-        elif context is not None:
-            out.append(context[i])
         else:
             out.append(pos_tag(form))
     return out

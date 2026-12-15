@@ -10,7 +10,7 @@ follow the steps below in order from a clean machine to your first result.
 > **Other ways to start without writing local Python first**
 >
 > - **In your browser.** The core pipeline runs client-side in
->   [the web demo](https://pyaegean.xyz/demo/) (Pyodide) with nothing installed.
+>   [the 6-card web demo](https://pyaegean.xyz/demo/) (Pyodide) with nothing installed.
 > - **In a notebook.** Start with the 5-minute 100% offline quickstart in
 >   [`notebooks/quickstart-offline.ipynb`](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb)
 >   ([open in Colab](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb)),
@@ -27,11 +27,7 @@ follow the steps below in order from a clean machine to your first result.
 > - **In the terminal.** After Steps 1–4, `pip install "pyaegean[cli]"` adds
 >   **`aegean quickstart`**, an eight-step offline walkthrough that runs seven
 >   live commands on the bundled data (see
->   [CLI → quickstart](CLI#guided-tour-aegean-quickstart)). Adding
->   `pip install "pyaegean[tui]"` installs **`aegean tui`**, a 9-screen terminal
->   UI for browsing corpora, running the Greek and Biblical workbenches,
->   reviewing annotations (`aegean tui --review`), and managing local resources
->   ([TUI](TUI)).
+>   [CLI → quickstart](CLI#guided-tour-aegean-quickstart)).
 
 ## What pyaegean does
 
@@ -127,7 +123,7 @@ Check the installation:
 
 ```bash
 python -c "import aegean; print(aegean.__version__, aegean.registered_scripts())"
-# 0.83.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
+# 0.84.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
 ## Step 5 — Run your first code
@@ -287,7 +283,6 @@ data-producing command supports `--json` and `-` for stdin):
 aegean quickstart                              # guided 8-step offline tour
 aegean doctor                                  # verify extras, cache store, and models
 aegean                                         # interactive shell with live tab prediction
-aegean tui                                     # 9-screen terminal UI (needs [tui])
 aegean browse "John 1:1-18"                    # local visual Greek reader and workbench
 aegean setup --dry-run                         # preview the 8-stage one-stop download plan
 aegean setup --profile core                    # download lexica, Aegean, Biblical, models, syntax DBs
@@ -310,7 +305,7 @@ See the [CLI Cheatsheet](CLI-Cheatsheet) for the full command index, or
 
 ## Seeing Greek correctly
 
-Polytonic Greek renders cleanly in Jupyter, modern editors such as VS Code, and
+Polytonic Greek renders reliably in Jupyter, modern editors such as VS Code, and
 Windows Terminal. If accents appear as boxes or question marks in a legacy
 Windows console, switch to Windows Terminal, set `PYTHONUTF8=1`, or run
 `chcp 65001`. Aegean syllabic glyphs (`𐙂`, `𐀀`) require fonts covering those

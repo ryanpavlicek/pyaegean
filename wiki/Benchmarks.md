@@ -250,51 +250,53 @@ reranker) / UAS 81.36 / LAS 74.15 / CLAS 70.70 (LAS 95% CI [69.98, 78.68]).
 Tragedy parses roughly 7 LAS points below the documentary fold due to poetic
 word order. Reproduce with `aegean greek eval verse --track tragedy`.
 
-## Pure-Python offline baseline
+## Pure-Python offline baseline (historical)
 
-The zero-dependency stack (`use_treebank() + use_tagger() + use_lemmatizer() +
-use_parser()`) runs without optional neural dependencies:
+The retired pure-Python trained stack (the historical `use_treebank() +
+use_tagger() + use_lemmatizer() + use_parser()` cascade) ran without optional
+neural dependencies; its pinned historical numbers are retained below for
+continuity:
 
 | Fold | UPOS | Lemma | UAS |
 | --- | --- | --- | --- |
 | Perseus test ⚠ | 86.73 | 97.65 ⚠ | 37.43 |
-| PROIEL test | 78.84 | 85.63 (90.38 with the neural lemmatizer) | 35.44 |
+| PROIEL test | 78.84 | 85.63 (90.38 with the legacy standalone neural lemmatizer) | 35.44 |
 
-Cells marked ⚠ are **in-training upper bounds**: the baseline lookup, tagger,
-edit-tree lemmatizer, and arc-eager parser build from the full AGDT, which
+Cells marked ⚠ are **in-training upper bounds**: the historical lookup, tagger,
+edit-tree lemmatizer, and arc-eager parser built from the full AGDT, which
 includes the UD-Perseus test sentences (97.65 Perseus lemma reflects lookup
 memorization). PROIEL gives the leakage-free baseline. LAS is omitted because
-the arc-eager parser emits Prague labels. (Perseus: 1,306 sentences / 20,959
-words; PROIEL: 1,047 sentences / 13,314 words.)
+the historical arc-eager parser emitted Prague labels. (Perseus: 1,306 sentences
+/ 20,959 words; PROIEL: 1,047 sentences / 13,314 words.)
 
-On the **full New Testament** (137,303 tokens), the bare offline lemmatizer
-(`greek.lemmatize` with no backends active) scores **66.98%** (**71.21%** with
-the opt-in `greek.use_paradigms()` backend, whose ambiguity guards leave
-capitalized surfaces and multi-lemma forms unresolved when ambiguous). This is
-the "~67% on the full NT" figure cited in [Limitations](Limitations); the
-offline-stack guard re-measures it when code changes.
+On the **full New Testament** (137,303 tokens), the current bare offline
+lemmatizer (`greek.lemmatize` with no backends active) scores **66.98%**
+(**71.21%** with the opt-in `greek.use_paradigms()` backend, whose ambiguity
+guards leave capitalized surfaces and multi-lemma forms unresolved when
+ambiguous). This is the "~67% on the full NT" figure cited in
+[Limitations](Limitations); the offline-stack guard re-measures it when code
+changes.
 
-## Held-out generalization (pure-Python backends)
+## Held-out generalization (historical retired backends)
 
-The opt-in pure-Python tagger and lemmatizer are evaluated in context on a
-leakage-free 90/10 AGDT sentence split, reporting the **unseen-form** subset
-(forms absent from the training split) separately:
+The retired standalone pure-Python tagger, edit-tree lemmatizer, and GreTa
+seq2seq lemmatizer were evaluated in context on a leakage-free 90/10 AGDT
+sentence split, reporting the **unseen-form** subset (forms absent from the
+training split) separately:
 
 | POS: held-out AGDT (≈54k tokens) | overall | unseen forms |
 | --- | --- | --- |
-| pyaegean tagger (pure Python, averaged perceptron) | 84.4% | 83.6% |
+| pyaegean tagger (historical pure Python, averaged perceptron) | 84.4% | 83.6% |
 
 | Lemma: held-out AGDT | overall | unseen forms |
 | --- | --- | --- |
-| pyaegean lemmatizer (pure Python, edit-tree) | 84.5% | 40.3% |
-| pyaegean `[neural]` lemmatizer (GreTa seq2seq, opt-in) | ~92% | **76.3%** |
+| pyaegean lemmatizer (historical pure Python, edit-tree) | 84.5% | 40.3% |
+| pyaegean `[neural]` lemmatizer (historical GreTa seq2seq) | ~92% | **76.3%** |
 
-A bare treebank lookup scores 0% on unseen forms. Reproduce with
-`greek.evaluate_tagger(holdout=0.1)` and `greek.evaluate_lemmatizer()`. Because
-unseen Greek lemmas frequently involve stem or accent changes beyond suffix
-rewrites, the seq2seq `[neural]` lemmatizer improves unseen accuracy from 40.3%
-to 76.3%. Method details are in
-[Greek NLP](Greek-NLP#generalizing-pos-tagger-opt-in).
+A bare treebank lookup scores 0% on unseen forms. Because unseen Greek lemmas
+frequently involve stem or accent changes beyond suffix rewrites, the current
+2-tier stack pairs the zero-dependency rule/treebank/paradigm baseline directly
+with the joint `grc-joint-v4` neural pipeline ([Greek NLP](Greek-NLP)).
 
 ## Evaluation protocol
 
@@ -331,7 +333,7 @@ to 76.3%. Method details are in
 Because UD Perseus is derived from AGDT, naive training on AGDT leaks the test
 set. Two controls prevent leakage in the neural pipeline:
 
-- **UD-Perseus exclusion manifest.** `greek.agdt_ud_overlap()` maps every
+- **UD-Perseus exclusion manifest.** `aegean.greek.ud.agdt_ud_overlap()` maps every
   UD-Perseus `dev` and `test` sentence to its AGDT source and verifies identity
   by NFC form-sequence match: **2,443 sentences across 5 AGDT files, all
   form-identical**. All of them are removed before training.
@@ -567,13 +569,12 @@ and slice breakdowns are recorded in
 (`grc-restore-v1`), and
 `training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json`
 (`pyaegean-grc-gemma4-12b`).
-Offline-baseline and held-out AGDT numbers reproduce with the pure-Python
-backends and `greek.evaluate_tagger()`, `greek.evaluate_lemmatizer()`, and
-`greek.evaluate_parser()`. See
+Current offline-baseline NT scores reproduce by running `aegean greek eval nt`
+without `--neural` (historical held-out pure-Python rows remain archived in
+`training/results/published-claims.json`). See
 [Greek NLP](Greek-NLP#standard-benchmark-evaluation-universal-dependencies) and
 [Evaluation](Evaluation) for all `aegean greek eval` targets. These commands
-fetch gold data and may train baseline models locally, so run them only when
-reproducing benchmarks.
+fetch gold data on first use, so run them when reproducing benchmarks.
 
 ## A note on the Aegean scripts
 

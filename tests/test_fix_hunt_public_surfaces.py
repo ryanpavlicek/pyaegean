@@ -2,9 +2,6 @@
 
 Each test pins the observable behaviour a user meets, not an internal detail:
 
-* ``import aegean.viz`` failed outright in a fresh interpreter (import cycle).
-* ``seriate`` silently dropped the first document of a generator, so the natural
-  filtering idiom seriated one assemblage fewer than it was given.
 * the sign-pattern matcher branched exponentially on ``**``, turning a documented
   wildcard search over a bundled corpus into a 70-second hang with no bound.
 * the CLI let Windows expand ``KU-*`` against the working directory, so a search
@@ -42,53 +39,12 @@ def _restore_backends():
         "disable_lsj",
         "disable_lexicon",
         "disable_paradigms",
-        "disable_tagger",
-        "disable_parser",
-        "disable_lemmatizer",
-        "disable_neural_lemmatizer",
         "disable_calibration",
     ):
         try:
             getattr(greek, name)()
         except Exception:  # pragma: no cover - a backend that was never active
             pass
-
-
-
-
-def _run(*args: str) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, *args], capture_output=True, text=True, encoding="utf-8"
-    )
-
-
-# --- aegean.viz is importable on its own ------------------------------------- #
-
-
-def test_viz_imports_in_a_fresh_interpreter() -> None:
-    for statement in (
-        "import aegean.viz; aegean.viz.parse_period('III century BC')",
-        "from aegean.viz import plot_findspots, parse_period; parse_period('III century BC')",
-        "import aegean; aegean.viz.parse_period('III century BC')",
-        "import aegean; aegean.analysis.seriate",
-    ):
-        done = _run("-c", statement)
-        assert done.returncode == 0, f"{statement!r} failed:\n{done.stderr}"
-
-
-# --- seriate over a one-shot iterator ---------------------------------------- #
-
-
-def test_seriate_keeps_every_document_from_a_generator() -> None:
-    import aegean
-    from aegean.analysis import seriate
-
-    docs = list(aegean.load("lineara").documents)[:20]
-    from_list = seriate(list(docs))
-    from_generator = seriate(d for d in docs)
-    assert len(from_generator.order) == len(docs)
-    assert from_generator.labels == from_list.labels
-    assert from_generator.order == from_list.order
 
 
 # --- sign-pattern matching is polynomial ------------------------------------- #

@@ -81,7 +81,7 @@ def test_all_extra_recursively_includes_neural_but_not_parquet() -> None:
     recursive = all_requires[0].split(";", 1)[0].strip()
     assert recursive.startswith("pyaegean[") and recursive.endswith("]")
     extras = set(recursive.removeprefix("pyaegean[").removesuffix("]").split(","))
-    assert extras == {"ai", "epidoc", "geo", "data", "cli", "viz", "mcp", "tui", "neural"}
+    assert extras == {"ai", "epidoc", "data", "cli", "mcp", "neural"}
     assert "parquet" not in extras
 
 

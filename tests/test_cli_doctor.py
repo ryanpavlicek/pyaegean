@@ -107,8 +107,7 @@ def test_json_report_shape_and_measured_values(app, store, monkeypatch) -> None:
 
     extras = {e["extra"]: e for e in payload["extras"]}
     assert set(extras) == {
-        "data", "neural", "spacy", "stanza", "cltk", "interop", "anthropic",
-        "openai", "gemini", "epidoc", "geo", "viz", "parquet", "cli", "mcp", "tui",
+        "data", "neural", "anthropic", "openai", "gemini", "epidoc", "cli", "mcp",
     }
     for e in extras.values():
         assert set(e) == {"extra", "modules", "installed", "missing", "unlocks", "pip"}
@@ -127,25 +126,15 @@ def test_json_report_shape_and_measured_values(app, store, monkeypatch) -> None:
     assert rows["grc-joint"]["downloaded"] is False and rows["grc-joint"]["bytes"] is None
 
     models = {m["name"]: m for m in payload["models"]}
-    assert set(models) == {"grc-joint", "grc-embed", "grc-restore", "grc-lemma-neural"}
+    assert set(models) == {"grc-joint", "grc-embed", "grc-restore"}
     for m in models.values():
         assert set(m) == {"name", "downloaded", "note", "fetch"}
         assert m["downloaded"] is False  # nothing fetched into the isolated store
-        assert m["fetch"] == f"aegean data fetch {m['name']}"
+        assert m["fetch"] == f"aegean library install {m['name']}"
 
     assert payload["analysis_cache"] == {
         "enabled": False, "path": None, "entries": 0, "bytes": None, "error": None,
     }
-
-
-def test_interop_doctor_row_matches_the_cltk_python_marker(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    monkeypatch.setattr(_doctor, "_module_present", lambda _name: True)
-    rows = {
-        row["extra"]: row for row in _doctor._extras_section((3, 12, 0))
-    }
-    assert rows["interop"]["modules"] == ["spacy", "stanza"]
-    assert rows["interop"]["installed"] is True
-    assert rows["cltk"]["modules"] == ["cltk"]
 
 
 # ── orphan partial downloads: exit 1, file named, remove fix given ────────────
@@ -155,11 +144,11 @@ def test_orphan_part_flips_exit_to_1_and_names_file_and_fix(app, store) -> None:
     payload = _doctor_json(app, expect_exit=1)
     assert payload["ok"] is False
     assert payload["data_store"]["orphans"] == [
-        {"file": "nt-corpus.part", "dataset": "nt-corpus", "fix": "aegean data remove nt-corpus"}
+        {"file": "nt-corpus.part", "dataset": "nt-corpus", "fix": "aegean library remove nt-corpus"}
     ]
     issue = next(i for i in payload["issues"] if i["section"] == "data store")
     assert "nt-corpus.part" in issue["message"]
-    assert issue["fix"] == "aegean data remove nt-corpus"
+    assert issue["fix"] == "aegean library remove nt-corpus"
 
     res = runner.invoke(app, ["doctor"])
     assert res.exit_code == 1, _output(res)
@@ -176,7 +165,7 @@ def test_part_info_orphan_maps_to_its_dataset(app, store) -> None:  # type: igno
     orphans = payload["data_store"]["orphans"]
     assert [o["file"] for o in orphans] == ["nt-corpus.part", "nt-corpus.part.info"]
     assert all(o["dataset"] == "nt-corpus" for o in orphans)
-    assert all(o["fix"] == "aegean data remove nt-corpus" for o in orphans)
+    assert all(o["fix"] == "aegean library remove nt-corpus" for o in orphans)
     assert len(payload["issues"]) == 2  # one issue per leftover file
 
 
@@ -255,7 +244,7 @@ def test_downloaded_model_bundle_is_reported(app, store) -> None:  # type: ignor
     payload = _doctor_json(app, expect_exit=0)  # informational either way
     models = {m["name"]: m for m in payload["models"]}
     assert models["grc-joint"]["downloaded"] is True
-    assert models["grc-lemma-neural"]["downloaded"] is False
+    assert models["grc-embed"]["downloaded"] is False
 
 
 def test_enabled_analysis_cache_reports_entries_and_size(app, store) -> None:  # type: ignore[no-untyped-def]

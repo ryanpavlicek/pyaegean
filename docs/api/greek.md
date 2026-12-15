@@ -1,5 +1,13 @@
 # aegean.greek
 
+Ancient Greek text utilities, phonology, scansion, lexica, syntax, and corpus
+discovery. The active Greek NLP stack pairs the zero-dependency offline baseline
+(curated rules, `use_treebank()`, `use_paradigms()`, and 9 lexica) with three
+opt-in torch-free ONNX neural models (`[neural]` extra): the unified
+`grc-joint-v4` tagger/lemmatizer/parser (`use_neural_pipeline()`), the
+`grc-embed-v1` semantic encoder (`use_embedder()`), and the exploratory
+`grc-restore-v1` lacuna restorer (`use_restorer()`).
+
 ::: aegean.greek
 
 ## Lemma review fields
@@ -134,7 +142,7 @@ This registry is distinct from `TextProfile`/`profile_text`, which describe
 observable input characters, and from the caller-supplied confidence `domain`,
 which scopes calibration evidence. The canonical profile is the supported
 inference/output convention. PROIEL and Perseus/AGDT differences are documented
-diagnostics rather than a general source-compatible conversion mode. The UD-PROIEL
+for diagnostic comparison only; they do not perform source-compatible conversion. The UD-PROIEL
 profile records POS, feature, token-row, and dependency differences that include
 non-invertible losses. Separately, `evaluate_on_proiel()`'s native-XML projection
 strips `#N` homograph suffixes, omits empty tokens, and receives presentation
@@ -189,7 +197,7 @@ distributions, and example snippets for a verb lemma.
 `compare_valency(lemma, sources, *, max_examples=2, offline=False)` returns a
 `ValencyComparison` contrasting complementation frames across multiple corpora
 or registers. When comparing corpora parsed under different schemas
-(`agdt_perseus` vs. `koine_proiel`), note that bare dative and genitive verbal
+(`agdt_perseus` vs. `koine_proiel`), bare dative and genitive verbal
 complements are labeled `obj` under `agdt_perseus` and `obl` under
 `koine_proiel`.
 

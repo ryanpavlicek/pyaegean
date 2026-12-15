@@ -69,10 +69,6 @@ def _capped_row_options() -> list[tuple[str, tuple[str, ...], frozenset[str], st
 
 _SWEPT = _capped_row_options()
 
-# plot's --top is the one capped-rows option not yet aliased (it sits outside the
-# option-declaration pass that introduced the aliases). Remove it from this set once
-# it gains --limit and the sweep enforces it like the rest.
-
 # The primary (help-leading) spelling each command had before the alias existed:
 # the alias must never displace it.
 _PRIMARY = {
@@ -86,15 +82,12 @@ _PRIMARY = {
     "analyze nearest": "--top",
     "analyze cooccur": "--top",
     "analyze clusters": "--top",
-    "analyze hands": "--top",
     "greek rarity": "--top",
-    "plot": "--top",
 }
 
 # Commands whose row cap has no "0 = all" contract, so their help must not claim it:
-# greek rarity's hardest(n) slices [:n] (0 shows nothing), and plot forwards its
-# count straight to the viz one-liners.
-_NO_ZERO_ALL = {"greek rarity", "plot"}
+# greek rarity's hardest(n) slices [:n] (0 shows nothing).
+_NO_ZERO_ALL = {"greek rarity"}
 
 
 def test_the_sweep_sees_the_known_surface() -> None:

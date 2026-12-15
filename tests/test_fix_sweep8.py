@@ -8,12 +8,9 @@ output. The `data remove` on_disk regression is pinned in tests/test_cli_data_st
 
 from __future__ import annotations
 
-import asyncio
 import os
 import tempfile
 import threading
-
-import pytest
 
 
 # ── R3 (regression, 0.19.2): clean_gloss over-dropped real "X of" glosses ─────
@@ -73,45 +70,6 @@ def test_analysis_cache_survives_enable_disable_under_worker_threads():
         assert _sum({"nums": [1, 2, 3]}) == 6  # still correct after the churn
     finally:
         cache.disable()
-
-
-# ── TUI (regression, 0.19.1): open a corpus while already on the browser ──────
-def test_tui_open_corpus_reconciles_when_already_on_the_corpus_screen():
-    """Opening a different corpus from the palette while the corpus browser is
-    already current must load it: switch_screen to the current screen posts no
-    ScreenResume, so goto() drives the reconcile directly. 0.19.1's removal of the
-    CorpusChanged message left this path silently showing the previous corpus."""
-    pytest.importorskip("textual")
-    from aegean.tui.app import AegeanApp
-    from aegean.tui.screens.corpus import CorpusBrowserScreen
-    from aegean.tui.widgets import DocTable
-
-    async def body() -> None:
-        app = AegeanApp()
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.open_corpus("lineara")
-            await pilot.pause()
-            await app.workers.wait_for_complete()
-            await pilot.pause()
-            screen = app.screen
-            assert isinstance(screen, CorpusBrowserScreen)
-            assert screen._loaded_id == "lineara"
-            assert screen.query_one("#corpus-docs", DocTable).row_count == 1721
-            # open a DIFFERENT corpus while already on the corpus screen
-            app.open_corpus("cypriot")
-            await pilot.pause()
-            await app.workers.wait_for_complete()
-            await pilot.pause()
-            assert app.state.selected_corpus == "cypriot"
-            assert screen._loaded_id == "cypriot"  # reconciled, not stuck on lineara
-            assert screen.query_one("#corpus-docs", DocTable).row_count == 180
-
-    loop = asyncio.new_event_loop()
-    try:
-        loop.run_until_complete(body())
-    finally:
-        loop.close()
 
 
 # ── F1 (fresh defect): persistent accent on imparisyllabic 3rd-decl nouns ─────

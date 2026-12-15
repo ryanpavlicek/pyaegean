@@ -626,7 +626,7 @@ def test_db_lexical_lazy_fts_and_skips_json_loads_for_surface_view(
     assert len(res_fts) == 2
 
 
-# ── 6. Perseus, Library, Workbench, Diagnose, Merge, Geo, Doctor, Viz, LinearB, Cypriot ──
+# ── 6. Perseus, Library, Workbench, Diagnose, Merge, Doctor, LinearB, Cypriot ──
 
 
 def test_perseus_ref_scopes_speaker_contexts_xml_cache_and_fetch_work_xml(
@@ -832,27 +832,6 @@ def test_corpus_merge_suffix_collision_and_alignment_document_id(tmp_path: Path)
     assert [d.id for d in db.from_sqlite(sql_path)] == ["doc", "doc#2", "doc#3"]
 
 
-def test_geo_cached_site_coordinates_and_precision_column() -> None:
-    from aegean import geo
-
-    geo._load_site_coordinates.cache_clear()
-    c1 = geo.site_coordinates()
-    c1["__mutated__"] = c1["Knossos"]
-    c2 = geo.site_coordinates()
-    assert "__mutated__" not in c2
-    assert geo._load_site_coordinates.cache_info().hits >= 1
-
-    pytest.importorskip("geopandas")
-    la = aegean.load("lineara").subset(["HT1", "KN1"])
-    gdf_ins = geo.to_geodataframe(la, level="inscription")
-    assert "precision" in gdf_ins.columns
-    assert set(gdf_ins["precision"]) <= {"monument", "site", "region"}
-
-    gdf_site = geo.to_geodataframe(la, level="site")
-    assert "precision" in gdf_site.columns
-    assert set(gdf_site["precision"]) <= {"monument", "site", "region"}
-
-
 def test_doctor_store_section_avoids_double_rglob(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -884,15 +863,6 @@ def test_doctor_store_section_avoids_double_rglob(
     # Each top-level store child was walked only ONCE
     assert walked.count(ddbdp_dir) == 1
     assert walked.count(nt_file) == 1
-
-
-def test_viz_century_c_prefix_bounded() -> None:
-    from aegean import viz
-
-    assert viz.parse_period("C3 AD") == (201, 300)
-    assert viz.parse_period("C999 AD") is None
-    assert viz.parse_period("C0 AD") is None
-    assert viz.parse_period("999th century AD") is None
 
 
 def test_linearb_loader_cache_keyed_on_env_var(

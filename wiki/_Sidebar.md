@@ -15,7 +15,6 @@
 - [Cypriot](Cypriot)
 - [Cypro-Minoan](Cypro-Minoan)
 - [Analysis](Analysis)
-- [Geography](Geography)
 
 **Greek & Biblical**
 - [Greek NLP](Greek-NLP)
@@ -41,11 +40,10 @@
 **Command Line & Interfaces**
 - [CLI Overview](CLI)
 - [CLI Cheatsheet](CLI-Cheatsheet)
-- [CLI: Corpora, Analysis & Data](CLI-Corpora)
+- [CLI: Corpora, Library & Analysis](CLI-Corpora)
 - [CLI: Greek NLP & Review](CLI-Greek)
 - [CLI: Biblical & Koine Greek](CLI-Bible)
 - [CLI: AI & MCP](CLI-AI)
-- [TUI](TUI)
 - [Greek Visual Browser](Greek-Browser)
 - [MCP Server](MCP)
 - [AI Layer](AI-Layer)

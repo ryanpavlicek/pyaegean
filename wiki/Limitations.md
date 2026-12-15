@@ -220,7 +220,6 @@ Open work is tracked on the [roadmap](Home#roadmap).
 | Bundled Cypriot lexicon has 52 source-cited entries (Idalion, Kurion, and Marion; Eteocypriot Amathus stays at 0/193 false positives). | Expands via verified contributions from published ICS/IG XV 1 readings. |
 | Scansion covers dactylic hexameter, elegiac pentameter, iambic trimeter (with resolution), and aeolic lyric (glyconic, pherecratean, sapphic, alcaic). Synizesis fires only on words in a curated lexicon; unlisted lines decline instead of guessing. | Remaining limit: non-aeolic lyric (dactylo-epitrite, free astrophic). See [Meters](Meters). |
 | Offline rule morphology misses irregular, third-declension, and contract paradigms and does not restore accents on reconstructed lemmas. | Covered by treebank and neural tiers; opt-in UniMorph paradigms (`greek.use_paradigms()`, CC BY-SA) cover irregular and third-declension nominals (NT lemma 66.98% → 71.21%, leaving ambiguous and capitalized forms unguessed); offline verbs remain rule-based. |
-| 128 of 144 gazetteer find-sites carry Pleiades IDs; the remaining 16 are mostly minor findspots, peak sanctuaries, or modern place-names absent from Pleiades. | Coordinates checked weekly by `scripts/check_gazetteer.py`; unaligned sites listed in `docs/pleiades-candidates.md`. |
 | Syllabification exceptions list dictionary headwords; inflected compounds fall back to phonotactic rules. | One-line, test-enforced additions via [CONTRIBUTING](https://github.com/ryanpavlicek/pyaegean/blob/main/CONTRIBUTING.md). |
 | Dense semantic search and intertextual parallels (`grc-embed-v1`) require `[neural]`, a ~115 MB download, and `float16` vector sidecars under `PYAEGEAN_CACHE/embed/`. Pure dense retrieval trails diacritic-folded lexical search on verbatim Greek quotations and rare n-grams. | Use `mode="hybrid"` (Reciprocal Rank Fusion with FTS5) for Greek-to-Greek search; see [Benchmarks](Benchmarks#dense-semantic-and-intertextual-retrieval-grc-embed-v1). |
 | Syntactic search, grammatical construction recognition (`recognize_constructions`), SVG diagrams, and valency-frame sense narrowing (`narrow_lexicon_senses`) operate over parsed tokens rather than raw unparsed text. | Six pre-parsed SQLite syntax databases (`nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db`, `apostolic-fathers-syntax-db`, `patristic-core-syntax-db`, `hellenistic-imperial-syntax-db`; 5.10M tokens) are available on demand via `aegean library install syntax`; for other texts activate `use_neural_pipeline()` or load a parsed CoNLL-U / SQLite corpus. `narrow_lexicon_senses()` is a reading aid rather than automated word-sense disambiguation and leaves full entries intact. |
@@ -256,14 +255,13 @@ aegean bible books lxx    # the 56 Septuagint books bible.load_lxx accepts
 
 Pure-Python defaults run offline with zero third-party packages and provide
 baseline floors. Enable `greek.use_neural_pipeline()` (`[neural]` extra) for
-higher accuracy.
+higher accuracy and dependency parsing.
 
 | Zero-dependency baseline | Approximate performance | Typical use |
 | --- | --- | --- |
 | Rule POS tagger | High precision on closed classes only | Fast offline pass |
 | Rule-based lemmatizer | ~67% on the full NT (closed-class table with grave-accent folding plus regular 2nd-declension and verb rules; opt-in `use_paradigms()` lifts this to 71.21%) | Zero-dependency default |
-| Edit-tree lemmatizer | ~40% on unseen forms | Offline fallback |
-| Arc-eager parser | ~0.63 UAS (projective) | Offline structural sketch |
+| AGDT treebank lexicon (`use_treebank()`) | Gold accented lemmas and features on attested AGDT forms; 0% on unattested forms | Lightweight offline lookup |
 
 ### Out-of-domain drop
 
@@ -304,30 +302,19 @@ These choices are intentional architectural boundaries:
   | Extra | Dependencies | Enables |
   | --- | --- | --- |
   | `cli` | `typer`, `rich`, `prompt_toolkit` | `aegean` CLI and REPL |
-  | `neural` | `onnxruntime`, `tokenizers`, `numpy` | Joint neural Greek pipeline (`grc-joint-v4`), dense semantic encoder (`grc-embed-v1`), exploratory lacuna restorer (`grc-restore-v1`), and neural lemmatizer (torch-free) |
-  | `data` | `pandas` | DataFrame interop |
-  | `parquet` | `pyarrow` | Parquet export |
+  | `neural` | `onnxruntime`, `tokenizers`, `numpy` | Joint neural Greek pipeline (`grc-joint-v4`), dense semantic encoder (`grc-embed-v1`), and exploratory lacuna restorer (`grc-restore-v1`) (torch-free) |
+  | `data` | `pandas` | DataFrame interop and CSV export (`to_csv`) |
   | `epidoc` | `lxml` | DAMOS-style Linear B EpiDoc import and schema validation (generic token-carrier EpiDoc I/O is stdlib-only) |
-  | `geo` | `geopandas`, `shapely` | GeoJSON and GeoDataFrames |
-  | `viz` | `matplotlib` | `aegean plot` / `aegean.viz` figures |
-  | `viz-interactive` | `plotly` | Interactive findspot, timeline, and sign-network plots |
-  | `mcp` | `mcp` | Model Context Protocol server |
-  | `tui` | `textual` | `aegean tui` terminal interface |
+  | `mcp` | `mcp` | Model Context Protocol server (`30` tools) |
   | `anthropic` / `openai` / `gemini` / `grok` / `openrouter` | Provider SDK | Single hosted AI provider |
   | `local` | *(none; stdlib HTTP)* | Local OpenAI-compatible server (Ollama, LM Studio, `llama-server`, vLLM) |
   | `local-mt` | `llama-cpp-python` | Optional in-process GGUF backend for `aegean.translate.translate_local()` |
   | `ai` | All hosted provider SDKs | All hosted AI providers |
-  | `spacy` / `stanza` / `cltk` / `interop` | Target framework(s) | Loss-aware document adapters (Stanza pulls PyTorch; CLTK requires Python 3.13+) |
-  | `all` | `ai,epidoc,geo,data,cli,viz,mcp,tui,neural` | Combined runtime stack (excludes `parquet`, `viz-interactive`, `local-mt`, and framework adapters) |
+  | `all` | `ai,epidoc,data,cli,mcp,neural` | Combined runtime stack (excludes `local-mt`) |
 
 - **Lossy vs. lossless serialization.** `to_dict()` emits a compact summary for
   quick inspection. Use `Corpus.to_json()` and `Corpus.from_json()` whenever
   full round-tripping of statuses, typed form state, and annotations matters.
-
-- **Mapping-grade gazetteer.** Coordinates are ~1 km site centroids for
-  distribution maps, not archaeological survey points. One entry, Margiana
-  (Turkmenistan), is preserved because it appears in upstream metadata, flagged
-  with `SiteCoord.contested`, and excluded from uncontested distribution maps.
 
 - **Exploratory AI policy.** Every generative output carries an exploratory
   label and provenance trace. Grounding may contain source annotations,
@@ -358,8 +345,8 @@ These choices are intentional architectural boundaries:
   SVG syntax diagrams, Smyth/BDF constructions, semantic/hybrid search,
   intertextual parallels, exploratory lacuna restoration, universal predictive
   autocomplete, inline proofing, lexica, commentaries, Library Explorer, and
-  One-Stop Staged Setup), and the [CLI](CLI) (including `aegean setup`) and
-  [TUI](TUI) cover terminal workflows without writing Python. (An optional
+  One-Stop Staged Setup), and the [CLI](CLI) (including `aegean setup` and
+  `aegean repl`) covers terminal workflows without writing Python. (An optional
   companion viewer for the Aegean syllabic scripts is also available via
   `aegean workbench`.)
 

@@ -45,7 +45,6 @@ def test_unknown_corpus_error_convention() -> None:
         m.balance_accounts("linera"),
         m.query_corpus("linera", []),
         m.cite_corpus("linera"),
-        m.geo_sites("linera"),
         m.corpus_diagnose("linera"),
     ):
         assert isinstance(result, dict)
@@ -213,33 +212,6 @@ def test_cite_corpus_subset() -> None:
 def test_cite_corpus_bad_style() -> None:
     res = m.cite_corpus("lineara", style="mla")
     assert "'plain', 'bibtex', or 'apa'" in res["error"]
-
-
-# ── geo_sites ────────────────────────────────────────────────────────────────
-
-
-def test_geo_sites_coordinates() -> None:
-    res = m.geo_sites("lineara")
-    assert res["located"] == 52 and res["total_sites"] == 52
-    ht = next(r for r in res["sites"] if r["site"] == "Haghia Triada")
-    assert ht["lat"] == 35.06 and ht["lon"] == 24.79
-    assert ht["pleiades"] == 589672
-    assert ht["pleiades_uri"] == "https://pleiades.stoa.org/places/589672"
-    assert ht["contested"] is None
-
-
-def test_geo_sites_word_attestations() -> None:
-    res = m.geo_sites("lineara", word="ku-ro")  # case-insensitive
-    counts = {r["site"]: r["count"] for r in res["sites"]}
-    assert counts == {"Haghia Triada": 32, "Phaistos": 1, "Zakros": 1}
-    missing = m.geo_sites("lineara", word="ZZZ-ZZZ")
-    assert missing["sites"] == [] and "not attested" in missing["note"]
-
-
-def test_geo_sites_no_findspot_corpus_gets_hint() -> None:
-    res = m.geo_sites("greek")
-    assert res["sites"] == [] and res["located"] == 0
-    assert "find-spot" in res["note"]
 
 
 # ── data_status ──────────────────────────────────────────────────────────────
@@ -547,7 +519,7 @@ def test_build_server_registers_tools() -> None:
 
     server = m.build_server()
     assert server is not None
-    assert len(m.TOOLS) == 31  # the registered tool surface
+    assert len(m.TOOLS) == 30  # the registered tool surface
     tools = asyncio.run(server.list_tools())
     assert {t.name for t in tools} == {fn.__name__ for fn in m.TOOLS}
     # The SDK derives each description from the function docstring; an agent chooses a

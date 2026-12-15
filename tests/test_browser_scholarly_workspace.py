@@ -426,7 +426,7 @@ def test_diagram_endpoint_and_static_workspace_markup(tmp_path: Path) -> None:
 
         # Static HTML/JS/CSS workspace assertions
         _, _, html_bytes = _http_get(srv.url)
-        _, _, js_bytes = _http_get(f"{srv.url}app.js")
+        _, _, js_bytes = _http_get(f"{srv.url}js/core.js")
         _, _, css_bytes = _http_get(f"{srv.url}styles.css")
         assert b"toggle-uncertainty" in html_bytes
         assert b"btn-syntax-mode-clause" in html_bytes
@@ -1002,19 +1002,23 @@ def test_save_sqlite_rejects_symlinks_and_leaves_zero_lock_on_rejected_files(
 
 
 def test_app_js_safe_href_blocks_javascript_uris_and_guards_all_links() -> None:
-    """`app.js` defines `safeHref`, guards provenance/external links, and rejects non-http(s) URIs."""
-    app_js = Path(__file__).resolve().parents[1] / "src" / "aegean" / "browser" / "static" / "app.js"
-    source = app_js.read_text(encoding="utf-8")
+    """`js/core.js` defines `safeHref`, guards provenance/external links, and rejects non-http(s) URIs."""
+    static_dir = Path(__file__).resolve().parents[1] / "src" / "aegean" / "browser" / "static"
+    core_source = (static_dir / "js" / "core.js").read_text(encoding="utf-8")
+    all_source = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in sorted([static_dir / "app.js", *(static_dir / "js").glob("*.js")])
+    )
 
     # Verify static usage: safeHref guards prov.url and lk.url, and no raw `href="${esc(prov.url)}` remains.
-    assert "function safeHref(" in source
-    assert "safeHref(prov.url)" in source
-    assert "safeHref(lk && lk.url)" in source
-    assert 'href="${esc(prov.url)}"' not in source
-    assert 'href="${esc(lk.url)}"' not in source
+    assert "function safeHref(" in core_source
+    assert "safeHref(prov.url)" in all_source
+    assert "safeHref(lk && lk.url)" in all_source
+    assert 'href="${esc(prov.url)}"' not in all_source
+    assert 'href="${esc(lk.url)}"' not in all_source
 
     # Extract safeHref implementation and execute it directly in Node when available.
-    match = re.search(r"function safeHref\(raw\)\s*\{.*?\n  \}", source, flags=re.DOTALL)
+    match = re.search(r"function safeHref\(raw\)\s*\{.*?\n\}", core_source, flags=re.DOTALL)
     assert match is not None
     node_bin = shutil.which("node")
     if node_bin is not None:

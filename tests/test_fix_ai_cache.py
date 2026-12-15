@@ -177,11 +177,11 @@ def test_grounded_block_wraps_evidence_in_untrusted_markers():
     [
         lambda c, g: ai.translate("μῆνιν", grounding=g, client=c),
         lambda c, g: ai.gloss("μῆνιν", grounding=g, client=c),
-        lambda c, g: ai.summarize("μῆνιν ἄειδε", grounding=g, client=c),
-        lambda c, g: ai.ask("What form is μῆνιν?", grounding=g, client=c),
+        lambda c, g: ai.decipher_hypotheses("A-TA", grounding=g, client=c),
+        lambda c, g: ai.nlp_assist("μῆνιν", grounding=g, client=c),
         lambda c, g: ai.verify_translation("μῆνιν", "wrath", grounding=g, client=c),
     ],
-    ids=["translate", "gloss", "summarize", "ask", "verify_translation"],
+    ids=["translate", "gloss", "decipher", "nlp_assist", "verify_translation"],
 )
 def test_grounding_evidence_reaches_prompt_inside_untrusted_fence(call):
     # Across every capability that carries grounding, a directive smuggled into the evidence
@@ -195,18 +195,6 @@ def test_grounding_evidence_reaches_prompt_inside_untrusted_fence(call):
     fence_start = prompt.index("<<<EVIDENCE")
     fence_end = prompt.index("EVIDENCE>>>")
     assert fence_start < prompt.index(_INJECT) < fence_end  # inside the fence, not loose
-
-
-def test_ask_grounding_wrapped_but_question_not_wrapped_as_source():
-    # ask embeds the question as a directive (never source-wrapped), but its grounding is
-    # still fenced. So the EVIDENCE fence appears while the SOURCE fence does not.
-    c = _RecordingClient()
-    ai.ask("What deity is invoked?", grounding=["μῆνιν: wrath of Achilles"], client=c)
-    _system, prompt = c.calls[-1]
-    assert "Question: What deity is invoked?" in prompt
-    assert "<<<EVIDENCE" in prompt          # grounding fenced
-    assert "<<<SOURCE" not in prompt        # the question is not untrusted source text
-    assert "μῆνιν: wrath of Achilles" in prompt
 
 
 def test_evidence_fence_matches_the_source_wrap_note():

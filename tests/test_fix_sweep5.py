@@ -25,12 +25,12 @@ def _corpus(words: list[str]) -> Corpus:
     )
 
 
-# ── the doctor report builds without the CLI dependency (the [tui]-only seam) ──
+# ── the doctor report builds without the CLI dependency ──────────────────────
 
 
 def test_doctor_report_builds_without_typer(monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    """aegean._doctor is the typer-free seam both the CLI and the TUI render; it must
-    build the full report even when typer cannot be imported (a [tui]-only install)."""
+    """aegean._doctor is a typer-free seam; it must build the full report even when
+    typer cannot be imported."""
     import importlib
 
     import aegean._doctor as doc
@@ -41,15 +41,6 @@ def test_doctor_report_builds_without_typer(monkeypatch) -> None:  # type: ignor
     assert set(report) >= {"ok", "issues", "versions", "extras", "data_store"}
     monkeypatch.undo()
     importlib.reload(doc)
-
-
-def test_tui_doctor_report_uses_the_typer_free_seam() -> None:
-    import inspect
-
-    from aegean.tui import data as tui_data
-
-    src = inspect.getsource(tui_data.doctor_report)
-    assert "cli._doctor" not in src  # the adapter no longer routes through the CLI module
 
 
 # ── run_query builds the co-occurrence map only when a filter needs it ──

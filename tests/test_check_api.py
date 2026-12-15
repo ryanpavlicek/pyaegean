@@ -79,7 +79,7 @@ def test_live_reviewed_facade_resolves() -> None:
     payload = json.loads(MANIFEST.read_text(encoding="utf-8"))
     assert payload["package"] == "aegean"
     assert len(payload["modules"]) >= 20
-    assert payload["symbols"] == ["aegean.cli.main", "aegean.tui.run_tui"]
+    assert payload["symbols"] == ["aegean.cli.main"]
 
     result = _run()
     assert result.returncode == 0, result.stdout + result.stderr

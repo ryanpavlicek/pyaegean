@@ -29,7 +29,6 @@ def test_the_new_reference_pages_exist() -> None:
         "MCP",
         "Methodology",
         "New-Testament",
-        "TUI",
         "Translation",
     ):
         assert (WIKI / f"{name}.md").exists(), f"wiki/{name}.md is missing"

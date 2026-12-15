@@ -3,8 +3,8 @@
 This page covers pyaegean's core data model (the script-agnostic value objects
 shared by every script and analysis module) and the five core operations on a
 corpus: serialization (lossless JSON, SQLite, and portable research bundles),
-tabular export (DataFrames, CSV, Parquet), querying, citation, and external
-interchange (EpiDoc, RDF, and the Linear A Research Workbench). For an
+tabular export (DataFrames and CSV), querying, citation, and external
+interchange (CoNLL-U, EpiDoc, and the Linear A Research Workbench). For an
 introductory walkthrough, start with [Tutorial](Tutorial) and
 [Analysis](Analysis).
 
@@ -25,12 +25,11 @@ shell ([Combining and slicing corpora](#combining-and-slicing-corpora)).
 
 The complete `UDDocument` row stream forms the structural core. `aegean.io` wraps
 it in an `InteropDocument` carrying exact source alignment, typed form state,
-confidence, receipts, profile identity, and provenance when present. Exporters
-populate native target fields and store remaining fields in a canonical
-`aegean.interop/v1` sidecar. `InteropReport` distinguishes native, sidecar-held,
-and genuinely lost fields; strict reimport validates the native projection and
-sidecar together. spaCy, Stanza, and CLTK remain optional extras excluded from
-`[all]`.
+confidence, receipts, profile identity, and provenance when present. CoNLL-U
+export (`to_conllu`) emits standard ten-column rows and stores remaining fields
+in a canonical `aegean.interop/v1` sidecar. `InteropReport` distinguishes
+native, sidecar-held, and genuinely lost fields; strict reimport (`from_conllu`)
+validates the native projection and sidecar together.
 
 pyaegean groups its modules into seven conceptual layers. Translation combines
 Greek analysis and the AI layer; this diagram summarizes module responsibilities
@@ -38,56 +37,57 @@ rather than strict import order. The script-agnostic core never imports a script
 plugin.
 
 ```
-L7  interfaces            cli (aegean CLI, setup, & REPL) · tui (aegean tui,
-                          including tui/screens/review.py + tui/_review_data.py) ·
-                          browser (aegean browse zero-dep Greek visual browser,
-                          collapsible Library Explorer, /api/catalog-suggest &
-                          /api/transliterate-suggest, + _workspace scholarly
-                          proofing/diagram/parallels layer) · mcp_server
-                          (aegean-mcp) · library (aegean.library pack/corpus/work/
-                          model manager + _setup.py staged setup/setup_plan);
-                          shared views in aegean._view keep surfaces aligned
+L7  interfaces            cli (aegean CLI, setup, & REPL) · browser (aegean browse
+                          zero-dep Greek visual browser, collapsible Library
+                          Explorer, /api/catalog-suggest & /api/transliterate-suggest,
+                          + _workspace scholarly proofing/diagram/parallels layer) ·
+                          mcp_server (aegean-mcp, 30 tools) · library (aegean.library
+                          pack/corpus/work/model manager + _setup.py staged
+                          setup/setup_plan); shared views in aegean._view keep
+                          surfaces aligned
 L6  ai (aegean.ai)        provider-agnostic LLM clients + grounded capabilities
-L5  translate             hybrid: lexicon/morphology grounding -> LLM (+ eval.py
-                          multi-register translation fidelity harness)
+L5  translate             hybrid grounding -> LLM + local specialist translate_local
+                          / translate_local_stream (chunking, streaming, offline
+                          translation memory) + eval.py fidelity harness
 L5  greek (aegean.greek)  Greek NLP pipeline (transliterate · syntactic_search ·
                           constructions · diagrams · discourse · embed
                           [grc-embed-v1] · restore [grc-restore-v1] · _ort) +
                           aegean.greek.bible (9 NT editions, 13 early witnesses,
                           Strong's, 56 LXX books, 112 commentaries)
-L4  io · bundle · geo     aegean.io (text/CSV/EpiDoc/CoNLL-U/interop/scholarly_export) ·
-    · viz · data · cache  aegean.bundle (zero-dep portable research bundles) ·
-    · search · db         aegean.geo · aegean.viz · aegean.data (55 pinned remote
-                          assets) · aegean.cache · aegean.search (FTS5 +
-                          semantic/hybrid RRF) · aegean.db (SQLite + lexical/
-                          syntactic index-syntax + resumable jobs)
-L3  analysis              distance · align · morphology · collocation · patterns
-                          · query · accounting · structure
+L4  io · bundle · data    aegean.io (text/CSV/EpiDoc/CoNLL-U/interop/scholarly_export) ·
+    · cache · search      aegean.bundle (zero-dep portable research bundles) ·
+    · db                  aegean.data (61 pinned remote assets) · aegean.cache ·
+                          aegean.search (FTS5 + semantic/hybrid RRF) ·
+                          aegean.db (SQLite + lexical/syntactic index-syntax +
+                          resumable jobs)
+L3  analysis              accounting · align · collocation · commodity · compare ·
+                          distance · morphology · patterns · query · significance ·
+                          stats · structure
 L2  scripts (plugins)     lineara · linearb · cypriot · cyprominoan · greek
 L1  core                  Corpus · Document · Token · Sign · SignInventory ·
                           Numeral · Script(ABC) · Registry · Provenance
 ```
 
-The Greek layer (L5) hosts the opt-in backends and philology depth modules: the
-AGDT treebank (`treebank.py`), LSJ and multi-dictionary glossing (`lexicon.py`,
-`lexicons.py`), pure-stdlib predictive Latin/Beta Code transliteration
-(`transliterate.py`), dependency parser (`syntax.py`), POS tagger (`tagger.py`),
-lemmatizers (`lemmatizer.py`, `paradigms.py`, and the neural seq2seq backend
-`neural_lemmatizer.py`), the neural joint pipeline (`joint.py`, with `mst.py`
-arc decoding, `udfeats.py` FEATS rendering, `_v4_codec.py`, `_ort.py` shared
-bounded-memory ONNX Runtime session options, `lemma_rerank.py` opt-in OOV lemma
-reranking, and `documentary.py` post-processing), the dense semantic bi-encoder
-(`embed.py`, powered by `grc-embed-v1` for cross-lingual retrieval and
-intertextual parallels), the exploratory epigraphic and papyrological lacuna
-restorer (`restore.py`, powered by `grc-restore-v1`), and zero-dependency
-philology modules (`syntactic_search.py`, `constructions.py`, `diagrams.py`, and
+The Greek layer (L5) hosts the 2-tier Greek NLP stack and philology depth
+modules: the offline rule/seed baseline plus AGDT treebank (`treebank.py`) and
+curated UniMorph paradigms (`paradigms.py`), LSJ and multi-dictionary glossing
+(`lexicon.py`, `lexicons.py`), pure-stdlib predictive Latin/Beta Code
+transliteration (`transliterate.py`), dependency structures (`syntax.py`), the
+neural joint pipeline (`joint.py`, with `mst.py` arc decoding, `udfeats.py`
+FEATS rendering, `_v4_codec.py`, `_ort.py` shared bounded-memory ONNX Runtime
+session options, `lemma_rerank.py` opt-in OOV lemma reranking, and
+`documentary.py` post-processing), the dense semantic bi-encoder (`embed.py`,
+powered by `grc-embed-v1` for cross-lingual retrieval and intertextual
+parallels), the exploratory epigraphic and papyrological lacuna restorer
+(`restore.py`, powered by `grc-restore-v1`), and zero-dependency philology
+modules (`syntactic_search.py`, `constructions.py`, `diagrams.py`, and
 exploratory `discourse.py`). These backends fetch and build their artifacts
 through L4 `data`/`cache`, preserving downward layering. See [Greek NLP](Greek-NLP).
 
-`import aegean` loads zero third-party packages. pandas, lxml, provider SDKs,
-matplotlib, and Textual are lazy-imported inside the functions that need them
-behind optional [extras](Installation), so the core data model works on a bare
-Python installation.
+`import aegean` loads zero third-party packages. pandas, lxml, ONNX Runtime,
+and provider SDKs are lazy-imported inside the functions that need them behind
+optional [extras](Installation), so the core data model works on a bare Python
+installation.
 
 ### Sentence segmentation is a validated seam
 
@@ -216,7 +216,7 @@ Two additional fields store epigraphic and linguistic metadata:
 - **`annotations`**: a `dict[str, str]` for arbitrary per-token facts. The Greek
   New Testament stores `lemma`, `morph`, `strongs`, `gloss`, `normalized`,
   `upos`, and `ref` here, which spread automatically into token-level DataFrames
-  and CSV/Parquet exports.
+  and CSV exports.
 - **`status`** and **`alt`**: editorial reading certainty and variant readings.
 
 Linguistic review decisions also live in `annotations`, separate from editorial
@@ -585,7 +585,7 @@ metadata-filtered subset.
 
 ---
 
-## Tabular views: DataFrames, CSV, Parquet
+## Tabular views: DataFrames and CSV
 
 `Corpus.to_dataframe(level=...)` builds a pandas DataFrame at one of three
 granularities:
@@ -630,21 +630,16 @@ pandas is installed via the `[data]` extra:
 pip install "pyaegean[data]"
 ```
 
-CSV and Parquet exporters wrap `to_dataframe`:
+The CSV exporter wraps `to_dataframe`:
 
 ```python
-from aegean.io import to_csv, to_parquet
+from aegean.io import to_csv
 c = aegean.load("lineara").filter(site="Haghia Triada")
 to_csv(c, "ht.csv", level="document")        # ~94 kB
-to_parquet(c, "ht.parquet", level="token")   # requires [parquet] extra (pyarrow)
 ```
 ```bash
-aegean export lineara -f csv     -o docs.csv    --level document
-aegean export lineara -f parquet -o tok.parquet --level token
+aegean export lineara -f csv -o docs.csv --level document
 ```
-
-If pyarrow is missing, Parquet export raises an error pointing to
-`pip install "pyaegean[parquet]"`.
 
 `SignInventory.to_dataframe()` produces one row per sign (`label`, `glyph`,
 `codepoint`, `phonetic`, plus spread `attrs`).
@@ -944,11 +939,9 @@ Supported corpus export formats:
 |---|---|---|---|---|
 | Lossless JSON | `Corpus.to_json` | `export -f json` | lossless | none |
 | CSV | `io.to_csv` | `export -f csv` | tabular view | `[data]` |
-| Parquet | `io.to_parquet` | `export -f parquet` | tabular view | `[parquet]` |
 | EpiDoc TEI XML | `io.to_epidoc`/`write_epidoc` ↔ `io.from_epidoc`/`read_epidoc` | `export -f epidoc` / `import --epidoc` | token-carrier semantic fields, not arbitrary TEI | none |
 | SQLite DB | `Corpus.to_sql` / `db.to_sqlite` | `export -f sqlite` | lossless | none |
 | Workbench JSON | `io.to_workbench` / `io.from_workbench_export` | `aegean workbench` (serves the app) | tokenized text + surface forms; statuses, annotations, and typed form state are lossy | none |
-| RDF Turtle / JSON-LD | `io.to_rdf` | `export -f ttl` / `export -f jsonld` | graph view (export only) | none |
 
 For zero-dependency scholarly publication handouts and commentaries (XeLaTeX /
 LuaLaTeX, Markdown, OOXML `.docx`, and BibTeX), see
@@ -958,7 +951,7 @@ LuaLaTeX, Markdown, OOXML `.docx`, and BibTeX), see
 Single CLI entry point:
 
 ```bash
-aegean export CORPUS -f {json|csv|parquet|epidoc|sqlite|workbench|ttl|jsonld} -o PATH [--level …] \
+aegean export CORPUS -f {json|csv|epidoc|sqlite|workbench} -o PATH [--level …] \
               [--site …] [--period …] [--scribe …] [--support …]
 ```
 
@@ -1261,17 +1254,16 @@ metrology remains contested. See [Analysis](Analysis).
 ## Conventions and design rules
 
 - **Zero core third-party dependencies.** pandas (`[data]`), lxml (`[epidoc]`),
-  Textual (`[tui]`), neural runtimes (`[neural]`), and provider SDKs are
-  lazy-imported inside the functions that require them; collocation statistics,
-  querying, SQLite persistence, and research bundles use only the standard
-  library.
+  neural runtimes (`[neural]`), and provider SDKs are lazy-imported inside the
+  functions that require them; collocation statistics, querying, SQLite
+  persistence, and research bundles use only the standard library.
 - **No bundled binaries.** Large corpora, trained models, and imagery use
   [download-to-cache](Data-and-Provenance). `scripts/check_footprint.py` enforces
   import-clean, import-fast, and a code-and-JSON-only wheel in CI.
 - **Schema version 3.** Lossless JSON and SQLite persistence carry schema version
   `3` (adding typed form state while remaining readable for schemas 1 and 2).
   `to_json` omits default fields such as `CERTAIN` status to stay compact.
-- **Exploratory labeling.** Cross-linguistic distance, morphological clustering,
+- **Exploratory labeling.** Cross-linguistic distance, morphological clusters,
   accounting reconciliation, decipherment hypotheses, and AI outputs carry
   explicit unverified caveats. Linear A and Cypro-Minoan are undeciphered.
 
@@ -1289,7 +1281,7 @@ metrology remains contested. See [Analysis](Analysis).
 - Query word predicates select `TokenKind.WORD` tokens (including single-sign
   Aegean and Greek words) and exclude logograms, numerals, punctuation, and
   unknown tokens.
-- Parquet export requires pyarrow (`[parquet]`); CSV and Parquet require pandas
+- CSV export (`to_csv`) and DataFrame views (`to_dataframe`) require pandas
   (`[data]`).
 - See [Limitations](Limitations) for project-wide boundaries and
   [Greek NLP](Greek-NLP) / [Meters](Meters) for Greek-specific layers.

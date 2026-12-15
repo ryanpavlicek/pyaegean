@@ -475,7 +475,7 @@ def tui_asset_map() -> dict[str, str]:
 
 
 def cli_fetch_hints() -> dict[str, str]:
-    """Return ``{asset_name: next_step_hint}`` for ``aegean data fetch``."""
+    """Return ``{asset_name: next_step_hint}`` for ``aegean library install``."""
     hints: dict[str, str] = {
         c.asset_name: c.fetch_hint
         for c in CORPORA

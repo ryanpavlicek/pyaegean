@@ -25,7 +25,6 @@ from aegean.io.review import REVIEW_COLUMNS, from_review_table, to_review_table
 from aegean.io.tabular import _progress_dataframe
 from aegean.io.tabular import to_csv
 from aegean.io.workbench import to_workbench
-from aegean.tui.data import document_detail
 from aegean.greek.lemmatize import LemmaSource
 
 
@@ -204,14 +203,8 @@ def test_old_review_file_without_form_columns_remains_compatible(tmp_path: Path)
     assert corrected.documents[0].tokens[0].annotations["lemma"] == "ab"
 
 
-def test_tui_and_mcp_show_form_state_without_dataclass_leak(monkeypatch) -> None:
+def test_mcp_shows_form_state_without_dataclass_leak(monkeypatch) -> None:
     corpus = _corpus()
-    detail = document_detail(corpus, "d")
-    cell = detail.lines[0].tokens[0]
-    assert cell.form_state is not None
-    assert cell.form_state["diplomatic"] == "a-b"
-    json.dumps(cell.form_state, ensure_ascii=False)
-
     monkeypatch.setattr(mcp_server, "_load_corpus", lambda _name: (corpus, None))
     shown = mcp_server.show_document("custom", "d")
     assert shown["lines"] == [["a-b"]]
@@ -241,16 +234,6 @@ def test_cli_show_displays_form_state_in_json_and_human_output(monkeypatch) -> N
     assert human.exit_code == 0, human.output
     assert "diplomatic='a-b'" in human.stdout
     assert "regularized='ab'" in human.stdout
-
-
-def test_tui_reader_renders_the_editorial_form_distinction() -> None:
-    pytest.importorskip("textual")
-    from aegean.tui.widgets import _reader_token_text
-
-    cell = document_detail(_corpus(), "d").lines[0].tokens[0]
-    rendered = _reader_token_text(cell)
-    assert rendered.startswith("a-b")
-    assert "[regularized ab]" in rendered
 
 
 def test_workbench_shape_retains_documented_lossy_form_decision() -> None:

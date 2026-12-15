@@ -12,7 +12,7 @@ root Click group of the running app (``ctx.find_root().command.main(...,
 standalone_mode=False)``, the same re-entry ``aegean repl`` uses for each shell
 line), with stdout captured, so a step's output is byte-for-byte what the
 command prints when its output is piped (``aegean show lineara HT13 | more``).
-The one long table (``data list``) is cut to its first rows, with a dim note
+The one long table (``library list``) is cut to its first rows, with a dim note
 saying how many rows were left out.
 
 Click is reached through Typer (the command's ``typer.Context``), never by
@@ -83,7 +83,7 @@ STEPS: tuple[Step, ...] = (
     ),
     Step(
         "Bigger corpora and neural models fetch on demand into a local store.",
-        ("data", "list"),
+        ("library", "list"),
         max_rows=4,
     ),
     Step("Where next:"),

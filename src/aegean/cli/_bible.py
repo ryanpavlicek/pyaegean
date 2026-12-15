@@ -83,7 +83,7 @@ def _cli_nt_error(exc: Exception) -> str:
         )
         .replace("lxx_books() lists all 56", "`aegean bible books lxx` lists all 56")
     )
-    if "not cached" in msg or "allow_fetch=True" in msg or "data fetch" in msg:
+    if "not cached" in msg or "allow_fetch=True" in msg or "library install" in msg or "data fetch" in msg:
         msg += (
             "\nInstall missing Biblical texts with `aegean bible install` "
             "(or `aegean library install biblical`)."

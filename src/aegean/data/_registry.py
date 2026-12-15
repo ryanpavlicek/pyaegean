@@ -27,8 +27,8 @@ class DataSpec:
     # keep the raw ``.gz`` at ``cache_dir()/name`` AND materialize a decompressed file
     # (+ a ``.sha256`` stamp) into a subdir, so they list the raw name FIRST and then
     # the materialized artifacts (a ``/``-joined cache-relative path). Listing every
-    # real name here is what lets ``aegean data list`` / ``aegean doctor`` see the full
-    # footprint and ``aegean data remove`` reclaim it, not orphan the materialization.
+    # real name here is what lets ``aegean library list`` / ``aegean doctor`` see the full
+    # footprint and ``aegean library remove`` reclaim it, not orphan the materialization.
     on_disk: tuple[str, ...] = ()
 
 
@@ -66,22 +66,6 @@ _REMOTE: dict[str, DataSpec] = {
         sha256="9994accf1d4df485b8bd228f3f73c14b06842af046f1a408b29302a70e2dd84e",
         license="John Younger pre-2024 Linear A commentary mirror (via mwenge/lineara.xyz) — academic reference only; Noto Sans Linear A (OFL-1.1)",
         note="1,694 Linear A commentary HTML files, 42 inline vessel/layout drawings, search index, and Linear A webfont (~710 KB tar.gz); fetched from the linearaworkbench release.",
-        extract=True,
-    ),
-    # The opt-in [neural] Greek lemmatizer model: GreTa seq2seq exported to ONNX, plus its
-    # tokenizer and a gold form->lemma lookup, packed as a tar.gz. Derived from CC BY-SA
-    # corpora, so the *model* is CC BY-SA; it is fetched (never bundled), so the wheel stays
-    # Apache-2.0. URL is pinned to the grc-lemma-neural-v1 release asset; set
-    # PYAEGEAN_GRC_LEMMA_NEURAL_URL to fetch from your own mirror instead.
-    "grc-lemma-neural": DataSpec(
-        name="grc-lemma-neural",
-        url=(
-            "https://github.com/ryanpavlicek/pyaegean/releases/download/"
-            "grc-lemma-neural-v1/grc-lemma-neural.tar.gz"
-        ),
-        sha256="38126872e7a5be6389054062d4789ce5b6fc7e84327b07c2b93649a6f0f1a228",
-        license="CC BY-SA 4.0 — derived from AGDT (CC BY-SA 3.0), Pedalion (CC BY-SA 4.0), Gorman (CC BY-SA 4.0)",
-        note="GreTa seq2seq lemmatizer (int8 ONNX encoder/decoder + tokenizer + gold lookup), ~232 MB tar.gz; the [neural] extra.",
         extract=True,
     ),
     # The opt-in [neural] joint Greek pipeline: one GreBerta-512 model for UPOS, the
@@ -1118,15 +1102,15 @@ _REMOTE: dict[str, DataSpec] = {
     ),
     # A slot for your OWN licensed Linear B export (a LiBER selection, a DAMOS EpiDoc download),
     # loaded via PYAEGEAN_LINEARB_CORPUS_URL or `aegean import --epidoc`. For a ready corpus use
-    # DAMOS directly — `aegean data fetch damos` / aegean.load("damos"). LiBER (liber.cnr.it) has
+    # DAMOS directly — `aegean library install damos` / aegean.load("damos"). LiBER (liber.cnr.it) has
     # no public download or API and is rights-restricted, so it is browse-only, never fetched.
     "linearb-corpus": DataSpec(
         name="linearb-corpus",
         url="",
         sha256="",
         license="bring-your-own; DAMOS is CC BY-NC-SA 4.0 (fetch it directly), LiBER all-rights-reserved (browse-only)",
-        note="Your own licensed Linear B export. For a ready corpus fetch DAMOS ('aegean data "
-             "fetch damos'); LiBER is browse-only at liber.cnr.it. No default source for this slot.",
+        note="Your own licensed Linear B export. For a ready corpus install DAMOS ('aegean library "
+             "install damos'); LiBER is browse-only at liber.cnr.it. No default source for this slot.",
         extract=False,
     ),
 }

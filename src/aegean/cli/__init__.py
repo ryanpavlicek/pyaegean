@@ -5,21 +5,19 @@ The command tree mirrors the public API:
 
 - corpus commands at the top level: ``info``, ``load``, ``show``, ``search``,
   ``find``, ``query``, ``stats``, ``dispersion``, ``keyness``, ``balance``, ``cite``,
-  ``export``, ``combine``, ``import``, ``geo``, ``sign``, ``bridge``, ``plot``,
-  plus ``cache`` (the opt-in analysis cache), ``doctor`` (the offline
-  environment check), ``quickstart`` (the guided first five minutes),
-  ``setup`` (one-stop staged downloader for hosted corpora, lexica, models,
-  and syntax databases), ``tui`` (the interactive terminal UI, the ``[tui]``
-  extra), ``browse`` (serve the local Greek visual corpus browser),
-  ``workbench`` (serve the Linear A Workbench locally), and ``repl`` (the
-  interactive shell);
+  ``export``, ``combine``, ``import``, ``sign``, ``bridge``, plus ``cache`` (the
+  opt-in analysis cache), ``doctor`` (the offline environment check), ``quickstart``
+  (the guided first five minutes), ``setup`` (one-stop staged downloader for hosted
+  corpora, lexica, models, and syntax databases), ``browse`` (serve the local Greek
+  visual corpus browser), ``workbench`` (serve the Linear A Workbench locally), and
+  ``repl`` (the interactive shell);
 - ``aegean library …``: unified corpus, Biblical bundle, Greek literary work,
-  commentary, lexicon, model, and pack manager (``status``, ``packs``, ``list``,
-  ``search``, ``info``, ``install``, ``remove``; ``install --all`` runs staged
-  setup);
+  commentary, lexicon, model, data-store, and pack manager (``status``, ``packs``,
+  ``list``, ``search``, ``info``, ``install``, ``remove``, ``store``, ``versions``;
+  ``install --all`` runs staged setup);
 - ``aegean greek …``: the full Greek NLP pipeline (transliterate, normalize → … → parse,
   plus ``pipeline`` and the ``eval`` reproductions), with ``--neural`` /
-  ``--treebank`` / … flags standing in for the ``use_*()`` activations;
+  ``--treebank`` flags standing in for the ``use_*()`` activations;
 - ``aegean bible …``: Biblical & Koine Greek specialist tools (``read``,
   ``compare``, ``witnesses``, ``strongs``, ``word-study``, ``search``,
   ``commentary``, ``books``, ``psalm``, ``status``, ``install``);
@@ -27,13 +25,12 @@ The command tree mirrors the public API:
   association statistics, morphological clusters, structure census;
 - ``aegean bundle …``: portable, SHA-256-verified, license-clean research
   bundles (``create``, ``inspect``, ``verify``, ``extract``, ``hydrate``);
-- ``aegean data …``: the fetch-to-store data layer (``fetch``, ``list``,
-  ``store``, ``versions``, ``remove``);
 - ``aegean db …``: SQLite persistence and background annotation jobs
   (``build``, ``add``, ``index``, ``search``, ``annotate``, ``job-status``);
 - ``aegean review …``: the human-in-the-loop round-trip (``export`` a
   reviewable table, ``merge`` multi-reviewer copies, ``apply`` corrections back);
-- ``aegean ai …``: the generative layer (exploratory-labeled, key-gated).
+- ``aegean ai …``: the generative layer (exploratory-labeled; local specialist
+  Greek translator runs with zero extra dependencies; hosted providers are key-gated).
 
 Conventions: ``--json`` on every data-producing command for machine-readable
 output; a TEXT argument of ``-`` reads stdin; errors are one line on stderr
@@ -104,12 +101,11 @@ def _build_app() -> Any:
 
     import aegean
 
-    from . import _browse, _corpus, _doctor, _quickstart, _repl, _search, _tui, _viz, _workbench
+    from . import _browse, _corpus, _doctor, _quickstart, _repl, _search, _workbench
     from ._ai import ai_app
     from ._analyze import analyze_app
     from ._bible import bible_app
     from ._bundle import bundle_app
-    from ._data import data_app
     from ._db import db_app
     from ._greek import greek_app
     from ._library import library_app, register_setup
@@ -119,7 +115,7 @@ def _build_app() -> Any:
         pretty_exceptions_show_locals=False,
         help=(
             "pyaegean from the shell: corpora, library manager, Greek NLP, Biblical/Koine Greek, "
-            "analysis, data, research bundles, and the AI layer. Run bare `aegean` in a terminal "
+            "analysis, research bundles, and the AI layer. Run bare `aegean` in a terminal "
             "for the interactive shell; every data-producing command takes --json."
         ),
         epilog=(
@@ -158,15 +154,12 @@ def _build_app() -> Any:
     _quickstart.register(app)
     register_setup(app)
     _repl.register(app)
-    _tui.register(app)
-    _viz.register(app)
     _workbench.register(app)
     app.add_typer(library_app, name="library")
     app.add_typer(greek_app, name="greek")
     app.add_typer(bible_app, name="bible")
     app.add_typer(analyze_app, name="analyze")
     app.add_typer(bundle_app, name="bundle")
-    app.add_typer(data_app, name="data")
     app.add_typer(db_app, name="db")
     app.add_typer(ai_app, name="ai")
     app.add_typer(review_app, name="review")

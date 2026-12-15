@@ -295,26 +295,26 @@ def test_receipt_schema4_binds_variant_and_survives_output_profile() -> None:
         replace(profiled, runtime_variant="fast")
 
 
-def test_greek_cli_propagates_variant_and_rejects_orphan_option(
+def test_greek_cli_activates_neural_and_rejects_removed_variant_flag(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    seen: list[str] = []
+    calls: list[str] = []
     monkeypatch.setattr(
         greek,
         "use_neural_pipeline",
-        lambda *, variant="default": seen.append(variant),
+        lambda *, variant="default": calls.append(variant),
     )
     runner = CliRunner()
     result = runner.invoke(
         _build_app(),
-        ["greek", "tag", "λόγος", "--neural", "--neural-variant", "compact"],
+        ["greek", "tag", "λόγος", "--neural"],
     )
     assert result.exit_code == 0, result.output
-    assert seen == ["compact"]
+    assert calls == ["default"]
 
-    orphan = runner.invoke(
+    removed = runner.invoke(
         _build_app(),
         ["greek", "tag", "λόγος", "--neural-variant", "compact"],
     )
-    assert orphan.exit_code == 1
-    assert "requires --neural" in orphan.output
+    assert removed.exit_code == 2
+    assert "No such option: --neural-variant" in removed.output

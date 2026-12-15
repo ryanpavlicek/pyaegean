@@ -27,18 +27,16 @@ baseline), select your output and review path, and record citations.
 
 ### 1. Which pipeline tier
 
-The Greek stack ships a zero-dependency default plus three opt-in tiers
-activated with a single call or CLI flag:
+The Greek stack ships a zero-dependency default plus two opt-in tiers activated
+with a single call or CLI flag:
 
 - **Offline baseline** (zero dependencies, default): `greek.pipeline(text)`
   with no extra backend enabled.
 - **Attested-gold lookup**: `greek.use_treebank()` (CLI `--treebank`), serving
   attested lemmas, morphology, and POS from the Perseus treebank lexicon.
-- **Trained pure-Python**: `greek.use_tagger()`, `greek.use_lemmatizer()`, and
-  `greek.use_parser()`, generalizing beyond lookup without heavy dependencies.
 - **Neural**: `greek.use_neural_pipeline()` (`[neural]` extra, CLI `--neural`),
-  predicting UPOS, UD FEATS, lemma, and dependency trees in one pass. Published
-  benchmark figures apply to the neural pipeline.
+  predicting UPOS, UD FEATS, lemma, and dependency trees in one pass with
+  `grc-joint-v4`. Published benchmark figures apply to the neural pipeline.
 
 [Choosing a Pipeline](Choosing-a-Pipeline) compares these tiers by material and
 constraints; [Greek NLP](Greek-NLP) and [Benchmarks](Benchmarks) report
@@ -52,10 +50,9 @@ Choose the output granularity your task requires:
 | --- | --- | --- |
 | Lemma only | `greek.lemmatize(word)` | citation form string |
 | Lemma with provenance | `greek.lemmatize_sourced(word)` | `(lemma, LemmaSource)`; `greek.needs_review(source)` flags fallbacks; `greek.lemmatize_verbose` returns `(lemma, known)` |
-| Full per-token analysis | `greek.pipeline(text)` | one `TokenRecord` per token with `lemma_source`, `lemma_resolved`, `lemma_verified`, and `review_recommended`, plus `head` / `relation` (with a parser or neural backend) and `xpos` / `feats` (neural only) |
+| Full per-token analysis | `greek.pipeline(text)` | one `TokenRecord` per token with `lemma_source`, `lemma_resolved`, `lemma_verified`, and `review_recommended`, plus `head` / `relation` and `xpos` / `feats` with the neural backend |
 | Structural & valency search | `aegean db index-syntax`, `aegean greek syntax-search`, `aegean greek valency` | dependency-pattern matches across parsed corpora and cross-register verb valency profiles |
-| Editable review table | `aegean review export` → edit → `aegean review apply` | CSV/editable spreadsheet with `needs_review`, corrected fields, and stamped reviewer metadata |
-| Interactive terminal review & conflict adjudication | `aegean tui --review` (or `r` in `aegean tui`) | field-level inspection, sentence context, calibrated-risk ordering, and multi-reviewer conflict resolution |
+| Editable review table | `aegean review export` → edit → `aegean review merge` → `aegean review apply` | CSV/editable spreadsheet with `needs_review`, corrected fields, multi-reviewer conflict merge, and stamped reviewer metadata |
 | Inline browser proofing | `aegean browse` → SQLite or `aegean.bundle` | calibrated uncertainty highlighting, SVG diagram and construction inspection, and transactional edits saved to SQLite or verified research bundles |
 
 Each `LemmaSource` (`attested`, `neural_lookup`, `neural_edit`, generic
@@ -127,8 +124,8 @@ publication.*
   Patristic or Byzantine texts (`patrologia`, `apostolic-fathers`,
   `pseudepigrapha`, `byzantine`, `homer-scholia`), or any of the seven Greek
   epigraphic corpora (`isicily`, `iip`, `iospe`, `igcyr`, `aphrodisias`,
-  `crete`, `edh`) and `ddbdp` documentary papyri. Install themed packs with
-  `aegean library install <pack>` (or individual datasets with `aegean data`).
+  `crete`, `edh`) and `ddbdp` documentary papyri. Install themed packs or
+  individual datasets with `aegean library install <name>`.
   For inscriptions and papyri, preserve the apparatus (`ReadingStatus` and
   `edition_fidelity`; see [Using Critical Editions](Using-Critical-Editions)).
   Query or stream `ddbdp` via `aegean find` / `aegean.db` instead of loading
@@ -147,11 +144,9 @@ publication.*
   only `identity` and `unresolved` lemmas and does not verify correctness. For
   publishable annotations, review tokens through spreadsheet round-trips
   (`aegean review export` with `--selection all|flagged|unverified` → edit →
-  `aegean review apply`), directly in the terminal with `aegean tui --review`
-  (`r` key in `aegean tui`, supporting single-reviewer editing and
-  multi-reviewer conflict adjudication), or inline in `aegean browse` with
-  transactional persistence to SQLite or verified `aegean.bundle` archives. See
-  [When the Tool Is Wrong](When-the-Tool-Is-Wrong).
+  `aegean review merge` → `aegean review apply`), or inline in `aegean browse`
+  with transactional persistence to SQLite or verified `aegean.bundle` archives.
+  See [When the Tool Is Wrong](When-the-Tool-Is-Wrong).
 - **Package and cite.** Record `cite()` on the exact subset,
   `aegean.__version__`, and an `eval_receipt` for any reported accuracy score.
   State which fields were machine-predicted and human-reviewed
@@ -179,8 +174,9 @@ claiming deciphered readings.*
 - **Tools.** Linear A and Cypro-Minoan have no reading pipeline or Greek
   bridge. Start from established data (sign inventories, accounting structure),
   apply exploratory quantitative tools (morphological clustering, dispersion,
-  sign surprisal, structure classification), and test patterns against null
-  models; a null result is still informative.
+  collocation statistics, structure classification), and evaluate patterns with
+  bootstrap confidence intervals and exact tests (`fisher`, `chi_squared`,
+  `log_likelihood`).
 - **Labeling.** Exploratory and AI-assisted outputs carry `[EXPLORATORY …]`
   labels and an inspectable `trace()`. Keep the label attached to derived
   results; AI hypotheses remain exploratory and unverified until a specialist
@@ -221,7 +217,7 @@ claiming deciphered readings.*
   against the locked `grc-restore-v1` qualification record; and screen
   parse-grounded translations with
   `aegean.translate.evaluate_translation_fidelity`.
-- **Reproducibility.** Pin datasets with `data.versions()` (`aegean data versions`)
+- **Reproducibility.** Pin datasets with `data.versions()` (`aegean library versions`)
   and record `aegean.__version__`. Published figures live in
   `training/results/published-claims.json` and are checked against documentation
   by the test suite.

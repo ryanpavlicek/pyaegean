@@ -274,49 +274,6 @@ def test_cli_greek_collections_and_bible_lxx_flags(
     assert len(json.loads(r_comm.stdout)) == 26
 
 
-def test_tui_biblical_screen_has_dedicated_lxx_and_patristics_tabs(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
-    pytest.importorskip("textual")
-    import asyncio
-
-    from textual.widgets import Input, Static, TabbedContent
-
-    from aegean.tui.app import AegeanApp
-    from aegean.tui.screens.bible import BiblicalScreen
-
-    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
-
-    async def body() -> None:
-        app = AegeanApp()
-        async with app.run_test(size=(120, 45)) as pilot:
-            await pilot.pause()
-            await pilot.press("b")
-            await pilot.pause()
-            assert isinstance(app.screen, BiblicalScreen)
-
-            tabs = app.screen.query_one("#bible-tabs", TabbedContent)
-            # Both dedicated Septuagint (LXX) and Patristics tabs exist
-            tabs.active = "tab-bible-lxx"
-            await pilot.pause()
-            lxx_in = app.screen.query_one("#bible-lxx-filter", Input)
-            lxx_in.value = "MT Ps 23:1-2"
-            await pilot.pause()
-            lxx_txt = str(app.screen.query_one("#bible-lxx", Static).render())
-            assert "Κύριος ποιμαίνει" in lxx_txt
-
-            tabs.active = "tab-bible-patristics"
-            await pilot.pause()
-            pat_in = app.screen.query_one("#bible-patristics-filter", Input)
-            pat_in.value = "Chrysostom"
-            await pilot.pause()
-            pat_txt = str(app.screen.query_one("#bible-patristics", Static).render())
-            assert "ogc002060" in pat_txt
-            assert "John Chrysostom" in pat_txt
-
-    asyncio.run(body())
-
-
 def test_lxx_interlinear_fresh_cache_offline_and_online_strongs_fetch(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:

@@ -1,10 +1,8 @@
-"""Calibrated confidence through the surface seam: `_view`, the CLI (`greek pipeline`
-/ `greek explain --confidence`), and the TUI adapter.
+"""Calibrated confidence through the surface seam: `_view` and the CLI (`greek pipeline`
+/ `greek explain --confidence`).
 
 The library surface (pipeline/explain/joint) is pinned in test_confidence_surface.py;
-this file pins the ONE parity seam (`aegean._view`) and the two front ends that render
-it, so the confidence column cannot drift between the CLI, the TUI workbench, and the
-reader analysis.
+this file pins the shared row mapping (`aegean._view`) and the CLI rendering.
 
 CI note: the calibrated path needs the joint model, which is stubbed via
 tests/test_joint.py's ``_stub_model`` (numpy only — ``pytest.importorskip('numpy')``),
@@ -354,56 +352,3 @@ def test_explain_without_confidence_has_no_calibrated_phrase(app, monkeypatch) -
     _activate_stub(monkeypatch)  # active, but the flag is off
     out = ok(app, "greek", "explain", TEXT)
     assert "calibrated confidence" not in out
-
-
-# ── TUI adapter (textual-free) ───────────────────────────────────────────────
-def test_confidence_available_requires_neural_and_calibration(monkeypatch) -> None:
-    pytest.importorskip("numpy")
-    from aegean.greek import calibrate, joint
-    from aegean.tui import data as adapter
-    from test_joint import _stub_model
-
-    monkeypatch.setattr(joint, "_ACTIVE", None)
-    monkeypatch.setattr(calibrate, "_ACTIVE", None)
-    assert adapter.confidence_available() is False
-
-    monkeypatch.setattr(joint, "_ACTIVE", _stub_model())
-    assert adapter.confidence_available() is False  # calibration still missing
-
-    monkeypatch.setattr(calibrate, "_ACTIVE", _calibration())
-    assert adapter.confidence_available() is True
-
-
-def test_tui_greek_pipeline_rows_carry_confidence_when_requested(monkeypatch) -> None:
-    pytest.importorskip("numpy")
-    from aegean.tui import data as adapter
-
-    _activate_stub(monkeypatch)
-    result = adapter.greek_pipeline(TEXT, with_confidence=True)
-    assert result.ok
-    by_text = {r["text"]: r for r in result.rows}
-    assert isinstance(by_text["ὁ"]["upos_confidence"], float)
-    assert by_text["λόγος"]["lemma_confidence"] is None  # model-only
-
-    # and off by default -> no keys (byte-identical to before)
-    plain = adapter.greek_pipeline(TEXT)
-    assert all("upos_confidence" not in r for r in plain.rows)
-
-
-def test_tui_offline_analysis_gains_conf_column_when_available(monkeypatch) -> None:
-    pytest.importorskip("numpy")
-    from aegean.tui import data as adapter
-
-    # no confidence: the offline analysis keeps its 5-column shape
-    plain = adapter._greek_offline(TEXT)
-    assert plain.ok and plain.columns == ("#", "token", "POS", "lemma", "check")
-
-    # neural + calibration active: the reader's offline analysis grows a 'conf' column
-    _activate_stub(monkeypatch)
-    conf = adapter._greek_offline(TEXT)
-    assert conf.ok
-    assert conf.columns == ("#", "token", "POS", "lemma", "check", "conf")
-    assert len(conf.rows[0]) == 6
-    # the conf cell for the IDENTITY token has a UPOS number but a '—' lemma head
-    by_text = {row[1]: row for row in conf.rows}
-    assert by_text["λόγος"][-1].endswith("/—")

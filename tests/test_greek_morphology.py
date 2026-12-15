@@ -156,27 +156,36 @@ def test_added_determiners_numerals_ordinals() -> None:
 
 
 def test_rule_engine_is_backend_independent(monkeypatch) -> None:
-    """The rule engine's seed-lemma hint must never consult the trained backends.
+    """The rule engine's seed-lemma hint must never consult active opt-in backends.
 
-    Regression: with use_tagger() + use_lemmatizer() both active, analyze() used to
-    recurse to death on an out-of-vocabulary form (analyze → seed hint → edit-tree
-    predict → POS features → analyze …), and _rule_analyze's lru_cache made results
-    depend on backend state. The morphology engine now reads the seed tier only."""
-    from aegean.greek import lemmatizer, neural_lemmatizer
+    Regression: _rule_analyze's lru_cache must stay independent of backend state
+    (joint, treebank, paradigms), and analyze() itself must never consult the
+    joint neural backend."""
+    from aegean.greek import joint, paradigms, treebank
     from aegean.greek.morphology import _rule_analyze
 
     def boom(*_args, **_kwargs):  # any backend consultation is the bug
-        raise AssertionError("rule engine consulted a trained backend")
+        raise AssertionError("rule engine consulted an active backend")
 
-    monkeypatch.setattr(lemmatizer, "active", lambda: object())
-    monkeypatch.setattr(lemmatizer, "predict", boom)
-    monkeypatch.setattr(neural_lemmatizer, "active", lambda: object())
-    monkeypatch.setattr(neural_lemmatizer, "predict", boom)
+    class _ExplodingBackend:
+        analyze = staticmethod(boom)
+        lemmatize = staticmethod(boom)
+        lemma_options = staticmethod(boom)
+
+    monkeypatch.setattr(joint, "active", lambda: object())
+    monkeypatch.setattr(joint, "analyze_sentence", boom)
 
     _rule_analyze.cache_clear()
     try:
-        out = analyze("ἵππον")  # an OOV-ish nominal: the old path hit the cascade
+        out = analyze("ἵππον")  # analyze() never consults the joint neural backend
         assert out  # still analysable, from rules + the seed table alone
         assert analyze("καί")  # closed-class branch too
+
+        # _rule_analyze itself must also ignore active treebank/paradigm globals.
+        monkeypatch.setattr(treebank, "active", lambda: _ExplodingBackend())
+        monkeypatch.setattr(paradigms, "active", lambda: _ExplodingBackend())
+        _rule_analyze.cache_clear()
+        assert _rule_analyze("ἵππον")
+        assert _rule_analyze("καί")
     finally:
         _rule_analyze.cache_clear()  # don't leak stubbed-state entries to other tests

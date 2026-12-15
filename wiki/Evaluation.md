@@ -28,10 +28,9 @@ full measured numbers, confidence intervals, and cross-tool comparisons are in
 ## Evaluators
 
 Every evaluator scores whichever backends are active when called. Activate the
-desired backend first (`use_treebank`, `use_tagger`, `use_lemmatizer`,
-`use_neural_lemmatizer`, `use_neural_pipeline`, `use_parser`; see
-[Greek NLP](Greek-NLP)). Each evaluator has a CLI mirror under
-`aegean greek eval`.
+desired backend first (`use_treebank`, `use_paradigms`, or
+`use_neural_pipeline`; see [Greek NLP](Greek-NLP)). Each evaluator has a CLI
+mirror under `aegean greek eval`.
 
 | Evaluator | Python | Gold data | Purpose |
 | --- | --- | --- | --- |
@@ -46,14 +45,11 @@ desired backend first (`use_treebank`, `use_tagger`, `use_lemmatizer`,
 | Exploratory lacuna restoration (`grc-restore-v1`) | locked qualification record (`training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`) | 5,725 document-disjoint locked epigraphic/papyrological spans + 1,000 diplomatic uppercase view (open CC BY / CC BY-SA, `certain` targets only) | Polytonic & folded CER, Top-1 / Top-5 exact match, ECE vs. 5-gram exact-length lexical baseline, 100% length compliance, and ONNX parity |
 | Translation fidelity | `aegean.translate.evaluate_translation_fidelity` | Curated multi-register Greek passages (`DEFAULT_FIDELITY_CASES`) | Grounding-mode and checking-policy comparison across six philological dimensions with corrections vs. regressions and SHA-256 receipts |
 | Error analysis | `proiel_error_analysis`, `ud_error_analysis`, `nt_error_analysis`, `heldout_error_analysis`, `proiel_drift`, `papygreek_convention_report` | Any gold fold | POS confusion matrices, per-POS accuracy, lemma confusions, and convention decompositions (see [When the Tool Is Wrong](When-the-Tool-Is-Wrong)) |
-| Held-out (in-AGDT) | `evaluate_tagger`, `evaluate_lemmatizer`, `evaluate_parser` | 90/10 AGDT sentence split | Leakage-free generalization of each pure-Python backend |
-| Leakage manifest | `agdt_ud_overlap` | AGDT ↔ UD-Perseus | Exact sentence IDs excluded from training |
+| Leakage manifest | `aegean.greek.ud.agdt_ud_overlap` | AGDT ↔ UD-Perseus | Exact sentence IDs excluded from training |
 | Reproducibility receipt | `eval_receipt` | Any scores dict | Content-addressed, tamper-evident evaluation record |
 
-The held-out `evaluate_tagger`, `evaluate_lemmatizer`, and `evaluate_parser`
-checks (90/10 AGDT split with separate unseen-form metrics) are covered alongside
-their backends in [Greek NLP](Greek-NLP#held-out-generalization). The sections
-below cover the gold-benchmark, out-of-domain, leakage, and receipt APIs.
+The sections below cover the gold-benchmark, out-of-domain, leakage, and
+receipt APIs.
 
 ## Standard-benchmark evaluation: `evaluate_on_ud`
 
@@ -76,10 +72,10 @@ proiel = greek.evaluate_on_ud("proiel", "test", schema="koine_proiel")
 ```
 
 The returned dict maps each metric name to an accuracy in `[0, 1]`, along with
-word and sentence counts. `parse` defaults to whether a parser is active (either
-the neural pipeline or `use_parser()`); with `parse=False`, `uas`, `las`, and
+word and sentence counts. `parse` defaults to whether the neural pipeline is
+active; with `parse=False` (or on the offline baseline), `uas`, `las`, and
 `clas` are `None`. `xpos` and `ufeats` are populated only under the neural
-pipeline; the pure-Python cascade leaves those columns empty.
+pipeline; the offline baseline leaves those columns empty.
 
 **Measured headline** (UD Ancient Greek Perseus test, `grc-joint-v4` neural
 pipeline, gold tokenization):
@@ -101,9 +97,9 @@ out-of-domain PROIEL-test figures (`schema="koine_proiel"`: lemma 91.15, UAS
 - **No tagset collapsing.** UPOS and lemmas are scored strictly as emitted. Any
   convention mismatch counts as an error here (unlike `evaluate_on_proiel`, which
   reconciles coarse tagsets to separate real errors from scheme differences).
-- **Dependency labels.** The shipped neural pipeline predicts UD relations, so
-  LAS is scored directly against UD gold. The pure-Python arc-eager parser emits
-  AGDT/Prague labels, making only UAS comparable; it is reported as a baseline.
+- **Dependency labels.** The shipped neural pipeline predicts UD relations
+  directly (including non-projective trees via biaffine + MST decoding), so UAS
+  and LAS are scored directly against UD gold.
 
 ### Pinned CoNLL 2018 scorer and lossless CoNLL-U loader
 
@@ -145,15 +141,15 @@ evaluated fold, not general model uncertainty across other genres or periods.
 
 ## Out-of-AGDT evaluation: `evaluate_on_proiel`
 
-Because pyaegean's trainable backends all learn from AGDT-derived data, a held-out
-AGDT split measures in-source generalization only. `evaluate_on_proiel` scores the
-active pipeline against the independently annotated **PROIEL treebank** (Greek New
-Testament and Herodotus), which no pyaegean model trains on.
+Because pyaegean's neural model learns from AGDT-derived and open literary
+treebanks, `evaluate_on_proiel` scores the active pipeline against the
+independently annotated **PROIEL treebank** (Greek New Testament and Herodotus),
+which no pyaegean model trains on.
 
 ```python
 from aegean import greek
 
-greek.use_neural_pipeline()       # score the shipped joint model (or activate baseline backends)
+greek.use_neural_pipeline()       # score the shipped joint model (or run the offline baseline)
 greek.evaluate_on_proiel()        # {'lemma': …, 'pos': …, 'n': …} over the PROIEL gold
 ```
 
@@ -165,15 +161,16 @@ the active pyaegean pipeline. Two scoring rules govern the output:
   not inflate error counts.
 - **Reconciled POS.** PROIEL's UD-only distinctions collapse on both gold and
   predictions (`PROPN` → `NOUN`, `SCONJ` → `CCONJ`, `AUX` → `VERB`). Punctuation
-  and numerals are excluded, matching the held-out AGDT evaluation.
+  and numerals are excluded.
 
 PROIEL is a neutral out-of-domain benchmark for pyaegean, though it is part of the
 training data for some external systems (such as Stanza's `grc_proiel`), so it is
 not a level cross-tool comparison against PROIEL-trained models. Cite Haug &
 Jøhndal (2008) when reporting PROIEL results.
 
-`greek.load_proiel_gold()` returns the parsed gold sentences directly, and
-`greek.proiel_dir()` returns the local cache directory for the fetched XML.
+`aegean.greek.proiel.load_proiel_gold()` returns the parsed gold sentences
+directly, and `aegean.greek.proiel.proiel_dir()` returns the local cache
+directory for the fetched XML.
 
 ### Separating convention drift from errors: `proiel_drift`
 
@@ -223,10 +220,13 @@ scores and convention notes appear in [Benchmarks](Benchmarks).
 UD Ancient Greek (Perseus) is converted from the AGDT treebank, and its sentence
 IDs point back to AGDT source files (for example `tlg0008….tb.xml@197`). Scoring
 an AGDT-trained model on those sentences would measure memorization rather than
-generalization. `agdt_ud_overlap()` builds the verifiable exclusion manifest:
+generalization. `aegean.greek.ud.agdt_ud_overlap()` builds the verifiable
+exclusion manifest:
 
 ```python
-manifest = greek.agdt_ud_overlap()          # splits=("dev", "test") by default
+from aegean.greek.ud import agdt_ud_overlap
+
+manifest = agdt_ud_overlap()                # splits=("dev", "test") by default
 manifest["n_sentences"]                     # count of overlapping AGDT sentences
 manifest["files"]["<agdt-file>"]            # sentence IDs to exclude per file
 manifest["verified"]                        # {'checked': …, 'form_identical': …}
@@ -242,11 +242,9 @@ What this manifest enforces:
 - **Shipped neural model.** Every UD-Perseus `dev` and `test` sentence in the
   manifest is removed before training, keeping Perseus test scores leakage-clean.
 - **PROIEL.** No pyaegean model trains on PROIEL.
-- **Pure-Python baseline backends.** The legacy full-AGDT treebank lookup,
-  tagger, lemmatizer, and parser include the Perseus test sentences; their
-  Perseus scores are marked as in-training upper bounds. Their leakage-free
-  evaluations are the 90/10 held-out AGDT splits and the out-of-AGDT PROIEL and
-  NT checks.
+- **Full-AGDT treebank lexicon.** `use_treebank()` builds from the full AGDT
+  (including UD-Perseus test forms), so its Perseus lookup numbers are marked
+  as in-training upper bounds; its out-of-AGDT evaluations are PROIEL and NT.
 
 Every trained model release must honor this manifest. Details are in
 [Benchmarks](Benchmarks) and
@@ -279,7 +277,7 @@ without touching the network or cache; pass `extra=` for additional metadata
 
 A receipt pins inputs and outputs; it does not validate experimental design. To
 pin the underlying data versions alongside a receipt, export
-`aegean data versions --json` (see
+`aegean library versions --json` (see
 [Data & Provenance](Data-and-Provenance#data-versioning--pinning-for-papers)).
 
 ## Evaluation-set licenses
@@ -324,33 +322,29 @@ gold datasets:
 | `dbbe` | Byzantine book-epigram fold (tagging and lemmatization only); `--batch-size N` |
 | `verse` | Small-sample tragedy fold; `--track tragedy\|all`, `--documentary`, `--batch-size N` |
 | `nt` | Neural or active pipeline against Nestle 1904 gold; `--drift`, `--documentary`, `--batch-size N` |
-| `tagger` | Held-out 90/10 AGDT POS evaluation |
-| `lemmatizer` | Held-out 90/10 AGDT lemma evaluation |
-| `parser` | Held-out 90/10 AGDT dependency evaluation |
 
 ```bash
 aegean greek eval ud --fold perseus --split test --neural   # standard benchmark, shipped model
 aegean greek eval ud --fold proiel --split test --schema koine_proiel --neural
 aegean greek eval ud --fold perseus --bootstrap --neural    # with percentile confidence intervals
-aegean greek eval proiel --neural-lemmatizer                # out-of-AGDT check
-aegean greek eval proiel --drift                            # error breakdown on PROIEL
-aegean greek eval papygreek --drift                         # documentary UPOS/XPOS convention decomposition
+aegean greek eval proiel --neural                           # out-of-AGDT check
+aegean greek eval proiel --drift --neural                   # error breakdown on PROIEL
+aegean greek eval papygreek --drift --neural                # documentary UPOS/XPOS convention decomposition
 aegean greek eval papygreek --layer orig --neural           # diplomatic orthography layer
 aegean greek eval dbbe --neural                             # Byzantine book epigrams (tagging only)
 aegean greek eval verse --track tragedy --neural            # tragedy small-sample fold
 aegean greek eval nt --neural                               # shipped neural model on full Greek NT
 ```
 
-Backend flags (`--neural`, `--tagger`, `--lemmatizer`, `--neural-lemmatizer`)
-select the active stack. On `ud`, UAS and LAS are computed whenever a parser is
-active. Pass `--json` and `-o` to write structured results. These commands fetch
-gold datasets (and `tagger`, `lemmatizer`, and `parser` may train models locally
-if needed), so run them when reproducing benchmarks rather than for routine text
-analysis.
+Pass `--neural` to score the shipped joint neural pipeline (omitting it scores
+the zero-dependency baseline). On `ud`, UAS and LAS are computed when `--neural`
+is active. Pass `--json` and `-o` to write structured results. These commands
+fetch gold datasets on first use, so run them when reproducing benchmarks rather
+than for routine text analysis.
 
 ## See also
 
-- [Greek NLP](Greek-NLP): pipeline, backends, and held-out AGDT generalization numbers
+- [Greek NLP](Greek-NLP): pipeline, backends, and stage-by-stage API reference
 - [Data & Provenance](Data-and-Provenance): licenses, provenance, and pinned commits for evaluation datasets and models
 - [Analysis](Analysis): statistical utilities behind `bootstrap_ud` and significance tests
 - [Benchmarks](Benchmarks): full methodology, leakage controls, comparison tables, and cited numbers

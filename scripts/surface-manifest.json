@@ -1,12 +1,11 @@
 {
   "manifest": "pyaegean surface-parity ledger",
   "schema_version": "2",
-  "description": "A machine-readable record of every user-facing capability and how it is surfaced across the four secondary per-capability surfaces (the browser demo, the MCP server, the walkthrough notebooks, and the terminal UI). The primary surfaces (the Python API and the aegean CLI) carry every capability and are not tracked here. tests/test_surface_parity.py enforces this file against docs/demo (index.html + demo.py) and aegean.mcp_server.TOOLS in both directions, opens each notebook a capability claims and asserts its marker really appears in a code cell (so a deleted cell fails the guard), and reconciles the 'site_nav' block below against the published mkdocs.yml navigation. A notebooks:covered 'where' is an object {notebook, marker}: the marker is a distinctive substring, tied to the capability, that a covering code cell contains. The 'site_nav' section tracks the Pages-site navigation at the nav-entry level (a navigation menu has no per-capability grain), separate from the four per-capability surfaces.",
+  "description": "A machine-readable record of every user-facing capability and how it is surfaced across the three secondary per-capability surfaces (the browser demo, the MCP server, and the walkthrough notebooks). The primary surfaces (the Python API and the aegean CLI) carry every capability and are not tracked here. tests/test_surface_parity.py enforces this file against docs/demo (index.html + demo.py) and aegean.mcp_server.TOOLS in both directions, opens each notebook a capability claims and asserts its marker really appears in a code cell (so a deleted cell fails the guard), and reconciles the 'site_nav' block below against the published mkdocs.yml navigation. A notebooks:covered 'where' is an object {notebook, marker}: the marker is a distinctive substring, tied to the capability, that a covering code cell contains. The 'site_nav' section tracks the Pages-site navigation at the nav-entry level (a navigation menu has no per-capability grain), separate from the three per-capability surfaces.",
   "surfaces": [
     "demo",
     "mcp",
-    "notebooks",
-    "tui"
+    "notebooks"
   ],
   "exclusion_reasons": {
     "needs-network": "requires a network call at use time (fetching a remote work, corpus, or asset).",
@@ -15,7 +14,7 @@
     "needs-api-key": "requires a bring-your-own-AI provider key (a generative LLM call).",
     "heavy-dep": "requires a heavy optional dependency (matplotlib/plotly, geopandas, or an external NLP framework) that the surface does not carry.",
     "file-path-ux": "reads or writes filesystem paths, which the surface cannot offer (the MCP server accepts no paths by design; the browser has no filesystem).",
-    "not-applicable": "deliberately not surfaced here; the note says why (folded into another covered capability on the surface, or reachable only through the TUI command console with no dedicated screen).",
+    "not-applicable": "deliberately not surfaced here; the note says why (for example, outside the focused 6-card browser Pyodide showcase or folded into another capability on the surface).",
     "needs-sqlite3": "requires the sqlite3 stdlib module to be loaded explicitly in the browser runtime."
   },
   "site_nav": {
@@ -59,7 +58,7 @@
         "label": "Design notes",
         "status": "excluded",
         "reason": "not-applicable",
-        "note": "a documentation section (Large corpora, Methodology, Interoperability, Pleiades candidates); design and methodology notes, not a capability surface."
+        "note": "a documentation section (Large corpora, Methodology, Interoperability); design and methodology notes, not a capability surface."
       }
     ]
   },
@@ -84,42 +83,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "the specialist file round-trip is documented in the Greek NLP and CLI references rather than a general walkthrough notebook."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "there is no dedicated CoNLL-U screen; the commands remain reachable through the TUI command console."
-        }
-      }
-    },
-    {
-      "id": "interoperability-adapters",
-      "since": "0.50.0",
-      "python_api": "aegean.io.bundle_from_document",
-      "summary": "Lossless, reported CoNLL-U, spaCy, Stanza, and CLTK adapters with a SHA-256-bound portable JSON sidecar and bundle format.",
-      "surfaces": {
-        "demo": {
-          "status": "excluded",
-          "reason": "heavy-dep",
-          "note": "the optional framework adapters are not shipped in Pyodide; the dependency-free CoNLL-U path is a local-file workflow."
-        },
-        "mcp": {
-          "status": "excluded",
-          "reason": "file-path-ux",
-          "note": "the read/analysis server accepts no local annotation files and writes no bundles."
-        },
-        "notebooks": {
-          "status": "covered",
-          "where": {
-            "notebook": "getting-started.ipynb",
-            "marker": "interop-adapters"
-          },
-          "note": "the offline CoNLL-U bundle journey verifies multiword ranges and empty nodes without installing a target framework."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "there is no dedicated interoperability screen; export, import, and report remain reachable through the TUI command console."
         }
       }
     },
@@ -145,10 +108,6 @@
             "notebook": "walkthrough-epigraphist.ipynb",
             "marker": "editorial-form-states"
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus reader token details (typed form_state)"
         }
       }
     },
@@ -172,10 +131,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "greek.pipeline("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Greek workbench + corpus-reader offline analysis"
         }
       }
     },
@@ -199,10 +154,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "scan_hexameter("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Greek workbench scansion"
         }
       }
     },
@@ -213,8 +164,9 @@
       "summary": "A plain-language account of each token's lemma evidence class (no confidence numbers by design).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "explain"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -226,10 +178,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "explain_pipeline("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "corpus-reader offline analysis (lemma evidence-class column)"
         }
       }
     },
@@ -240,8 +188,9 @@
       "summary": "The offline discovery catalogue of ~1,800 loadable Greek works.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "catalog"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -253,10 +202,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "greek.catalog("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Works library screen"
         }
       }
     },
@@ -280,10 +225,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "word_matches_sign_pattern("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus browser sign search"
         }
       }
     },
@@ -307,10 +248,6 @@
             "notebook": "walkthrough-aegean.ipynb",
             "marker": "balance_check("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus browser document analysis"
         }
       }
     },
@@ -321,8 +258,9 @@
       "summary": "Surface, normalized, and lemma queries with token/document counts, reading-status selections, population metadata, and citable provenance.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "lineara_query"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -334,11 +272,6 @@
             "notebook": "walkthrough-epigraphist.ipynb",
             "marker": ".query("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the TUI command console; no dedicated query screen."
         }
       }
     },
@@ -349,8 +282,9 @@
       "summary": "Citation automation (plain / BibTeX / APA), citing the exact subset used.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "cite_bundled"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -362,39 +296,6 @@
             "notebook": "getting-started.ipynb",
             "marker": ".cite("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the TUI command console; no dedicated citation screen."
-        }
-      }
-    },
-    {
-      "id": "geo",
-      "since": "0.8.0",
-      "python_api": "aegean.geo.site_coordinates",
-      "summary": "Find-site geography from the Pleiades-aligned gazetteer (coordinates, Pleiades ids, per-word attestations).",
-      "surfaces": {
-        "demo": {
-          "status": "covered",
-          "where": "geo_word"
-        },
-        "mcp": {
-          "status": "covered",
-          "where": "geo_sites"
-        },
-        "notebooks": {
-          "status": "covered",
-          "where": {
-            "notebook": "getting-started.ipynb",
-            "marker": "site_coordinates("
-          }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the TUI command console; no dedicated geo screen. The GeoDataFrame export is heavy-dep (geopandas)."
         }
       }
     },
@@ -405,8 +306,9 @@
       "summary": "A descriptive corpus-health report (reading status, accounting, numerals, provenance, review).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "diagnose_corpus"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -418,11 +320,6 @@
             "notebook": "walkthrough-epigraphist.ipynb",
             "marker": ".diagnose("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "aegean doctor corpus is reachable via the command console; the TUI's own doctor screen is the environment report, not the corpus report."
         }
       }
     },
@@ -433,8 +330,9 @@
       "summary": "Koine (New Testament) glossing from the bundled Dodson lexicon.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "gloss_nt"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -446,10 +344,6 @@
             "notebook": "walkthrough-nt-koine.ipynb",
             "marker": "gloss_nt("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus reader (NT token annotations)"
         }
       }
     },
@@ -474,11 +368,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "betacode_to_unicode("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console; no dedicated card."
         }
       }
     },
@@ -489,8 +378,9 @@
       "summary": "Whole-word analysis: syllables, accent class, reconstructed IPA, and candidate morphology.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "greek_word"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -503,10 +393,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "greek.analyze("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Greek workbench (syllables, IPA)"
         }
       }
     },
@@ -517,8 +403,9 @@
       "summary": "Predicts a word's accent from the accentuation laws (recessive / persistent).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "accent_word"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -531,11 +418,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "place_accent("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console; no dedicated card."
         }
       }
     },
@@ -546,8 +428,9 @@
       "summary": "Resolves crasis, elision, and movable-nu from a curated lexicon (never guesses).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "sandhi"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -560,11 +443,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "resolve_sandhi("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console; no dedicated card."
         }
       }
     },
@@ -575,8 +453,9 @@
       "summary": "Metrical quantity (heavy / light / common) of each syllable of a word.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "prosody_word"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -590,11 +469,6 @@
             "marker": "syllable_quantities("
           },
           "note": "shown as the syllable weights underlying metrical scansion."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "the workbench scans whole lines; the per-syllable weights are reachable via the command console."
         }
       }
     },
@@ -605,8 +479,9 @@
       "summary": "The generalizing rule-based offline lemmatizer with honest misses.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "lemmatize_word"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -619,10 +494,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "greek.lemmatize("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "workbench / reader pipeline lemma column"
         }
       }
     },
@@ -633,8 +504,9 @@
       "summary": "Observable features of a raw text (writing system, polytonic, Beta Code look, editorial marks); never a genre guess.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "text_profile"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -647,11 +519,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "profile_text("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console; no dedicated card."
         }
       }
     },
@@ -662,8 +529,9 @@
       "summary": "A Logeion deep-link to a word's dictionary entry (covers dictionaries not hosted here).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "lexicon_link"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -676,11 +544,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "lexicon_link("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console; no dedicated card."
         }
       }
     },
@@ -704,11 +567,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "covered generically by the lexicon registry / lexicon_link material."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean greek lexica); no dedicated screen."
         }
       }
     },
@@ -719,8 +577,9 @@
       "summary": "Detects curated non-compositional Greek idioms and glosses their real meaning (offline).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "idioms"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -733,11 +592,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "idiom_glosses("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console; no dedicated card."
         }
       }
     },
@@ -748,9 +602,9 @@
       "summary": "New Testament reading with gold lemma, Robinson morph, Strong's, and UPOS per token.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "nt_verse",
-          "note": "the browser uses the bundled offline sample (John 1 + Philemon 1)."
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -763,10 +617,6 @@
             "notebook": "walkthrough-nt-koine.ipynb",
             "marker": "load_nt("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus browser (nt corpus reader)"
         }
       }
     },
@@ -777,8 +627,9 @@
       "summary": "Source-preserving text/CSV import with aligned token kinds and an explicit word-only mode.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "import_text"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -791,11 +642,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "from_records("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "file-path-ux",
-          "note": "read_corpus_spec opens registered ids, works, and .json/.db files, not free-text import."
         }
       }
     },
@@ -806,8 +652,9 @@
       "summary": "Read an EpiDoc TEI edition into a Corpus (stdlib XML parser).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "epidoc_import"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -820,11 +667,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "from_epidoc("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "file-path-ux",
-          "note": "reachable via the command console (aegean import --epidoc)."
         }
       }
     },
@@ -835,9 +677,9 @@
       "summary": "Export a document as schema-valid EpiDoc TEI XML.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "export_epidoc",
-          "note": "built in memory; the output round-trips through the Read EpiDoc card."
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -850,11 +692,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "to_epidoc("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean export)."
         }
       }
     },
@@ -865,8 +702,9 @@
       "summary": "Cross-script phonetic closeness of a syllabic spelling to a Greek word (defective-script aware).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "phonetic_compare"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -880,11 +718,6 @@
             "marker": "phonetic_compare("
           },
           "note": "Step 4: the per-segment alignment behind the nearest() ranking (po-me vs ποιμήν)."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console; no dedicated card."
         }
       }
     },
@@ -909,10 +742,6 @@
             "notebook": "walkthrough-aegean.ipynb",
             "marker": "greek_reading("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus reader in-reader bridge analysis"
         }
       }
     },
@@ -923,8 +752,9 @@
       "summary": "Read a real Cypriot syllabary inscription from the bundled IG XV 1 corpus.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "cypriot_inscription"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -937,10 +767,6 @@
             "notebook": "walkthrough-aegean.ipynb",
             "marker": "load(\"cypriot\")"
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus browser (cypriot)"
         }
       }
     },
@@ -951,8 +777,9 @@
       "summary": "Read a bundled Linear B tablet with its attested Greek readings.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "linearb_tablet"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -965,10 +792,6 @@
             "notebook": "walkthrough-aegean.ipynb",
             "marker": "load(\"linearb\")"
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus browser (linearb)"
         }
       }
     },
@@ -979,8 +802,9 @@
       "summary": "Display a bundled Cypro-Minoan document (sign groups only; undeciphered).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "cyprominoan_doc"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -993,10 +817,6 @@
             "notebook": "walkthrough-aegean.ipynb",
             "marker": "\"cyprominoan\""
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus browser (cyprominoan)"
         }
       }
     },
@@ -1007,8 +827,9 @@
       "summary": "Parse Aegean numeral tokens (integers, fraction glyphs, approximations) and sum them.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "numerals"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1021,11 +842,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "parse_value("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console; no dedicated card."
         }
       }
     },
@@ -1036,8 +852,9 @@
       "summary": "Look a sign up in a script's inventory: glyph, Unicode codepoint, sound value.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "sign_info"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1050,10 +867,6 @@
             "notebook": "walkthrough-aegean.ipynb",
             "marker": "by_label("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus reader in-reader signs analysis"
         }
       }
     },
@@ -1064,8 +877,9 @@
       "summary": "Corpus statistics: Gries' DP dispersion and Dunning keyness (log-likelihood / log-ratio).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "lineara_stats"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1078,11 +892,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "dispersions("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console; no dedicated card."
         }
       }
     },
@@ -1093,8 +902,9 @@
       "summary": "The editorial-apparatus profile of a corpus in one uniform shape (reading-status counts, alternate readings, marker legend).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "apparatus"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1107,97 +917,6 @@
             "notebook": "walkthrough-aegean.ipynb",
             "marker": "apparatus_summary("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus reader apparatus colouring"
-        }
-      }
-    },
-    {
-      "id": "linearb-dossiers",
-      "since": "0.37.0",
-      "python_api": "aegean.analysis.hands.dossiers",
-      "summary": "Group Linear B tablets into archival dossiers by find-site and series (with editorial hand attributions).",
-      "surfaces": {
-        "demo": {
-          "status": "covered",
-          "where": "linearb_dossiers"
-        },
-        "mcp": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "scribal-hand/dossier analysis is Python/CLI; no MCP tool."
-        },
-        "notebooks": {
-          "status": "covered",
-          "where": {
-            "notebook": "walkthrough-aegean.ipynb",
-            "marker": "dossiers("
-          }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean analyze dossiers)."
-        }
-      }
-    },
-    {
-      "id": "seriation",
-      "since": "0.37.0",
-      "python_api": "aegean.analysis.seriation.seriate",
-      "summary": "Exploratory Brainerd-Robinson seriation of an assemblage into its similarity blocks, each a deterministic sequence.",
-      "surfaces": {
-        "demo": {
-          "status": "covered",
-          "where": "seriate_site"
-        },
-        "mcp": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "seriation is a Python-API tool; no MCP tool."
-        },
-        "notebooks": {
-          "status": "covered",
-          "where": {
-            "notebook": "walkthrough-aegean.ipynb",
-            "marker": "seriate("
-          }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Python-API only (aegean.analysis.seriation.seriate); no CLI command, so the command console cannot reach it and there is no dedicated card."
-        }
-      }
-    },
-    {
-      "id": "allographs",
-      "since": "0.37.0",
-      "python_api": "aegean.analysis.allographs.variant_groups",
-      "summary": "The catalogued sign-variant groups a script's inventory records (homophone numbers, catalogue suffixes).",
-      "surfaces": {
-        "demo": {
-          "status": "covered",
-          "where": "allographs"
-        },
-        "mcp": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "variant-group reporting is a Python-API tool; no MCP tool."
-        },
-        "notebooks": {
-          "status": "covered",
-          "where": {
-            "notebook": "walkthrough-aegean.ipynb",
-            "marker": "variant_groups("
-          }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Python-API only (aegean.analysis.allographs.variant_groups); no CLI command, so the command console cannot reach it and there is no dedicated card."
         }
       }
     },
@@ -1222,10 +941,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "registered_scripts("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus browser overview"
         }
       }
     },
@@ -1250,10 +965,6 @@
             "notebook": "getting-started.ipynb",
             "marker": ".provenance"
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus browser metadata"
         }
       }
     },
@@ -1278,10 +989,6 @@
             "notebook": "getting-started.ipynb",
             "marker": ".get(\"HT13\")"
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus browser document detail"
         }
       }
     },
@@ -1306,10 +1013,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "data.versions("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Data store screen"
         }
       }
     },
@@ -1334,10 +1037,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "load_work("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Works library screen"
         }
       }
     },
@@ -1362,11 +1061,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "use_lexicon("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean greek gloss --dict)."
         }
       }
     },
@@ -1393,10 +1087,6 @@
             "marker": "use_neural_pipeline("
           },
           "note": "behind the notebooks' RUN_HEAVY switch."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus reader in-reader neural analysis"
         }
       }
     },
@@ -1423,10 +1113,6 @@
             "marker": "variant=\"default\""
           },
           "note": "The guarded heavy cell demonstrates explicit selection without claiming that reserved labels are available."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Command console: aegean greek pipeline --neural --neural-variant"
         }
       }
     },
@@ -1453,11 +1139,6 @@
             "marker": "iter_analyze_sentences("
           },
           "note": "the bounded sentence-source example is behind RUN_HEAVY."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "the corpus reader analyzes selected text; it has no long-running tokenized-sentence stream screen."
         }
       }
     },
@@ -1484,10 +1165,6 @@
             "marker": "use_calibration("
           },
           "note": "behind the notebooks' RUN_HEAVY switch."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Greek workbench / reader confidence column"
         }
       }
     },
@@ -1514,11 +1191,6 @@
             "marker": "use_calibration_registry("
           },
           "note": "behind RUN_HEAVY; uses the bundled Schema-2 calibration registry across literary and documentary_native domains (also shown in getting-started.ipynb and walkthrough-epigraphist.ipynb)."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "the TUI retains its legacy confidence display and does not invent application thresholds."
         }
       }
     },
@@ -1545,11 +1217,6 @@
             "marker": "use_paradigms("
           },
           "note": "behind the notebooks' RUN_HEAVY switch (a ~234 KB fetch); shows γυναικός resolving and φωτός staying an honest miss."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "not wired into the TUI pipeline; reachable via the command console."
         }
       }
     },
@@ -1576,11 +1243,6 @@
             "marker": "use_documentary_reconciliation("
           },
           "note": "behind RUN_HEAVY; demonstrates documentary coordinator reconciliation alongside the OOV reranker."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean greek eval papygreek --documentary)."
         }
       }
     },
@@ -1604,11 +1266,6 @@
           "status": "excluded",
           "reason": "needs-neural-model",
           "note": "not shown in a walkthrough cell; needs the model and a documentary fold."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean greek eval papygreek --documentary)."
         }
       }
     },
@@ -1634,72 +1291,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "greek.inflect("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean greek inflect)."
-        }
-      }
-    },
-    {
-      "id": "rdf-export",
-      "since": "0.36.0",
-      "python_api": "aegean.io.to_rdf",
-      "summary": "Linked Open Data export (Turtle / JSON-LD) with authoritative subject URIs and machine-readable license triples.",
-      "surfaces": {
-        "demo": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "no demo card; DDbDP subject URIs need the fetched identifier map."
-        },
-        "mcp": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "the read/analysis server has no export tool."
-        },
-        "notebooks": {
-          "status": "covered",
-          "where": {
-            "notebook": "walkthrough-epigraphist.ipynb",
-            "marker": "to_rdf("
-          }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean export -f ttl|jsonld)."
-        }
-      }
-    },
-    {
-      "id": "plots",
-      "since": "0.8.0",
-      "python_api": "aegean.viz",
-      "summary": "Visualization: scansion plots and the findspot / timeline / sign-network plots.",
-      "surfaces": {
-        "demo": {
-          "status": "excluded",
-          "reason": "heavy-dep",
-          "note": "matplotlib/plotly are not available in the browser demo."
-        },
-        "mcp": {
-          "status": "excluded",
-          "reason": "heavy-dep",
-          "note": "no plotting tool; the server returns structured data, not figures."
-        },
-        "notebooks": {
-          "status": "covered",
-          "where": {
-            "notebook": "walkthrough-epigraphist.ipynb",
-            "marker": "plot_findspots("
-          },
-          "note": "an offline plot_findspots figure renders in CI; the RUN_HEAVY branch runs plot_timeline on the fetched I.Sicily corpus."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean plot)."
         }
       }
     },
@@ -1726,11 +1317,6 @@
             "marker": "translate.translate("
           },
           "note": "behind the notebooks' RUN_HEAVY switch."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Corpus reader in-reader translate (BYOAI, optional)",
-          "note": "The reader retains standard checking; explicit clause and lexical-evidence policy selection is available through Python and the CLI."
         }
       }
     },
@@ -1741,9 +1327,9 @@
       "summary": "Optional field-specific queues and seeded samples, compact editable spreadsheets, analysis-bound snapshots, sentence-validated dependency decisions, and multi-reviewer merge with persistent attribution.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "review_preview",
-          "note": "runs baseline annotation and editable CSV export in Pyodide's temporary memory filesystem to preview the spreadsheet workflow."
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1756,10 +1342,6 @@
             "notebook": "walkthrough-nt-koine.ipynb",
             "marker": "to_review_table("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "ReviewScreen"
         }
       }
     },
@@ -1783,11 +1365,6 @@
           "status": "excluded",
           "reason": "needs-network",
           "note": "not shown in a walkthrough cell; fetches on demand."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "the data-store screen fetches the current pin; versioned fetch is via the command console."
         }
       }
     },
@@ -1811,11 +1388,6 @@
           "status": "excluded",
           "reason": "needs-neural-model",
           "note": "not shown in a walkthrough cell; needs the model and the fetched fold."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean greek eval papygreek)."
         }
       }
     },
@@ -1839,11 +1411,6 @@
           "status": "excluded",
           "reason": "needs-neural-model",
           "note": "not shown in a walkthrough cell; needs the model and the fetched orig fold."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean greek eval papygreek --layer orig)."
         }
       }
     },
@@ -1867,11 +1434,6 @@
           "status": "excluded",
           "reason": "needs-neural-model",
           "note": "not shown in a walkthrough cell; needs the model and the fetched fold."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean greek eval dbbe)."
         }
       }
     },
@@ -1895,11 +1457,6 @@
           "status": "excluded",
           "reason": "needs-neural-model",
           "note": "not shown in a walkthrough cell; needs the model."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean greek eval ud --fold proiel --drift)."
         }
       }
     },
@@ -1926,11 +1483,6 @@
             "marker": "to_sqlite("
           },
           "note": "the DDbDP database sits behind the notebooks' RUN_HEAVY switch."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "ddbdp is not in the TUI corpus browser; db search is via the command console."
         }
       }
     },
@@ -1953,11 +1505,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "surfaced through the load_work error guidance shown in existing cells"
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console; no dedicated screen"
         }
       },
       "summary": "Inspect the declared CTS citation scheme (book/line/section) of a fetched Perseus or First1KGreek work."
@@ -1969,8 +1516,9 @@
       "summary": "Conservative, source-span-preserving Greek sentence segmentation with named domain policies and a validated plugin seam.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "segment_greek"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1983,11 +1531,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "greek.segment_text("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "sentence policy selection remains available through the CLI command console."
         }
       }
     },
@@ -2013,11 +1556,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "list_annotation_profiles()"
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Profiles are reachable through the CLI, with no dedicated TUI screen."
         }
       }
     },
@@ -2043,11 +1581,6 @@
             "notebook": "walkthrough-nt-koine.ipynb",
             "marker": "annotation_evidence("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "No field-review evidence selector; use the Python API."
         }
       }
     },
@@ -2058,8 +1591,9 @@
       "summary": "Surface, normalized, and lemma word counts with token/document units, reading-status selections, and explicit population metadata.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "word_counts"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -2072,11 +1606,6 @@
             "notebook": "getting-started.ipynb",
             "marker": ".word_frequencies(view=\"normalized\""
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Explicit counting controls are available in the stats/query/db command console; no dedicated selector in the corpus table."
         }
       }
     },
@@ -2087,8 +1616,9 @@
       "summary": "Strict orthographic folding and Koine/documentary phonetic folding (itacism, vowel-length merger, lunate sigma, Leiden underdots, dropped final nu) for comparing documentary and literary spellings.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "koine_fold"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -2102,11 +1632,6 @@
             "marker": "documentary_phonetic_fold("
           },
           "note": "runs offline in the Koine/documentary orthography comparison cell."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "no dedicated spelling-fold screen in the TUI."
         }
       }
     },
@@ -2117,8 +1642,9 @@
       "summary": "Offline concordance and morphological search over the bundled Nestle 1904 New Testament sample (John 1 + Philemon 1) by lemma, Strong's number, or Robinson morph tag.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "nt_concordance"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -2131,11 +1657,6 @@
             "notebook": "walkthrough-nt-koine.ipynb",
             "marker": "load_nt("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "NT search runs in the corpus browser; no separate concordance screen."
         }
       }
     },
@@ -2146,8 +1667,9 @@
       "summary": "Offline inspection of the local morphological, idiom, and provenance grounding assembled for a Greek passage before any language-model call.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "grounding_preview"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -2160,11 +1682,6 @@
             "notebook": "getting-started.ipynb",
             "marker": "grounding_for("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "the TUI translation popup uses grounding automatically without a separate preview screen."
         }
       }
     },
@@ -2175,8 +1692,9 @@
       "summary": "Exploratory Linear A sign-group family discovery by shared stem and productive suffixes.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "lineara_clusters"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -2189,11 +1707,6 @@
             "notebook": "walkthrough-aegean.ipynb",
             "marker": "find_morphological_clusters("
           }
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the command console (aegean analyze clusters lineara); no dedicated screen."
         }
       }
     },
@@ -2220,11 +1733,6 @@
             "marker": "use_oov_lemma_reranker("
           },
           "note": "behind RUN_HEAVY; also shown in walkthrough-epigraphist.ipynb and walkthrough-nt-koine.ipynb."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "reachable via the Python API and CLI command console; no dedicated TUI toggle."
         }
       }
     },
@@ -2249,10 +1757,6 @@
             "notebook": "walkthrough-nt-koine.ipynb",
             "marker": "strongs_entry("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "BiblicalScreen"
         }
       }
     },
@@ -2263,8 +1767,9 @@
       "summary": "Unified Koine Greek word study combining Strong's lexicon, root family, NT book and Robinson morphology distribution, and verse concordance.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "biblical_word_study"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -2276,10 +1781,6 @@
             "notebook": "walkthrough-nt-koine.ipynb",
             "marker": "word_study("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "BiblicalScreen"
         }
       }
     },
@@ -2290,8 +1791,9 @@
       "summary": "Bidirectional Masoretic (Hebrew/English) and Septuagint (LXX) Psalm number conversion (1–150 MT ↔ 1–151 LXX).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "biblical_psalm"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -2303,10 +1805,6 @@
             "notebook": "walkthrough-nt-koine.ipynb",
             "marker": "convert_psalm("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "BiblicalScreen"
         }
       }
     },
@@ -2317,8 +1815,9 @@
       "summary": "Expansion of early Greek New Testament manuscript nomina sacra contractions (θς, ις, χς, κυ, πνα, etc.) and CNTR diplomatic MES markup.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "biblical_nomina_sacra"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -2330,10 +1829,6 @@
             "notebook": "walkthrough-nt-koine.ipynb",
             "marker": "expand_nomina_sacra("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "BiblicalScreen"
         }
       }
     },
@@ -2358,10 +1853,6 @@
             "notebook": "walkthrough-nt-koine.ipynb",
             "marker": "lxx_books("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "BiblicalScreen"
         }
       }
     },
@@ -2372,8 +1863,9 @@
       "summary": "Septuagint (LXX) passage reader and Greek concordance across all 56 books (including Ecclesiastes), with inline references, Masoretic Psalm numbering (numbering='mt'), automatic offline interlinear (interlinear=True), and unified search_bible()/word_study() parity (fetched lxx-corpus-v2 asset + bundled offline Genesis 1 and Psalm 22 LXX sample).",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "biblical_lxx"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -2385,10 +1877,6 @@
             "notebook": "walkthrough-nt-koine.ipynb",
             "marker": "load_lxx("
           }
-        },
-        "tui": {
-          "status": "covered",
-          "where": "BiblicalScreen"
         }
       }
     },
@@ -2411,10 +1899,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Documented in CLI and API reference; interactive FTS5 sidecars target local cached corpora."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "BiblicalScreen"
         }
       }
     },
@@ -2437,10 +1921,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Local library management is covered via CLI `aegean library` and TUI LibraryScreen."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "LibraryScreen"
         }
       }
     },
@@ -2463,10 +1943,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Covered by CLI `aegean library search` and TUI LibraryScreen."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "LibraryScreen"
         }
       }
     },
@@ -2489,10 +1965,6 @@
           "status": "excluded",
           "reason": "needs-fetch",
           "note": "Offline CI notebooks run without fetching the 3.3 MB nt-editions-v2 release asset."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "BiblicalScreen"
         }
       }
     },
@@ -2515,10 +1987,6 @@
           "status": "excluded",
           "reason": "needs-fetch",
           "note": "Offline CI notebooks run without fetching the 2.0 MB nt-witnesses-v1 release asset."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "BiblicalScreen"
         }
       }
     },
@@ -2541,10 +2009,6 @@
           "status": "excluded",
           "reason": "needs-fetch",
           "note": "Offline CI notebooks run without fetching remote patristic commentary archives."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "BiblicalScreen"
         }
       }
     },
@@ -2568,11 +2032,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Covered by Python API aegean.bundle and CLI aegean bundle create|inspect|verify|extract|hydrate."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Reachable via the TUI command console (aegean bundle ...); no dedicated archive screen."
         }
       }
     },
@@ -2596,10 +2055,6 @@
           "status": "excluded",
           "reason": "needs-fetch",
           "note": "Collection bundles are fetched on demand; offline CI notebooks run without downloading multi-megabyte archives."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "LibraryScreen & BiblicalScreen (Patristics tab)"
         }
       }
     },
@@ -2626,10 +2081,6 @@
             "marker": "browser.serve"
           },
           "note": "Documented alongside the offline quickstart tour; server launch stays commented so headless CI execution remains non-blocking."
-        },
-        "tui": {
-          "status": "covered",
-          "where": "Global key v & Command Palette ('Open Greek visual browser (Web)')"
         }
       }
     },
@@ -2653,11 +2104,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Documented with runnable Python and CLI examples in the Greek NLP, SQLite, and CLI references rather than a walkthrough notebook."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Reachable via the TUI command console (aegean greek syntax-search / valency, aegean db index-syntax) and the visual browser launched with v; no dedicated TUI screen."
         }
       }
     },
@@ -2681,11 +2127,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Documented with runnable examples in the Greek NLP reference and surfaced interactively in the local visual browser."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Reachable via the TUI command console (aegean greek constructions) and the visual browser launched with v; no dedicated TUI screen."
         }
       }
     },
@@ -2709,11 +2150,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Documented in the Greek NLP and CLI references and rendered interactively inside aegean browse."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Terminal screens do not render inline SVG graphics; text outlines remain reachable via the TUI command console (aegean greek diagram --mode text) and SVG views via v."
         }
       }
     },
@@ -2737,11 +2173,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Documented in the aegean.io API reference, CLI reference (aegean greek handout), and the visual browser Export menu."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Reachable via the TUI command console (aegean greek handout) and the visual browser launched with v; no dedicated TUI screen."
         }
       }
     },
@@ -2765,11 +2196,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Documented with runnable Python examples in the Greek NLP reference and exposed as an exploratory panel in aegean browse."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Reachable via the TUI command console (aegean greek discourse) and the visual browser launched with v; no dedicated TUI screen."
         }
       }
     },
@@ -2793,11 +2219,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Evaluation harness for translation workflows documented in the aegean.translate API reference."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Programmatic evaluation suite in aegean.translate; no dedicated TUI screen."
         }
       }
     },
@@ -2821,11 +2242,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Documented with runnable Python and CLI examples in docs/benchmarks.md, wiki/Greek-NLP.md, and wiki/CLI.md, and surfaced interactively in aegean browse."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Reachable via the TUI command console (aegean find --mode hybrid, aegean greek parallels) and the visual browser launched with v; no dedicated TUI screen."
         }
       }
     },
@@ -2849,11 +2265,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Documented with runnable Python and CLI examples in docs/benchmarks.md, wiki/Greek-NLP.md, and wiki/CLI.md, and surfaced interactively in aegean browse."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Reachable via the TUI command console (aegean greek restore) and the visual browser launched with v; no dedicated TUI screen."
         }
       }
     },
@@ -2877,11 +2288,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Documented in wiki/Greek-Browser.md, wiki/CLI.md, and wiki/MCP.md."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Reachable via the TUI command console (aegean greek transliterate) and transparent Latin search fallback."
         }
       }
     },
@@ -2905,11 +2311,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Documented as a one-command CLI workflow (aegean setup / aegean library install --all) in wiki/Installation.md and README.md."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Reachable via the TUI command console (aegean setup) and the one-click One-Stop Staged Setup panel in aegean browse."
         }
       }
     },
@@ -2933,11 +2334,6 @@
           "status": "excluded",
           "reason": "not-applicable",
           "note": "Documented with runnable Python, CLI, and server setup examples in docs/benchmarks.md, wiki/AI-Layer.md, wiki/CLI-AI.md, and wiki/Greek-Browser.md."
-        },
-        "tui": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Reachable via the TUI command console (aegean ai translate-local, aegean ai local-setup) and the Local AI Draft drawer in aegean browse (v)."
         }
       }
     }

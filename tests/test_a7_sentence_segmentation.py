@@ -6,15 +6,14 @@ import pytest
 
 from aegean.core.model import ReadingStatus, SourceAlignment, Token, TokenKind
 from aegean.greek import (
-    POLICY_IDS,
-    POLICY_RULES,
+    RuleBasedSentenceSegmenter,
     SegmentationResult,
     SentenceBoundary,
-    RuleBasedSentenceSegmenter,
     segment_text,
     sentences,
     tokenize_aligned,
 )
+from aegean.greek.sentence_segmentation import POLICY_IDS, POLICY_RULES
 from aegean.greek.pipeline import pipeline, pipeline_tokens
 from aegean.greek.runtime import GreekPipeline
 

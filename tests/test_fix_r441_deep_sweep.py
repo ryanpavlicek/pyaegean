@@ -154,28 +154,6 @@ def test_prebuilt_member_failed_copy_preserves_prior_destination(
     assert dest.read_bytes() == b"old-valid"
 
 
-def test_failed_model_write_preserves_prior_model(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from aegean.greek import tagger
-
-    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path / "cache"))
-    out = tagger.cache_dir() / tagger._MODEL_NAME
-    out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(b"old-valid-model")
-    monkeypatch.setattr(tagger, "_sentences", lambda _source: [])
-    monkeypatch.setattr(tagger, "_train", lambda _sentences, _epochs: ({}, []))
-
-    def broken_open(path: object, *_args: object, **_kwargs: object) -> object:
-        Path(path).write_bytes(b"partial")
-        raise OSError("disk full")
-
-    monkeypatch.setattr(tagger.gzip, "open", broken_open)
-    with pytest.raises(OSError, match="disk full"):
-        tagger.train_tagger(source_dir="fixture", force=True)
-    assert out.read_bytes() == b"old-valid-model"
-
-
 def test_extract_swap_failure_restores_prior_generation(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

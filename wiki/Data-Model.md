@@ -330,7 +330,7 @@ Each entry is either available (carrying model, source, domain, calibration ID,
 sample size, and measured ECE/Brier score) or unavailable with a reason code
 (`missing_calibration`, `unsupported_task`, `unsupported_source`,
 `unsupported_domain`, or `confidence_unavailable`). An unavailable entry means
-no calibrated estimate exists, not a probability of zero.
+no calibrated estimate exists (distinct from a probability of zero).
 
 `confidence_domain=` is supplied explicitly by the caller (pyaegean never
 infers a domain automatically). `greek.use_calibration_registry()` activates the bundled
@@ -448,7 +448,7 @@ fresh load clean: True
 - **Schema versions guard forward compatibility.** `SCHEMA_VERSION` (currently
   `3`; stored as `_meta.schemaVersion` in JSON and `schema_version` in SQLite)
   increments only for changes an older reader would misread. Loading a newer
-  schema version raises `ValueError`; older or missing versions load cleanly
+  schema version raises `ValueError`; older or missing versions still load
   without interpreting unrecognized keys as schema-3 fields.
 
 ```python
@@ -525,7 +525,7 @@ automatically. For files and CSVs, use `aegean.io.from_text`,
 ### 7.2 Registering a custom loader
 
 Registering a loader exposes a custom corpus to `aegean.load(...)` across
-Python, CLI, TUI, and MCP:
+Python, CLI, and MCP:
 
 ```python
 import aegean

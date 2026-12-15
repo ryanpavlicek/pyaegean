@@ -4393,6 +4393,13 @@ button:focus-visible {
   min-width: 0;
 }
 
+.local-mt-output-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
 .local-mt-output-meta > button {
   flex-shrink: 0;
 }

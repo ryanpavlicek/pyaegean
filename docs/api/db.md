@@ -58,7 +58,7 @@ matches = greek.search_syntax("corpus.db", "@genitive_absolute")
 transactionally (`force=True` rebuilds even when already current).
 `syntactic_index_status(path)` inspects index state read-only (`"absent"`,
 `"current"`, or stale/generation mismatch) without mutating the database.
-When no current index exists, `greek.search_syntax()` falls back cleanly to a
+When no current index exists, `greek.search_syntax()` falls back to a
 read-only scan of the `tokens` table.
 
 The CLI equivalents are `aegean db index-syntax corpus.db`,

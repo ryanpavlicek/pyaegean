@@ -56,7 +56,6 @@ _EXAMPLES: tuple[tuple[str, str], ...] = (
     ('search lineara "KU-*-RO"', "wildcard sign-pattern search (* is one sign)"),
     ("stats lineara --top 10", "word frequencies (--signs for single signs)"),
     ("balance lineara HT13", "do the stated accounting totals add up?"),
-    ("geo lineara", "find-site coordinates, Pleiades-aligned"),
     ("bridge linearb po-me", "read a deciphered syllabic word as Greek"),
     ("greek syllabify Ποσειδῶνι", "Greek NLP: syllabification"),
     ('greek pipeline "μῆνιν ἄειδε θεά"', "per-token analysis in one call"),
@@ -65,7 +64,7 @@ _EXAMPLES: tuple[tuple[str, str], ...] = (
     ("bible search φῶς --lxx --offline", "Biblical Greek: Septuagint concordance (offline sample)"),
     ("analyze compare po-me ποιμήν", "cross-script phonetic comparison"),
     ("library status", "unified overview of installed corpora, packs, works, and models"),
-    ("data list", "the fetchable datasets and what is local"),
+    ("library list", "the fetchable datasets and what is local"),
     ("use lineara", "set a session corpus for corpus-first commands"),
     ("show HT13", "…which can then drop the corpus argument"),
 )
@@ -334,7 +333,7 @@ def _history_path() -> Path:
     """Where the shell history persists: ``$XDG_CONFIG_HOME/pyaegean/repl_history``,
     defaulting to ``~/.config/pyaegean/repl_history``, the config-side sibling of
     the data store's :func:`aegean.data.cache_dir` convention (kept out of the store
-    itself so ``aegean data store`` lists downloads only)."""
+    itself so ``aegean library store`` lists downloads only)."""
     base = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
     return Path(base) / "pyaegean" / "repl_history"
 

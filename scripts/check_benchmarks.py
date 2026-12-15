@@ -53,34 +53,11 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     from aegean import greek
 
-    # ── the offline UD/PROIEL baseline table ─────────────────────────────────
-    greek.use_treebank()
-    greek.use_tagger()
-    greek.use_lemmatizer()
-    greek.use_parser()
-    for fold_key, treebank in (("perseus_test", "perseus"), ("proiel_test", "proiel")):
-        expected = claims["offline_baseline_ud"][fold_key]
-        result = greek.evaluate_on_ud(treebank, "test")
-        for metric, want in expected.items():
-            got = round(result[metric] * 100, 2)
-            status = "ok" if abs(got - want) <= TOLERANCE else "DRIFT"
-            print(f"{status:5}  offline {treebank} test {metric}: measured {got} vs published {want}")
-            if status == "DRIFT":
-                failures.append(f"offline {treebank} {metric}: {want} -> {got}")
-
-    # ── the offline lemmatizer's NT number (the wiki/Limitations ~66% claim) ──
-    # This row's protocol is NO backends active (the bare seed + rule layer), so the
-    # backends the baseline table just activated must be switched off first — with them
-    # left on, lemmatize() answers from the treebank and measures the wrong protocol.
-    from aegean.greek.lemmatizer import disable_lemmatizer
-    from aegean.greek.syntax import disable_parser
-    from aegean.greek.tagger import disable_tagger
+    # ── the offline lemmatizer's NT number (the wiki/Limitations ~67% claim) ──
+    # This row's protocol is NO backends active (the bare seed + rule layer).
     from aegean.greek.treebank import disable_treebank
 
     disable_treebank()
-    disable_tagger()
-    disable_lemmatizer()
-    disable_parser()
 
     from aegean.greek import morphology
     from aegean.greek.nt_eval import evaluate_on_nt

@@ -307,7 +307,7 @@ class _JointModel:
             raise NeuralPipelineNotLoadedError(
                 f"could not load the joint model at {model_path} (onnxruntime: {e}) — "
                 f"the cached model looks corrupt or incompletely downloaded. Re-fetch it: "
-                f"run `aegean data remove "
+                f"run `aegean library remove "
                 f"{runtime_variant.dataset if runtime_variant is not None else _DATASET}` "
                 "and retry, or call "
                 f"use_neural_pipeline(force=True)."
@@ -1411,7 +1411,7 @@ def _load_neural_backend(
             raise DataNotAvailableError(
                 f"cached {selected.dataset!r} bundle at {model_dir} does not match the current "
                 f"{selected.model_id!r} pin ({exc}) and could not be refreshed automatically: "
-                f"{fetch_exc}. Run `aegean data fetch {selected.dataset} --force` when online."
+                f"{fetch_exc}. Run `aegean library install {selected.dataset} --force` when online."
             ) from fetch_exc
         candidate = _JointModel(
             model_dir,

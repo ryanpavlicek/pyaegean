@@ -150,8 +150,8 @@ class EmbedManifest:
         manifest_path = model_dir / "manifest.json"
         if not manifest_path.is_file():
             raise EmbedBundleError(
-                f"missing manifest.json in {model_dir}; re-fetch with `aegean data remove {EMBED_DATASET}` "
-                f"and `aegean data fetch {EMBED_DATASET}`."
+                f"missing manifest.json in {model_dir}; re-fetch with `aegean library remove {EMBED_DATASET}` "
+                f"and `aegean library install {EMBED_DATASET}`."
             )
         try:
             raw = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -196,14 +196,14 @@ class EmbedManifest:
                 if got_onnx != onnx_sha:
                     raise EmbedBundleError(
                         f"model.onnx SHA-256 mismatch in {model_dir}: expected {onnx_sha}, got {got_onnx}. "
-                        f"Run `aegean data remove {EMBED_DATASET}` and re-fetch."
+                        f"Run `aegean library remove {EMBED_DATASET}` and re-fetch."
                     )
             if tok_sha:
                 got_tok = _sha256_file(tok_path)
                 if got_tok != tok_sha:
                     raise EmbedBundleError(
                         f"tokenizer.json SHA-256 mismatch in {model_dir}: expected {tok_sha}, got {got_tok}. "
-                        f"Run `aegean data remove {EMBED_DATASET}` and re-fetch."
+                        f"Run `aegean library remove {EMBED_DATASET}` and re-fetch."
                     )
 
         return cls(
@@ -418,7 +418,7 @@ class GreekEmbedder:
         except Exception as exc:
             raise EmbedderNotLoadedError(
                 f"could not load grc-embed ONNX model at {model_path} (onnxruntime: {exc}). "
-                f"Re-fetch with `aegean data remove {EMBED_DATASET}` and retry."
+                f"Re-fetch with `aegean library remove {EMBED_DATASET}` and retry."
             ) from exc
 
         self._providers: tuple[str, ...] = tuple(self._sess.get_providers())

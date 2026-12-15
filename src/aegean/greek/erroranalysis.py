@@ -315,7 +315,7 @@ def nt_error_analysis(
             raise DataNotAvailableError(
                 "NT error analysis requires the full pinned 27-book gold corpus; the bundled "
                 "John 1 + Philemon sample is not an evaluation set. Fetch it with "
-                "'aegean data fetch nt-corpus' and retry."
+                "'aegean library install nt-corpus' and retry."
             )
     gold = nt_eval._gold_sentences(corpus)
     base = tag_sentence if tag_sentence is not None else nt_eval._neural_tagger()

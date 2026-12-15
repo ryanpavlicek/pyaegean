@@ -10,8 +10,8 @@ dictionary glossing, and work loaders.
 
 Every stage is an independent function that can be called directly or chained
 through `pipeline()`. The core package runs offline with zero third-party
-dependencies and no API key. Opt-in treebank, lexicon, pure-Python ML, and
-neural backends fetch their data assets to your local cache on first use.
+dependencies and no API key. Opt-in treebank, lexicon, and neural backends
+fetch their data assets to your local cache on first use.
 
 Each operation has both a Python API (`from aegean import greek`) and a matching
 CLI subcommand (`aegean greek …`, installed via `pip install "pyaegean[cli]"`),
@@ -81,7 +81,7 @@ upgrade accuracy behind the same function calls.
 
 ## One call: `pipeline()`
 
-> **Available in v0.83.0.** Isolated pipeline instances, multi-schema neural
+> **Available in v0.84.0.** Isolated pipeline instances, multi-schema neural
 > conditioning (`grc-joint-v4`), dense semantic and intertextual retrieval
 > (`grc-embed-v1`), exploratory epigraphic and papyrological lacuna restoration
 > (`grc-restore-v1`), philology workbench tools (syntactic search, valency
@@ -120,7 +120,7 @@ aegean greek pipeline "ἐν ἀρχῇ ἦν ὁ λόγος."
 The `src` column flags identity fall-throughs and unresolved misses; a blank
 cell means a lemma rule or model matched (human verification is tracked
 separately by `lemma_verified`). `head`, `rel`, and `feats`
-populate when a parsing or neural backend is active.
+populate when the neural backend is active.
 
 Each `TokenRecord` exposes these fields:
 
@@ -194,7 +194,7 @@ a.normalization_ops                                   # ('unicode:nfc',)
 review workflows. `sentence_id` is stable for unchanged segmentation, and
 `source_token_id` is deterministic for the same document ID and source snapshot.
 Analyses map back by token ordinal so repeated tokens and NFC-equivalent
-spellings cannot collide. JSON CLI, MCP, and TUI outputs flatten these values
+spellings cannot collide. JSON CLI and MCP outputs flatten these values
 into `alignment_*` fields. Each sentence's terminal token also carries the
 `boundary_*` metadata fields.
 
@@ -323,19 +323,18 @@ the syntactic-word projection.
 For a field-by-field guide to interpreting `TokenRecord` and `lemma_source`,
 see [Reading a Parse](Reading-a-Parse).
 
-For interop with external NLP libraries, `aegean.io` provides `from_conllu()` /
-`to_conllu()` (retaining the full row stream) and `to_spacy()` / `from_spacy()`,
-`to_stanza()` / `from_stanza()`, and `to_cltk()` / `from_cltk()` (populating
-native framework fields and storing remaining metadata in a SHA-256-bound
-`aegean.interop/v1` sidecar that detects stale or mismatched data without
-acting as a cryptographic signature). See [Interoperability](Interoperability).
+For lossless CoNLL-U interoperability, `aegean.io` provides `from_conllu()` /
+`to_conllu()` returning `InteropDocument` / `InteropResult` / `InteropReport`
+(retaining the full row stream and storing non-CoNLL-U metadata in a
+SHA-256-bound `aegean.interop/v1` sidecar that detects stale or mismatched data
+without acting as a cryptographic signature). See
+[Interoperability](Interoperability).
 
 `pipeline()` dispatches to whichever backends are active: the zero-dependency
-baseline by default, upgraded by `use_treebank()` / `use_tagger()` /
-`use_lemmatizer()` / `use_parser()`, or replaced in one pass by
-`use_neural_pipeline()`. Calling `pipeline(..., parse=True)` (CLI `--parse`)
-without the neural backend requires `use_parser()` (CLI `--parser`). On the
-CLI, `--treebank`, `--tagger`, `--lemmatizer`, `--neural-lemmatizer`, and
+baseline by default, upgraded for attested lookups by `use_treebank()` /
+`use_paradigms()`, or replaced in one pass by `use_neural_pipeline()`. Calling
+`pipeline(..., parse=True)` (CLI `--parse`) requires the neural pipeline
+(`use_neural_pipeline()`, CLI `--neural`). On the CLI, `--treebank` and
 `--neural` activate the corresponding backend for that invocation. See
 [Choosing a Pipeline](Choosing-a-Pipeline) for choosing a configuration by
 genre and task.
@@ -400,9 +399,8 @@ selected variant. `GreekPipelineConfig` schema 2 records the label, registry
 digest, artifact manifest, and any qualification digests; `AnalysisReceipt`
 schema 4 binds the same selection provenance together with the live runtime
 environment. `GreekPipeline.from_config()` rejects registry drift or
-unavailable labels before loading. On the CLI, pass `--neural-variant LABEL`
-with `--neural`; translation accepts `--greek-backend neural --greek-variant
-LABEL`.
+unavailable labels before loading. CLI commands always use the release-selected
+`default` artifact when `--neural` is passed.
 
 The module-level helpers are a convenience facade over
 `greek.default_pipeline()`. Applications needing concurrent or isolated
@@ -421,10 +419,10 @@ instance.
 The hybrid translator follows the same pattern: omit `greek_pipeline=` in
 `translate()` to use the module default, or pass a `GreekPipeline` instance
 for isolation. From the shell, pass `--greek-backend default|baseline|neural`
-(plus `--greek-variant` when `neural` is selected) and `--greek-long-input` for
-long-sentence handling. Translation provenance records the backend config and
-long-input mode separately from the linguistic grounding sent to the LLM.
-Translation currently uses the pipeline's default sentence policy. See
+and `--greek-long-input` for long-sentence handling. Translation provenance
+records the backend config and long-input mode separately from the linguistic
+grounding sent to the LLM. Translation currently uses the pipeline's default
+sentence policy. See
 [Translation](Translation#which-greek-backend-supplies-the-grounding).
 
 ```python
@@ -541,10 +539,9 @@ imported human correction, and `review_recommended` flags `identity` and
 Once the neural pipeline is active, `pos_tags`/`pos_tag`, `lemmatize`, and
 `parse` route through it, with `parse()` emitting **UD relations** (`nsubj`,
 `obj`, `advcl`, …) and 9-character XPOS tags. Call `disable_neural_pipeline()`
-to return to the baseline cascade. From the CLI, pass `--neural` (optionally
-with `--neural-variant LABEL`) to `tag`, `lemmatize`, `parse`, or `pipeline`.
-Evaluation commands always evaluate the release-selected default and do not
-accept `--neural-variant`.
+to return to the baseline cascade. From the CLI, pass `--neural` to `tag`,
+`lemmatize`, `parse`, or `pipeline`. Evaluation commands always evaluate the
+release-selected default.
 
 **Measured: UD Ancient Greek test folds, official CoNLL 2018 evaluator, through
 the shipped package, gold tokenization:**
@@ -1226,8 +1223,8 @@ greek.pos_tags("ἐν ἀρχῇ ἦν ὁ λόγος, καὶ θεός.")
 #  ('λόγος','NOUN'), (',','PUNCT'), ('καὶ','CCONJ'), ('θεός','NOUN'), ('.','PUNCT')]
 ```
 
-From the shell (`--treebank`, `--tagger`, or `--neural` selects a stronger
-backend; `--json` emits structured output):
+From the shell (`--treebank` or `--neural` selects a stronger backend; `--json`
+emits structured output):
 
 ```bash
 aegean greek tag "ἐν ἀρχῇ ἦν ὁ λόγος, καὶ θεός."
@@ -1247,39 +1244,8 @@ Emitted tags: `DET`, `ADP`, `CCONJ`, `SCONJ`, `PART`, `PRON`, `ADV`, `NUM`,
 
 Open-class precision is limited in baseline mode (verbs such as `ἄειδε` default
 to `NOUN`). Activate the [treebank backend](#treebank-backed-mode-opt-in) for
-attested AGDT forms, or the
-[generalizing POS tagger](#generalizing-pos-tagger-opt-in) /
-[neural pipeline](#the-neural-pipeline-opt-in) for unseen words.
-
-## Generalizing POS tagger (opt-in)
-
-`use_tagger()` activates a pure-Python **averaged-perceptron** sequence tagger
-using affix, shape, accent, and left-to-right context features to tag unseen
-open-class forms without third-party dependencies:
-
-```python
-greek.use_tagger()        # fetches prebuilt model (~2.2 MB, or trains locally), then cached
-greek.pos_tags("ἐν ἀρχῇ ἦν ὁ λόγος")
-greek.disable_tagger()
-```
-
-```bash
-aegean greek tag --tagger "ἐν ἀρχῇ ἦν ὁ λόγος"
-```
-
-It composes with the cascade: closed-class lexicon entries and active treebank
-lookups take precedence on covered forms, and the perceptron tags everything
-else.
-
-**Measured (held-out 90/10 AGDT split, ≈54k tokens, `greek.evaluate_tagger()`):**
-**84.4% POS overall and 83.6% on unseen forms** (versus 0% unseen for lookup
-and ~50% for the suffix heuristic). The cached model is ~2.2 MB and fetched
-lazily on first use.
-
-```python
-greek.evaluate_tagger(holdout=0.1)
-# {'pos_all': 0.844, 'pos_unseen': 0.836, 'n_all': 54036, 'n_seen': 45138, 'n_unseen': 8898}
-```
+attested AGDT forms, or the [neural pipeline](#the-neural-pipeline-opt-in) for
+contextual tagging of unseen words.
 
 ## Morphological analysis
 
@@ -1325,7 +1291,7 @@ a.lemma_certain       # False (reconstructed from ending; see below)
 
 Closed classes (articles, prepositions, conjunctions, particles, pronouns,
 `τις`/`τίς` distinguished by accent, `ὅς`/`ἥ`/`ὅ`, `ἄλλος`/`ἕκαστος`/`πᾶς`,
-low cardinals and ordinals) resolve cleanly offline:
+low cardinals and ordinals) resolve offline:
 
 ```python
 greek.analyze("ὁ")       # (Analysis(lemma='ὁ', pos='DET'),)
@@ -1451,8 +1417,8 @@ greek.lemmatize("νόμου")             # 'νόμος'   (rule layer)
 greek.lemmatize_verbose("πατρός")    # ('πατρός', False)  (3rd declension, not rule-recoverable)
 ```
 
-From the shell (`--treebank`, `--lemmatizer`, `--neural-lemmatizer`, `--neural`
-select backends; `--json` outputs `form`/`lemma`/`known`):
+From the shell (`--treebank` or `--neural` selects a stronger backend; `--json`
+outputs `form`/`lemma`/`known`):
 
 ```bash
 aegean greek lemmatize "λόγου ἦν"
@@ -1463,107 +1429,42 @@ aegean greek lemmatize "λόγου ἦν"
 The rule layer handles regular paradigms only: it cannot restore recessive
 accent shifts (`κυρίῳ → κύριος`), and third-declension stems, indeclinables,
 and suppletive forms pass through unchanged. Use the
-[treebank backend](#treebank-backed-mode-opt-in),
-[generalizing lemmatizer](#generalizing-lemmatizer-opt-in), or
+[treebank backend](#treebank-backed-mode-opt-in), `use_paradigms()`, or the
 [neural pipeline](#the-neural-pipeline-opt-in) for broader coverage.
 
-## Generalizing lemmatizer (opt-in)
+## Dependency parsing (opt-in, neural)
 
-`use_lemmatizer()` enables a pure-Python Chrupała-style **edit-tree**
-lemmatizer with an averaged-perceptron reranker conditioned on POS. From each
-training `(form, lemma)` pair it learns recursive prefix/suffix edit rules
-(including accent and case changes) that generalize to unseen words:
-
-```python
-greek.use_tagger()        # recommended: supplies predicted POS to the reranker
-greek.use_lemmatizer()    # fetches prebuilt model (~7 MB, or trains locally), then cached
-greek.lemmatize("ἀνθρώπων")   # 'ἄνθρωπος'
-greek.disable_lemmatizer()
-```
-
-```bash
-aegean greek lemmatize --lemmatizer "ἀνθρώπων νόμου"
-```
-
-It sits in the cascade after the treebank lookup so attested forms keep their
-gold lemma while unseen forms go to the edit-tree model.
-
-**Measured (held-out 90/10 AGDT split with predicted POS,
-`greek.evaluate_lemmatizer()`):** **84.5% overall and 40.3% on unseen forms**
-(versus 0% unseen for lookup). Cached size is ~7 MB. Because unseen Greek
-lemmas often require stem or accent changes beyond suffix edits, use the
-[neural lemmatizer](#neural-lemmatizer-opt-in) (76.3% on unseen forms) or the
-[neural pipeline](#the-neural-pipeline-opt-in) when higher unseen accuracy is
-needed.
-
-## Neural lemmatizer (opt-in)
-
-The standalone `[neural]` lemmatizer generates lemmas with a fine-tuned
-**GreTa** (Ancient Greek T5) seq2seq model, handling stem alternations and
-accent shifts beyond fixed edit classes and reaching **76.3% on unseen forms**:
-
-```bash
-pip install "pyaegean[neural]"      # onnxruntime + tokenizers; no torch
-```
+Dependency parsing is provided by the joint neural pipeline
+(`use_neural_pipeline()`, `[neural]` extra). Calling `parse()` without an active
+neural pipeline raises `ParserNotLoadedError`. The joint model uses a biaffine
+parser with single-root Chu-Liu/Edmonds MST decoding (handling non-projective
+Ancient Greek trees natively) and returns a `DepTree` with **Universal
+Dependencies** relations (`nsubj`, `obj`, `obl`, `advcl`, `case`, `cop`, …):
 
 ```python
-greek.use_neural_lemmatizer()       # fetches model (~232 MB, one-time) to cache
-greek.lemmatize("θήσονται")         # 'τίθημι'
-greek.lemmatize("λάθωσι")           # 'λανθάνω'
-greek.disable_neural_lemmatizer()
-```
-
-```bash
-aegean greek lemmatize --neural-lemmatizer "θήσονται λάθωσι"
-```
-
-It operates as a hybrid: an embedded gold lookup answers attested forms directly
-and runs the int8 ONNX encoder/decoder via `onnxruntime` (no PyTorch) only on
-unseen forms. It slots into the cascade after the treebank lookup and ahead of
-the edit-tree reranker. Weights derive from CC BY-SA treebanks and are fetched
-to cache rather than bundled (see [Data & Provenance](Data-and-Provenance)).
-
-## Dependency parsing (opt-in, baseline)
-
-`use_parser()` activates a pure-Python transition-based **arc-eager** parser
-with an averaged-perceptron classifier (fetched prebuilt from the shared AGDT
-bundle, or trained locally in ~2–3 minutes if unreachable). `parse()` returns a
-`DepTree` using **AGDT/Prague** dependency labels (`SBJ`, `OBJ`, `ATR`, `ADV`,
-`PRED`, `Aux*`):
-
-```python
-greek.use_treebank()     # optional: improves input POS and lemmas
-greek.use_parser()
+greek.use_neural_pipeline()
 
 tree = greek.parse("ἐν ἀρχῇ ἦν ὁ λόγος")
 print(tree)
-# 1  ἐν     ADP   AuxP  ->3(ἦν)
-# 2  ἀρχῇ   NOUN  ADV   ->1(ἐν)
-# 3  ἦν     VERB  PRED  ->0(ROOT)
-# 4  ὁ      DET   ATR   ->5(λόγος)
-# 5  λόγος  NOUN  SBJ   ->3(ἦν)
+# 1  ἐν     ADP   case   ->2(ἀρχῇ)
+# 2  ἀρχῇ   NOUN  root   ->0(ROOT)
+# 3  ἦν     AUX   cop    ->2(ἀρχῇ)
+# 4  ὁ      DET   det    ->5(λόγος)
+# 5  λόγος  NOUN  nsubj  ->2(ἀρχῇ)
 
-tree.root().form                      # 'ἦν'
-[t.form for t in tree.children(3)]    # ['ἐν', 'λόγος']
+tree.root().form                      # 'ἀρχῇ'
+[t.form for t in tree.children(2)]    # ['ἐν', 'ἦν', 'λόγος']
 ```
 
 ```bash
-aegean greek parse --parser "ἐν ἀρχῇ ἦν ὁ λόγος"     # AGDT/Prague labels
-aegean greek parse --neural "ἐν ἀρχῇ ἦν ὁ λόγος"     # UD relations ([neural] extra)
+aegean greek parse --neural "ἐν ἀρχῇ ἦν ὁ λόγος"
 ```
 
 `DepTree` is a tuple of `DepToken(id, form, lemma, upos, head, relation)` with
 `root()`, `head_of(id)`, `children(id)`, and `is_projective()`. Load gold AGDT
-trees directly with `from aegean.greek.syntax import load_gold_trees`.
-
-**Baseline limitations.** Ancient Greek is heavily **non-projective** (only
-~31% of AGDT sentences are projective), and arc-eager parsing produces only
-projective trees, skipping non-projective sentences during training. Measured
-on held-out AGDT with gold POS: **~0.63 UAS / 0.53 LAS on projective sentences,
-~0.51 / 0.41 across all sentences** (`greek.evaluate_parser()`). For
-non-projective UD dependency trees, use the
-[neural pipeline](#the-neural-pipeline-opt-in). The baseline model (~4 MB, CC
-BY-SA 3.0) is cached locally and disabled via `greek.disable_parser()`.
+trees directly with `from aegean.greek.syntax import load_gold_trees`. For
+measured UAS, LAS, and CLAS across literary, Koine, documentary papyrus, and
+verse folds, see [Benchmarks](Benchmarks).
 
 ## Lexicon (LSJ glossing, opt-in)
 
@@ -2263,38 +2164,10 @@ unseen generalization.
 
 ### Benchmark your own pipeline
 
-`compare_lemmatizers` and `compare_pos_taggers` score any user-supplied
-callable on the same bundled items (18 lemma / 20 POS items). To evaluate
-generalization to unseen text, use the held-out and out-of-domain evaluators
+`benchmark.compare_lemmatizers` and `benchmark.compare_pos_taggers` score any
+user-supplied callable on the same bundled items (18 lemma / 20 POS items). To
+evaluate generalization to unseen text, use the out-of-domain and UD evaluators
 below.
-
-### Held-out generalization
-
-The [generalizing tagger](#generalizing-pos-tagger-opt-in) is evaluated in
-context on a leakage-free 90/10 AGDT sentence split (≈54k tokens), separating
-forms absent from training:
-
-| POS: held-out AGDT | overall | unseen forms |
-| --- | --- | --- |
-| pyaegean tagger (pure Python) | 84.4% | 83.6% |
-
-Because AGDT is the tagger's training source, the **unseen-form** column
-measures generalization (**83.6%** in pure Python). For text from an
-independent annotation project, see
-[out-of-AGDT evaluation](#neutral-evaluation-out-of-agdt) below.
-
-The matching held-out AGDT evaluation for lemmatization (with predicted POS):
-
-| lemma: held-out AGDT | overall | unseen forms |
-| --- | --- | --- |
-| pyaegean lemmatizer (pure Python, edit-tree) | 84.5% | 40.3% |
-| **pyaegean `[neural]` (GreTa seq2seq, opt-in)** | **~92%** | **76.3%** |
-
-Because unseen Greek lemmas often involve stem or accent changes beyond a
-suffix rewrite, the standalone `[neural]` GreTa seq2seq lemmatizer reaches
-**76.3% on unseen forms** (~92% overall as a lookup + seq2seq hybrid) using
-int8 ONNX via `onnxruntime` (no PyTorch). See
-[Neural lemmatizer (opt-in)](#neural-lemmatizer-opt-in).
 
 ### Neutral evaluation (out-of-AGDT)
 
@@ -2308,7 +2181,7 @@ model trains on:
 
 ```python
 from aegean import greek
-greek.use_treebank(); greek.use_neural_lemmatizer()
+greek.use_neural_pipeline()
 greek.evaluate_on_proiel()        # {'lemma': …, 'pos': …, 'n': …}
 ```
 
@@ -2330,21 +2203,22 @@ report.top_share            # fraction of POS errors in the top confusion pair
 ```
 
 Custom gold files matching `benchmark_gold.json` can also be scored with
-`score_lemmatizer`, `score_pos`, `compare_lemmatizers`, `compare_pos_taggers`,
-and `compare_modes`.
+`benchmark.score_lemmatizer`, `benchmark.score_pos`,
+`benchmark.compare_lemmatizers`, `benchmark.compare_pos_taggers`, and
+`benchmark.compare_modes`.
 
 ### Standard-benchmark evaluation (Universal Dependencies)
 
 `greek.evaluate_on_ud(treebank, split)` evaluates the active pipeline on UD
 Ancient Greek (`perseus` or `proiel`, `dev` or `test`) with the pinned official
 CoNLL 2018 scorer. Gold folds are fetched for evaluation only (CC BY-NC-SA);
-`greek.agdt_ud_overlap()` builds the audited sentence exclusion manifest used
-during neural training. Full protocols, leakage controls, and scores appear in
-[Benchmarks](Benchmarks).
+`aegean.greek.ud.agdt_ud_overlap()` builds the audited sentence exclusion
+manifest used during neural training. Full protocols, leakage controls, and
+scores appear in [Benchmarks](Benchmarks).
 
 ```python
-greek.use_treebank(); greek.use_tagger(); greek.use_lemmatizer(); greek.use_parser()
-greek.evaluate_on_ud("proiel", "test")   # {'upos': …, 'lemma': …, 'uas': …, …}
+greek.use_neural_pipeline()
+greek.evaluate_on_ud("proiel", "test", schema="koine_proiel")   # {'upos': …, 'lemma': …, 'uas': …, …}
 ```
 
 ### Evaluation receipts
@@ -2381,32 +2255,29 @@ datasets:
 | `papygreek` | Documentary PapyGreek fold; `--layer reg\|orig`, `--drift` for convention decomposition |
 | `dbbe` | DBBE Byzantine book-epigram fold (tagging only) |
 | `verse` | Small-sample tragedy fold (`--track tragedy\|all`) with wide CIs |
-| `tagger` | Held-out 90/10 AGDT POS evaluation |
-| `lemmatizer` | Held-out 90/10 AGDT lemma evaluation |
-| `parser` | Held-out 90/10 AGDT dependency evaluation |
 
-Select the stack with `--neural`, `--tagger`, `--lemmatizer`, or
-`--neural-lemmatizer`. These commands fetch gold folds and may train pure-Python
-baseline models locally.
+Pass `--neural` to score the shipped joint neural pipeline (omitting it scores
+the zero-dependency baseline). These commands fetch gold folds on first use.
 
 ## Limitations & notes
 
 Scope summary: rule-based morphology covers regular paradigms (athematic,
-contract, and irregular forms require the treebank or neural backend); the
-pure-Python arc-eager parser is projective-only (~31% of AGDT sentences are
-projective; use `--neural` for research parsing); reconstructed IPA reflects
-scholarly conventions; scansion covers hexameter, pentameter, iambic trimeter,
-and seven aeolic cola (not dactylo-epitrite or free astrophic lyric), with
-strictly lexical synizesis. Syntactic search, grammatical construction
-recognition, and SVG diagrams require parsed input (activate `--neural` or load
-a parsed corpus first); `narrow_lexicon_senses()` is a valency-frame reading
-aid rather than automated word-sense disambiguation and leaves full entries
-intact; `track_discourse()` is heuristic and always carries `exploratory=True`;
-and `grc-embed-v1` requires `[neural]` plus a ~115 MB download (use
-`mode="hybrid"` for Greek-to-Greek search so FTS5 lexical matching covers
-verbatim quotations and rare n-grams). Exploratory epigraphic and papyrological
-lacuna restoration (`grc-restore-v1`) requires `[neural]` plus a ~134 MB
-download and always marks every candidate `exploratory=True`; verify proposed
-readings against parallels, letter traces, and stoichedon spacing before citing.
-See [Limitations](Limitations) for complete scope notes and
-[Data & Provenance](Data-and-Provenance) for dataset licenses and provenance.
+contract, and irregular forms require the treebank or neural backend);
+dependency parsing requires the neural pipeline (`--neural`, which handles
+non-projective Ancient Greek trees natively via biaffine + MST decoding);
+reconstructed IPA reflects scholarly conventions; scansion covers hexameter,
+pentameter, iambic trimeter, and seven aeolic cola (not dactylo-epitrite or
+free astrophic lyric), with strictly lexical synizesis. Syntactic search,
+grammatical construction recognition, and SVG diagrams require parsed input
+(activate `--neural` or load a parsed corpus first); `narrow_lexicon_senses()`
+is a valency-frame reading aid rather than automated word-sense disambiguation
+and leaves full entries intact; `track_discourse()` is heuristic and always
+carries `exploratory=True`; and `grc-embed-v1` requires `[neural]` plus a
+~115 MB download (use `mode="hybrid"` for Greek-to-Greek search so FTS5 lexical
+matching covers verbatim quotations and rare n-grams). Exploratory epigraphic
+and papyrological lacuna restoration (`grc-restore-v1`) requires `[neural]`
+plus a ~134 MB download and always marks every candidate `exploratory=True`;
+verify proposed readings against parallels, letter traces, and stoichedon
+spacing before citing. See [Limitations](Limitations) for complete scope notes
+and [Data & Provenance](Data-and-Provenance) for dataset licenses and
+provenance.

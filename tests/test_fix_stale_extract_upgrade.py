@@ -214,7 +214,7 @@ def test_load_neural_backend_offline_stale_bundle_gives_actionable_error(
     monkeypatch.setattr(joint, "fetch", fake_fetch)
     monkeypatch.setattr(joint, "_JointModel", FailingModel)
 
-    with pytest.raises(DataNotAvailableError, match="aegean data fetch grc-joint --force"):
+    with pytest.raises(DataNotAvailableError, match="aegean library install grc-joint --force"):
         joint._load_neural_backend(variant="default", force=False)
 
 
@@ -240,7 +240,7 @@ def test_browser_is_neural_model_cached_rejects_unstamped_or_stale_v3(
     assert _service._is_neural_model_cached() is False
 
     # Offline toggle raises clean PermissionError with --force refresh hint
-    with pytest.raises(PermissionError, match="aegean data fetch grc-joint --force"):
+    with pytest.raises(PermissionError, match="aegean library install grc-joint --force"):
         _service.configure_engine_payload({"neural": True}, offline=True)
 
     # Current v4 stamp -> ready

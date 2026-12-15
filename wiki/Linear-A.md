@@ -564,17 +564,9 @@ aegean stats lineara --signs --top 5
 ```
 
 Phonetic distance, alignment, association tests (χ², log-likelihood,
-Fisher, PMI), collocation, morphological clustering, the compound
-[query engine](Analysis#query-engine), keyness, and dispersion are documented on
-[Analysis](Analysis).
-
-One negative empirical result applies directly to Linear A: a cross-script
-Procrustes alignment calibrated by leave-one-out over the 53 signs shared with
-Linear B recovered no signal (top-1 `0.000`, median rank 26 of 73 against a
-chance median of 37), whereas aligning a script to itself recovers 90.1% of
-signs at rank 1. Distributional embedding alignment carries no recoverable
-Linear A to Linear B correspondence at this corpus scale; see
-[Cross-script alignment, and the null it measured](Analysis#cross-script-alignment-and-the-null-it-measured).
+Fisher, PMI), collocation, morphological clusters (`find_morphological_clusters`),
+the compound [query engine](Analysis#query-engine), keyness, and dispersion are
+documented on [Analysis](Analysis).
 
 ### Command reference (Linear A)
 
@@ -591,7 +583,7 @@ Linear A to Linear B correspondence at this corpus scale; see
 | `aegean analyze structure lineara [HT13]` | Heuristic categories | `--json` |
 | `aegean workbench --corpus lineara` | Launch local browser workbench (`v2.1.0`) | `--damos --state --fetch-images --site --doc` |
 | `aegean cite lineara` | Cite the corpus or filtered subset | `--style --site --period --scribe --support` |
-| `aegean export lineara` | Export JSON / CSV / Parquet / EpiDoc / SQLite / Workbench / RDF Turtle / JSON-LD | see [CLI](CLI) |
+| `aegean export lineara` | Export JSON / CSV / EpiDoc / SQLite / Workbench | see [CLI](CLI) |
 
 ---
 

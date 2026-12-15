@@ -1,3 +1,0 @@
-# aegean.viz
-
-::: aegean.viz

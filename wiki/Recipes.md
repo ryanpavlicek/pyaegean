@@ -13,12 +13,12 @@ bibliography. For installation and terminal setup, see
 | # | Recipe | Corpus / track | Needs a fetch? |
 |---|--------|----------------|----------------|
 | 1 | [Reconcile the accounting of a whole corpus, export the discrepancies](#1--reconcile-the-accounting-of-a-whole-corpus-export-the-discrepancies) | Linear A | no |
-| 2 | [Map a word's distribution](#2--map-a-words-distribution) | Linear A | no (GeoJSON needs `[geo]`) |
+| 2 | [Count a word's attestations by find-site](#2--count-a-words-attestations-by-find-site) | Linear A | no |
 | 3 | [Lemmatize and cite a chapter](#3--lemmatize-and-cite-a-chapter) | Greek | yes (the work) |
 | 4 | [What vocabulary distinguishes a site? (keyness)](#4--what-vocabulary-distinguishes-a-site-keyness) | Linear B / DAMOS | yes (DAMOS) |
 | 5 | [Sound-match a syllabic word against Greek](#5--sound-match-a-syllabic-word-against-greek) | cross-script | no |
 | 6 | [Mine word-families from an undeciphered corpus (and cache it)](#6--mine-word-families-from-an-undeciphered-corpus-and-cache-it) | Linear A | no |
-| 7 | [Ask a grounded question and audit the answer](#7--ask-a-grounded-question-and-audit-the-answer) | any | API key |
+| 7 | [Generate grounded hypotheses and audit the trace](#7--generate-grounded-hypotheses-and-audit-the-trace) | any | API key |
 | 8 | [Scan a line of verse](#8--scan-a-line-of-verse) | Greek | no |
 | 9 | [Type Greek without a Greek keyboard, then syllabify](#9--type-greek-without-a-greek-keyboard-then-syllabify) | Greek | no |
 | 10 | [Read a deciphered syllabic word as Greek (the bridge)](#10--read-a-deciphered-syllabic-word-as-greek-the-bridge) | Linear B / Cypriot | no |
@@ -26,7 +26,7 @@ bibliography. For installation and terminal setup, see
 | 12 | [Build a compound query and pipe the JSON](#12--build-a-compound-query-and-pipe-the-json) | any | no |
 | 13 | [Where does a word concentrate? (dispersion)](#13--where-does-a-word-concentrate-dispersion) | any | no |
 | 14 | [Are two words associated? (collocation stats)](#14--are-two-words-associated-collocation-stats) | any | no |
-| 15 | [Which signs are surprising inside a word?](#15--which-signs-are-surprising-inside-a-word) | Linear A | no |
+| 15 | [Measure sign-bigram association (PMI)](#15--measure-sign-bigram-association-pmi) | Linear A | no |
 | 16 | [Classify documents by structure](#16--classify-documents-by-structure) | Linear A | no |
 | 17 | [Export the Greek NT as an annotated table](#17--export-the-greek-nt-as-an-annotated-table) | Greek NT | yes (NT) |
 | 18 | [Gloss Koine vocabulary offline](#18--gloss-koine-vocabulary-offline) | Greek NT | no |
@@ -37,10 +37,10 @@ bibliography. For installation and terminal setup, see
 | 23 | [Save a stats or keyness table to CSV](#23--save-a-stats-or-keyness-table-to-csv) | any | no |
 | 24 | [Save a query as a reusable corpus, then reload it](#24--save-a-query-as-a-reusable-corpus-then-reload-it) | any | no |
 | 25 | [Find a work in the catalogue, or bring in your own text](#25--find-a-work-in-the-catalogue-or-bring-in-your-own-text) | Greek | no |
-| 26 | [Choose a Greek AI translation workflow](#26--choose-a-greek-ai-translation-workflow) | Greek | API key (generation only) |
+| 26 | [Choose a Greek AI translation workflow](#26--choose-a-greek-ai-translation-workflow) | Greek | API key or local GGUF |
 | 27 | [Search 57,000 papyri without loading them (DDbDP)](#27--search-57000-papyri-without-loading-them-ddbdp) | Greek papyri / DDbDP | yes (DDbDP, ~219 MB) |
 | 28 | [Package, verify, and hydrate a portable research bundle](#28--package-verify-and-hydrate-a-portable-research-bundle) | any | no (pointer corpora optional) |
-| 29 | [Review annotations and adjudicate conflicts in the TUI](#29--review-annotations-and-adjudicate-conflicts-in-the-tui) | any | no (`[tui]` extra) |
+| 29 | [Review, merge, and apply multi-reviewer annotation tables](#29--review-merge-and-apply-multi-reviewer-annotation-tables) | any | no |
 | 30 | [Search Greek syntax, profile verb valency, diagram, and export a handout](#30--search-greek-syntax-profile-verb-valency-diagram-and-export-a-handout) | Greek | optional (`--neural`) |
 | 31 | [Run cross-lingual hybrid RRF search and find intertextual parallels](#31--run-cross-lingual-hybrid-rrf-search-and-find-intertextual-parallels) | Greek / Biblical | yes (`grc-embed-v1`, `[neural]`) |
 | 32 | [Propose exploratory epigraphic and papyrological lacuna restorations](#32--propose-exploratory-epigraphic-and-papyrological-lacuna-restorations) | Greek epigraphy / papyri | yes (`grc-restore-v1`, `[neural]`) |
@@ -59,8 +59,8 @@ these recipes into eight role-based walkthroughs:
 Reporting commands accept `--json` for piping into
 [`jq`](https://jqlang.github.io/jq/) or Python/pandas. Commands whose primary job
 is file output take `-o` (`export`, `db build`, `db add`, `review export`/`review
-apply`, `greek diagram`, `greek handout`, `plot`), and interactive entry points
-(`repl`, `tui`, `browse`, `workbench`, `quickstart`) have no JSON mode.
+apply`, `greek diagram`, `greek handout`), and interactive entry points
+(`repl`, `browse`, `workbench`, `quickstart`) have no JSON mode.
 
 Every CLI corpus argument resolves through `aegean.read_corpus(spec)`: a
 registered id (`lineara`), an Open Greek Corpus work id (`ogc002060`), a
@@ -392,14 +392,14 @@ from the Fq series. Record the version, corpus fingerprint, and citation:
 import aegean
 
 damos = aegean.load("damos")
-print(aegean.__version__)          # 0.83.0
+print(aegean.__version__)          # 0.84.0
 print(damos.fingerprint()[:16])    # ca93e51fd26a8f6c
 print(damos.cite())
 # Aurora, F. (2015). DAMOS (Database of Mycenaean at Oslo). Annotating a fragmentarily
 #   attested language. Procedia - Social and Behavioral Sciences, 198, 21-31. — https://damos.hf.uio.no
 ```
 
-Run `aegean data versions` to add the pinned SHA-256 (`fetched/damos-corpus
+Run `aegean library versions` to add the pinned SHA-256 (`fetched/damos-corpus
 eab9ccdfc4324b62… cached`) to your methods section.
 
 **Task recipes used:**
@@ -411,9 +411,9 @@ eab9ccdfc4324b62… cached`) to your methods section.
 
 ### F · The Aegean-scripts researcher: exploratory, and labeled as such
 
-*Analyze structure in undeciphered Linear A, test a structural hypothesis against
-a null model, and map find-sites.* All exploratory commands label their output as
-unverified leads:
+*Analyze structure in undeciphered Linear A, place a bootstrap confidence
+interval on a corpus statistic, and compare with deciphered Linear B.* All
+exploratory commands label their output as unverified leads:
 
 ```bash
 aegean balance lineara HT13
@@ -434,48 +434,33 @@ aegean analyze clusters lineara --top 3       # exploratory word families
 #  I-DA  → I-DA, I-DA-A, I-DA-DA, I-DA-MI
 ```
 
-Test pattern hypotheses against a null model. Are adjacent repeated signs (as in
-`JA-SA-SA-RA-ME`) more common in Linear A words than expected by chance?
+Quantify uncertainty around corpus statistics with `bootstrap_ci`:
 
 ```python
 import aegean
-from aegean.analysis import monte_carlo_p
+from aegean.analysis import bootstrap_ci
 
-words = [t.text for d in aegean.load("lineara") for t in d.words if "-" in t.text]
-
-def repeat_rate(ws):
-    n = 0
-    for w in ws:
-        signs = w.split("-")
-        n += sum(1 for a, b in zip(signs, signs[1:]) if a == b)
-    return n / len(ws)
-
-res = monte_carlo_p(repeat_rate(words), repeat_rate, words, null="within_word", n=999)
-print(f"observed {res.observed:.4f}  null mean {res.null_mean:.4f}  p = {res.p_value}")
-# observed 0.0384  null mean 0.0424  p = 0.782
+corpus = aegean.load("lineara")
+ci = bootstrap_ci(corpus, lambda docs: sum(len(d.words) for d in docs) / len(docs), n_resamples=999, seed=0)
+print(f"mean words/doc {ci.estimate:.3f}  95% CI [{ci.low:.3f}, {ci.high:.3f}]")
+# mean words/doc 0.802  95% CI [0.718, 0.891]
 ```
 
-The observed rate falls well within the null distribution (p = 0.782). For the
-deciphered Linear B script, the Greek-reading bridge applies directly, and any
-word's attestations map geographically:
+For the deciphered Linear B script, the Greek-reading bridge applies directly,
+and you can list where any word appears across sites:
 
 ```bash
 aegean bridge linearb ko-wo
 # ko-wo → κόρος   (boy, son)
 
-aegean geo lineara --word KU-RO
-# lineara: 'KU-RO' attested at 3 located site(s)
-#  site            lat     lon     count
-#  Haghia Triada   35.06   24.79   32
-#  Phaistos        35.05   24.81   1
-#  Zakros          35.1    26.26   1
+aegean query lineara --where ins-contains-word=KU-RO --limit 5
 ```
 
 **Task recipes used:**
 [1 · reconcile the accounting](#1--reconcile-the-accounting-of-a-whole-corpus-export-the-discrepancies) ·
 [6 · word families](#6--mine-word-families-from-an-undeciphered-corpus-and-cache-it) ·
 [10 · the Greek-reading bridge](#10--read-a-deciphered-syllabic-word-as-greek-the-bridge) ·
-[2 · map a word](#2--map-a-words-distribution) ·
+[2 · find-site distribution](#2--count-a-words-attestations-by-find-site) ·
 [5 · sound-matching](#5--sound-match-a-syllabic-word-against-greek)
 
 ### G · The AI-assisted translator (key-gated)
@@ -513,12 +498,12 @@ aegean ai translate "ὁ δὲ θεὸς ἐγείρει τοὺς νεκρού�
 ```
 
 `result.trace()` separates prompted provisional evidence from post-hoc runtime
-configuration. See recipe 26 for selecting grounding modes, backends, and
-failure policies.
+configuration. See recipe 26 for selecting grounding modes, backends, local
+offline GGUF drafting (`translate-local`), and failure policies.
 
 **Task recipes used:**
 [26 · choose a Greek AI translation workflow](#26--choose-a-greek-ai-translation-workflow) ·
-[7 · ask a grounded question](#7--ask-a-grounded-question-and-audit-the-answer)
+[7 · generate grounded hypotheses](#7--generate-grounded-hypotheses-and-audit-the-trace)
 
 ### H · The toolsmith: one database, and tools for agents
 
@@ -550,7 +535,7 @@ Sicily and Cyrenaica). To expose the toolkit to AI agents over MCP, install
 ```python
 from aegean.mcp_server import TOOLS
 print(len(TOOLS), "tools:", ", ".join(t.__name__ for t in TOOLS[:6]), "…")
-# 31 tools: list_corpora, corpus_info, show_document, search_signs, search_text, balance_accounts …
+# 30 tools: list_corpora, corpus_info, show_document, search_signs, search_text, balance_accounts …
 ```
 
 MCP tools accept registry and catalogue ids only (never arbitrary filesystem
@@ -593,7 +578,6 @@ print(ht.cite())
 
 ```bash
 aegean balance lineara --json | jq '[.[] | select(.balances | not)]' > discrepancies.json
-aegean plot balance lineara -o balance.png      # stated vs computed scatter plot
 ```
 
 Reconciliation infers section boundaries heuristically; inspect discrepancies
@@ -607,30 +591,26 @@ qualifying total using default allowance `max(1, 0.10 * abs(stated_total))`;
 allowance. JSON output records rational `exact_difference`, `exact_balances`, and
 the eligibility policy.
 
-## 2 · Map a word's distribution
+## 2 · Count a word's attestations by find-site
 
-*Count `KU-RO` attestations by find-site and look up Pleiades-aligned
-coordinates:*
+*Count `KU-RO` attestations by find-site and cite the filtered subset:*
 
 ```python
 from collections import Counter
 import aegean
-from aegean import geo
 
 corpus = aegean.load("lineara")
 sites = Counter(d.meta.site for d in corpus
                 if any(t.text == "KU-RO" for t in d.words))
 print(sites.most_common(3))   # [('Haghia Triada', 32), ('Phaistos', 1), ('Zakros', 1)]
-
-coord = geo.site_coordinates()["Haghia Triada"]
-print(coord.lat, coord.lon, coord.pleiades_uri)
-# 35.06 24.79 https://pleiades.stoa.org/places/589672
 ```
 
-With `[geo]` installed (`pip install "pyaegean[geo]"`),
-`geo.word_distribution(corpus, "KU-RO")` returns an EPSG:4326 GeoDataFrame, and
-`aegean geo lineara --output sites.geojson` writes GeoJSON. See
-[Geography](Geography).
+From the shell, query matching inscriptions and group by `site` with `jq`:
+
+```bash
+aegean query lineara --where ins-contains-word=KU-RO --limit 0 --json \
+  | jq '[.inscriptions[].site] | group_by(.) | map({site: .[0], count: length}) | sort_by(-.count)'
+```
 
 ## 3 · Lemmatize and cite a chapter
 
@@ -710,7 +690,6 @@ aegean keyness damos --site Pylos --top 5
 #  to-so-de 143/6998   0/7493      209.71   +8.26       1.6e-47
 #  ko-to-na 130/6998   0/7493      190.52   +8.13       2.5e-43
 #  e-ke     141/6998   2/7493      188.30   +6.24       7.5e-43
-aegean plot keyness damos --site Pylos -o pylos.png
 ```
 
 Interpret G² (significance) together with log-ratio (effect size) and
@@ -726,7 +705,6 @@ keyness(h117, rest117)[:5]
 
 ```bash
 aegean keyness damos --scribe 117 --top 10
-aegean analyze hands damos                    # rank every recorded hand
 ```
 
 DAMOS carries CC BY-NC-SA 4.0 (NonCommercial) and is fetched on demand. See
@@ -782,7 +760,7 @@ aegean analyze clusters lineara --top 10
 aegean cache                              # inspect cache; --clear wipes it
 ```
 
-## 7 · Ask a grounded question and audit the answer
+## 7 · Generate grounded hypotheses and audit the trace
 
 *(Hosted providers require an extra such as `pip install "pyaegean[anthropic]"`
 and an API key; `local` requires an OpenAI-compatible local server and no key.)*
@@ -795,13 +773,13 @@ from aegean import ai
 corpus = aegean.load("lineara")
 grounding = ai.corpus_context(corpus, limit=10) + ai.cooccurrence_evidence(corpus, "KU-RO")
 
-r = ai.ask("What can be said about the function of KU-RO?", grounding=grounding)
-print(r.labeled())     # [EXPLORATORY · ask · …]
+r = ai.decipher_hypotheses("KU-RO", grounding=grounding)
+print(r.labeled())     # [EXPLORATORY · decipher · …]
 print(r.trace())       # grounding facts grouped by source
 ```
 
 ```bash
-aegean ai ask "What is KU-RO?" --corpus lineara --trace
+aegean ai hypotheses "KU-RO" --corpus lineara --trace
 aegean ai providers             # anthropic · gemini · grok · local · openai · openrouter
 aegean ai eval                  # grounding-fidelity eval
 ```
@@ -1049,27 +1027,26 @@ print(fishers_exact(joint, n1, n2, total))                       # 1.60e-06
 
 Prefer Fisher's exact test when joint counts are small. See [Analysis](Analysis).
 
-## 15 · Which signs are surprising inside a word?
+## 15 · Measure sign-bigram association (PMI)
 
-*Score per-transition surprisal (in bits) with a token-weighted sign-bigram
-model to flag unusual spellings:*
+*Score adjacent sign pairs inside words by pointwise mutual information (in bits)
+to identify tightly bound sign sequences:*
 
 ```python
 import aegean
-from aegean.analysis import train_sign_bigram_model, word_surprisal
+from aegean.analysis import sign_bigram_pmis
 
 corpus = aegean.load("lineara")
-model = train_sign_bigram_model(corpus.word_frequencies())
+pmis = sign_bigram_pmis(corpus.word_frequencies())
 
-ws = word_surprisal(model, "KU-RO")
-print("mean bits/transition:", round(ws.mean, 2))    # 2.16
-print([(s.from_, s.to, round(s.bits, 2)) for s in ws.steps])
-# [('^', 'KU', 4.03), ('KU', 'RO', 2.06), ('RO', '$', 0.39)]
+print("KU-RO PMI (bits):", round(pmis[("KU", "RO")], 2))   # 3.29
+print("JA-SA PMI (bits):", round(pmis[("JA", "SA")], 2))   # 2.8
 ```
 
-`^` and `$` mark word boundaries. High surprisal on a hapax flags possible
-foreign names, abbreviations, or transcription errors for manual inspection. See
-[Analysis](Analysis) and [Limitations](Limitations).
+High PMI highlights sign pairs that co-occur far more often than their
+individual frequencies predict; because rare pairs have high raw PMI, interpret
+scores alongside token frequency and `pmi_interval`. See [Analysis](Analysis)
+and [Limitations](Limitations).
 
 ## 16 · Classify documents by structure
 
@@ -1142,9 +1119,9 @@ print(len(john.documents[0].tokens), "tokens")   # 61
 print(len(bible.nt_books()), "books")            # 27
 ```
 
-`--level token` works with `csv` and `parquet`; other formats are `json`,
-`epidoc`, and `sqlite`. The NT dataset is CC0 (Nestle 1904 base + CC0
-annotations). Run `aegean bible books nt` to list all 27 books and accepted
+`--level token` works with `csv`; the other supported export formats are `json`,
+`epidoc`, `sqlite`, and `workbench`. The NT dataset is CC0 (Nestle 1904 base +
+CC0 annotations). Run `aegean bible books nt` to list all 27 books and accepted
 aliases (`matthew`/`matt`/`mt`). See [New Testament](New-Testament) and
 [Greek NLP](Greek-NLP).
 
@@ -1272,21 +1249,21 @@ See [Data & Provenance](Data-and-Provenance).
 *Record exact package and dataset hashes for a methods section:*
 
 ```bash
-aegean data list                  # fetchable datasets with downloaded status and sizes
-aegean data versions              # reproducibility manifest (version + SHA-256)
-aegean data store                 # local store path and contents
-aegean data fetch damos-corpus    # one-time download (no-op once cached)
-aegean data remove damos-corpus   # delete one dataset (--all clears all)
+aegean library list                  # fetchable datasets with downloaded status and sizes
+aegean library versions              # reproducibility manifest (version + SHA-256)
+aegean library store                 # local store path and contents
+aegean library install damos-corpus  # one-time download (no-op once cached)
+aegean library remove damos-corpus   # delete one dataset (--all clears all)
 ```
 
 ```python
 import aegean
 print(aegean.__version__, aegean.registered_scripts())
-# 0.83.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
+# 0.84.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
-Include `aegean --version` and the relevant rows from `aegean data versions` (or
-package everything into a portable research bundle in recipe 28). Set
+Include `aegean --version` and the relevant rows from `aegean library versions`
+(or package everything into a portable research bundle in recipe 28). Set
 `PYAEGEAN_CACHE` to relocate the store. See
 [Data & Provenance](Data-and-Provenance) and [Installation](Installation).
 
@@ -1522,7 +1499,7 @@ and [Finding any other work](Greek-Works-and-Books#3-finding-any-other-work).
 
 ```bash
 aegean review export john1.json --annotate --annotated-output john1-analysis.json --selection unverified -o review.csv
-# Edit review.csv (or triage interactively with `aegean tui --review review.csv`; see recipe 29):
+# Edit review.csv in a spreadsheet (or proof inline in `aegean browse`; see recipe 29):
 aegean review apply john1-analysis.json review.csv -o reviewed.json
 ```
 
@@ -1540,6 +1517,13 @@ decisions stale. See [Greek NLP](Greek-NLP) and recipe 29.
 *(Grounding runs locally once model and dictionary assets are cached; generation
 requires a hosted API key or a local server.)* Select `mode` based on the passage
 and backend accuracy; erroneous parses or glosses can mislead the model.
+
+For strictly local offline drafting with `pyaegean-grc-gemma4-12b` (over Ollama,
+LM Studio, `llama-server`, or optional `pyaegean[local-mt]`), run
+`aegean ai local-setup` and `aegean ai translate-local` (with optional
+`--stream`, `--chunk-chars`, and `--translation-memory` for offline
+`grc-embed-v1` parallels), or call `translate.translate_local()` in Python. For
+hosted or general-purpose OpenAI-compatible providers:
 
 ```python
 from aegean import greek, translate
@@ -1683,44 +1667,29 @@ hydrated = hydrate_bundle("cypriot_study.zip", dest="./hydrated_cypriot")
 print(len(hydrated.corpus), "documents")   # 180 documents
 ```
 
-## 29 · Review annotations and adjudicate conflicts in the TUI
+## 29 · Review, merge, and apply multi-reviewer annotation tables
 
-*Triage low-confidence predictions or resolve disagreements between two
-reviewers interactively in the terminal UI (`pip install "pyaegean[tui]"`):*
-
-```bash
-# 1. Export an editable review table from an analyzed corpus
-aegean review export john1.json --annotate --annotated-output john1-analysis.json \
-  --selection unverified -o review.csv
-
-# 2. Open the review table directly in the TUI
-aegean tui --review review.csv
-
-# Or pass --review twice to merge two reviewers' copies and adjudicate conflicts:
-aegean tui --review alice.csv --review bob.csv --corpus john1-analysis.json
-```
-
-Inside the Review screen (`ReviewScreen`), sentence context, morphological
-predictions, offline lexicon glosses, and conflict options display beside the
-token queue:
-
-| Key | Action |
-|-----|--------|
-| `a` | accept current prediction |
-| `e` | edit correction, note, or evidence |
-| `1` / `2` / `3` | select numbered reviewer option on a conflicted field |
-| `d` / `x` | defer or reject prediction |
-| `n` / `p` | jump to next or previous unresolved token |
-| `f` | cycle filter (`all`, `unresolved`, `conflicts`, `flagged`) |
-| `s` | save back to CSV (preserving immutable snapshot hashes and `.companion.json`) |
-
-After saving (`s`), apply the adjudicated CSV back to the saved analysis:
+*Export a calibrated-risk review queue, merge two reviewers' sheets with
+conflict reporting, and apply verified decisions back to the corpus (or proof
+annotations inline in `aegean browse`):*
 
 ```bash
-aegean review apply john1-analysis.json review.csv -o reviewed.json
+# 1. Export an editable review table (stores immutable snapshot metadata in review.companion.json)
+aegean review export john1.json --annotate --neural --with-confidence --confidence-domain literary \
+  --annotated-output john1-analysis.json --layout editable --priority calibrated-risk --budget 50 -o review.csv
+
+# 2. Share copies (alice.csv, bob.csv) for spreadsheet review, then merge with conflict reporting:
+aegean review merge alice.csv bob.csv -c john1-analysis.json -o merged.csv --on-conflict report
+
+# 3. Resolve any reported conflicts in merged.csv and apply verified edits back:
+aegean review apply john1-analysis.json merged.csv -o reviewed.json --reviewer "Review team"
 ```
 
-See [TUI](TUI) and [Validation and Review](Validation-and-Review).
+For visual single-scholar proofing with calibrated uncertainty highlighting,
+SVG syntax diagrams, and direct persistence to SQLite or verified research
+bundles, launch `aegean browse john1-analysis.json` and expand **Edit
+Annotation** in the right-hand inspector. See [Greek Visual Browser](Greek-Browser)
+and [Validation and Review](Validation-and-Review).
 
 ## 30 · Search Greek syntax, profile verb valency, diagram, and export a handout
 
@@ -1789,7 +1758,7 @@ parallels = greek.find_parallels(
 
 For interactive visual exploration with the Intertextual Parallels drawer and
 Hybrid search toggle, run `aegean browse`. Record the `grc-embed-v1` SHA-256
-digest from `aegean data versions`, search mode, and Matryoshka dimension when
+digest from `aegean library versions`, search mode, and Matryoshka dimension when
 citing results; see [Citing Computational Assistance](Citing-Computational-Assistance).
 
 ## 32 · Propose exploratory epigraphic and papyrological lacuna restorations
@@ -1826,7 +1795,7 @@ for rank, cand in enumerate(res.candidates, 1):
 
 For interactive restoration while reading an inscription or papyrus, open the
 **Restore Lacuna** drawer in `aegean browse`. Record the `grc-restore` SHA-256
-digest from `aegean data versions`, `domain`, and diplomatic settings when
+digest from `aegean library versions`, `domain`, and diplomatic settings when
 documenting exploratory proposals; see
 [Citing Computational Assistance](Citing-Computational-Assistance).
 
@@ -1836,13 +1805,13 @@ documenting exploratory proposals; see
 
 - **Outputs depend on dataset versions.** Counts above reflect the shipped
   datasets and can shift on upstream updates; pin versions with `cite()`,
-  `aegean data versions`, or `aegean bundle create`.
+  `aegean library versions`, or `aegean bundle create`.
 - **Heuristic analyses are exploratory leads.** Accounting reconciliation
   (recipe 1), structure classification (16), morphological clusters (6), and
-  sign surprisal (15) infer structure absent from the editions. Verify against
+  sign-bigram PMI (15) infer structure absent from the editions. Verify against
   the source documents.
-- **Cross-script phonetic matching is a ranking signal**, not an absolute score
-  (recipe 5), because defective syllabic spelling inflates edit distances.
+- **Cross-script phonetic matching is a relative ranking signal** (recipe 5),
+  because defective syllabic spelling inflates edit distances.
 - **AI outputs are exploratory** (recipes 7 and 26). Hosted providers require
   credentials; `local` requires a running local server. Every result carries an
   exploratory label and provenance trace and must never be cited as an attested

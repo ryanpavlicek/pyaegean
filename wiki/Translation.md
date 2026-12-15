@@ -19,8 +19,8 @@ case, voice, clause structure, and matched idiom glosses, with provenance and
 coverage recorded in the trace. Incorrect local predictions can still mislead a
 model; edition annotations and human field decisions can be supplied separately.
 
-For the remaining generative capabilities (gloss, decipherment hypotheses, ask,
-summarize, extract), provider setup, response caching, and grounding evaluation,
+For the remaining generative capabilities (gloss, decipherment hypotheses,
+NLP assist), provider setup, response caching, and grounding evaluation,
 see [AI Layer](AI-Layer).
 
 ---
@@ -30,10 +30,14 @@ see [AI Layer](AI-Layer).
 ```python
 from aegean import translate
 
-# build local grounding, then call the model
+# build local grounding, then call a hosted or local provider
 r = translate.translate("ἦν ὁ λόγος", script="greek", client=client)
 print(r.labeled())     # translation with EXPLORATORY header
 print(r.trace())       # local evidence, status, and audit data
+
+# or run the specialist local Ancient Greek translator (Ollama / LM Studio / llama-server / GGUF)
+local_r = translate.translate_local("Ἐν ἀρχῇ ἦν ὁ λόγος", register="koine_nt", translation_memory=True)
+print(local_r.labeled())
 ```
 
 ```bash
@@ -42,20 +46,32 @@ aegean ai translate "ἦν ὁ λόγος" --script greek --target English --tra
 aegean ai translate "ἦν ὁ λόγος" --greek-backend neural --verify --check-policy clauses --trace
 aegean ai translate "KU-RO DA-RO" --script lineara    # exploratory: Linear A is undeciphered
 echo "μῆνιν ἄειδε θεά" | aegean ai translate -         # '-' reads stdin
+
+# Local Ancient Greek specialist translator (zero-dep against Ollama / LM Studio / llama-server, or GGUF)
+aegean ai local-setup
+aegean ai translate-local "Ἐν ἀρχῇ ἦν ὁ λόγος" --register koine_nt --translation-memory --stream
 ```
 
-The Python module exposes translation, grounding, and fidelity-evaluation functions:
+The Python module exposes hybrid translation, local specialist translation, grounding, and fidelity-evaluation functions:
 
 | Function | Returns | Purpose |
 | --- | --- | --- |
 | `translate.translate(text, *, script=, target=, mode=, glosses=, lexical_evidence=, verify=, check_policy=, style=, source_context=, max_tokens=, greek_pipeline=, greek_long_input=, grounding_failure=, grounding=, client=)` | `ExploratoryResult` | Build local grounding, attach supplied evidence and optional `source_context`, and call the model (optionally checking with `verify=True` and `check_policy="clauses"`). |
+| `translate.translate_local(text, *, register=, grounded=, translation_memory=, chunk_chars=, backend=, model=, base_url=, quant=, gguf_path=, max_tokens=, temperature=, ...)` | `ExploratoryResult` | Translate Ancient Greek locally using the specialist `pyaegean-grc-gemma4-12b` GGUF model or an OpenAI-compatible local server, with paragraph/sentence-aware chunking (`chunk_chars=900`) and optional offline `grc-embed-v1` translation memory. |
+| `translate.translate_local_stream(text, *, ...)` | `Iterator[dict]` | Stream local Ancient Greek translation token deltas and chunk/final events incrementally. |
 | `translate.grounding_for(text, script, *, mode=, glosses=, lexical_evidence=, greek_pipeline=, greek_long_input=, grounding_failure=)` | `list[GroundingItem]` | Return local grounding without making a provider call (set `lexical_evidence="contextual"` for bounded dictionary sense excerpts with construction cues from active lexica). |
 | `translate.evaluate_translation_fidelity(configs, *, cases=None, client=None)` | `FidelityComparisonReport` | Run a multi-register translation fidelity comparison across six philological dimensions (`DEFAULT_FIDELITY_CASES` or custom `TranslationEvalCase` lists), separating corrections from regressions (`ConfigDelta`) with deterministic SHA-256 receipts (`score_translation_case`, `render_fidelity_report`). |
 
-All of these are re-exported from `aegean.translate`. The CLI command `aegean ai
-translate` calls `translate.translate` and exposes `--check-policy clauses`,
-`--lexical-evidence contextual`, repeatable `--dictionary ID`,
-`--source-context` / `--source-context-file`, and `--max-tokens`.
+All of these are re-exported from `aegean.translate`, along with local helper
+utilities (`chunk_greek_passage`, `retrieve_translation_memory`,
+`local_mt_status`, `download_local_mt_model`, `render_ollama_modelfile`). The
+CLI command `aegean ai translate` calls `translate.translate` and exposes
+`--check-policy clauses`, `--lexical-evidence contextual`, repeatable
+`--dictionary ID`, `--source-context` / `--source-context-file`, and
+`--max-tokens`. `aegean ai translate-local` calls `translate.translate_local`
+(or `translate.translate_local_stream` with `--stream`), and `aegean ai
+local-setup` inspects local servers, GGUF quantization tiers (`Q4_K_M`,
+`Q5_K_M`, `Q6_K`, `Q8_0`), and downloads verified weights.
 
 ---
 
@@ -122,9 +138,9 @@ result = translate.translate(
 
 On the CLI, `--greek-backend default|baseline|neural` selects the same behavior
 (`default` uses the facade; `baseline` and `neural` construct isolated instances
-for that invocation). Under `neural`, `--greek-variant default|fast|compact|balanced`
-selects the runtime artifact. Currently only `default` is published; reserved
-labels fail before any provider call with no fallback. By contrast, lower-level
+for that invocation). In Python, `GreekPipeline.neural(variant="default")`
+accepts a variant label (currently only `default` is published; reserved
+labels fail before any provider call with no fallback). By contrast, lower-level
 `aegean.ai.translate` performs no automatic Greek analysis and forwards only
 explicit `grounding=` items.
 
@@ -231,9 +247,9 @@ diverges from their parts: `ἐφ' ἡμῖν` means "in our power" ("upon us" l
 to". Token lemmas and cases reinforce a literal reading, so phrase-level idiom
 glosses are included by default in both `mode="morphology"` and `mode="full"`.
 
-The lexicon is a curated bundled file (`data/bundled/greek/idioms.json`), not an
-exhaustive dictionary. `ai.idiom_glosses(text)` returns one `GroundingItem` per
-match (source `lexicon:idiom`) and never raises:
+The bundled file (`data/bundled/greek/idioms.json`) is a curated list of common
+Greek idioms. `ai.idiom_glosses(text)` returns one `GroundingItem` per match
+(source `lexicon:idiom`) and never raises:
 
 ```python
 from aegean import ai
@@ -253,8 +269,7 @@ Matching uses surface forms and lemmas (no full syntactic parser):
   Coverage tracks the active lemmatizer.
 
 On overlapping spans, the longest idiom wins and shorter sub-idioms are suppressed;
-duplicate glosses are removed. Idiom glosses provide lexical hints, not syntactic
-annotations.
+duplicate glosses are removed. Idiom glosses supply phrase-level lexical hints.
 
 ---
 
@@ -343,8 +358,9 @@ imported lazily on call. Keys are read from environment variables and never logg
 | Google Gemini | `gemini` | `GEMINI_API_KEY` | `gemini-2.5-pro` |
 | OpenRouter | `openrouter` | `OPENROUTER_API_KEY` | `openai/gpt-4o-mini` |
 
-Install a single provider or install all three SDKs via `[ai]` (Grok, OpenRouter,
-and `local` share the `openai` SDK):
+Install a single provider or install all three SDKs via `[ai]` (Grok and
+OpenRouter share the `openai` SDK; `local` uses Python's standard library with
+no extra SDK):
 
 ```bash
 pip install "pyaegean[anthropic]"    # default provider
@@ -420,7 +436,6 @@ For deterministic Linear A analysis and cited decipherment hypotheses, see
 | `--lexical-evidence` | `concise` | `concise` or `contextual` (bounded excerpts from active dictionaries; requires Greek `full`/`lemma` or `--verify`, with glosses). |
 | `--dictionary` | none | Activate a hosted dictionary for this command (repeatable; requires Greek `full`/`lemma` or `--verify`, with glosses). |
 | `--greek-backend` | `default` | `default` (module facade), `baseline` (isolated), or `neural` (isolated joint model). Greek only. |
-| `--greek-variant` | `default` | Runtime artifact for `--greek-backend neural`: `default`, `fast`, `compact`, or `balanced`. Only qualified labels are accepted. Greek only. |
 | `--greek-long-input` | `strict` | Neural long-input policy: `strict`, `partial`, or `windowed`. Greek only. |
 | `--grounding-failure` | `best-effort` | `best-effort` keeps available evidence and records degradations; `strict` aborts before any provider call on required-stage failure. |
 | `--provider` | `anthropic` | `anthropic`, `openai`, `grok`, `gemini`, `openrouter`, or `local`. |
@@ -433,7 +448,17 @@ For deterministic Linear A analysis and cited decipherment hypotheses, see
 aegean ai translate "σπεῖρε τὴν ἄρουραν" --script greek --mode full --trace
 aegean ai translate "ἦν ὁ λόγος" --greek-backend neural --verify --trace
 aegean ai translate "KU-RO DA-RO" --script lineara --trace   # exploratory
+aegean ai translate-local "Ἐν ἀρχῇ ἦν ὁ λόγος" --register koine_nt --translation-memory --chunk-chars 900 --stream
 ```
+
+For local specialist translation, `aegean ai translate-local` supports
+`--register`, `--grounded` / `--no-grounded`, `--translation-memory` (up to 2
+offline `grc-embed-v1` parallel examples from cached NT/LXX/Classical bundles
+with zero implicit downloads), `--chunk-chars` (default `900`, `0` disables),
+`--stream`, `--backend auto|server|llama_cpp`, `--url`, `--model`, `--quant`
+(`Q4_K_M`, `Q5_K_M`, `Q6_K`, `Q8_0`), and `--gguf`. Run `aegean ai local-setup`
+to inspect cached GGUF tiers, detect local servers, or download a verified GGUF
+from `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`.
 
 Shared CLI conventions (`-` for stdin, `--json`, `--output/-o`) are documented on
 [CLI](CLI).

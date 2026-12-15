@@ -1,23 +1,14 @@
-"""Two independent defects: the REPL's inline-JSON probes and label propagation's round budget.
+"""REPL inline-JSON probes with UTF-8 BOM payloads.
 
 The REPL decides twice whether a token is a corpus — once to validate ``use``, once to decide
 whether a corpus-first line names its own corpus. Both probes must agree with what
 :func:`aegean.core.resolve.read_corpus` actually loads, or the shell rewrites a line to read a
 corpus the user did not name. A UTF-8 BOM is the case that separates them: it decodes to a
 character, it is not whitespace, and the readers accept it.
-
-Label propagation runs rounds until no node changes label. Stopping earlier returns labels still
-in flight, which reads as a community split into fragments; the round budget must follow the
-graph, and a run that exhausts it must say so.
 """
 
 from __future__ import annotations
 
-import warnings
-
-import pytest
-
-from aegean.analysis.multivariate import _default_max_iters, label_propagation
 from aegean.cli._repl import (
     _looks_like_corpus,
     _opens_json,
@@ -104,73 +95,3 @@ class TestReplSessionCorpusSubstitution:
             "linearb",
             "HT13",
         ]
-
-
-def _path_graph(n: int) -> tuple[list[str], list[tuple[str, str, float]]]:
-    """A path of ``n`` nodes: one connected community, and the structure that makes a label
-    travel furthest, so it is the slowest shape for propagation to settle."""
-    nodes = [f"n{i:04d}" for i in range(n)]
-    return nodes, [(nodes[i], nodes[i + 1], 1.0) for i in range(n - 1)]
-
-
-class TestLabelPropagationBudget:
-    @pytest.mark.parametrize("n", [100, 200, 300])
-    def test_a_connected_path_resolves_to_one_community(self, n: int) -> None:
-        # A path is connected, so the settled labelling is a single community. A budget that
-        # runs out mid-propagation reports it as several, which is a wrong answer, not a
-        # coarse one.
-        nodes, edges = _path_graph(n)
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            got = label_propagation(nodes, edges)
-        assert len(set(got.values())) == 1
-        assert got == label_propagation(nodes, edges, max_iters=100_000)
-
-    def test_an_exhausted_budget_warns_and_the_labelling_is_wrong(self) -> None:
-        nodes, edges = _path_graph(200)
-        with pytest.warns(UserWarning, match=r"still moving .* budget of 50 rounds"):
-            cut = label_propagation(nodes, edges, max_iters=50)
-        settled = label_propagation(nodes, edges, max_iters=100_000)
-        # The warning is the only thing separating these two returns.
-        assert len(set(cut.values())) > len(set(settled.values())) == 1
-
-    def test_a_settled_run_is_silent(self) -> None:
-        nodes, edges = _path_graph(40)
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            label_propagation(nodes, edges, max_iters=100_000)
-
-    def test_derived_budget_covers_the_documented_scale(self) -> None:
-        # "A few hundred nodes" must settle without the caller naming a budget: a path needs
-        # about 0.6 rounds per node, so the budget has to clear that across the range.
-        for n in (100, 200, 300, 500, 632):
-            assert _default_max_iters(n) >= 0.6 * n
-
-    def test_derived_budget_regimes(self) -> None:
-        assert _default_max_iters(632) == 632, "peak where the two limbs meet"
-        assert _default_max_iters(633) < _default_max_iters(632), "work allowance takes over"
-        assert _default_max_iters(2000) < _default_max_iters(1000), "budget falls with size"
-        # Never below the floor, and never a division by zero on a degenerate graph.
-        for n in (0, 1, 2, 6, 8000, 10_000, 10**6):
-            assert _default_max_iters(n) >= 50
-
-    def test_empty_and_single_node_graphs(self) -> None:
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            assert label_propagation([], []) == {}
-            assert label_propagation(["only"], []) == {"only": 0}
-
-    def test_small_graph_results_are_unchanged_and_deterministic(self) -> None:
-        # Two cliques joined by a weak bridge: the derived budget is the floor here, so the
-        # community structure and the seeded determinism are exactly as before.
-        nodes = ["a1", "a2", "a3", "b1", "b2", "b3"]
-        edges: list[tuple[str, str, float]] = [
-            ("a1", "a2", 5.0), ("a1", "a3", 5.0), ("a2", "a3", 5.0),
-            ("b1", "b2", 5.0), ("b1", "b3", 5.0), ("b2", "b3", 5.0),
-            ("a3", "b1", 1.0),
-        ]
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            com = label_propagation(nodes, edges, seed=3)
-        assert com["a1"] == com["a2"] == com["a3"] != com["b1"] == com["b2"] == com["b3"]
-        assert com == label_propagation(nodes, edges, seed=3)

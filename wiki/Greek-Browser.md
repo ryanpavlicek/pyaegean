@@ -32,10 +32,6 @@ print(srv.url)
 srv.stop()
 ```
 
-From the terminal UI (`aegean tui`), press **`v`** (or open the Command Palette
-with `ctrl+p` → **Launch Greek Visual Browser**) to start the local browser on
-the currently open corpus or passage.
-
 ---
 
 ## CLI options
@@ -145,12 +141,18 @@ The browser renders a three-pane scholarly reader:
    - **Exploratory Local AI Draft drawer (`Tools` → `Local AI Draft`, `EXPLORATORY`):**
      runs `pyaegean-grc-gemma4-12b` locally against a detected loopback server
      (Ollama `:11434`, LM Studio `:1234`, `llama-server` `:8080`) or optional
-     in-process `llama-cpp-python` (`GET /api/translate/local/status`,
-     `POST /api/translate/local`). Includes register selection, a toggle for
-     offline `grc-joint-v4` parse + lexicon grounding, a **Use Active Text**
+     in-process `llama-cpp-python` (`GET /api/translate/local/status`, streaming
+     `POST /api/translate/local/stream` via SSE with JSON fallback
+     `POST /api/translate/local`). Supports incremental token streaming with a
+     **Cancel** control that preserves partial output, **Copy** and **Export
+     .md** actions, register selection, automatic paragraph/sentence chunking
+     (`chunk_chars=900`), a toggle for offline `grc-joint-v4` parse + lexicon
+     grounding, an optional offline **Translation Memory** toggle (attaching up
+     to 2 `grc-embed-v1` parallel examples from cached NT/LXX/Classical bundles
+     with a `TM ready` badge and zero implicit downloads), a **Use Active Text**
      button, and a `Local AI Draft` shortcut inside the translation banner.
-     Scholarly parallel translations stay intact, and `/api/translate/local`
-     rejects non-loopback `base_url` values with HTTP `400`.
+     Scholarly parallel translations stay intact, and local translation
+     endpoints reject non-loopback `base_url` values with HTTP `400`.
    - **Parallel English translations & NT editions:** align cached open-licensed
      English translations inline beneath passages (`aegean library install
      translations`, covering the World English Bible NT, Updated Brenton
@@ -256,8 +258,8 @@ enabled, the browser keeps interactive latency and RAM usage bounded:
   `/api/annotations/save-sqlite`, `/api/annotations/export-bundle`,
   `/api/analyze-text`, `/api/scan`, `/api/word`, `/api/diagram`,
   `/api/discourse`, `/api/search/syntax`, `/api/parallels`, `/api/restore`,
-  `/api/export`) verify same-origin loopback `Origin` headers and never delete
-  bundled core data.
+  `/api/translate/local`, `/api/translate/local/stream`, `/api/export`) verify
+  same-origin loopback `Origin` headers and never delete bundled core data.
 - Passing `--offline` disables all remote fetches from the UI and API.
 
 ---
@@ -268,6 +270,5 @@ enabled, the browser keeps interactive latency and RAM usage bounded:
   server and JSON payload functions.
 - [The CLI](CLI) and [CLI Cheatsheet](CLI-Cheatsheet): `aegean browse` alongside
   the rest of the CLI.
-- [The TUI](TUI): launching the browser from `aegean tui` with `v`.
 - [Biblical & Koine Greek](New-Testament) and [Greek NLP](Greek-NLP): underlying
   editions, lexica, commentaries, and NLP backends.

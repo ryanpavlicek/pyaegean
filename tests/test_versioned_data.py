@@ -344,7 +344,7 @@ def test_versions_manifest_includes_history_with_cached_flags(tmp_path, monkeypa
     assert data.versions()["fetched"]["isicily-corpus"]["history"][0]["cached"] is True
 
 
-# ── (E) CLI surface: `data versions` lists history, `data fetch --version` works ─
+# ── (E) CLI surface: `library versions` lists history ──────────────────────────
 def _runner():  # type: ignore[no-untyped-def]
     pytest.importorskip("typer")
     from typer.testing import CliRunner
@@ -354,41 +354,18 @@ def _runner():  # type: ignore[no-untyped-def]
     return CliRunner(), _build_app()
 
 
-def test_cli_data_versions_lists_the_historical_pin_json() -> None:
+def test_cli_library_versions_lists_the_historical_pin_json() -> None:
     runner, app = _runner()
-    res = runner.invoke(app, ["data", "versions", "--json"])
+    res = runner.invoke(app, ["library", "versions", "--json"])
     assert res.exit_code == 0, res.output
-    manifest = json.loads(res.output)
+    manifest = json.loads(res.stdout)
     hist = manifest["fetched"]["isicily-corpus"]["history"]
     assert [h["version"] for h in hist] == ["v3", "v2", "v1"]
     assert hist[-1]["sha256"] == _RECOVERED_V1["isicily-corpus"]
 
 
-def test_cli_data_versions_table_shows_a_versioned_row() -> None:
+def test_cli_library_versions_table_shows_a_versioned_row() -> None:
     runner, app = _runner()
-    res = runner.invoke(app, ["data", "versions"])
+    res = runner.invoke(app, ["library", "versions"])
     assert res.exit_code == 0, res.output
     assert "isicily-corpus@v1" in res.output
-
-
-def test_cli_data_fetch_version(tmp_path, monkeypatch):  # type: ignore[no-untyped-def]
-    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path / "cache"))
-    src = tmp_path / "v1.json"
-    src.write_bytes(b"v1-cli")
-    monkeypatch.setitem(data._REMOTE, "isicily-corpus", DataSpec(name="isicily-corpus", url="", license="x"))
-    _pin_history(monkeypatch, "isicily-corpus", src)
-    runner, app = _runner()
-    res = runner.invoke(app, ["data", "fetch", "isicily", "--version", "v1", "--json"])
-    assert res.exit_code == 0, res.output
-    payload = json.loads(res.output)
-    assert payload["version"] == "v1"
-    assert Path(payload["path"]) == tmp_path / "cache" / "pyaegean" / "isicily-corpus@v1"
-    assert Path(payload["path"]).read_bytes() == b"v1-cli"
-
-
-def test_cli_data_fetch_unknown_version_exits_nonzero(tmp_path, monkeypatch):  # type: ignore[no-untyped-def]
-    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path / "cache"))
-    runner, app = _runner()
-    res = runner.invoke(app, ["data", "fetch", "isicily", "--version", "v999"])
-    assert res.exit_code != 0
-    assert "no version" in (res.output + (res.stderr if hasattr(res, "stderr") else ""))

@@ -67,20 +67,23 @@ _EXPECTED_CATALOG_AUTOCOMPLETE_IDS: tuple[str, ...] = (
 
 
 def test_index_html_and_app_js_autocomplete_wiring_parity() -> None:
-    """All 13 browser search/filter inputs exist in index.html and are bound in app.js."""
+    """All 13 browser search/filter inputs exist in index.html and are bound in the JS modules."""
     html = _INDEX_HTML.read_text(encoding="utf-8")
-    js = _APP_JS.read_text(encoding="utf-8")
+    js = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in sorted([_APP_JS, *(_STATIC_DIR / "js").glob("*.js")])
+    )
 
     html_ids = set(re.findall(r'\bid="([^"]+)"', html))
     for elem_id in _EXPECTED_GREEK_AUTOCOMPLETE_IDS:
         assert elem_id in html_ids, f"missing input #{elem_id} in index.html"
         assert f'attachGreekAutocomplete($("#{elem_id}")' in js, (
-            f"input #{elem_id} is not wired to attachGreekAutocomplete in app.js"
+            f"input #{elem_id} is not wired to attachGreekAutocomplete in browser JS modules"
         )
     for elem_id in _EXPECTED_CATALOG_AUTOCOMPLETE_IDS:
         assert elem_id in html_ids, f"missing input #{elem_id} in index.html"
         assert f'attachCatalogAutocomplete($("#{elem_id}")' in js, (
-            f"input #{elem_id} is not wired to attachCatalogAutocomplete in app.js"
+            f"input #{elem_id} is not wired to attachCatalogAutocomplete in browser JS modules"
         )
 
 
@@ -88,7 +91,7 @@ def test_index_html_and_app_js_autocomplete_wiring_parity() -> None:
 def test_app_js_executes_against_live_browser_server(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Execute real app.js functions in Node.js against a live local HTTP server."""
+    """Execute the real ES module graph (app.js + js/*.js) in Node.js against a live HTTP server."""
     monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
     svc._CORPUS_CACHE.clear()
     svc._clear_page_cache()
@@ -97,12 +100,10 @@ def test_app_js_executes_against_live_browser_server(
     port = server.port
 
     node_script = r"""
-const fs = require("fs");
-const vm = require("vm");
+const { pathToFileURL } = require("url");
 
 const baseUrl = process.argv[1];
 const appJsPath = process.argv[2];
-const code = fs.readFileSync(appJsPath, "utf8");
 
 function makeClassList() {
   const s = new Set();
@@ -177,45 +178,35 @@ async function testFetch(url, opts) {
 }
 
 let exported = null;
-const sandbox = {
-  console,
-  URL,
-  URLSearchParams,
-  AbortController,
-  Set,
-  Map,
-  Promise,
-  setTimeout,
-  clearTimeout,
-  requestAnimationFrame: (fn) => fn(),
-  fetch: testFetch,
-  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
-  navigator: { clipboard: { writeText: async () => {} } },
-  window: {
-    innerWidth: 1440,
-    innerHeight: 900,
-    scrollX: 0,
-    scrollY: 0,
-    addEventListener: () => {},
-    location: { origin: baseUrl, href: baseUrl + "/" },
-  },
-  document: {
-    documentElement: makeElem("html"),
-    body: makeElem("body"),
-    querySelector: (sel) => getBySel(sel),
-    querySelectorAll: () => [],
-    createElement: (tag) => makeElem(tag),
-    createDocumentFragment: () => makeElem("fragment"),
-    addEventListener: () => {},
-  },
-  __PYAEGEAN_TEST_HOOK__: (api) => { exported = api; },
+globalThis.requestAnimationFrame = (fn) => fn();
+globalThis.fetch = testFetch;
+globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+Object.defineProperty(globalThis, "navigator", {
+  value: { clipboard: { writeText: async () => {} } },
+  configurable: true,
+});
+globalThis.window = {
+  innerWidth: 1440,
+  innerHeight: 900,
+  scrollX: 0,
+  scrollY: 0,
+  addEventListener: () => {},
+  location: { origin: baseUrl, href: baseUrl + "/" },
 };
-sandbox.globalThis = sandbox;
-sandbox.self = sandbox;
-
-vm.runInNewContext(code, sandbox, { filename: appJsPath });
+globalThis.document = {
+  documentElement: makeElem("html"),
+  body: makeElem("body"),
+  querySelector: (sel) => getBySel(sel),
+  querySelectorAll: () => [],
+  createElement: (tag) => makeElem(tag),
+  createDocumentFragment: () => makeElem("fragment"),
+  addEventListener: () => {},
+};
+globalThis.self = globalThis;
+globalThis.__PYAEGEAN_TEST_HOOK__ = (api) => { exported = api; };
 
 (async () => {
+  await import(pathToFileURL(appJsPath).href);
   if (!exported) throw new Error("app.js test hook did not register");
 
   // 1. apiGet MUST serialize query params object into URL query string!
@@ -432,8 +423,8 @@ vm.runInNewContext(code, sandbox, { filename: appJsPath });
   exported.state.offline = true;
   await exported.fetchLinearAAsset("lineara-commentary");
   exported.state.offline = false;
-  const prevSandboxFetch = sandbox.fetch;
-  sandbox.fetch = async (url, init) => {
+  const prevSandboxFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
     if (String(url).includes("/api/library/fetch")) {
       return {
         ok: true,
@@ -450,7 +441,7 @@ vm.runInNewContext(code, sandbox, { filename: appJsPath });
       throw new Error("fetchLinearAAsset failed unexpectedly: " + toastText);
     }
   } finally {
-    sandbox.fetch = prevSandboxFetch;
+    globalThis.fetch = prevSandboxFetch;
     exported.state.offline = true;
   }
 
@@ -463,8 +454,8 @@ vm.runInNewContext(code, sandbox, { filename: appJsPath });
   if (!exported.state.localMTStatus || !Array.isArray(exported.state.localMTStatus.models) || exported.state.localMTStatus.models.length !== 4) {
     throw new Error("loadLocalMTStatus did not populate 4 GGUF model specs");
   }
-  const prevFetch2 = sandbox.fetch;
-  sandbox.fetch = async (url, init) => {
+  const prevFetch2 = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
     if (String(url).includes("/api/translate/local") && init && init.method === "POST") {
       return {
         ok: true,
@@ -488,7 +479,7 @@ vm.runInNewContext(code, sandbox, { filename: appJsPath });
       throw new Error("runLocalMT did not render exploratory draft: " + (outEl ? outEl.innerHTML : "missing"));
     }
   } finally {
-    sandbox.fetch = prevFetch2;
+    globalThis.fetch = prevFetch2;
   }
 
   console.log(JSON.stringify({

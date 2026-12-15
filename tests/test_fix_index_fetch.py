@@ -84,12 +84,14 @@ def test_fetch_stores_under_the_on_disk_name(store, tmp_path, monkeypatch) -> No
 
 def test_cli_fetch_then_list_agree(app, store, tmp_path, monkeypatch) -> None:
     _register_index(monkeypatch, tmp_path)
-    out = ok(app, "data", "fetch", NAME)
-    assert ON_DISK in out  # the printed destination is the real stored artifact
-    row = next(
-        r for r in json.loads(ok(app, "data", "list", "--json")) if r["name"] == NAME
-    )
-    assert row["downloaded"] is True and row["bytes"] == len(PAYLOAD)
+    res = runner.invoke(app, ["library", "install", NAME, "--json"])
+    assert res.exit_code == 0, _output(res)
+    installed = json.loads(res.stdout)
+    assert ON_DISK in (installed[0]["path"] or "")  # destination is the real stored artifact
+    list_res = runner.invoke(app, ["library", "list", "--json"])
+    assert list_res.exit_code == 0, _output(list_res)
+    row = next(r for r in json.loads(list_res.stdout) if r["id"] == NAME)
+    assert row["installed"] is True and row["bytes"] == len(PAYLOAD)
 
 
 def test_second_fetch_is_a_noop_from_the_on_disk_name(store, tmp_path, monkeypatch) -> None:
@@ -143,11 +145,11 @@ def test_corrupt_raw_copy_is_replaced_by_a_fresh_download(store, tmp_path, monke
 
 
 def test_remove_deletes_a_raw_named_stray(app, store, tmp_path, monkeypatch) -> None:
-    """`data remove` also sees the raw-named artifact an older fetch left behind."""
+    """`library remove` also sees the raw-named artifact an older fetch left behind."""
     _register_index(monkeypatch, tmp_path)
     store.mkdir(parents=True, exist_ok=True)
     (store / NAME).write_bytes(PAYLOAD)  # pre-fix state: raw name only
-    ok(app, "data", "remove", NAME)
+    ok(app, "library", "remove", NAME)
     assert not (store / NAME).exists() and not (store / ON_DISK).exists()
 
 

@@ -46,10 +46,10 @@ _DEMO_DIR = _REPO / "docs" / "demo"
 _NOTEBOOKS_DIR = _REPO / "notebooks"
 _MKDOCS_PATH = _REPO / "mkdocs.yml"
 
-# The four secondary surfaces the ledger tracks (the Python API and the CLI carry
+# The three secondary surfaces the ledger tracks (the Python API and the CLI carry
 # every capability and are not tracked). Pinned here so a surface can't be dropped
 # from the manifest silently.
-_SURFACES = ("demo", "mcp", "notebooks", "tui")
+_SURFACES = ("demo", "mcp", "notebooks")
 
 # The controlled vocabulary of exclusion reasons. Pinned in the test AND asserted
 # equal to the manifest's own ``exclusion_reasons`` keys, so the documented set and

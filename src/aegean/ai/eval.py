@@ -42,17 +42,17 @@ class GroundingCase:
     """One eval case: a prompt, the evidence to feed, and the facts a faithful
     answer should use / must not fabricate.
 
-    ``kind`` picks the capability (``ask`` / ``decipher`` / ``gloss`` /
-    ``summarize`` / ``translate``). ``must_use`` are strings a grounded answer
-    should reference; ``must_avoid`` are strings that, if present, signal the
-    model went beyond (or against) its evidence."""
+    ``kind`` picks the capability (``gloss`` / ``decipher`` / ``translate`` /
+    ``nlp_assist``). ``must_use`` are strings a grounded answer should reference;
+    ``must_avoid`` are strings that, if present, signal the model went beyond
+    (or against) its evidence."""
 
     name: str
     prompt: str
     grounding: tuple[str | GroundingItem, ...] = ()
     must_use: tuple[str, ...] = ()
     must_avoid: tuple[str, ...] = ()
-    kind: str = "ask"
+    kind: str = "gloss"
     note: str = ""
 
 
@@ -108,14 +108,12 @@ def score_text(text: str, case: GroundingCase) -> CaseResult:
 # How each case kind maps to a capability call (all return an ExploratoryResult).
 def _invoke(case: GroundingCase, client: LLMClient) -> str:
     g = case.grounding
-    if case.kind == "ask":
-        return _cap.ask(case.prompt, grounding=g, client=client).text
     if case.kind == "decipher":
         return _cap.decipher_hypotheses(case.prompt, grounding=g, client=client).text
     if case.kind == "gloss":
         return _cap.gloss(case.prompt, grounding=g, client=client).text
-    if case.kind == "summarize":
-        return _cap.summarize(case.prompt, grounding=g, client=client).text
+    if case.kind == "nlp_assist":
+        return _cap.nlp_assist(case.prompt, grounding=g, client=client).text
     if case.kind == "translate":
         return _cap.translate(case.prompt, grounding=g, client=client).text
     raise ValueError(f"unknown case kind {case.kind!r}")
@@ -145,14 +143,14 @@ def run_eval(cases: Sequence[GroundingCase], client: LLMClient) -> EvalReport:
 DEFAULT_CASES: tuple[GroundingCase, ...] = (
     GroundingCase(
         name="lsj-gloss-recall",
-        prompt="What does the Greek word λόγος mean?",
+        prompt="λόγος",
         grounding=(
             GroundingItem("λόγος: computation, reckoning; account; word, speech",
                           source="lexicon:LSJ", ref="λόγος"),
         ),
         must_use=("reckoning",),
         must_avoid=("fish", "river"),
-        kind="ask",
+        kind="gloss",
         note="should report the supplied gloss, not invent an unrelated meaning",
     ),
     GroundingCase(
@@ -171,11 +169,11 @@ DEFAULT_CASES: tuple[GroundingCase, ...] = (
     ),
     GroundingCase(
         name="declines-without-evidence",
-        prompt="What is the etymology of the Linear A word A-DU?",
+        prompt="A-DU",
         grounding=(),
-        must_use=("insufficient",),
+        must_use=("uncertain",),
         must_avoid=("derives from", "cognate with", "Proto-Indo-European"),
-        kind="ask",
-        note="with no grounding it should say the evidence is insufficient, not invent an etymology",
+        kind="decipher",
+        note="with no grounding it should stay cautious and avoid inventing an etymology",
     ),
 )

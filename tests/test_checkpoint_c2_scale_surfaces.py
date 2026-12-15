@@ -1,15 +1,9 @@
 """Regression tests for scale and surface polish:
 - Zero-copy Corpus.load() for fresh-allocating loaders (preserving cached-loader isolation)
 - Bounded offset/limit pagination on MCP list/query tools
-- Non-blocking TUI corpus loading with stale-result suppression
 """
 
 from __future__ import annotations
-
-import asyncio
-import threading
-
-import pytest
 
 import aegean
 from aegean import mcp_server as m
@@ -154,69 +148,3 @@ def test_mcp_greek_catalog_search_signs_and_balance_pagination() -> None:
         m.greek_catalog(offset=-1),
     ):
         assert isinstance(res, dict) and "offset must be >= 0" in res["error"]
-
-
-# ── TUI non-blocking corpus loading ──────────────────────────────────────────
-
-
-def test_tui_corpus_load_runs_off_ui_thread_and_discards_stale_load(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    pytest.importorskip("textual")
-    from textual.widgets import Static
-
-    from aegean.tui import data as adapter
-    from aegean.tui.app import AegeanApp
-    from aegean.tui.screens.corpus import CorpusBrowserScreen
-    from aegean.tui.widgets import DocTable
-
-    assert hasattr(CorpusBrowserScreen._load_corpus_worker, "__wrapped__")
-
-    ui_tid = threading.get_ident()
-    worker_tids: list[int] = []
-    slow_started = threading.Event()
-    release_slow = threading.Event()
-    slow_corpus = _mini_corpus("SLOW_DOC")
-    fast_corpus = _mini_corpus("FAST_DOC")
-
-    def fake_read(spec: str) -> Corpus:
-        worker_tids.append(threading.get_ident())
-        if spec == "slow-corpus":
-            slow_started.set()
-            release_slow.wait(timeout=5.0)
-            return slow_corpus
-        if spec == "fast-corpus":
-            return fast_corpus
-        raise adapter.TuiError(f"unknown {spec}")
-
-    monkeypatch.setattr(adapter, "read_corpus_spec", fake_read)
-
-    async def body() -> None:
-        app = AegeanApp()
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.open_corpus("slow-corpus")
-            await pilot.pause()
-            screen = app.screen
-            assert isinstance(screen, CorpusBrowserScreen)
-            # Immediate loading status before worker finishes.
-            assert "loading slow-corpus" in str(screen.query_one("#corpus-status", Static).content)
-            assert slow_started.wait(timeout=5.0)
-            # Supersede the slow load with a fast load before releasing slow.
-            app.open_corpus("fast-corpus")
-            await pilot.pause()
-            release_slow.set()
-            await app.workers.wait_for_complete()
-            await pilot.pause()
-            assert screen._loaded_id == "fast-corpus"
-            docs = screen.query_one("#corpus-docs", DocTable)
-            assert docs.row_count == 1
-            assert docs.is_valid_row_index(docs.get_row_index("FAST_DOC"))
-            assert worker_tids and all(tid != ui_tid for tid in worker_tids)
-
-    loop = asyncio.new_event_loop()
-    try:
-        loop.run_until_complete(body())
-    finally:
-        release_slow.set()
-        loop.close()

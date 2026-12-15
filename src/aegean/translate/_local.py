@@ -31,7 +31,8 @@ import threading
 import unicodedata
 import urllib.error
 import urllib.request
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -343,15 +344,37 @@ def download_local_mt_model(
         return dest
 
 
+def _probe_one_server(name: str, base_url: str, timeout: float) -> dict[str, Any] | None:
+    req = urllib.request.Request(
+        f"{base_url}/models",
+        headers={"Accept": "application/json"},
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            raw = resp.read(65536)
+        data = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return None
+    models: list[str] = []
+    if isinstance(data, dict) and isinstance(data.get("data"), list):
+        for entry in data["data"]:
+            if isinstance(entry, dict) and entry.get("id"):
+                models.append(str(entry["id"]))
+    return {"name": name, "base_url": base_url, "models": models}
+
+
 def probe_local_servers(
     urls: tuple[tuple[str, str], ...] | None = None,
     *,
-    timeout: float = 0.45,
+    timeout: float = 2.0,
 ) -> list[dict[str, Any]]:
     """Probe loopback OpenAI-compatible local servers (Ollama, LM Studio, llama-server).
 
-    Only queries configured loopback URLs with a short bounded timeout; never
-    contacts external hosts or raises on connection refusal.
+    Queries configured loopback URLs concurrently with a bounded timeout (default
+    ``2.0`` s so cold Ollama ``/v1/models`` responses are detected reliably while
+    unreachable loopback ports still refuse in milliseconds). Never contacts
+    external hosts or raises on connection refusal.
     """
     candidates: list[tuple[str, str]] = []
     seen: set[str] = set()
@@ -369,25 +392,15 @@ def probe_local_servers(
             candidates.append((name, norm))
             seen.add(norm)
 
-    found: list[dict[str, Any]] = []
-    for name, base_url in candidates:
-        req = urllib.request.Request(
-            f"{base_url}/models",
-            headers={"Accept": "application/json"},
-            method="GET",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                raw = resp.read(65536)
-            data = json.loads(raw.decode("utf-8"))
-        except Exception:
-            continue
-        models: list[str] = []
-        if isinstance(data, dict) and isinstance(data.get("data"), list):
-            for entry in data["data"]:
-                if isinstance(entry, dict) and entry.get("id"):
-                    models.append(str(entry["id"]))
-        found.append({"name": name, "base_url": base_url, "models": models})
+    if not candidates:
+        return []
+    if len(candidates) == 1:
+        hit = _probe_one_server(candidates[0][0], candidates[0][1], timeout)
+        return [hit] if hit is not None else []
+
+    with ThreadPoolExecutor(max_workers=min(4, len(candidates))) as pool:
+        futs = [pool.submit(_probe_one_server, name, base_url, timeout) for name, base_url in candidates]
+        found = [res for fut in futs if (res := fut.result()) is not None]
     return found
 
 
@@ -396,6 +409,25 @@ def _is_asset_cached_offline(asset_id: str) -> bool:
     if spec is None:
         return False
     return bool(present_paths(spec, cache_dir()))
+
+
+def _translation_memory_ready_offline() -> bool:
+    """Return True when grc-embed-v1 is ready offline and at least one semantic index is ready."""
+    try:
+        from ..greek.embed import embed_backend_info, semantic_index_status
+
+        info = embed_backend_info()
+        if not info.get("ready_offline"):
+            return False
+        for target in ("nt", "lxx", "classical-greek"):
+            try:
+                if semantic_index_status(target, offline=True).ready:
+                    return True
+            except Exception:
+                continue
+        return False
+    except Exception:
+        return False
 
 
 def local_mt_status(*, probe_servers: bool = False) -> dict[str, Any]:
@@ -416,12 +448,14 @@ def local_mt_status(*, probe_servers: bool = False) -> dict[str, Any]:
     env_url = os.environ.get("PYAEGEAN_LOCAL_URL", "").strip() or None
     env_model = os.environ.get("PYAEGEAN_LOCAL_MODEL", "").strip() or None
 
+    tm_ready = _translation_memory_ready_offline()
     grounding_assets = {
         "grc_joint_cached": _is_grc_joint_cached_offline()
         and importlib.util.find_spec("onnxruntime") is not None,
         "autenrieth_cached": _is_asset_cached_offline("autenrieth-index"),
         "middle_liddell_cached": _is_asset_cached_offline("middle-liddell-index"),
         "dodson_bundled": True,
+        "translation_memory_ready": tm_ready,
     }
 
     ready = bool(
@@ -441,6 +475,7 @@ def local_mt_status(*, probe_servers: bool = False) -> dict[str, Any]:
         "cached_models": cached_tiers,
         "models": all_tiers,
         "grounding": grounding_assets,
+        "translation_memory_ready": tm_ready,
     }
 
 
@@ -741,13 +776,284 @@ def _build_offline_scaffold(
     return compact, runtime, tuple(grounding_items)
 
 
+DEFAULT_CHUNK_CHARS = 900
+
+_TM_TARGETS_BY_REGISTER: dict[str, tuple[str, ...]] = {
+    "koine_nt": ("nt", "lxx"),
+    "lxx_koine": ("lxx", "nt"),
+    "patristic": ("nt", "lxx", "classical-greek"),
+    "koine": ("nt", "lxx", "classical-greek"),
+    "documentary": ("nt", "lxx", "classical-greek"),
+    "epic_verse": ("classical-greek", "nt"),
+    "drama": ("classical-greek", "nt"),
+    "history_prose": ("classical-greek", "nt"),
+    "philosophy_oratory": ("classical-greek", "nt"),
+    "classical": ("classical-greek", "nt"),
+    "verse": ("classical-greek", "nt"),
+}
+
+
+@dataclass(frozen=True, slots=True)
+class TranslationMemoryMatch:
+    """One offline parallel Greek/English example retrieved via ``grc-embed-v1``."""
+
+    ref: str
+    source: str
+    greek: str
+    english: str
+    translation_source: str
+    similarity: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "ref": self.ref,
+            "source": self.source,
+            "greek": self.greek,
+            "english": self.english,
+            "translation_source": self.translation_source,
+            "similarity": round(float(self.similarity), 4),
+        }
+
+
+def _truncate_tm_text(raw: str, max_chars: int) -> str:
+    clean = re.sub(r"\s+", " ", (raw or "").strip())
+    if len(clean) <= max_chars:
+        return clean
+    cut = clean[: max_chars - 1].rsplit(" ", 1)[0].rstrip(" ,;:")
+    return (cut if len(cut) >= max_chars // 2 else clean[: max_chars - 1].rstrip()) + "\u2026"
+
+
+def _resolve_hit_english_offline(
+    *,
+    source: str,
+    doc_id: str,
+    ref: str,
+    meta: dict[str, Any],
+) -> tuple[str, str] | None:
+    """Resolve a cached parallel English translation for one semantic hit strictly offline."""
+    from ..browser._translations import (
+        lookup_classical_translations,
+        lookup_doc_translation,
+        lookup_verse_translations,
+    )
+
+    src_low = (source or "").strip().lower()
+    if src_low == "nt" or src_low.startswith("nt:") or src_low.startswith("nt-"):
+        pt = lookup_verse_translations([ref], is_lxx=False)
+        if pt is not None and pt.by_ref and ref in pt.by_ref:
+            return pt.by_ref[ref], pt.source
+        return None
+    if src_low == "lxx" or src_low.startswith("lxx:") or src_low.startswith("lxx-"):
+        pt = lookup_verse_translations([ref], is_lxx=True)
+        if pt is not None and pt.by_ref and ref in pt.by_ref:
+            return pt.by_ref[ref], pt.source
+        return None
+    if "classical" in src_low:
+        tlg_id = str(meta.get("tlg_id") or meta.get("work_id") or doc_id or "").strip()
+        if tlg_id:
+            pt = lookup_classical_translations(tlg_id, [ref])
+            if pt is not None:
+                if pt.by_ref and ref in pt.by_ref:
+                    return pt.by_ref[ref], pt.source
+                if pt.document_text:
+                    return pt.document_text, pt.source
+        return None
+    pt_doc = lookup_doc_translation(doc_id)
+    if pt_doc is not None and pt_doc.document_text:
+        return pt_doc.document_text, pt_doc.source
+    return None
+
+
+def retrieve_translation_memory(
+    text: str,
+    *,
+    register: str | None = None,
+    limit: int = 2,
+    min_similarity: float = 0.52,
+) -> list[TranslationMemoryMatch]:
+    """Retrieve up to ``limit`` similar cached Greek/English parallel passages strictly offline.
+
+    Uses already-cached ``grc-embed-v1`` + pre-built semantic indexes and cached
+    English translation bundles (``nt-translations``, ``lxx-translations``,
+    ``classical-translations``). Never triggers network downloads or on-the-fly
+    corpus indexing; returns ``[]`` cleanly when assets are absent.
+    """
+    clean = unicodedata.normalize("NFC", (text or "").strip())
+    if not clean or limit <= 0:
+        return []
+    reg = (register or "classical").strip().lower()
+    candidates = _TM_TARGETS_BY_REGISTER.get(reg, ("classical-greek", "nt", "lxx"))
+
+    try:
+        from ..greek.embed import embed_backend_info, find_parallels, semantic_index_status
+    except Exception:
+        return []
+
+    try:
+        info = embed_backend_info()
+        if not info.get("ready_offline"):
+            return []
+        ready_targets: list[str] = []
+        for target in candidates:
+            try:
+                if semantic_index_status(target, offline=True).ready:
+                    ready_targets.append(target)
+            except Exception:
+                continue
+        if not ready_targets:
+            return []
+        hits = find_parallels(
+            clean,
+            target=ready_targets,
+            top_k=max(limit * 4, 6),
+            min_similarity=float(min_similarity),
+            exclude_self=True,
+            offline=True,
+            auto_build=False,
+        )
+    except Exception:
+        return []
+
+    matches: list[TranslationMemoryMatch] = []
+    seen_refs: set[str] = set()
+    for hit in hits:
+        key = f"{hit.source}:{hit.ref}".lower()
+        if key in seen_refs:
+            continue
+        resolved = _resolve_hit_english_offline(
+            source=hit.source,
+            doc_id=hit.doc_id,
+            ref=hit.ref,
+            meta=hit.meta,
+        )
+        if resolved is None:
+            continue
+        eng_raw, tr_src = resolved
+        grc = _truncate_tm_text(hit.text, 220)
+        eng = _truncate_tm_text(eng_raw, 240)
+        if not grc or not eng:
+            continue
+        seen_refs.add(key)
+        matches.append(
+            TranslationMemoryMatch(
+                ref=hit.ref,
+                source=hit.source,
+                greek=grc,
+                english=eng,
+                translation_source=tr_src,
+                similarity=float(hit.similarity),
+            )
+        )
+        if len(matches) >= limit:
+            break
+    return matches
+
+
+def _split_long_sentence(sentence: str, max_chars: int) -> list[str]:
+    """Split an overlong Greek sentence at clause/comma or word boundaries."""
+    s = sentence.strip()
+    if len(s) <= max_chars:
+        return [s] if s else []
+    # Try splitting after ano teleia / colon / comma first
+    clauses = re.split(r"(?<=[\u0387\u00b7,:])\s+", s)
+    if len(clauses) > 1:
+        grouped: list[str] = []
+        buf = ""
+        for cl in clauses:
+            cl = cl.strip()
+            if not cl:
+                continue
+            cand = f"{buf} {cl}".strip() if buf else cl
+            if len(cand) <= max_chars:
+                buf = cand
+            else:
+                if buf:
+                    grouped.append(buf)
+                if len(cl) <= max_chars:
+                    buf = cl
+                else:
+                    grouped.extend(_split_by_words(cl, max_chars))
+                    buf = ""
+        if buf:
+            grouped.append(buf)
+        if grouped:
+            return grouped
+    return _split_by_words(s, max_chars)
+
+
+def _split_by_words(text: str, max_chars: int) -> list[str]:
+    words = text.split()
+    out: list[str] = []
+    buf = ""
+    for w in words:
+        cand = f"{buf} {w}".strip() if buf else w
+        if len(cand) <= max_chars or not buf:
+            buf = cand
+        else:
+            out.append(buf)
+            buf = w
+    if buf:
+        out.append(buf)
+    return out
+
+
+def chunk_greek_passage(
+    text: str,
+    *,
+    max_chunk_chars: int = DEFAULT_CHUNK_CHARS,
+) -> list[tuple[str, bool]]:
+    """Split a Greek passage into paragraph- and sentence-aware chunks.
+
+    Returns ``(chunk_text, starts_new_paragraph)`` pairs. Short single-paragraph
+    passages (``<= max_chunk_chars``) stay untouched as one chunk; ``max_chunk_chars=0``
+    disables chunking.
+    """
+    clean = unicodedata.normalize("NFC", text.strip())
+    if not clean:
+        raise ValueError("text to translate must not be empty")
+    if max_chunk_chars < 0:
+        raise ValueError("max_chunk_chars must be non-negative")
+    if max_chunk_chars == 0:
+        return [(clean, True)]
+
+    raw_paras = [p.strip() for p in re.split(r"\n\s*\n+", clean) if p.strip()]
+    if len(raw_paras) == 1 and len(raw_paras[0]) <= max_chunk_chars:
+        return [(raw_paras[0], True)]
+
+    chunks: list[tuple[str, bool]] = []
+    for para in raw_paras:
+        if len(para) <= max_chunk_chars:
+            chunks.append((para, True))
+            continue
+        # Split on sentence-ending punctuation (. ; ? ! Greek question mark \u037e)
+        sents = [s.strip() for s in re.split(r"(?<=[.;?!\u037e])\s+", para) if s.strip()]
+        buf = ""
+        first_in_para = True
+        for sent in sents:
+            pieces = _split_long_sentence(sent, max_chunk_chars)
+            for piece in pieces:
+                cand = f"{buf} {piece}".strip() if buf else piece
+                if len(cand) <= max_chunk_chars:
+                    buf = cand
+                else:
+                    if buf:
+                        chunks.append((buf, first_in_para))
+                        first_in_para = False
+                    buf = piece
+        if buf:
+            chunks.append((buf, first_in_para))
+    return chunks or [(clean, True)]
+
+
 def build_local_mt_prompt(
     text: str,
     *,
     register: str | None = None,
     grounded: bool = True,
+    translation_memory: bool = False,
+    tm_limit: int = 2,
 ) -> tuple[str, dict[str, Any], tuple[GroundingItem, ...]]:
-    """Build the exact Option B v5 user prompt, runtime metadata, and grounding items."""
+    """Build the Option B v5 user prompt, runtime metadata, and grounding items."""
     clean_text = unicodedata.normalize("NFC", text.strip())
     if not clean_text:
         raise ValueError("text to translate must not be empty")
@@ -757,31 +1063,166 @@ def build_local_mt_prompt(
         raise ValueError(f"unknown register {register!r}; expected one of: {known}")
     reg_label = LOCAL_MT_REGISTERS[reg]
 
+    tm_matches: list[TranslationMemoryMatch] = []
+    tm_block = ""
+    tm_items: list[GroundingItem] = []
+    if translation_memory:
+        tm_matches = retrieve_translation_memory(clean_text, register=reg, limit=tm_limit)
+        if tm_matches:
+            lines = [
+                f"- [{m.ref} ({m.translation_source})]\n  Greek: {m.greek}\n  English: {m.english}"
+                for m in tm_matches
+            ]
+            tm_block = (
+                "Reference Parallel Translations (for terminology and register guidance only; "
+                "translate the target passage above faithfully):\n"
+                + "\n".join(lines)
+                + "\n\n"
+            )
+            for m in tm_matches:
+                tm_items.append(
+                    GroundingItem(
+                        content=f"{m.greek} => {m.english}",
+                        source="translation-memory",
+                        ref=f"{m.source}:{m.ref} ({m.translation_source}; sim={m.similarity:.2f})",
+                        status="reference",
+                    )
+                )
+
     if not grounded:
-        prompt = f"Register: {reg_label}\nAncient Greek:\n{clean_text}\n\nTranslate into English:"
-        return prompt, {"mode": "raw", "backend": "none", "register": reg, "lexica": []}, ()
+        runtime_raw: dict[str, Any] = {
+            "mode": "raw",
+            "backend": "none",
+            "register": reg,
+            "lexica": [],
+            "translation_memory": [m.to_dict() for m in tm_matches],
+        }
+        prompt = f"Register: {reg_label}\nAncient Greek:\n{clean_text}\n\n{tm_block}Translate into English:"
+        return prompt, runtime_raw, tuple(tm_items)
 
     scaffold, runtime, items = _build_offline_scaffold(clean_text, register=reg)
     runtime["register"] = reg
+    runtime["translation_memory"] = [m.to_dict() for m in tm_matches]
+    all_items = (*items, *tm_items)
     if not scaffold:
-        prompt = f"Register: {reg_label}\nAncient Greek:\n{clean_text}\n\nTranslate into English:"
-        return prompt, runtime, items
+        prompt = f"Register: {reg_label}\nAncient Greek:\n{clean_text}\n\n{tm_block}Translate into English:"
+        return prompt, runtime, all_items
 
     header_src = runtime.get("backend", "grc-joint-v4")
     prompt = (
         f"Register: {reg_label}\n"
         f"Ancient Greek:\n{clean_text}\n\n"
         f"Key Morphosyntactic & Lexical Analysis ({header_src}):\n{scaffold}\n\n"
+        f"{tm_block}"
         "Using the grammatical analysis above to disambiguate morphology, syntax, and rare vocabulary, "
         "translate the passage into accurate, natural English:"
     )
-    return prompt, runtime, items
+    return prompt, runtime, all_items
 
 
 def _clean_local_output(text: str) -> str:
     cleaned = _THINK_BLOCK_RE.sub("", text or "")
     cleaned = _STOP_TAG_RE.sub("", cleaned)
     return cleaned.strip()
+
+
+class _StreamCleaner:
+    """Incremental filter that strips Gemma 4 thinking blocks and turn stop tags live."""
+
+    _MAX_TAG_HOLD = 18
+    _THINK_OPEN = (("<|channel>thought", "<channel|>"), ("<think>", "</think>"))
+    _STOP_TAGS = ("<|turn>", "<end_of_turn>", "<turn|>")
+
+    def __init__(self) -> None:
+        self._buf = ""
+        self._in_think_close: str | None = None
+        self._stopped = False
+        self._leading = True
+
+    def feed(self, piece: str) -> str:
+        if self._stopped or not piece:
+            return ""
+        self._buf += piece
+        return self._drain(final=False)
+
+    def flush(self) -> str:
+        if self._stopped:
+            self._buf = ""
+            return ""
+        return self._drain(final=True)
+
+    def _drain(self, *, final: bool) -> str:
+        out: list[str] = []
+        while self._buf:
+            if self._in_think_close is not None:
+                low = self._buf.lower()
+                idx = low.find(self._in_think_close)
+                if idx == -1:
+                    if final:
+                        self._buf = ""
+                    else:
+                        # Keep only tail long enough to detect closing tag across boundary
+                        keep = len(self._in_think_close)
+                        if len(self._buf) > keep:
+                            self._buf = self._buf[-keep:]
+                    break
+                self._buf = self._buf[idx + len(self._in_think_close) :].lstrip()
+                self._in_think_close = None
+                continue
+
+            low = self._buf.lower()
+            # Find earliest start of any thinking or stop tag
+            earliest_idx: int | None = None
+            earliest_kind: str = ""
+            earliest_close: str = ""
+            earliest_len: int = 0
+            for open_tag, close_tag in self._THINK_OPEN:
+                pos = low.find(open_tag)
+                if pos != -1 and (earliest_idx is None or pos < earliest_idx):
+                    earliest_idx = pos
+                    earliest_kind = "think"
+                    earliest_close = close_tag
+                    earliest_len = len(open_tag)
+            for stag in self._STOP_TAGS:
+                pos = low.find(stag)
+                if pos != -1 and (earliest_idx is None or pos < earliest_idx):
+                    earliest_idx = pos
+                    earliest_kind = "stop"
+                    earliest_len = len(stag)
+
+            if earliest_idx is not None:
+                if earliest_idx > 0:
+                    out.append(self._buf[:earliest_idx])
+                if earliest_kind == "stop":
+                    self._stopped = True
+                    self._buf = ""
+                    break
+                self._buf = self._buf[earliest_idx + earliest_len :]
+                self._in_think_close = earliest_close
+                continue
+
+            if final:
+                out.append(self._buf)
+                self._buf = ""
+                break
+
+            # Hold back only if a '<' starts a potential tag near the end of buffer
+            lt_pos = self._buf.rfind("<")
+            if lt_pos != -1 and len(self._buf) - lt_pos < self._MAX_TAG_HOLD:
+                if lt_pos > 0:
+                    out.append(self._buf[:lt_pos])
+                    self._buf = self._buf[lt_pos:]
+                break
+            out.append(self._buf)
+            self._buf = ""
+            break
+
+        text = "".join(out)
+        if self._leading and text:
+            text = text.lstrip()
+            if text:
+                self._leading = False
+        return text
 
 
 def _pick_server_model(models: list[str], preferred: str | None = None) -> str | None:
@@ -796,16 +1237,7 @@ def _pick_server_model(models: list[str], preferred: str | None = None) -> str |
     return None
 
 
-def _complete_llama_cpp(
-    gguf_path: pathlib.Path,
-    *,
-    system: str,
-    prompt: str,
-    max_tokens: int,
-    temperature: float,
-    n_gpu_layers: int,
-    n_ctx: int,
-) -> str:
+def _load_llama_cpp(gguf_path: pathlib.Path, *, n_gpu_layers: int, n_ctx: int) -> Any:
     try:
         import llama_cpp
     except ImportError as exc:
@@ -821,16 +1253,38 @@ def _complete_llama_cpp(
         )
 
     key = (str(gguf_path.resolve()), int(n_gpu_layers), int(n_ctx))
-    with _LLAMA_LOCK:
-        llm = _LLAMA_CACHE.get(key)
-        if llm is None:
+    llm = _LLAMA_CACHE.get(key)
+    if llm is None:
+        try:
             llm = llama_cpp.Llama(
                 model_path=str(gguf_path),
                 n_gpu_layers=n_gpu_layers,
                 n_ctx=n_ctx,
                 verbose=False,
             )
-            _LLAMA_CACHE[key] = llm
+        except Exception as exc:
+            raise ProviderCallError(
+                f"llama-cpp-python could not load {gguf_path.name}: {exc}. "
+                "If your installed llama-cpp-python build does not yet support Gemma 4 GGUFs, "
+                "run the downloaded GGUF with Ollama (`ollama create`) or prebuilt `llama-server` "
+                "(both work with zero Python compilation)."
+            ) from exc
+        _LLAMA_CACHE[key] = llm
+    return llm
+
+
+def _complete_llama_cpp(
+    gguf_path: pathlib.Path,
+    *,
+    system: str,
+    prompt: str,
+    max_tokens: int,
+    temperature: float,
+    n_gpu_layers: int,
+    n_ctx: int,
+) -> str:
+    with _LLAMA_LOCK:
+        llm = _load_llama_cpp(gguf_path, n_gpu_layers=n_gpu_layers, n_ctx=n_ctx)
         try:
             resp = llm.create_chat_completion(
                 messages=[
@@ -854,50 +1308,65 @@ def _complete_llama_cpp(
     return str(msg.get("content") or "") if isinstance(msg, dict) else ""
 
 
-def translate_local(
-    text: str,
+def _stream_llama_cpp(
+    gguf_path: pathlib.Path,
     *,
-    register: str | None = None,
-    grounded: bool = True,
-    backend: Literal["auto", "server", "llama_cpp"] = "auto",
-    model: str | None = None,
-    base_url: str | None = None,
-    quant: str = LOCAL_MT_DEFAULT_QUANT,
-    gguf_path: str | pathlib.Path | None = None,
-    max_tokens: int = 640,
-    temperature: float = 0.0,
-    n_gpu_layers: int = -1,
-    n_ctx: int = 8192,
-    timeout: float = 180.0,
-    cache: ResponseCache | None = None,
-) -> ExploratoryResult:
-    """Translate Ancient Greek locally using the specialist GGUF model or a local LLM server.
+    system: str,
+    prompt: str,
+    max_tokens: int,
+    temperature: float,
+    n_gpu_layers: int,
+    n_ctx: int,
+) -> Iterator[str]:
+    with _LLAMA_LOCK:
+        llm = _load_llama_cpp(gguf_path, n_gpu_layers=n_gpu_layers, n_ctx=n_ctx)
+        try:
+            stream = llm.create_chat_completion(
+                messages=[
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": prompt},
+                ],
+                temperature=temperature,
+                top_p=1.0,
+                top_k=1,
+                max_tokens=max_tokens,
+                stream=True,
+            )
+            for chunk in stream:
+                if not isinstance(chunk, dict):
+                    continue
+                choices = chunk.get("choices")
+                if not isinstance(choices, list) or not choices:
+                    continue
+                first = choices[0]
+                if not isinstance(first, dict):
+                    continue
+                delta = first.get("delta")
+                if isinstance(delta, dict):
+                    piece = delta.get("content")
+                    if isinstance(piece, str) and piece:
+                        yield piece
+        except ProviderCallError:
+            raise
+        except Exception as exc:
+            raise ProviderCallError(
+                f"local llama_cpp streaming inference failed ({gguf_path.name}): {exc}"
+            ) from exc
 
-    Automatically formats the passage with Option B v5's register + morphosyntactic
-    and lexical scaffold (using cached ``grc-joint-v4`` and cached Autenrieth /
-    Middle Liddell / Dodson glosses with zero implicit network downloads), then runs
-    inference via either:
 
-    - a loopback OpenAI-compatible server (Ollama, LM Studio, ``llama-server``) using
-      zero-dependency stdlib HTTP, or
-    - optional in-process ``llama-cpp-python`` (``pip install 'pyaegean[local-mt]'``).
-
-    Always returns an explicitly labeled ``ExploratoryResult`` with full provenance.
-    """
-    if backend not in ("auto", "server", "llama_cpp"):
-        raise ValueError("backend must be 'auto', 'server', or 'llama_cpp'")
-    if max_tokens <= 0:
-        raise ValueError("max_tokens must be positive")
-    if temperature < 0:
-        raise ValueError("temperature must be non-negative")
+def _resolve_local_backend(
+    *,
+    backend: Literal["auto", "server", "llama_cpp"],
+    model: str | None,
+    base_url: str | None,
+    quant: str,
+    gguf_path: str | pathlib.Path | None,
+) -> tuple[Literal["server", "llama_cpp"], str | None, str | None, pathlib.Path | None]:
     q_norm = _normalize_quant(quant)
-
-    user_prompt, ground_runtime, ground_items = build_local_mt_prompt(
-        text, register=register, grounded=grounded
-    )
-
-    resolved_backend = backend
+    resolved_backend: str = backend
     resolved_url = (base_url or "").strip() or os.environ.get("PYAEGEAN_LOCAL_URL", "").strip() or None
+    if resolved_url is not None:
+        resolved_url = _validate_http_url(resolved_url)
     resolved_model = (model or "").strip() or os.environ.get("PYAEGEAN_LOCAL_MODEL", "").strip() or None
     resolved_gguf: pathlib.Path | None = pathlib.Path(gguf_path) if gguf_path is not None else None
 
@@ -910,7 +1379,6 @@ def translate_local(
             servers = probe_local_servers()
             if servers:
                 resolved_backend = "server"
-                # Prefer a server that advertises a pyaegean/grc model
                 chosen = servers[0]
                 for srv in servers:
                     if any("pyaegean" in m.lower() or "grc" in m.lower() for m in srv["models"]):
@@ -919,7 +1387,6 @@ def translate_local(
                 resolved_url = str(chosen["base_url"])
                 resolved_model = _pick_server_model(chosen["models"])
             else:
-                # Fall back to cached GGUF + installed llama_cpp
                 pref_path = local_mt_path(q_norm)
                 if pref_path.is_file():
                     resolved_gguf = pref_path
@@ -953,71 +1420,366 @@ def translate_local(
                 "no model name detected on the local server; pass model= (e.g. 'pyaegean-grc-12b') "
                 "or set $PYAEGEAN_LOCAL_MODEL"
             )
+        return "server", resolved_url, resolved_model, None
+
+    if resolved_gguf is None:
+        resolved_gguf = local_mt_path(q_norm)
+    return "llama_cpp", None, None, resolved_gguf
+
+
+def _server_extra_body() -> dict[str, Any]:
+    # llama-server / vLLM read chat_template_kwargs; Ollama reads reasoning_effort="none".
+    return {
+        "top_p": 1.0,
+        "top_k": 1,
+        "chat_template_kwargs": {"enable_thinking": False},
+        "reasoning_effort": "none",
+    }
+
+
+def _join_translated_chunks(pieces: list[tuple[str, bool]]) -> str:
+    out_parts: list[str] = []
+    for idx, (txt, new_para) in enumerate(pieces):
+        clean = txt.strip()
+        if not clean:
+            continue
+        if not out_parts:
+            out_parts.append(clean)
+        elif new_para:
+            out_parts.append("\n\n" + clean)
+        else:
+            out_parts.append(" " + clean)
+    return "".join(out_parts)
+
+
+def translate_local(
+    text: str,
+    *,
+    register: str | None = None,
+    grounded: bool = True,
+    translation_memory: bool = False,
+    chunk_chars: int = DEFAULT_CHUNK_CHARS,
+    backend: Literal["auto", "server", "llama_cpp"] = "auto",
+    model: str | None = None,
+    base_url: str | None = None,
+    quant: str = LOCAL_MT_DEFAULT_QUANT,
+    gguf_path: str | pathlib.Path | None = None,
+    max_tokens: int = 640,
+    temperature: float = 0.0,
+    n_gpu_layers: int = -1,
+    n_ctx: int = 8192,
+    timeout: float = 240.0,
+    cache: ResponseCache | None = None,
+) -> ExploratoryResult:
+    """Translate Ancient Greek locally using the specialist GGUF model or a local LLM server.
+
+    Automatically splits long multi-paragraph or multi-sentence passages cleanly
+    at paragraph/sentence boundaries (``chunk_chars=900``; pass ``0`` to disable),
+    builds Option B v5 morphosyntactic + lexical scaffolds per chunk from cached
+    ``grc-joint-v4`` and cached lexica (with optional offline ``grc-embed-v1``
+    translation-memory parallels via ``translation_memory=True``), and runs via:
+
+    - a loopback OpenAI-compatible server (Ollama, LM Studio, ``llama-server``) using
+      zero-dependency stdlib HTTP, or
+    - optional in-process ``llama-cpp-python`` (``pip install 'pyaegean[local-mt]'``).
+
+    Always returns an explicitly labeled ``ExploratoryResult`` with full provenance.
+    """
+    if backend not in ("auto", "server", "llama_cpp"):
+        raise ValueError("backend must be 'auto', 'server', or 'llama_cpp'")
+    if max_tokens <= 0:
+        raise ValueError("max_tokens must be positive")
+    if temperature < 0:
+        raise ValueError("temperature must be non-negative")
+    _normalize_quant(quant)
+
+    chunks = chunk_greek_passage(text, max_chunk_chars=chunk_chars)
+    built_chunks = [
+        (
+            *build_local_mt_prompt(
+                chunk_text,
+                register=register,
+                grounded=grounded,
+                translation_memory=translation_memory,
+            ),
+            new_para,
+        )
+        for chunk_text, new_para in chunks
+    ]
+
+    resolved_backend, resolved_url, resolved_model, resolved_gguf = _resolve_local_backend(
+        backend=backend,
+        model=model,
+        base_url=base_url,
+        quant=quant,
+        gguf_path=gguf_path,
+    )
+
+    all_ground_items: list[GroundingItem] = []
+    all_lexica: set[str] = set()
+    all_tm: list[dict[str, Any]] = []
+    first_rt = dict(built_chunks[0][1])
+    translated_pieces: list[tuple[str, bool]] = []
+
+    if resolved_backend == "server":
+        assert resolved_model is not None
         client = LocalClient(
             model=resolved_model,
             base_url=resolved_url,
             temperature=temperature,
-            extra_body={"top_p": 1.0, "top_k": 1, "chat_template_kwargs": {"enable_thinking": False}},
+            extra_body=_server_extra_body(),
             timeout=timeout,
             cache=cache,
         )
-        resp = client.complete(
-            user_prompt,
-            system=LOCAL_MT_SYSTEM_PROMPT,
-            max_tokens=max_tokens,
-        )
-        cleaned = _clean_local_output(resp.text)
+        out_model = resolved_model
+        for user_prompt, g_rt, g_items, new_para in built_chunks:
+            all_ground_items.extend(g_items)
+            all_lexica.update(g_rt.get("lexica") or ())
+            all_tm.extend(g_rt.get("translation_memory") or ())
+            resp = client.complete(
+                user_prompt,
+                system=LOCAL_MT_SYSTEM_PROMPT,
+                max_tokens=max_tokens,
+            )
+            out_model = resp.model
+            translated_pieces.append((_clean_local_output(resp.text), new_para))
+
+        merged_rt = dict(first_rt)
+        merged_rt["lexica"] = sorted(all_lexica)
+        merged_rt["chunks"] = len(built_chunks)
+        merged_rt["translation_memory"] = all_tm
         return ExploratoryResult(
-            text=cleaned,
+            text=_join_translated_chunks(translated_pieces),
             kind="translate",
             provider="local",
-            model=resp.model,
+            model=out_model,
             prompt_version=LOCAL_MT_PROMPT_VERSION,
-            grounding=ground_items,
+            grounding=tuple(all_ground_items),
             exploratory=True,
             data={
                 "mode": "local_specialist",
                 "backend": "server",
                 "base_url": client.base_url,
-                "register": ground_runtime.get("register", register or "classical"),
-                "grounded": ground_runtime.get("mode") == "grounded",
+                "register": merged_rt.get("register", register or "classical"),
+                "grounded": merged_rt.get("mode") == "grounded",
+                "chunks": len(built_chunks),
+                "translation_memory_hits": len(all_tm),
             },
-            grounding_runtime=ground_runtime,
+            grounding_runtime=merged_rt,
         )
 
-    # In-process llama_cpp backend
-    if resolved_gguf is None:
-        resolved_gguf = local_mt_path(q_norm)
-    raw_out = _complete_llama_cpp(
-        resolved_gguf,
-        system=LOCAL_MT_SYSTEM_PROMPT,
-        prompt=user_prompt,
-        max_tokens=max_tokens,
-        temperature=temperature,
-        n_gpu_layers=n_gpu_layers,
-        n_ctx=n_ctx,
-    )
-    cleaned = _clean_local_output(raw_out)
+    assert resolved_gguf is not None
+    for user_prompt, g_rt, g_items, new_para in built_chunks:
+        all_ground_items.extend(g_items)
+        all_lexica.update(g_rt.get("lexica") or ())
+        all_tm.extend(g_rt.get("translation_memory") or ())
+        raw_out = _complete_llama_cpp(
+            resolved_gguf,
+            system=LOCAL_MT_SYSTEM_PROMPT,
+            prompt=user_prompt,
+            max_tokens=max_tokens,
+            temperature=temperature,
+            n_gpu_layers=n_gpu_layers,
+            n_ctx=n_ctx,
+        )
+        translated_pieces.append((_clean_local_output(raw_out), new_para))
+
+    merged_rt = dict(first_rt)
+    merged_rt["lexica"] = sorted(all_lexica)
+    merged_rt["chunks"] = len(built_chunks)
+    merged_rt["translation_memory"] = all_tm
     return ExploratoryResult(
-        text=cleaned,
+        text=_join_translated_chunks(translated_pieces),
         kind="translate",
         provider="local-llama-cpp",
         model=resolved_gguf.name,
         prompt_version=LOCAL_MT_PROMPT_VERSION,
-        grounding=ground_items,
+        grounding=tuple(all_ground_items),
         exploratory=True,
         data={
             "mode": "local_specialist",
             "backend": "llama_cpp",
             "gguf_path": str(resolved_gguf),
-            "register": ground_runtime.get("register", register or "classical"),
-            "grounded": ground_runtime.get("mode") == "grounded",
+            "register": merged_rt.get("register", register or "classical"),
+            "grounded": merged_rt.get("mode") == "grounded",
+            "chunks": len(built_chunks),
+            "translation_memory_hits": len(all_tm),
         },
-        grounding_runtime=ground_runtime,
+        grounding_runtime=merged_rt,
     )
 
 
+def translate_local_stream(
+    text: str,
+    *,
+    register: str | None = None,
+    grounded: bool = True,
+    translation_memory: bool = False,
+    chunk_chars: int = DEFAULT_CHUNK_CHARS,
+    backend: Literal["auto", "server", "llama_cpp"] = "auto",
+    model: str | None = None,
+    base_url: str | None = None,
+    quant: str = LOCAL_MT_DEFAULT_QUANT,
+    gguf_path: str | pathlib.Path | None = None,
+    max_tokens: int = 640,
+    temperature: float = 0.0,
+    n_gpu_layers: int = -1,
+    n_ctx: int = 8192,
+    timeout: float = 240.0,
+) -> Iterator[dict[str, Any]]:
+    """Stream local Ancient Greek translation events incrementally.
+
+    Yields structured event dictionaries:
+    - ``{"event": "start", "chunks": N, "provider": ..., "model": ..., "register": ..., "grounded": ...}``
+    - ``{"event": "chunk_start", "chunk": i, "total": N, "grounding_runtime": ...}``
+    - ``{"event": "delta", "text": "...", "chunk": i}``
+    - ``{"event": "done", "result": <ExploratoryResult.to_dict()>}``
+    """
+    if backend not in ("auto", "server", "llama_cpp"):
+        raise ValueError("backend must be 'auto', 'server', or 'llama_cpp'")
+    if max_tokens <= 0:
+        raise ValueError("max_tokens must be positive")
+    if temperature < 0:
+        raise ValueError("temperature must be non-negative")
+    _normalize_quant(quant)
+
+    chunks = chunk_greek_passage(text, max_chunk_chars=chunk_chars)
+    built_chunks = [
+        (
+            *build_local_mt_prompt(
+                chunk_text,
+                register=register,
+                grounded=grounded,
+                translation_memory=translation_memory,
+            ),
+            new_para,
+        )
+        for chunk_text, new_para in chunks
+    ]
+
+    resolved_backend, resolved_url, resolved_model, resolved_gguf = _resolve_local_backend(
+        backend=backend,
+        model=model,
+        base_url=base_url,
+        quant=quant,
+        gguf_path=gguf_path,
+    )
+
+    provider_name = "local" if resolved_backend == "server" else "local-llama-cpp"
+    client: LocalClient | None = None
+    if resolved_backend == "server":
+        assert resolved_model is not None
+        client = LocalClient(
+            model=resolved_model,
+            base_url=resolved_url,
+            temperature=temperature,
+            extra_body=_server_extra_body(),
+            timeout=timeout,
+        )
+        model_label = resolved_model
+    else:
+        assert resolved_gguf is not None
+        model_label = resolved_gguf.name
+
+    first_rt = dict(built_chunks[0][1])
+    reg_resolved = str(first_rt.get("register", register or "classical"))
+    total_chunks = len(built_chunks)
+    yield {
+        "event": "start",
+        "chunks": total_chunks,
+        "provider": provider_name,
+        "model": model_label,
+        "register": reg_resolved,
+        "grounded": first_rt.get("mode") == "grounded",
+        "exploratory": True,
+    }
+
+    all_ground_items: list[GroundingItem] = []
+    all_lexica: set[str] = set()
+    all_tm: list[dict[str, Any]] = []
+    translated_pieces: list[tuple[str, bool]] = []
+    emitted_any = False
+
+    for idx, (user_prompt, g_rt, g_items, new_para) in enumerate(built_chunks, start=1):
+        all_ground_items.extend(g_items)
+        all_lexica.update(g_rt.get("lexica") or ())
+        all_tm.extend(g_rt.get("translation_memory") or ())
+        yield {
+            "event": "chunk_start",
+            "chunk": idx,
+            "total": total_chunks,
+            "grounding_runtime": g_rt,
+        }
+        if emitted_any:
+            sep = "\n\n" if new_para else " "
+            yield {"event": "delta", "text": sep, "chunk": idx}
+
+        cleaner = _StreamCleaner()
+        chunk_buf: list[str] = []
+        if client is not None:
+            raw_iter = client.stream_complete(
+                user_prompt,
+                system=LOCAL_MT_SYSTEM_PROMPT,
+                max_tokens=max_tokens,
+            )
+        else:
+            assert resolved_gguf is not None
+            raw_iter = _stream_llama_cpp(
+                resolved_gguf,
+                system=LOCAL_MT_SYSTEM_PROMPT,
+                prompt=user_prompt,
+                max_tokens=max_tokens,
+                temperature=temperature,
+                n_gpu_layers=n_gpu_layers,
+                n_ctx=n_ctx,
+            )
+
+        for raw_piece in raw_iter:
+            clean_piece = cleaner.feed(raw_piece)
+            if clean_piece:
+                emitted_any = True
+                chunk_buf.append(clean_piece)
+                yield {"event": "delta", "text": clean_piece, "chunk": idx}
+        tail = cleaner.flush()
+        if tail:
+            emitted_any = True
+            chunk_buf.append(tail)
+            yield {"event": "delta", "text": tail, "chunk": idx}
+        translated_pieces.append(("".join(chunk_buf).strip(), new_para))
+
+    merged_rt = dict(first_rt)
+    merged_rt["lexica"] = sorted(all_lexica)
+    merged_rt["chunks"] = total_chunks
+    merged_rt["translation_memory"] = all_tm
+    data_payload: dict[str, Any] = {
+        "mode": "local_specialist",
+        "backend": resolved_backend,
+        "register": reg_resolved,
+        "grounded": merged_rt.get("mode") == "grounded",
+        "chunks": total_chunks,
+        "translation_memory_hits": len(all_tm),
+    }
+    if client is not None:
+        data_payload["base_url"] = client.base_url
+    elif resolved_gguf is not None:
+        data_payload["gguf_path"] = str(resolved_gguf)
+
+    final_res = ExploratoryResult(
+        text=_join_translated_chunks(translated_pieces),
+        kind="translate",
+        provider=provider_name,
+        model=model_label,
+        prompt_version=LOCAL_MT_PROMPT_VERSION,
+        grounding=tuple(all_ground_items),
+        exploratory=True,
+        data=data_payload,
+        grounding_runtime=merged_rt,
+    )
+    yield {"event": "done", "result": final_res.to_dict()}
+
+
 __all__ = [
+    "DEFAULT_CHUNK_CHARS",
     "LOCAL_MT_DEFAULT_QUANT",
     "LOCAL_MT_MODELS",
     "LOCAL_MT_PROMPT_VERSION",
@@ -1025,12 +1787,16 @@ __all__ = [
     "LOCAL_MT_REPO",
     "LOCAL_MT_SYSTEM_PROMPT",
     "LocalMTModelSpec",
+    "TranslationMemoryMatch",
     "build_local_mt_prompt",
+    "chunk_greek_passage",
     "download_local_mt_model",
     "local_mt_models",
     "local_mt_path",
     "local_mt_status",
     "probe_local_servers",
     "render_ollama_modelfile",
+    "retrieve_translation_memory",
     "translate_local",
+    "translate_local_stream",
 ]

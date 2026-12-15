@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import re
-from collections import Counter
 from pathlib import Path
 
 import aegean
-from aegean import data, geo
+from aegean import data
 from aegean.mcp_server import TOOLS
 
 
@@ -51,22 +50,6 @@ def test_public_roadmap_copies_do_not_drift() -> None:
 
     assert readme_items
     assert _roadmap_items("wiki/Home.md") == readme_items
-
-
-def test_geography_counts_follow_the_live_gazetteer() -> None:
-    coordinates = geo.site_coordinates()
-    total = len(coordinates)
-    aligned = sum(site.pleiades is not None for site in coordinates.values())
-    regions = Counter(site.region for site in coordinates.values())
-    geography = _read("wiki/Geography.md")
-    candidates = _read("docs/pleiades-candidates.md")
-
-    assert f"len(coords)                       # {total}" in geography
-    assert f"**{aligned} of the {total}**" in geography
-    assert f"**{aligned} of {total}**" in candidates
-    assert f"nine values. The breakdown of the {total}" in geography
-    for region, count in regions.items():
-        assert f"| `{region}` | {count} |" in geography
 
 
 def test_registry_and_mcp_counts_are_not_stale() -> None:

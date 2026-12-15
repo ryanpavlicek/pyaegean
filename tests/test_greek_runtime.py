@@ -239,7 +239,7 @@ def test_explicit_baseline_does_not_borrow_legacy_backends(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A baseline instance remains the built-in cascade, even if all globals are populated."""
-    from aegean.greek import lemmatizer, neural_lemmatizer, paradigms, syntax, tagger, treebank
+    from aegean.greek import paradigms, syntax, treebank
 
     class FakeTreebank:
         def lemmatize(self, word: str) -> str:
@@ -247,14 +247,6 @@ def test_explicit_baseline_does_not_borrow_legacy_backends(
 
         def pos(self, word: str) -> str:
             return "TREEBANK-LEAK"
-
-    class FakeTagger:
-        def tag_pos(self, forms: list[str]) -> list[str]:
-            return ["TAGGER-LEAK"] * len(forms)
-
-    class FakeLemmatizer:
-        def predict(self, word: str) -> str:
-            return "LEMMATIZER-LEAK"
 
     class FakeParadigms:
         def lemma_options(self, word: str) -> list[str]:
@@ -264,11 +256,8 @@ def test_explicit_baseline_does_not_borrow_legacy_backends(
             return "PARADIGM-LEAK"
 
     monkeypatch.setattr(treebank, "_ACTIVE", FakeTreebank())
-    monkeypatch.setattr(tagger, "_ACTIVE", FakeTagger())
-    monkeypatch.setattr(lemmatizer, "_ACTIVE", FakeLemmatizer())
-    monkeypatch.setattr(neural_lemmatizer, "_ACTIVE", FakeLemmatizer())
     monkeypatch.setattr(paradigms, "_ACTIVE", FakeParadigms())
-    monkeypatch.setattr(syntax, "_ACTIVE", {"weights": {}, "relations": {}})
+    monkeypatch.setattr(joint, "_ACTIVE", _Backend("JOINT-LEAK"))
 
     explicit = GreekPipeline()
     records = explicit.analyze("ἦν λόγος")

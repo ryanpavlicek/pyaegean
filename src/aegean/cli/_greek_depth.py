@@ -31,11 +31,6 @@ _NEURAL_OPT = typer.Option(
     "--neural",
     help="Activate the joint neural pipeline (~179 MB model, \\[neural] extra).",
 )
-_PARSER_OPT = typer.Option(
-    False,
-    "--parser",
-    help="Activate the pure-Python arc-eager parser (trains on first use).",
-)
 
 _CONLLU_SUFFIXES: frozenset[str] = frozenset({".conllu", ".conll", ".conll-u"})
 _SQLITE_SUFFIXES: frozenset[str] = frozenset({".db", ".sqlite", ".sqlite3"})
@@ -243,7 +238,6 @@ def _load_parsed_sentences(
     *,
     source: str | None = None,
     neural: bool = False,
-    parser: bool = False,
     allow_unparsed: bool = False,
 ) -> list[Any]:
     """Load parsed Greek sentences from CoNLL-U, a corpus/DB source, or raw text."""
@@ -278,7 +272,7 @@ def _load_parsed_sentences(
     raw = read_text(text)
     if not raw.strip():
         raise fail("input text is empty")
-    _greek._activate(neural=neural, parser=parser)
+    _greek._activate(neural=neural)
     try:
         records = greek.pipeline(raw, parse=True)
     except greek.ParserNotLoadedError:
@@ -286,8 +280,7 @@ def _load_parsed_sentences(
             records = greek.pipeline(raw, parse=False)
         else:
             raise fail(
-                "no parser active; pass --neural (recommended), --parser, "
-                "or --source <file.conllu|.db>"
+                "no parser active; pass --neural or --source <file.conllu|.db>"
             ) from None
     except (greek.NeuralInputTooLongError, greek.NeuralWindowingError, ValueError) as exc:
         raise fail(str(exc)) from None
@@ -397,7 +390,6 @@ def constructions_cmd(
         help="List all 23 recognized Ancient Greek construction kinds with Smyth and BDF references.",
     ),
     neural: bool = _NEURAL_OPT,
-    parser: bool = _PARSER_OPT,
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
@@ -449,7 +441,7 @@ def constructions_cmd(
                         parsed_kinds.append(cleaned)
         requested_kinds = parsed_kinds or None
 
-    sents = _load_parsed_sentences(text, source=source, neural=neural, parser=parser)
+    sents = _load_parsed_sentences(text, source=source, neural=neural)
     all_rows: list[dict[str, Any]] = []
     for sent_idx, sent in enumerate(sents, start=1):
         try:
@@ -519,7 +511,6 @@ def diagram_cmd(
         help="Skip automatic grammatical construction recognition overlays.",
     ),
     neural: bool = _NEURAL_OPT,
-    parser: bool = _PARSER_OPT,
     output: Path | None = typer.Option(
         None,
         "--output",
@@ -545,7 +536,7 @@ def diagram_cmd(
     if sentence < 1:
         raise fail("--sentence must be >= 1")
 
-    sents = _load_parsed_sentences(text, source=source, neural=neural, parser=parser)
+    sents = _load_parsed_sentences(text, source=source, neural=neural)
     if sentence > len(sents):
         raise fail(f"--sentence {sentence} out of range (source has {len(sents)} sentence(s))")
     target = sents[sentence - 1]
@@ -589,7 +580,6 @@ def discourse_cmd(
         help="Maximum sentence lookback distance for pro-drop and anaphora linking.",
     ),
     neural: bool = _NEURAL_OPT,
-    parser: bool = _PARSER_OPT,
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
@@ -603,7 +593,6 @@ def discourse_cmd(
         text,
         source=source,
         neural=neural,
-        parser=parser,
         allow_unparsed=True,
     )
     try:
@@ -978,7 +967,6 @@ def handout_cmd(
         help="Recognize grammatical constructions and attach them to the handout.",
     ),
     neural: bool = _NEURAL_OPT,
-    parser: bool = _PARSER_OPT,
     output: Path | None = typer.Option(
         None,
         "--output",
@@ -1020,7 +1008,7 @@ def handout_cmd(
         raw = read_text(text)
         if not raw.strip():
             raise fail("input text is empty")
-        _greek._activate(neural=neural, parser=parser)
+        _greek._activate(neural=neural)
         try:
             records = greek.pipeline(raw, parse=True)
         except greek.ParserNotLoadedError:

@@ -43,14 +43,10 @@ _EVIDENCE = "μῆνιν → lemma μῆνις"
         lambda c, g: ai.gloss("μῆνιν", grounding=g, client=c),
         lambda c, g: ai.decipher_hypotheses("A-TA", grounding=g, client=c),
         lambda c, g: ai.nlp_assist("μῆνιν", grounding=g, client=c),
-        lambda c, g: ai.summarize("μῆνιν ἄειδε", grounding=g, client=c),
-        lambda c, g: ai.ask("What form is μῆνιν?", grounding=g, client=c),
         lambda c, g: ai.verify_translation("μῆνιν", "wrath", grounding=g, client=c),
-        lambda c, g: ai.extract("μῆνιν", grounding=g, client=c),
     ],
     ids=[
-        "translate", "gloss", "decipher", "nlp_assist",
-        "summarize", "ask", "verify_translation", "extract",
+        "translate", "gloss", "decipher", "nlp_assist", "verify_translation",
     ],
 )
 def test_generator_grounding_reaches_prompt_and_provenance(call):

@@ -66,13 +66,13 @@ and in `NOTICE`.
 ## Architecture and reproducibility
 
 The core has no heavy runtime dependency. Script packages depend on the core.
-Analysis, I/O, visualization, databases, model adapters, and interfaces sit
-above them. An optional dependency is imported only when its feature runs. A
-plain `import aegean` therefore stays independent of any model runtime, network
+Analysis, I/O, databases, model adapters, and interfaces sit above them. An
+optional dependency is imported only when its feature runs. A plain
+`import aegean` therefore stays independent of any model runtime, network
 client, or dataframe library.
 
 The default Greek analysis path is the zero-heavy-dependency baseline.
-`greek.use_treebank()`, `greek.use_tagger()`, and `greek.use_neural_pipeline()`
+`greek.use_treebank()`, `greek.use_paradigms()`, and `greek.use_neural_pipeline()`
 change the active backend on purpose. For concurrent or separately configured
 work, `GreekPipeline()` builds an isolated baseline and `GreekPipeline.neural()`
 builds an isolated neural runtime. Its immutable configuration records the model,
@@ -108,9 +108,10 @@ artifacts easy to spot.
 
 Greek analysis keeps normalization, tokenization, linguistic prediction, and
 review separate. The baseline uses deterministic rules and curated tables.
-Optional pure-Python backends add treebank lookup and trained tagger,
-lemmatizer, and parser components. The neural backend supplies contextual UPOS,
-XPOS, UD features, lemmas, and dependency trees from one shared encoder.
+Optional zero-extra lookup layers add treebank lookup (`use_treebank()`),
+morphological paradigms (`use_paradigms()`), and hosted lexica. The neural
+backend (`use_neural_pipeline()`) supplies contextual UPOS, XPOS, UD features,
+lemmas, and dependency trees from one shared encoder.
 
 A pipeline `TokenRecord` names the source of a lemma. `lemma_resolved` means a
 decision was returned; its `lemma_verified` property is true for the `user`
@@ -426,26 +427,27 @@ raw timing series stay private.
 Linear B and the Cypriot syllabary are deciphered writing systems for Greek, so
 their sign readings and Greek bridges can be sourced and tested as established
 data. Linear A and Cypro-Minoan are undeciphered. pyaegean does not present a
-phonetic convention, a statistical association, a clustering result, or a
-generated reading for those scripts as a decipherment.
+phonetic convention, a statistical association, a morphological-cluster
+grouping, or a generated reading for those scripts as a decipherment.
 
 The analytical layer works from observable units: sign sequences, positions,
 find-sites, document types, commodities, numerals, and editorial states. Its
-methods include frequency and association measures, graph and sequence analysis,
-positional and successor statistics, correspondence analysis, clustering,
-metrological profiles, and accounting reconciliation.
+methods cover 12 core modules: frequency, dispersion, keyness, lexical richness,
+and association measures, sequence and phonetic alignment, morphological
+word-family clustering, document structure classification, compound filtering,
+paired significance tests, and rational accounting reconciliation.
 
 Methods ported from the Linear A Research Workbench are tested against shared
 golden fixtures derived from the original implementation. The statistical helpers
 also have known-answer or property tests. These tests verify the numerical
 calculations; any linguistic interpretation remains separate.
 
-Association measures are reported with their counts and assumptions. When a null
-model is used, its randomization preserves the declared structural feature, such
-as word length or within-word sign membership, and records the seed and the
-number of samples. Sparse observations are kept as exploratory leads.
-Accounting reconciliation checks whether written quantities satisfy an explicit
-arithmetic convention without inferring the language of an account.
+Association measures are reported with their counts and assumptions. Bootstrap
+and paired significance helpers (`bootstrap_ci`, `bootstrap_counts_ci`,
+`paired_bootstrap`, `mcnemar`) record their seed and resample count explicitly.
+Sparse observations stay exploratory leads. Accounting reconciliation checks
+whether written quantities satisfy an explicit arithmetic convention without
+inferring the language of an account.
 
 Cross-script phonetic distance is configurable because Linear A sound values
 inherited from shared Linear B signs are scholarly conventions. Results built on
@@ -463,6 +465,18 @@ adds gated dictionary evidence, `lexical_evidence="contextual"` selects bounded
 sense excerpts with construction cues from active dictionaries, `source_context=...`
 keeps surrounding lines separate from the target passage, and `mode="none"`
 requests ungrounded generation on purpose.
+
+For fully local Ancient Greek translation without external API keys,
+`aegean.translate.translate_local()` and `translate_local_stream()` connect to
+the fine-tuned `pyaegean-grc-gemma4-12b` GGUF model over zero-dependency stdlib
+HTTP (Ollama, LM Studio, or `llama-server`) or in-process via optional
+`pyaegean[local-mt]`. When `grounded=True`, local prompts attach compact
+`grc-joint-v4` morphosyntactic and cached lexicon scaffolds without triggering
+implicit network fetches; passages longer than `chunk_chars=900` split along
+sentence boundaries, streaming yields tokens incrementally, and opt-in offline
+translation memory (`translation_memory=True`) retrieves cached parallel
+passages via `grc-embed-v1` and cached English translation bundles. Every local
+output returns an `ExploratoryResult` carrying its provenance and trace.
 
 Grounding does not guarantee a correct translation. It makes the local evidence
 available and auditable. The returned `ExploratoryResult` keeps the provider and

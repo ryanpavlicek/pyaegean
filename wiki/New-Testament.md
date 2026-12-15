@@ -1,6 +1,6 @@
 # New Testament
 
-`aegean.greek.bible` (CLI: `aegean bible`, TUI shortcut: `b`) provides pyaegean's
+`aegean.greek.bible` (CLI: `aegean bible`) provides pyaegean's
 tooling for Biblical and Koine Greek: nine New Testament editions with word-level
 variant comparison, thirteen 2nd–5th century CE manuscript witnesses, an Extended
 Strong's lexicon with root trees, the 56-book Septuagint (including Ecclesiastes)
@@ -11,7 +11,7 @@ The default New Testament edition, **Nestle 1904**, ships as a pre-annotated
 `Corpus` in which every token carries gold annotations from the edition: a
 dictionary `lemma`, a Robinson-style `morph` tag, a `strongs` number, a reconciled
 Universal Dependencies `upos`, a `normalized` form, and a brief English `gloss`.
-Those annotations come from the edition itself rather than from pyaegean's taggers.
+Those annotations come from the edition itself rather than from pyaegean's analyzers.
 
 Running `greek.pipeline()` on the text (with or without the neural backend)
 produces fresh predictions without reading the edition's annotations.
@@ -54,9 +54,8 @@ aegean bible install        # download all 5 Biblical bundles (~27 MB) at once
 ```
 
 In Python, `aegean.library.install("biblical")` installs the same five bundles
-(`nt-corpus`, `nt-editions`, `nt-witnesses`, `strongs-greek`, `lxx-corpus`). In
-the TUI (`aegean tui`, press `b`), any missing bundle displays an inline download
-bar (`f` downloads and reloads in place).
+(`nt-corpus`, `nt-editions`, `nt-witnesses`, `strongs-greek`, `lxx-corpus`).
+For interactive local reading and comparison in a browser, launch `aegean browse`.
 
 ---
 
@@ -105,9 +104,8 @@ aegean bible read John 1 -o john1.json      # save as a Corpus (.json or .db)
 aegean export john1.json -f csv --level token -o john1.csv
 ```
 
-The same commands run inside the bare `aegean` / `aegean repl` shell and the TUI
-`:` console, with inline completion for NT and LXX book names, edition IDs, and
-manuscript sigla.
+The same commands run inside the bare `aegean` / `aegean repl` shell, with
+inline completion for NT and LXX book names, edition IDs, and manuscript sigla.
 
 ---
 
@@ -263,7 +261,7 @@ bible.load_nt("Romans")
 # network access, or set PYAEGEAN_NT_CORPUS_URL to a local copy.
 ```
 
-Loaded corpora record which path was used; offline fallback loads note that status
+Loaded corpora record which path was used; offline fallback loads record that status
 in `corpus.provenance`.
 
 ---
@@ -416,11 +414,11 @@ In Python, `greek.recognize_constructions()` detects Smyth and BDF grammatical
 constructions over parsed Biblical passages, and `greek.find_parallels()` links
 NT, Septuagint, and patristic passages with shared Greek content stems.
 
-In `aegean tui`, press `b` to open the Biblical Greek study screen (Interlinear
-Reader, 9-Edition Comparison, Early Manuscripts, Strong's Word Study, LXX
-reader/search, and Patristic Commentaries). Nine biblical tools are also exposed
-on the [MCP server](MCP): `biblical_strongs`, `biblical_word_study`,
-`biblical_psalm`, `biblical_nomina_sacra`, `biblical_catalog`, `biblical_lxx`,
+For interactive reading in a local web browser, `aegean browse` covers all nine
+NT editions, the 56-book Septuagint, and the 112 indexed patristic commentaries.
+Nine biblical tools are also exposed on the [MCP server](MCP):
+`biblical_strongs`, `biblical_word_study`, `biblical_psalm`,
+`biblical_nomina_sacra`, `biblical_catalog`, `biblical_lxx`,
 `biblical_compare_editions`, `biblical_witnesses`, and `biblical_commentary`.
 
 ---

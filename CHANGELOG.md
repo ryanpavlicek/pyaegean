@@ -4,6 +4,37 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.84.0 (2026-12-15)
+
+### Added
+
+- **Long-passage chunking and incremental token streaming for local Greek translation**:
+  - Added `chunk_greek_passage(text, max_chunk_chars=900)` and `translate_local_stream()` in [`aegean.translate`](src/aegean/translate/_local.py) to split long Ancient Greek inputs along paragraph and sentence boundaries and stream token deltas plus chunk/completion events.
+  - Added `--stream` and `--chunk-chars` options to `aegean ai translate-local`.
+  - Added SSE streaming endpoint `POST /api/translate/local/stream` in `aegean browse`, with **Cancel** (preserving partial output), **Copy**, **Export .md**, and JSON fallback in the **Local AI Draft** drawer.
+- **Offline semantic translation memory (`grc-embed-v1`)**:
+  - Added `retrieve_translation_memory()` in [`aegean.translate`](src/aegean/translate/_local.py), `translation_memory=True` on `translate_local()` / `translate_local_stream()`, `--translation-memory` on `aegean ai translate-local`, and a **Translation Memory** toggle plus `TM ready` badge in `aegean browse`. Retrieval runs strictly offline against cached `grc-embed-v1` and cached NT, LXX, and Classical English translation bundles with zero implicit downloads.
+- **Historical dataset version pins in `aegean library`**:
+  - Added `--version` to `aegean library install` and `aegean library remove`, and updated `aegean library remove --all` to clear historical versioned pins alongside current entries.
+
+### Changed
+
+- **Local translator hardware reliability and URL hardening**:
+  - Sent `"reasoning_effort": "none"` alongside `"chat_template_kwargs": {"enable_thinking": False}` in `LocalClient` and `translate_local` / `translate_local_stream` so Ollama Gemma 4 serves translations with thinking output disabled and zero `<|channel>thought` leakage.
+  - Raised `probe_local_servers()` default timeout to `2.0s` for reliable cold Ollama `/v1/models` detection and raised `translate_local()` / `translate_local_stream()` default timeout to `240.0s` to accommodate cold 8.57 GB `Q5_K_M` disk loads on slower storage.
+  - Validated `base_url` via `_validate_http_url()` inside `_resolve_local_backend()` before probing, rejecting `file://` and other non-HTTP schemes.
+- **Unified `aegean library` CLI**: consolidated `aegean data` subcommands (`store`, `versions`) and hints across `quickstart`, `repl`, `doctor`, and shell completions into `aegean library`.
+- **Modular zero-build browser frontend**: split the monolithic `src/aegean/browser/static/app.js` into 9 native ES modules (`app.js` plus `js/{core,search,drawers,library,lineara,reading,inspector,events}.js`) served with strict path-traversal guards in `aegean.browser._server`.
+- **Focused Pyodide web demo and curated `aegean.greek` facade**: trimmed `docs/demo/` to 6 focused interactive showcase cards and curated `aegean.greek.__all__` to 316 public symbols.
+
+### Removed
+
+- **Terminal UI (`aegean tui`, `[tui]` extra)**: removed in favor of the zero-dependency local visual browser (`aegean browse`) and spreadsheet review workflows (`aegean review`).
+- **External NLP framework adapters (`[spacy]`, `[stanza]`, `[cltk]`, `[interop]`, `InteropBundle`, `aegean greek interop`)**: removed in favor of lossless stdlib CoNLL-U interchange (`aegean.io.from_conllu`, `aegean.io.to_conllu`, `aegean greek conllu`) and SHA-256-verified `.zip` research bundles (`aegean.bundle`).
+- **Legacy pre-neural Greek NLP backends**: retired `tagger.py`, `neural_lemmatizer.py`, perceptron tagger/parser code paths, the `grc-lemma-neural` remote asset (remote registry is now 61 pinned datasets), and `--tagger` / `--lemmatizer` / `--neural-lemmatizer` / `--parser` / `--greek-variant` / `--neural-variant` CLI flags. Use the default zero-dependency rule/treebank baseline or `grc-joint-v4` (`greek.use_neural_pipeline()`, `--neural`).
+- **Speculative Aegean analysis modules**: removed 15 exploratory `aegean.analysis` modules and `aegean analyze hands|hand|dossiers`, retaining the 12 core analysis modules (`accounting`, `align`, `collocation`, `commodity`, `compare`, `distance`, `morphology`, `patterns`, `query`, `significance`, `stats`, `structure`) plus `aegean.scripts.cypriot.analysis`.
+- **Non-core visualization, geospatial, serialization, and generic AI wrappers**: removed `aegean.viz` (`aegean plot`, `[viz]`, `[viz-interactive]`), `aegean.geo` (`aegean geo`, `[geo]`, `geo_sites` MCP tool, bundled `geo/site_coordinates.json`; `aegean-mcp` now exposes 30 tools), `aegean.io.rdf` (`ttl`/`jsonld`), `to_parquet` (`[parquet]`), and generic `aegean.ai` wrappers (`ask`, `summarize`, `extract`).
+
 ## 0.83.0 (2026-12-15)
 
 ### Added

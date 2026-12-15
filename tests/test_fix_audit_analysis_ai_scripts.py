@@ -11,7 +11,6 @@ import struct
 import subprocess
 import sys
 import tarfile
-import urllib.error
 import zipfile
 from types import SimpleNamespace
 from typing import Any
@@ -26,18 +25,9 @@ from aegean.ai.grounding import GroundingItem, content_glosses
 from aegean.ai.idioms import _tokens as idiom_tokens
 from aegean.ai.providers import AnthropicClient, GeminiClient, LocalClient, OpenAIClient
 from aegean.ai.sense import RegimeSignal, _lexical_load, grounding_regime, select_sense
-from aegean.analysis import (
-    FilterRow,
-    clustering,
-    embeddings,
-    multivariate,
-    procrustes,
-    query,
-    seriation,
-    stats,
-)
+from aegean.analysis import FilterRow, query, stats
 from aegean.core.corpus import Corpus
-from aegean.core.model import Document, DocumentMeta, ReadingStatus, Token, TokenKind
+from aegean.core.model import Document, DocumentMeta, Token, TokenKind
 from aegean.greek.lemmatize import LemmaSource
 from aegean.greek.lexicon import LSJEntry, Sense
 from aegean.greek.lexicons import LexiconInfo
@@ -69,159 +59,6 @@ def _doc(doc_id: str, tokens: list[Token], *, script_id: str = "lineara") -> Doc
 
 
 # ── 1. src/aegean/analysis/ fixes ────────────────────────────────────────────
-
-
-def test_seriation_excludes_lost_tokens_and_empty_fragments(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    d1 = _doc(
-        "D1",
-        [
-            Token("-KU--RO-", TokenKind.WORD, (), None, 0, 0),
-            Token("LACUNA", TokenKind.WORD, ("LAC",), None, 0, 1, status=ReadingStatus.LOST),
-            Token("VIN", TokenKind.LOGOGRAM, ("VIN",), None, 0, 2, status=ReadingStatus.LOST),
-        ],
-    )
-    d2 = _doc(
-        "D2",
-        [
-            Token("KU-RO", TokenKind.WORD, ("KU", "", "RO"), None, 0, 0),
-            Token("-", TokenKind.WORD, (), None, 0, 1),
-        ],
-    )
-    d3 = _doc(
-        "D3",
-        [
-            Token("LOST-ONLY", TokenKind.WORD, ("X",), None, 0, 0, status=ReadingStatus.LOST),
-        ],
-    )
-
-    dense, doc_labels, type_labels = seriation._abundance_from_corpus([d1, d2, d3])
-    assert doc_labels == ["D1", "D2"]
-    assert type_labels == ["KU", "RO"]
-    assert "" not in type_labels
-    assert "LAC" not in type_labels
-    assert "VIN" not in type_labels
-    assert dense == [[1.0, 1.0], [1.0, 1.0]]
-
-    # seriate() computes _row_percentages once, not twice.
-    calls = 0
-    orig_pct = seriation._row_percentages
-
-    def counted_pct(mat: Any) -> list[list[float]]:
-        nonlocal calls
-        calls += 1
-        return orig_pct(mat)
-
-    monkeypatch.setattr(seriation, "_row_percentages", counted_pct)
-    res = seriation.seriate([[10, 0, 0], [5, 5, 0], [0, 5, 5], [0, 0, 10]])
-    assert len(res.order) == 4
-    assert calls == 1
-
-
-def test_embeddings_excludes_lost_tokens_and_empty_fragments() -> None:
-    docs = [
-        _doc(
-            "D1",
-            [
-                Token("-A--B-", TokenKind.WORD, (), None, 0, 0),
-                Token("C-D", TokenKind.WORD, ("C", "D"), None, 0, 1, status=ReadingStatus.LOST),
-                Token("A--", TokenKind.WORD, (), None, 0, 2),
-                Token("B-A", TokenKind.WORD, ("B", "", "A"), None, 0, 3),
-            ],
-        )
-    ]
-    emb = embeddings.sign_embeddings(docs, dim=4, window=1)
-    assert set(emb.vocab) == {"A", "B"}
-    assert "" not in emb.vocab
-    assert "C" not in emb.vocab
-    assert "D" not in emb.vocab
-
-
-def test_clustering_incremental_matches_from_scratch_mi_and_separates_slots() -> None:
-    # 18 signs in 3 complementary slots with repeated cross-slot transitions.
-    slots = ([f"A{i}" for i in range(6)], [f"B{i}" for i in range(6)], [f"C{i}" for i in range(6)])
-    toks: list[Token] = []
-    pos = 0
-    for a in slots[0]:
-        for b in slots[1]:
-            c = slots[2][(int(a[1:]) + int(b[1:])) % 6]
-            toks.append(Token(f"{a}-{b}-{c}", TokenKind.WORD, (a, b, c), None, 0, pos))
-            pos += 1
-    doc = _doc("D1", toks)
-
-    sc = clustering.induce_classes([doc], n_classes=3)
-    assert len(sc) == 3
-    for group in slots:
-        assert len({sc.class_of(s) for s in group}) == 1
-    assert len({sc.class_of("A0"), sc.class_of("B0"), sc.class_of("C0")}) == 3
-    assert sc.report.mi_loss >= -1e-9
-
-    # Target >= vocab exercises the zero-merge fast path.
-    sc_full = clustering.induce_classes([doc], n_classes=99)
-    assert len(sc_full) == 18
-    assert sc_full.report.mi_loss == pytest.approx(0.0, abs=1e-9)
-
-
-def test_procrustes_alignment_caches_index_and_rank_known_pairs_downdate_exact() -> None:
-    vocab = tuple(f"S{i}" for i in range(10))
-    vecs = []
-    for i in range(10):
-        ang = 2.0 * math.pi * i / 10
-        v = [math.cos(ang), math.sin(ang), 0.3 * math.cos(3 * ang)]
-        norm = math.sqrt(sum(x * x for x in v))
-        vecs.append(tuple(x / norm for x in v))
-    src = embeddings.SignEmbeddings(vocab=vocab, vectors=tuple(vecs), dim=3, window=1)
-    # 90-degree rotation in xy-plane.
-    tgt = embeddings.SignEmbeddings(
-        vocab=vocab,
-        vectors=tuple((-v[1], v[0], v[2]) for v in vecs),
-        dim=3,
-        window=1,
-    )
-    pairs = [(s, s) for s in vocab]
-
-    al = procrustes.align_embeddings(src, tgt, pairs)
-    assert al._source_index == {s: i for i, s in enumerate(vocab)}
-    with pytest.raises(KeyError):
-        al._aligned("MISSING")
-
-    rep_loo = procrustes.rank_known_pairs(src, tgt, pairs, leave_one_out=True)
-    rep_in = procrustes.rank_known_pairs(src, tgt, pairs, leave_one_out=False)
-    assert rep_loo.top1 == 1.0
-    assert rep_in.top1 == 1.0
-    assert rep_loo.ranks == (1,) * len(pairs)
-
-    # Single-pair leave-one-out is vacuous (0 training anchors) and raises ValueError;
-    # in-sample single-pair evaluation still succeeds cleanly.
-    with pytest.raises(ValueError, match="at least 2"):
-        procrustes.rank_known_pairs(src, tgt, [pairs[0]], leave_one_out=True)
-    rep_one_in = procrustes.rank_known_pairs(src, tgt, [pairs[0]], leave_one_out=False)
-    assert rep_one_in.n == 1
-    assert rep_one_in.ranks == (1,)
-
-
-def test_multivariate_power_iterate_converges_early_and_upgma_deterministic() -> None:
-    # Rank-1 symmetric PSD matrix converges well before 300 iterations.
-    v = [0.6, 0.8, 0.0]
-    ata = [[5.0 * a * b for b in v] for a in v]
-    pair = multivariate._power_iterate(ata, [])
-    assert pair is not None
-    eigval, eigvec = pair
-    assert eigval == pytest.approx(5.0, rel=1e-9)
-    assert abs(sum(a * b for a, b in zip(v, eigvec, strict=True))) == pytest.approx(1.0, rel=1e-9)
-
-    items = [
-        ("A1", {"f1": 10.0, "f2": 1.0}),
-        ("A2", {"f1": 9.0, "f2": 2.0}),
-        ("B1", {"f3": 12.0, "f4": 3.0}),
-        ("B2", {"f3": 11.0, "f4": 2.0}),
-        ("Z0", {}),
-    ]
-    r1 = multivariate.upgma_with_bootstrap(items, iters=40, seed=13)
-    r2 = multivariate.upgma_with_bootstrap(items, iters=40, seed=13)
-    assert r1 is not None and r1 == r2
-    assert r1.merges[-1].support == 1.0
 
 
 def test_stats_zipf_early_exit_and_beta_cache_and_bisect_bootstrap(
@@ -596,15 +433,12 @@ def test_ai_capabilities_accept_and_forward_max_tokens() -> None:
     ai_caps.gloss("λόγος", max_tokens=111, client=client)
     ai_caps.decipher_hypotheses("KU-RO", max_tokens=222, client=client)
     ai_caps.nlp_assist("λόγος", max_tokens=333, client=client)
-    ai_caps.ask("What?", max_tokens=444, client=client)
-    ai_caps.summarize("text", max_tokens=555, client=client)
-    ai_caps.extract("text", max_tokens=666, client=client)
-    assert seen_max_tokens == [111, 222, 333, 444, 555, 666]
+    assert seen_max_tokens == [111, 222, 333]
 
     with pytest.raises(ValueError, match="positive"):
-        ai_caps.ask("What?", max_tokens=0, client=client)
+        ai_caps.gloss("λόγος", max_tokens=0, client=client)
     with pytest.raises(TypeError, match="boolean"):
-        ai_caps.extract("text", max_tokens=True, client=client)
+        ai_caps.nlp_assist("λόγος", max_tokens=True, client=client)
 
 
 def test_translate_clause_skeleton_linear_and_mode_none_honored_with_verify() -> None:
@@ -777,75 +611,6 @@ def test_check_corpus_facts_streaming_counters_match_loaders_and_clear_caches() 
     assert len(patrologia._PG_BUNDLE_CACHE) == 0
 
 
-def test_check_gazetteer_dedup_retry_error_separation_and_offline_warning(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    from aegean.geo import SiteCoord
-
-    cg = _load_script("check_gazetteer")
-
-    # 1. Retry on transient URLError via _urlopen_verified.
-    attempts = 0
-
-    class _FakeResp:
-        def __enter__(self) -> _FakeResp:
-            return self
-
-        def __exit__(self, *_a: Any) -> None:
-            return None
-
-        def read(self) -> bytes:
-            return json.dumps({"reprPoint": [25.0, 35.0], "title": "Knossos"}).encode()
-
-    def fake_urlopen(req: Any, timeout: int = 60) -> _FakeResp:
-        nonlocal attempts
-        attempts += 1
-        if attempts == 1:
-            raise urllib.error.URLError("transient")
-        return _FakeResp()
-
-    monkeypatch.setattr(cg, "_urlopen_verified", fake_urlopen)
-    assert cg._pleiades_reprpoint(589872, retries=3, backoff=0.0) == (35.0, 25.0, "Knossos")
-    assert attempts == 2
-
-    # 2. Deduplication and separation of coordinate failures vs network errors.
-    fetched_pids: list[int] = []
-
-    def fake_repr(pid: int) -> tuple[float, float, str]:
-        fetched_pids.append(pid)
-        if pid == 999:
-            raise urllib.error.URLError("down")
-        return (35.0, 25.0, "SharedPlace")
-
-    monkeypatch.setattr(cg, "_pleiades_reprpoint", fake_repr)
-    linked = [
-        ("SiteA", SiteCoord("SiteA", 35.0, 25.0, "crete", pleiades=111)),
-        ("SiteB_same_pid", SiteCoord("SiteB_same_pid", 36.0, 25.0, "crete", pleiades=111)),
-        ("SiteC_neterr", SiteCoord("SiteC_neterr", 35.0, 25.0, "crete", pleiades=999)),
-    ]
-    rc = cg._run_online(linked, fail_km=6.0, warn_km=3.0, skipped=0)
-    out = capsys.readouterr().out
-    assert rc == 1
-    assert fetched_pids == [111, 999]
-    assert "1 coordinate failure(s)" in out
-    assert "1 network/fetch error(s)" in out
-
-    # 3. Offline mode warns clearly when unpinned sites are skipped.
-    monkeypatch.setattr(cg, "_load_pins", lambda: {111: (35.0, 25.0)})
-    rc_off = cg._run_offline(
-        [
-            ("PinnedSite", SiteCoord("PinnedSite", 35.0, 25.0, "crete", pleiades=111)),
-            ("UnpinnedSite", SiteCoord("UnpinnedSite", 35.0, 25.0, "crete", pleiades=222)),
-        ],
-        fail_km=6.0,
-        warn_km=3.0,
-    )
-    out_off = capsys.readouterr().out
-    assert rc_off == 0
-    assert "WARNING: 1 Pleiades-linked find-site(s) have no offline pin" in out_off
-    assert "UnpinnedSite (222)" in out_off
-
-
 def test_check_checkpoint_updates_and_no_redundant_fingerprint(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -1006,8 +771,6 @@ def test_notice_and_getting_started_notebook_accuracy() -> None:
     assert "# 32 fetchable datasets" not in all_src
     assert "# 49 fetchable datasets, all sha256-pinned:" not in all_src
     assert f"# {len(_REMOTE)} fetchable datasets, all sha256-pinned:" in all_src
-    assert "# 94 find-sites" not in all_src
-    assert "# 144 find-sites" in all_src
     assert "seven Greek inscription corpora" in all_src
     assert 'aegean.load("aphrodisias")' in all_src
     assert 'aegean.load("crete")' in all_src

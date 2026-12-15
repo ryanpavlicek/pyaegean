@@ -33,7 +33,7 @@ if TYPE_CHECKING:
 
 ai_app = typer.Typer(
     pretty_exceptions_show_locals=False,
-    help="Generative (exploratory; API key per hosted provider, none/zero-dep for local): translate, translate-local, local-setup, gloss, summarize, hypotheses, ask, extract, eval, providers.",
+    help="Generative (exploratory; API key per hosted provider, zero-dep for local): translate, translate-local, local-setup, gloss, hypotheses, eval, providers.",
     no_args_is_help=True,
 )
 
@@ -238,12 +238,6 @@ def translate(
         help="Greek analysis owner: default (module facade), baseline (isolated "
         "zero-dependency), or neural (isolated grc-joint model; requires [neural]).",
     ),
-    greek_variant: str = typer.Option(
-        "default",
-        "--greek-variant",
-        help="For --greek-backend neural: default, fast, compact, or balanced. "
-        "Reserved labels fail until a qualified artifact is released.",
-    ),
     greek_long_input: str = typer.Option(
         "strict",
         "--greek-long-input",
@@ -294,10 +288,6 @@ def translate(
         raise fail("--mode must be morphology, full, lemma, or none")
     if script != "greek" and greek_backend != "default":
         raise fail("--greek-backend applies only to --script greek")
-    if script != "greek" and greek_variant != "default":
-        raise fail("--greek-variant applies only to --script greek")
-    if greek_backend != "neural" and greek_variant != "default":
-        raise fail("--greek-variant requires --greek-backend neural")
     if script != "greek" and greek_long_input != "strict":
         raise fail("--greek-long-input applies only to --script greek")
 
@@ -319,7 +309,7 @@ def translate(
                 greek_pipeline = GreekPipeline()
             else:
                 try:
-                    greek_pipeline = GreekPipeline.neural(variant=greek_variant)
+                    greek_pipeline = GreekPipeline.neural()
                 except Exception as exc:
                     raise fail(f"could not activate the neural Greek pipeline: {exc}") from None
 
@@ -375,32 +365,6 @@ def gloss(
 
 
 @ai_app.command()
-def summarize(
-    text: str = typer.Argument(..., help="Text to summarize ('-' reads stdin)."),
-    corpus: str | None = typer.Option(
-        None, "--corpus", help="Ground on this corpus's frequent words for context."
-    ),
-    provider: str = PROVIDER_OPT,
-    model: str | None = MODEL_OPT,
-    output: Path | None = AI_OUTPUT_OPT,
-    trace: bool = TRACE_OPT,
-    json_out: bool = JSON_OPT,
-) -> None:
-    """A short, grounded summary of a passage (exploratory)."""
-    from aegean import ai
-
-    grounding: list[GroundingItem] = []
-    if corpus:
-        grounding = ai.corpus_context(load_corpus(corpus))
-    client = _client(provider, model)
-    result = _run(lambda: ai.summarize(read_text(text), grounding=grounding, client=client))  # type: ignore[arg-type]
-    if output is not None:
-        _write_ai_result(result, output)
-        return
-    _emit_result(result, json_out, trace)
-
-
-@ai_app.command()
 def hypotheses(
     text: str = typer.Argument(..., help="An undeciphered (Linear A) sequence ('-' reads stdin)."),
     corpus: str | None = typer.Option(
@@ -426,80 +390,6 @@ def hypotheses(
         _write_ai_result(result, output)
         return
     _emit_result(result, json_out, trace)
-
-
-@ai_app.command()
-def ask(
-    question: str = typer.Argument(
-        ..., help="A question to answer over corpus grounding ('-' reads stdin)."
-    ),
-    corpus: str | None = typer.Option(
-        None, "--corpus", help="Ground on this corpus's frequent words."
-    ),
-    provider: str = PROVIDER_OPT,
-    model: str | None = MODEL_OPT,
-    output: Path | None = AI_OUTPUT_OPT,
-    trace: bool = TRACE_OPT,
-    json_out: bool = JSON_OPT,
-) -> None:
-    """Answer a question strictly from the provided grounding (exploratory)."""
-    from aegean import ai
-
-    grounding: list[GroundingItem] = []
-    if corpus:
-        grounding = ai.corpus_context(load_corpus(corpus))
-    client = _client(provider, model)
-    result = _run(lambda: ai.ask(read_text(question), grounding=grounding, client=client))  # type: ignore[arg-type]
-    if output is not None:
-        _write_ai_result(result, output)
-        return
-    _emit_result(result, json_out, trace)
-
-
-@ai_app.command()
-def extract(
-    text: str = typer.Argument(..., help="Source to extract structured data from ('-' reads stdin)."),
-    fields: str | None = typer.Option(
-        None, "--fields", help="Comma-separated field names for the JSON object (e.g. lemma,pos,gloss)."
-    ),
-    instruction: str = typer.Option(
-        "Extract the structured data from the following.", "--instruction", help="What to extract."
-    ),
-    corpus: str | None = typer.Option(None, "--corpus", help="Ground on this corpus's frequent words."),
-    provider: str = PROVIDER_OPT,
-    model: str | None = MODEL_OPT,
-    output: Path | None = AI_OUTPUT_OPT,
-    json_out: bool = JSON_OPT,
-) -> None:
-    """Structured (JSON) extraction: prints the parsed data for piping into tools.
-
-    `aegean ai extract "OLE S 1" --fields commodity,amount` → {"commodity": "OLE", …}.
-    Exploratory: the extraction is a model hypothesis, not a verified parse."""
-    from aegean import ai
-
-    schema = {f.strip(): "" for f in fields.split(",") if f.strip()} if fields else None
-    grounding: list[GroundingItem] = []
-    if corpus:
-        grounding = ai.corpus_context(load_corpus(corpus))
-    client = _client(provider, model)
-    result = _run(
-        lambda: ai.extract(
-            read_text(text), instruction=instruction, schema=schema,
-            grounding=grounding, client=client,  # type: ignore[arg-type]
-        )
-    )
-    data = getattr(result, "data", None)
-    if output is not None:
-        _write_ai_result(result, output)
-        return
-    if json_out:
-        emit_json(data if data is not None else {"raw": getattr(result, "text", "")})
-        return
-    if data is not None:
-        emit_json(data)  # structured output is JSON even in the default view
-    else:
-        console().print(getattr(result, "text", ""), markup=False)
-        console().print("(could not parse JSON from the response)", style="dim", markup=False)
 
 
 @ai_app.command()
@@ -552,6 +442,23 @@ def translate_local_cmd(
         help="Attach cached grc-joint-v4 morphosyntactic parse + Autenrieth / Middle Liddell / "
         "Dodson glosses (default: grounded; zero implicit network downloads).",
     ),
+    translation_memory: bool = typer.Option(
+        False,
+        "--translation-memory/--no-translation-memory",
+        help="Include up to 2 offline grc-embed-v1 parallel translation examples from cached "
+        "NT/LXX/Classical bundles for terminology guidance (zero implicit downloads).",
+    ),
+    chunk_chars: int = typer.Option(
+        900,
+        "--chunk-chars",
+        min=0,
+        help="Paragraph/sentence chunk target size in characters for long passages (default: 900; 0 disables).",
+    ),
+    stream: bool = typer.Option(
+        False,
+        "--stream/--no-stream",
+        help="Stream generated tokens incrementally to stdout (ignored when --json or --output is set).",
+    ),
     backend: str = typer.Option(
         "auto",
         "--backend",
@@ -582,7 +489,7 @@ def translate_local_cmd(
         640,
         "--max-tokens",
         min=1,
-        help="Maximum generated tokens (default: 640).",
+        help="Maximum generated tokens per chunk (default: 640).",
     ),
     temperature: float = typer.Option(
         0.0,
@@ -598,18 +505,76 @@ def translate_local_cmd(
 
     Uses zero extra dependencies for local HTTP servers and automatically feeds
     cached grc-joint-v4 parses and lexicon glosses in the Option B v5 specialist
-    prompt format. Output is always labeled exploratory.
+    prompt format. Long multi-paragraph passages are chunked automatically at
+    paragraph/sentence boundaries. Output is always labeled exploratory.
     """
+    import sys
+
     from aegean import translate as tr_mod
 
     if backend not in ("auto", "server", "llama_cpp"):
         raise fail("backend must be auto, server, or llama_cpp")
     src_text = read_text(text)
+
+    if stream and not json_out and output is None:
+        final_dict: dict[str, Any] | None = None
+
+        def _consume_stream() -> dict[str, Any] | None:
+            done_payload: dict[str, Any] | None = None
+            started = False
+            for ev in tr_mod.translate_local_stream(
+                src_text,
+                register=register,
+                grounded=grounded,
+                translation_memory=translation_memory,
+                chunk_chars=chunk_chars,
+                backend=cast(Literal["auto", "server", "llama_cpp"], backend),
+                model=model,
+                base_url=url,
+                quant=quant,
+                gguf_path=gguf,
+                max_tokens=max_tokens,
+                temperature=temperature,
+            ):
+                etype = ev.get("event")
+                if etype == "start" and not started:
+                    started = True
+                    n_chunks = int(ev.get("chunks") or 1)
+                    chunk_note = f" ({n_chunks} chunks)" if n_chunks > 1 else ""
+                    console().print(
+                        f"[EXPLORATORY — {ev.get('provider', 'local')}:{ev.get('model', 'local')}{chunk_note}]",
+                        style="dim",
+                        markup=False,
+                    )
+                elif etype == "delta":
+                    piece = str(ev.get("text") or "")
+                    if piece:
+                        sys.stdout.write(piece)
+                        sys.stdout.flush()
+                elif etype == "done":
+                    done_payload = ev.get("result")
+            return done_payload
+
+        final_dict = cast(dict[str, Any] | None, _run(_consume_stream))
+        sys.stdout.write("\n")
+        sys.stdout.flush()
+        if isinstance(final_dict, dict):
+            g_cnt = len(final_dict.get("grounding") or ())
+            console().print(
+                f"exploratory · {final_dict.get('provider', 'local')}:{final_dict.get('model', 'local')} "
+                f"· grounded on {g_cnt} item(s)",
+                style="dim",
+                markup=False,
+            )
+        return
+
     result = _run(
         lambda: tr_mod.translate_local(
             src_text,
             register=register,
             grounded=grounded,
+            translation_memory=translation_memory,
+            chunk_chars=chunk_chars,
             backend=cast(Literal["auto", "server", "llama_cpp"], backend),
             model=model,
             base_url=url,

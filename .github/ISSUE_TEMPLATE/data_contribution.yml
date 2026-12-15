@@ -1,5 +1,5 @@
-name: "Data contribution (a lemma, morphology, sign value, gazetteer ID, …)"
-description: "Contribute a small, sourced fact: a Greek lemma or morphology reading, a poetic/dialectal/Koine/epigraphic form, a sign value, a Pleiades ID, or a benchmark item."
+name: "Data contribution (a lemma, morphology, sign value, …)"
+description: "Contribute a small, sourced fact: a Greek lemma or morphology reading, a poetic/dialectal/Koine/epigraphic form, a sign value, or a benchmark item."
 title: "[data] "
 labels: ["data", "contribution"]
 body:
@@ -27,7 +27,6 @@ body:
         - "Closed-class Greek form (article / particle / pronoun)"
         - "Linear B → Greek bridge equation (lexicon)"
         - "Sign value / variant / attribute (Linear A/B, Cypriot, Cypro-Minoan)"
-        - "Gazetteer Pleiades ID for a find-site"
         - "Benchmark gold item (lemma / POS)"
         - "Other (describe below)"
     validations:
@@ -36,16 +35,16 @@ body:
     id: form
     attributes:
       label: The form
-      description: The form or item exactly as written, with its accents and any editorial marks. For a sign, give the sign label; for a find-site, the site name.
-      placeholder: "e.g. μήνιδος   (or: po-me   /   Cyrene)"
+      description: The form or item exactly as written, with its accents and any editorial marks. For a sign, give the sign label.
+      placeholder: "e.g. μήνιδος   (or: po-me)"
     validations:
       required: true
   - type: input
     id: lemma
     attributes:
       label: The lemma
-      description: The dictionary headword the form belongs under. For a Linear B bridge, the Greek reading; for a sign, its sound value; for a find-site, the Pleiades URI.
-      placeholder: "e.g. μῆνις   (or: ποιμήν   /   https://pleiades.stoa.org/places/…)"
+      description: The dictionary headword the form belongs under. For a Linear B bridge, the Greek reading; for a sign, its sound value.
+      placeholder: "e.g. μῆνις   (or: ποιμήν)"
     validations:
       required: true
   - type: input

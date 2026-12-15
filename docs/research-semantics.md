@@ -105,7 +105,7 @@ segments also make a document ineligible, even if its overall token status is
 certain.
 
 HT13 has stated 130½, computed 131, and rational discrepancy `1/2`. It remains
-tolerance-eligible but is not exactly eligible. The shared CLI/MCP/TUI balance rows
+tolerance-eligible but is not exactly eligible. The shared CLI and MCP balance rows
 display the discrepancy and expose both eligibility states; account eligibility
 does not mean that every total balances. `--strict --exact` exits unsuccessfully
 when a checked total lacks rational equality. None of these labels validates
@@ -127,18 +127,16 @@ Further research validation requires independent material and specialist labor:
   document bootstrap helpers can resample supplied author/work clusters through
   their sequence interface, but no default automatically supplies author balance,
   clustered inference, or a multiple-comparison correction.
-- Geography/chronology: the current gazetteer uses approximate WGS84 site points
-  annotated with per-entry `precision` (`"monument"`, `"site"`, or `"region"`) and
-  `location_role` (`"findspot"` or `"origin"`) metadata, and missing sites are omitted.
-  Use `aegean.geo.unmapped_sites(corpus)` to audit omitted sites and check findspot
-  versus origin before interpreting a map. Date ranges, coordinate uncertainty
-  distributions, spatial sampling bias, and uncertainty-aware cluster sensitivity require
-  curated source data and additional analysis; current maps do not model them.
+- Chronology and find-site metadata: `DocumentMeta.site` and `DocumentMeta.period`
+  pass through source edition strings verbatim without geocoding, coordinate
+  modeling, or normalized date intervals. Spatial sampling bias, findspot versus
+  origin distinctions, and chronological uncertainty require curated external
+  data and dedicated analysis.
 - Aegean and undeciphered scripts: audit tablet editions for sign readings,
   fractions, subtotal boundaries, and damaged/restored quantities, including
   negative cases and competing readings. Rational arithmetic can test an entered
   interpretation reproducibly; it cannot adjudicate that interpretation. Linear B
-  dossiers, Cypriot analyses, allograph assumptions, and phonetic-comparison bias
-  need specialists and independent edition-linked annotations.
+  and Cypriot readings, sign-classification assumptions, and phonetic-comparison
+  bias need specialists and independent edition-linked annotations.
 
 These study designs describe possible future evaluations and remain unexecuted.

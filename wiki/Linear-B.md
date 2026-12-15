@@ -4,8 +4,8 @@ Linear B is the deciphered Aegean syllabary used to write Mycenaean Greek
 (c. 1400–1200 BC) on clay tablets and vases from Knossos, Pylos, Thebes, Mycenae,
 and Tiryns. pyaegean exposes Linear B through the same `Script` plugin interface
 as [Linear A](Linear-A): a 211-sign inventory, transliteration to phonetic Latin,
-a curated Greek-lemma bridge connecting into [Greek NLP](Greek-NLP), scribal-hand
-analysis, and accounting reconciliation.
+a curated Greek-lemma bridge connecting into [Greek NLP](Greek-NLP), metadata
+filtering by scribal hand, and accounting reconciliation.
 
 ```python
 import aegean
@@ -26,7 +26,6 @@ greek_reading("PO-ME")                   # ('ποιμήν', 'shepherd')
 | Full dictionary entry | `greek_reading` → `aegean.greek.gloss(lemma)` | see [Greek NLP](Greek-NLP) |
 | Load the full DAMOS corpus | `aegean.load("damos")` | `aegean info damos`, `aegean stats damos` |
 | Slice by scribal hand | `corpus.filter(scribe="117")` | `aegean load damos --scribe 117` |
-| Profile every hand | `scribal_hands(corpus)` | `aegean analyze hands damos` |
 | Check a tablet's total | `balance_check(doc)` | `aegean balance linearb` / `aegean balance damos` |
 | Open in browser workbench | `aegean.io.to_workbench_bundle(corpus)` | `aegean workbench --corpus damos` |
 | Load local EpiDoc files | `load_epidoc_corpus(path)` | `PYAEGEAN_LINEARB_CORPUS=...` |
@@ -290,39 +289,24 @@ corpus.filter(support="stirrup jar")   # 196 documents
 corpus.filter(site="Pylos")            # 1,004 tablets
 ```
 
-### Scribal-hand analysis
+### Slicing by scribal hand
 
-`aegean.analysis.scribal` profiles attributed hands and computes per-hand
-keyness. `scribal_hands` returns one `HandProfile` per distinct attribution
-string, sorted by document count; `hand_keyness` computes log-likelihood keyness
-for one hand against the rest of the corpus. Each hand key represents one
-distinct edition string (including qualified marks such as `117?` or sub-hand
-tags): DAMOS contains 291 such strings, which `aegean.analysis.hands` groups
-into 212 site-and-series dossiers.
+DAMOS records scribal-hand attributions in `meta.scribe` (3,945 of 5,932
+documents, preserving edition strings such as `"117"` or `"117?"`). Slice by
+hand with `corpus.filter(scribe=...)` and feed the resulting `Corpus` directly
+into standard analysis functions such as `dispersion` and `keyness`:
 
 ```python
-from aegean.analysis import scribal_hands, hand_keyness
+from aegean.analysis import dispersion, keyness
 
-profiles = scribal_hands(corpus)             # 291 attribution strings
-for h in profiles[:5]:
-    print(h.hand, h.doc_count, list(h.sites)[:1], [w for w, _ in h.top_words[:3]])
-# 117 684 ['Knossos'] ['ku-ta-to', 'ru-ki-to', 'pa-i-to']
-# 1   227 ['Pylos']   ['pe-mo', 'e-ke', 'pa-ro']
-# 103 212 ['Knossos'] ['ko-wo', 'ko-wa', 'o-pi']
-# 124 171 ['Knossos'] ['o-u-te-mi', 'ko-no-si-jo', 'a-mi-ni-so']
-# 141 106 ['Knossos'] ['zo-a', 'ku-pi-ri-jo', 'o-no']
-
-rows = hand_keyness(corpus, "117")
-[r.item for r in rows[:6]]
-# ['ku-ta-to', 'ru-ki-to', 'ra-to', 'u-ta-jo-jo', 'u-ta-jo', 'pa-i-to']
+hand_117 = corpus.filter(scribe="117")       # 684 tablets
+dispersion(hand_117, "ku-ta-to")
+rows = keyness(hand_117, corpus)             # log-likelihood G² against full DAMOS
 ```
 
-`HandProfile` exposes `hand`, `doc_count`, `token_count`, `word_count`, `sites`
-(`{site: count}`), `periods`, and `top_words`. `scribal_hands` accepts `top_n`
-and `min_docs`. Per-hand dispersion runs directly on a filtered slice:
-`dispersion(corpus.filter(scribe="117"), "ku-ta-to")`. The same functions work
-on any corpus that populates `meta.scribe`, including the bundled Linear A
-corpus (592 of 1,721 inscriptions carry GORILA hand identifications).
+The same filtering pattern works on any corpus that populates `meta.scribe`,
+including the bundled Linear A corpus (592 of 1,721 inscriptions carry GORILA
+hand identifications).
 
 ### Licensing and citation
 
@@ -330,8 +314,8 @@ DAMOS is licensed **CC BY-NC-SA 4.0**; those NonCommercial and ShareAlike
 obligations apply to downstream use. pyaegean fetches the asset on demand and
 never bundles it in the Apache-2.0 wheel. Cite DAMOS (Aurora 2015) in published
 work (`corpus.provenance.cite()`), and record the pinned asset hash via
-`aegean data versions`. `scripts/build_damos_corpus.py` documents the build from
-the DAMOS public API.
+`aegean library versions`. `scripts/build_damos_corpus.py` documents the build
+from the DAMOS public API.
 
 ## Export and optional viewer
 
@@ -507,13 +491,10 @@ Data commands accept `--json` for machine-readable output. `CORPUS` may be
 | `aegean stats CORPUS` | Word or sign (`--signs`) frequency table |
 | `aegean dispersion CORPUS ITEM` | Gries' DP dispersion |
 | `aegean keyness CORPUS ...` | Log-likelihood G² keyness against a reference |
-| `aegean analyze hands CORPUS` | Scribal-hand profiles and per-hand keyness |
-| `aegean analyze hand CORPUS HAND_ID` | Single scribal hand's descriptive profile (tablets, sites, series, top words) |
-| `aegean analyze dossiers CORPUS` | Linear B `(site, series)` archival dossiers |
 | `aegean balance CORPUS [DOC_ID]` | Accounting check (`--strict` exits 1 on failure) |
 | `aegean workbench --corpus CORPUS` | Launch multi-script browser workbench (`v2.1.0`) |
-| `aegean export CORPUS ...` | Export JSON / CSV / Parquet / EpiDoc / SQLite / Workbench / RDF Turtle / JSON-LD |
-| `aegean data list` / `fetch` / `versions` | Manage fetchable datasets and pinned SHA-256 versions |
+| `aegean export CORPUS ...` | Export JSON / CSV / EpiDoc / SQLite / Workbench |
+| `aegean library list` / `install` / `versions` | Manage fetchable datasets and pinned SHA-256 versions |
 
 ## Limitations
 
@@ -535,6 +516,6 @@ See [Limitations](Limitations) for project-wide boundaries.
 - [Greek NLP](Greek-NLP): dictionary lookup, morphology, and parsing for Greek lemmas
 - [Linear A](Linear-A): undeciphered sibling script under the same plugin model
 - [Cypriot](Cypriot): deciphered Cypriot syllabary and Greek bridge
-- [Analysis](Analysis): dispersion, keyness, collocation, scribal hands, and query engine
+- [Analysis](Analysis): dispersion, keyness, collocation, and query engine
 - [Data & Provenance](Data-and-Provenance): dataset sources and licensing
 - [CLI](CLI), [Meters](Meters), and [Limitations](Limitations)

@@ -137,8 +137,8 @@ document frequency have different denominators. Compare results with and without
 restored or unclear readings when those choices affect the argument. See
 [research semantics](research-semantics.md) for exact rules and account arithmetic.
 An arithmetically exact total does not validate a damaged reading or a metrological
-interpretation. Map coordinates need archaeological identity checks as well as
-distance checks.
+interpretation. Find-site and period labels pass through from source editions
+verbatim and need archaeological verification before comparative claims.
 
 ## Compare translations with visible evidence
 
@@ -165,6 +165,16 @@ remain distinguishable in the prompt and trace. When active dictionaries are loa
 `lexical_evidence="contextual"` includes bounded sense excerpts with construction cues,
 and `source_context=...` passes surrounding lines separately from the passage being
 translated.
+
+For fully local, parse-grounded Ancient Greek translation with no external API
+keys, `translate.translate_local()` and `translate.translate_local_stream()`
+(CLI: `aegean ai translate-local`) connect to `pyaegean-grc-gemma4-12b` over
+stdlib HTTP (Ollama, LM Studio, or `llama-server`) or in-process via
+`pyaegean[local-mt]`. Long passages split automatically along sentence boundaries
+(`chunk_chars=900`), streaming yields tokens incrementally, and
+`translation_memory=True` injects similar cached parallel passages retrieved
+offline via `grc-embed-v1` and cached English translation bundles. Every local
+draft returns an `ExploratoryResult` with its provenance and grounding trace.
 
 Compare `mode="none"`, baseline morphology, neural morphology, and `verify=True`
 with the same model and passage. Verification asks the same provider to inspect

@@ -1,72 +1,65 @@
-# Loss-aware NLP interoperability
+# Loss-aware NLP and corpus interoperability
 
-pyaegean can exchange aligned Ancient Greek analyses with spaCy `Doc`, Stanza
-`Document`, and current CLTK `Doc` objects. The adapters keep the zero-dependency
-core intact: target libraries are imported only when their adapter is called.
+pyaegean exchanges aligned Ancient Greek analyses and epigraphic corpora through
+standard open formats using only the Python standard library: lossless CoNLL-U
+(`aegean.io.from_conllu`, `aegean.io.to_conllu`, `aegean greek conllu`), EpiDoc
+TEI XML (`aegean.io.epidoc`), tabular CSV (`aegean.io.tabular`), lossless JSON
+and SQLite (`aegean.db`), multi-script workbench bundles (`aegean.io.workbench`),
+and deterministic SHA-256 `.zip` research bundles (`aegean.bundle`).
 
-```bash
-pip install "pyaegean[spacy]"
-pip install "pyaegean[stanza]"   # includes Stanza's PyTorch dependency
-pip install "pyaegean[cltk]"     # CLTK 2.5.1 requires Python 3.13+
-pip install "pyaegean[interop]"  # spaCy + Stanza; CLTK is included on Python 3.13+
-pip install "pyaegean[cli,interop]"  # adapters plus the interop CLI commands
-```
+## One canonical CoNLL-U document, two layers
 
-These extras are separate from `[all]`, whose pyaegean neural runtime remains
-torch-free ONNX.
+The structural source of truth is the complete `UDDocument` row stream: comments,
+all ten CoNLL-U columns, multiword-token ranges, empty nodes, enhanced
+dependencies, ordered `MISC` entries, opaque lenient rows, and original line
+endings. An `InteropDocument` carries additional metadata when present: exact
+source alignment, typed editorial forms (`TokenFormState`), calibrated
+confidence, analysis receipts, inference and output annotation-profile
+identities, and corpus provenance.
 
-## One canonical document, two target layers
-
-The structural source of truth is the complete `UDDocument` row stream. An
-`InteropDocument` adds more when those values exist: exact source alignment,
-typed editorial forms, confidence, and receipts. It also carries the inference
-annotation-profile identity, any composed output-profile identity, and
-provenance. Fields a target cannot represent are carried in the
-canonical `aegean.interop/v1` JSON sidecar. The v1 sidecar carries profile identities
-through receipts; it does not embed custom profile objects.
+Fields outside standard 10-column CoNLL-U are stored in a canonical
+`aegean.interop/v1` JSON sidecar comment (`SIDECAR_COMMENT_PREFIX`). The v1
+sidecar records profile identities through receipts without embedding custom
+profile objects.
 
 ```mermaid
 flowchart LR
-    A["InteropDocument"] --> B["Target-native annotations"]
-    A --> C["Versioned JSON sidecar"]
-    B --> D["Framework document"]
+    A["InteropDocument"] --> B["Standard 10-column CoNLL-U rows"]
+    A --> C["Versioned JSON sidecar comment"]
+    B --> D["InteropResult (text + InteropReport)"]
     C --> D
-    D --> E["Validated reimport"]
+    D --> E["Validated reimport (from_conllu)"]
     E --> A
 ```
 
-An `InteropReport` lists fields stored natively, fields retained in the sidecar,
-and fields genuinely lost. `lossless` is true only when the last list is empty.
-The sidecar and native projection are SHA-256-bound, so stale, mismatched, or
-hash-inconsistent pairings fail cleanly. This is an integrity check.
+An `InteropReport` lists fields stored natively (`native_fields`), fields
+retained in the sidecar (`sidecar_fields`), and fields genuinely omitted
+(`lost_fields`). `lossless` is `True` only when `lost_fields` is empty. The
+sidecar and native projection are bound by SHA-256 so stale, modified, or
+hash-inconsistent pairings raise `InteropLossError` on strict import.
 
-| Capability | spaCy | Stanza | CLTK |
-| --- | --- | --- | --- |
-| Words, lemma, POS, morphology, basic dependencies | native | native | native |
-| Sentence boundaries | native starts | native IDs/order | native spans |
-| Exact arbitrary whitespace/source alignment | sidecar | native where supported + sidecar | exact raw offsets + sidecar |
-| MWT ranges | sidecar | native + sidecar | sidecar |
-| Empty nodes, opaque rows, exact row order | sidecar | sidecar | sidecar |
-| Confidence, receipt, inference/output profile identity, provenance | sidecar | sidecar | selected native metadata + sidecar |
+| Field | CoNLL-U representation |
+| --- | --- |
+| Words, lemma, POS, morphology, basic dependencies | native 10-column fields |
+| Sentence boundaries and comments | native comments and row order |
+| MWT ranges, empty nodes, enhanced `DEPS`, ordered `MISC` | native row stream |
+| Typed editorial form state | reserved `AegeanFormState` MISC key + sidecar |
+| Exact whitespace and source offsets | sidecar when supplied |
+| Confidence, receipt, inference/output profile identity, provenance | sidecar when supplied |
 
-Strict framework import refuses missing, mismatched, or hash-inconsistent sidecars. Plain native CoNLL-U
-without a sidecar remains a valid native-only import. `allow_lossy=True` is an
-explicit projection request and returns the exact lost-field list.
+Plain CoNLL-U without a sidecar remains a valid native-only import. Passing
+`include_sidecar=False, allow_lossy=True` to `to_conllu()` requests an explicit
+lossy export and reports every omitted field in `report.lost_fields`.
 
-## Serializer boundaries
+## CLI and research bundles
 
-- spaCy `DocBin` keeps the sidecar only with `store_user_data=True`.
-- Stanza's generic serializers promise standard fields, not custom properties;
-  retain the returned sidecar or the portable adapter bundle.
-- CLTK stores the sidecar under a namespaced `Doc.metadata` key and also returns
-  it separately.
+`aegean greek conllu inspect` and `aegean greek conllu export` validate and
+export CoNLL-U treebanks without invoking model inference. Interchange transfers
+existing analysis and preserves declared profile identities without invoking a
+model, converting treebank conventions (such as Perseus vs. PROIEL), or turning
+preserved gold MWTs and empty nodes into predictions.
 
-The CLI's `aegean greek interop export|import|report` commands use a documented
-JSON bundle containing the target-native projection, sidecar, and report. It is
-portable and inspectable, and is not presented as a framework-specific binary
-format.
-
-The adapters move existing analysis. They do not invoke a model, convert treebank
-conventions, or turn preserved gold MWT/empty-node structure into a prediction. The
-annotation registry exposes declared diagnostic mappings, but no adapter applies a
-source-compatible profile conversion.
+For archival study snapshots combining corpora (or NonCommercial retrieval
+pointers), citations, review CSVs, workbench workspace backups, and analysis
+receipts in one verifiable `.zip` file, see `aegean.bundle` and the
+[Interoperability guide](https://github.com/ryanpavlicek/pyaegean/wiki/Interoperability).

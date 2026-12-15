@@ -15,7 +15,7 @@ project-wide boundaries.
 import aegean
 from aegean.core.script import get_script
 
-aegean.__version__                                # '0.83.0'
+aegean.__version__                                # '0.84.0'
 aegean.registered_scripts()                       # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 len(get_script("cyprominoan").sign_inventory)     # 99
 ```
@@ -298,7 +298,7 @@ cm-ugarit-tablet,cyprominoan,Ugarit,Clay tablet,,,Late Bronze Age (CM3),Illustra
 | `aegean search cyprominoan "<pattern>"` | Wildcard sign-pattern search |
 | `aegean query cyprominoan ...` | Compound text, prefix, or sign-pattern queries |
 | `aegean workbench --corpus cyprominoan` | Launch multi-script browser workbench (`v2.1.0`) |
-| `aegean export cyprominoan -f ... -o ...` | Export JSON / CSV / Parquet / EpiDoc / SQLite / Workbench / RDF Turtle / JSON-LD |
+| `aegean export cyprominoan -f ... -o ...` | Export JSON / CSV / EpiDoc / SQLite / Workbench |
 | `aegean cite cyprominoan` | Citation string (Ferrara) |
 | `aegean sign cyprominoan <label\|glyph>` | Sign glyph and Unicode codepoint |
 

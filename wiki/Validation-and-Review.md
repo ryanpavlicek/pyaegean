@@ -52,9 +52,9 @@ and tagging (their golds lack dependency trees), and
 offline hard-input diagnostics. Out-of-domain figures are always reported
 alongside in-family scores.
 
-Two controls prevent test leakage: `greek.agdt_ud_overlap()` maps every
-UD-Perseus dev and test sentence back to its AGDT source and removes it from
-training, and models train only on CC BY-SA treebanks while CC BY-NC-SA
+Two controls prevent test leakage: `aegean.greek.ud.agdt_ud_overlap()` maps
+every UD-Perseus dev and test sentence back to its AGDT source and removes it
+from training, and models train only on CC BY-SA treebanks while CC BY-NC-SA
 treebanks remain strictly evaluation-only. Dense retrieval (`grc-embed-v1`) and
 exploratory lacuna restoration (`grc-restore-v1`) are qualified under the same
 one-shot locked-test discipline: 6,531 work-disjoint pairs against a
@@ -109,47 +109,38 @@ AI-layer outputs carry explicit exploratory labels at the point of use. See
 
 ---
 
-## Interactive annotation and disagreement review in the TUI
+## Interactive annotation review and disagreement adjudication
 
-Automated annotations can be audited and adjudicated directly in the terminal
-using `aegean tui` (requires `pip install 'pyaegean[tui]'`) without leaving the
-review workflow or editing raw CSV columns by hand.
+Automated annotations can be audited, proofed, and adjudicated through two
+workflows without editing raw JSON by hand:
 
-Launch directly into the review workspace with one review table or multiple
-reviewers' copies of the same export:
+- **Inline browser proofing (`aegean browse`, zero extra dependencies).** Launch
+  the local Greek visual browser (`aegean browse`) to inspect passages with
+  Schema-2 uncertainty highlighting, proof token lemmas, parts of speech, and
+  morphology inline, and persist human decisions transactionally to SQLite or
+  verified `aegean.bundle` archives. See
+  [Greek Visual Browser](Greek-Browser).
+- **Review spreadsheets and multi-reviewer adjudication (`aegean review`,
+  `[cli]` extra).** Export a compact review CSV (optionally prioritized via
+  `--priority calibrated-risk`), edit decisions in any spreadsheet, merge
+  multiple reviewers' copies, and apply verified decisions back to the corpus:
 
 ```bash
-# Review a single exported CSV (full schema or --layout editable with .companion.json)
-aegean tui --review review.csv
+# Export an editable review table paired with a SHA-256-bound .companion.json snapshot
+aegean review export nt -o review.csv --layout editable --priority calibrated-risk
 
-# Adjudicate disagreements between two reviewers against the source corpus
-aegean tui --review alice.csv --review bob.csv --corpus nt
+# Merge two reviewers' copies and flag disagreements explicitly
+aegean review merge alice.csv bob.csv -o merged.csv --on-conflict report
+
+# Apply reviewed decisions back to the corpus snapshot
+aegean review apply nt merged.csv -o nt-reviewed.json --reviewer "Your Name"
 ```
 
-From anywhere inside `aegean tui`, press **`r`** to open the Annotation Review
-screen. You can type a single CSV path, comma-separated CSV paths to merge and
-adjudicate, or a corpus ID (such as `nt`) to generate a live review queue sorted
-by calibrated risk when calibrated confidence annotations are present.
-
-When two or more CSVs are loaded, pyaegean merges them with
-`merge_review_tables(..., on_conflict="report")` and presents each genuine
-disagreement as numbered one-key choices (`1`, `2`, `3`). Screen bindings:
-
-- `a`: accept current prediction
-- `e`: edit lemma, POS, morphology, dependency fields, or reviewer note
-- `1` / `2` / `3`: pick a conflict resolution option
-- `d`: defer token
-- `x`: reject token
-- `n` / `p`: jump to next or previous unresolved token
-- `f`: cycle status filters
-- `s`: save changes
-
-Saving preserves the immutable snapshot hashes and companion metadata so the
-saved CSV passes straight into `aegean review apply`. For visual browser-based
-proofing of Greek passages with zero extra dependencies, `aegean browse`
-provides inline token proofing (with Schema-2 uncertainty highlighting) that
-persists corrections transactionally to SQLite or verified `aegean.bundle`
-archives (see [Greek Visual Browser](Greek-Browser)). See [TUI](TUI) and
+In Python, `aegean.io.merge_review_tables(..., on_conflict="report")` merges
+reviewer spreadsheets and lists every disagreement with each reviewer's decision
+(`accept`, `correct`, `defer`, `reject`), value, note, and citation. Companion
+snapshot hashes verify edited CSVs before `aegean review apply`
+without drifting from the analyzed corpus snapshot. See
 [When the Tool Is Wrong](When-the-Tool-Is-Wrong).
 
 ---
@@ -254,7 +245,8 @@ for pull requests.
   and data cards, and discrepancy form
 - [When the Tool Is Wrong](When-the-Tool-Is-Wrong): error analysis and
   review CSV workflows
-- [TUI](TUI): terminal browser, workbench, and interactive annotation review
+- [Greek Visual Browser](Greek-Browser): local visual reading and inline
+  annotation proofing (`aegean browse`)
 - [Citing Computational Assistance](Citing-Computational-Assistance): citing
   editions, versions, receipts, and bundles
 - [Data & Provenance](Data-and-Provenance) and [Limitations](Limitations):

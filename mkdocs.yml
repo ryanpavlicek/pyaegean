@@ -91,13 +91,11 @@ nav:
           - aegean.scripts.cyprominoan: api/scripts-cyprominoan.md
           - aegean.scripts.greek: api/scripts-greek.md
       - aegean.io: api/io.md
-      - aegean.geo: api/geo.md
       - aegean.ai: api/ai.md
       - aegean.translate: api/translate.md
       - aegean.data: api/data.md
       - aegean.library: api/library.md
       - aegean.search: api/search.md
-      - aegean.viz: api/viz.md
       - aegean.bundle: api/bundle.md
       - aegean.browser: api/browser.md
       - aegean.cache: api/cache.md
@@ -111,4 +109,3 @@ nav:
       - Large corpora: large-corpora.md
       - Interoperability: interoperability.md
       - Methodology: methodology.md
-      - Pleiades candidates: pleiades-candidates.md

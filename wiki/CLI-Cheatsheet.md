@@ -4,15 +4,15 @@ One-page index of every `aegean` command and its key flags with runnable
 examples. For guided explanations and worked outputs, see [CLI](CLI). If you are
 new to the terminal, start with [Getting Started](Getting-Started).
 
-> **Available in v0.83.0.** All commands, Greek library collections, Septuagint
+> **Available in v0.84.0.** All commands, Greek library collections, Septuagint
 > parity flags, semantic/hybrid search, intertextual parallels, research
-> bundles, multi-script workbench flags, TUI review options, and Greek pipeline
-> controls below match the current release.
+> bundles, multi-script workbench flags, local Greek translation options, and
+> Greek pipeline controls below match the current release.
 
 ```bash
 pip install "pyaegean[cli]"     # adds typer + rich; core library stays zero-dependency
 aegean --help                   # command map
-aegean --version                # pyaegean 0.83.0
+aegean --version                # pyaegean 0.84.0
 ```
 
 The core package installs the `aegean` entry point; executing commands requires
@@ -25,7 +25,7 @@ the `[cli]` extra.
 | **`--json`** | Prints one JSON document to stdout with readable Greek (`ensure_ascii=False`). Combines with `-o/--output`: writes the file (`wrote <path>` on stderr) and still prints JSON to stdout. | `aegean info lineara --json` |
 | **`-` reads stdin** | Any command accepting a `TEXT` argument reads from stdin when given `-`. | `echo "μῆνιν" \| aegean greek lemmatize -` |
 | **Flexible corpus specifiers** | Every corpus argument accepts a registered id, an Open Greek Corpus work id (`ogc002060` or `chrysostom:In Matthaeum`), a *Patrologia Graeca* volume (`PG073`), a CTS work id (`tlg0012.tlg001`), a saved `.json`/`.json.gz`/`.db` file, or `-` for corpus JSON on stdin. | `aegean stats lineara.json` |
-| **`--top` / `--limit`** | Interchangeable aliases for row caps, including `plot`. `0` lifts the cap wherever `--help` says `0 = all` (except `greek rarity`, which slices directly). | `aegean stats lineara --limit 3` |
+| **`--top` / `--limit`** | Interchangeable aliases for row caps. `0` lifts the cap wherever `--help` says `0 = all` (except `greek rarity`, which slices directly). | `aegean stats lineara --limit 3` |
 | **Exit codes** | `0` success · `1` domain error (one stderr line prefixed `aegean:`) · `2` usage error. | `aegean greek scan "λόγος"` → exit `1` |
 
 Notation summary (full guide: [CLI → Reading usage lines](CLI#reading-usage-lines)):
@@ -54,17 +54,16 @@ For multi-million-word archives, use `aegean db search ddbdp "βασιλέως"`
 
 | Group | Commands |
 |---|---|
-| **(top level)** | `quickstart` `setup` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
-| **`library`** | `status` `packs` `list` `search` `info` `install` (`--all`) `remove` (12 packs, 30 corpora, 62 datasets, 3,844 collection works, ~1,778 Perseus/First1KGreek works, 112 commentaries, lexica, models) |
+| **(top level)** | `quickstart` `setup` `repl` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` `balance` `cite` `export` `combine` `import` `sign` `bridge` `workbench` |
+| **`library`** | `status` `packs` `list` `search` `info` `install` (`--all`, `--version`, `--force`, `--dry-run`) `remove` (`--all`, `--version`) `store` `versions` (12 packs, 30 corpora, 61 remote datasets, 3,844 collection works, ~1,778 Perseus/First1KGreek works, 112 commentaries, lexica, models) |
 | **`bundle`** | `create` `inspect` `verify` `extract` `hydrate` (deterministic, SHA-256-verified, NC-safe `.zip` research bundles) |
-| **`greek`** | `normalize` `betacode` `transliterate` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse` `constructions` `diagram` `discourse` `syntax-search` `valency` `handout` `embed` `parallels` `index-semantic` `restore` `gloss` `usage` `lexica` `lexicon-link` `rarity` `missing-forms` `pipeline` `stream` `explain` `annotation-profiles list` `annotation-profiles show` `interop export` `interop import` `interop report` `conllu inspect` `conllu export` `collections` `work` `works` `catalog` `eval` |
+| **`greek`** | `normalize` `betacode` `transliterate` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse` `constructions` `diagram` `discourse` `syntax-search` `valency` `handout` `embed` `parallels` `index-semantic` `restore` `gloss` `usage` `lexica` `lexicon-link` `rarity` `missing-forms` `pipeline` `stream` `explain` `annotation-profiles list` `annotation-profiles show` `conllu inspect` `conllu export` `collections` `work` `works` `catalog` `eval` |
 | **`bible`** | `read` `compare` `witnesses` `strongs` `word-study` `search` `commentary` `books` `psalm` `status` `install` |
-| **`analyze`** | `distance` `align` `compare` `nearest` `assoc` `cooccur` `clusters` `structure` `hands` `hand` `dossiers` `syllabary` `bridge` |
-| **`data`** | `list` `fetch` `remove` `versions` `store` |
+| **`analyze`** | `distance` `align` `compare` `nearest` `assoc` `cooccur` `clusters` `structure` `syllabary` `bridge` |
 | **`db`** | `build` `add` `search` `index` `index-syntax` `annotate` `job-status` |
 | **`review`** | `export` `apply` `merge` (annotation review round-trip, multi-reviewer merge) |
-| **`ai`** | `translate` `gloss` `summarize` `hypotheses` `ask` `extract` `eval` `providers` |
-| **`aegean-mcp`** | Separate console script serving 31 read/analysis tools over MCP stdio |
+| **`ai`** | `translate` `translate-local` `local-setup` `gloss` `hypotheses` `eval` `providers` |
+| **`aegean-mcp`** | Separate console script serving 30 read/analysis tools over MCP stdio |
 
 ---
 
@@ -74,16 +73,15 @@ Every corpus command accepts a registered id, OGC work id (`ogc002060`), CTS
 work id, *Patrologia Graeca* volume (`PG073`), `.json`/`.json.gz`/`.db` path, or
 `-`, plus `--json`. `stats`, `dispersion`, `keyness`, `search`, and `balance`
 also take `-o/--output` (`.json`, `.csv`, or `.txt` by extension), printing
-`wrote <path>` on stderr and combining cleanly with `--json`.
+`wrote <path>` on stderr and combining with `--json`.
 
 | Command | Purpose | Key flags | Example |
 |---|---|---|---|
 | `quickstart` | Offline 8-step tour on bundled data | `--no-run` | `aegean quickstart` |
 | `setup` | One-stop staged downloader fetching hosted lexica, corpora, syntax DBs, and neural models in a predetermined 8-stage sequence | `--profile {all\|scholar\|core} --exclude-nc --dry-run --force --json` | `aegean setup --dry-run` |
 | `repl` | Interactive shell (also launched by bare `aegean` on a TTY): live inline ghost-text + dropdown prediction, persistent history, session corpus cache. Directives: `use CORPUS` (`use off`), `:examples`, `:help`, `:exit` | — | `aegean` (or `aegean repl`) |
-| `tui` | Full-screen Textual UI (`[tui]` extra) with 9 screens: Home (`h`), Corpus browser (`c`), Greek workbench (`g`), Biblical Greek (`b`), Library manager (`l`), Annotation review (`r`), Works (`w`), Data store (`d`), Command console (`:`), plus `v` to launch the visual Greek browser. See [TUI](TUI) | `-r/--review` `-c/--corpus` | `aegean tui --review a.csv --review b.csv --corpus nt` |
-| `browse` | Local zero-dependency Greek visual corpus browser (interlinear, parallel translations, scholarly workspace with SVG arcs/clauses, Smyth/BDF constructions, inline proofing, semantic/hybrid search, real-time Latin-to-Greek predictive autocomplete, Intertextual Parallels drawer, Restore Lacuna drawer, grammar/lexicon/Strong's/commentaries inspector, Library Manager + One-Stop Staged Setup). See [Greek Visual Browser](Greek-Browser) | `-p/--port --auto-port --no-browser --neural --offline -e/--edition -d/--doc --host` | `aegean browse "John 1:1-18"` |
-| `library` | Manage 62 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 12 packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`) | `status` `packs` `list` `search` `info` `install` `remove` `--installed` `--available` `--all` `--profile` `--exclude-nc` `--dry-run` `--json` | `aegean library install church-fathers` · `aegean library install --all` |
+| `browse` | Local zero-dependency Greek visual corpus browser (interlinear, parallel translations, scholarly workspace with SVG arcs/clauses, Smyth/BDF constructions, inline proofing, semantic/hybrid search, real-time Latin-to-Greek predictive autocomplete, Intertextual Parallels drawer, Restore Lacuna drawer, streaming Local AI Draft drawer with offline translation memory, grammar/lexicon/Strong's/commentaries inspector, Library Manager + One-Stop Staged Setup). See [Greek Visual Browser](Greek-Browser) | `-p/--port --auto-port --no-browser --neural --offline -e/--edition -d/--doc --host` | `aegean browse "John 1:1-18"` |
+| `library` | Manage 61 hosted datasets, 5 bundled corpora, 3,844 categorized Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, store/versions manifest, and 12 packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`) | `status` `packs` `list` `search` `info` `install` `remove` `store` `versions` `--installed` `--available` `--all` `--profile` `--exclude-nc` `--version` `--force` `--dry-run` `--json` | `aegean library install church-fathers` · `aegean library install --all` |
 | `doctor` | Offline environment check (versions, extras, data store, model bundles, analysis cache; exits `1` on issues) or `doctor corpus CORPUS` corpus-health report | `--deep` (`corpus`), `--json -o/--output` | `aegean doctor` · `aegean doctor corpus lineara --deep` |
 | `info` | Corpus counts, provenance, license, citation | `--json` | `aegean info lineara` |
 | `load` | Filter by metadata; list matches or export | `--site --period --scribe --support -o/--output --limit` | `aegean load lineara --site "Haghia Triada"` |
@@ -96,14 +94,12 @@ also take `-o/--output` (`.json`, `.csv`, or `.txt` by extension), printing
 | `keyness` | Characteristic vocabulary vs rest or `--reference` (`G2` + log-ratio) | `--reference --site/... --signs --top --min-target -o/--output` | `aegean keyness lineara --site Zakros` |
 | `balance` | Accounting reconciliation (`KU-RO` / `TO-SO` vs listed items) | `--strict -o/--output --json` | `aegean balance lineara HT13` |
 | `cite` | Cite a corpus or filtered subset | `--style --site/... --json` | `aegean cite lineara --site Zakros --style bibtex` |
-| `export` | Export to JSON / CSV / Parquet / EpiDoc / SQLite / Workbench / RDF (Turtle, JSON-LD) | `-f/--format -o/--output --level --base-uri --site/...` | `aegean export lineara -f csv -o lineara.csv` |
+| `export` | Export to JSON / CSV / EpiDoc / SQLite / Workbench | `-f/--format -o/--output --level --site/...` | `aegean export lineara -f csv -o lineara.csv` |
 | `combine` | Merge multiple corpora into one `.json` or `.db` | `-o/--output --on-conflict --json` | `aegean combine tlg0012.tlg001 tlg0012.tlg002 -o homer.db` |
 | `import` | Import plain text (`.txt` / folder / `.csv`), Workbench JSON, or token-carrier EpiDoc TEI | `-o/--output --script --split --token-view all\|words --id --glob --text-col --id-col --encoding --workbench --epidoc --json` | `aegean import john.txt -o john.json --script nt` |
-| `geo` | Find-site coordinates or `--word` attestation map; GeoJSON via `-o` (`.json`/`.geojson`) | `--word --level --site --period --scribe --support -o/--output --json` | `aegean geo lineara --word KU-RO` |
 | `sign` | Look up one sign: glyph, codepoint, phonetic value | `--json` | `aegean sign lineara KU --json` |
 | `bridge` | Read a Linear B or Cypriot syllabic word as Greek | `--json` | `aegean bridge linearb po-me` |
 | `cache` | Inspect or `--clear` the opt-in analysis cache | `--clear --json` | `aegean cache` |
-| `plot` | Write one figure to disk (`[viz]` extra) | `-o/--output --signs --top --word --meter --scope --bin-width --min-count --dpi …` | `aegean plot findspots lineara -o sites.png` |
 | `workbench` | Serve `workbench-app-v2.1.0` locally (multi-script `--corpus` with automatic `?script=` and self-hosted Noto Sans Aegean fonts) | `-p/--port --auto-port --no-browser --force --fetch-images --corpus --site --period --scribe --support -m/--module --doc --damos --state --dir` | `aegean workbench --corpus damos --state workspace.json` |
 
 ### Verified examples
@@ -236,27 +232,12 @@ aegean export lineara -f workbench -o wb.json     # Linear A Workbench JSON
 |---|---|---|
 | `json` | Lossless, round-trippable corpus | core |
 | `csv` | One row per document / token / word (`--level`) | core |
-| `parquet` | Columnar equivalent of CSV | `[parquet]` extra |
 | `epidoc` | EpiDoc TEI XML (directory, one file per document) | core |
 | `sqlite` | Queryable DB with FTS5 | core |
 | `workbench` | Linear A Workbench JSON (text/surface round-trip; statuses, annotations, and typed forms are lossy) | core |
-| `ttl` | RDF Turtle (export only; `--base-uri` for minted subjects) | core |
-| `jsonld` | RDF JSON-LD (export only; same graph as `ttl`) | core |
 
-`--level token` (CSV/Parquet) emits one row per token and expands per-token
+`--level token` (`csv`) emits one row per token and expands per-token
 annotations (lemma, morph, Strong's, gloss) into columns.
-
-### Interoperability bundles
-
-```bash
-aegean greek interop export treebank.conllu --target spacy -o treebank.spacy.json
-aegean greek interop report treebank.spacy.json
-aegean greek interop import treebank.spacy.json -o treebank-restored.conllu
-```
-
-Requires `[cli,interop]` (or `[cli]` plus a specific adapter extra). Produces
-pyaegean's portable JSON bundle (projection + SHA-256 sidecar + loss report),
-not a framework binary serializer.
 
 ### `combine` — merge corpora
 
@@ -302,29 +283,6 @@ files must go through `import` before other commands accept them. Python:
 `aegean.io.from_text`, `from_text_file`, `from_text_dir`, `from_csv`
 (`token_view="all"|"words"`, `script_id=`, `split=`, `meta_cols=`).
 
-### `plot` — figure kinds (`[viz]` extra)
-
-```bash
-pip install "pyaegean[viz]"
-aegean plot keyness lineara --site Zakros -o zakros.png
-aegean plot scansion "ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ" -o scan.svg --meter hexameter
-```
-
-| `KIND` | Figure | Relevant flags |
-|---|---|---|
-| `freq` | Top-N sign or word frequencies | `--signs --top` |
-| `dispersion` | DP scatter (annotate top N) | `--signs --top` |
-| `keyness` | Keyness bars (subset vs rest or `--reference`) | `--reference --site/... --signs --top` |
-| `network` | Co-occurrence network | `--word` (ego network) `--min-count` |
-| `balance` | Accounting reconciliation chart | — |
-| `scansion` | Metrical scansion grid for one Greek line | `--meter` (second arg is the line; `-` = stdin) |
-| `findspots` | Find-site map | `--site/...` |
-| `timeline` | Date histogram | `--bin-width` |
-| `signnet` | Sign/word co-occurrence network | `--scope --min-count` |
-
-`-o/--output` accepts `.png`, `.svg`, or `.pdf`; `--dpi` sets PNG resolution
-(default `150`).
-
 ---
 
 ## Research bundles — `aegean bundle …`
@@ -333,7 +291,7 @@ Deterministic, SHA-256-verified `.zip` research archives
 (`aegean-research-bundle/1`) packaging corpora (or NC-safe retrieval pointers),
 citations, workbench workspace backups, review CSVs (auto-bundling editable
 `.companion.json` sidecars), and analysis receipts. Full details:
-[CLI: Corpora, Library, Analysis & Data](CLI-Corpora#research-bundles--aegean-bundle-).
+[CLI: Corpora, Library & Analysis](CLI-Corpora#research-bundles--aegean-bundle-).
 
 | Command | Purpose | Key flags | Example |
 |---|---|---|---|
@@ -360,23 +318,15 @@ aegean review export corpus.json --selection sample --sample-size 40 --seed 17 -
 aegean review export corpus.json --annotate --neural --with-confidence --confidence-domain literary \
     --layout editable --priority calibrated-risk --budget 50 -o queue.csv
 
-# Review interactively in the terminal (or in a spreadsheet):
-aegean tui --review queue.csv --corpus analysis.json
-aegean tui --review alice.csv --review bob.csv --corpus analysis.json
-
-# Merge reviewer sheets and apply verified decisions back:
+# Edit exported CSVs in a spreadsheet (or proof inline in `aegean browse`),
+# then merge reviewer sheets and apply verified decisions back:
 aegean review merge alice.csv bob.csv -c analysis.json -o merged.csv --on-conflict report
 aegean review apply analysis.json merged.csv -o reviewed.json --reviewer "Reviewer"
 ```
 
-- **Interactive TUI review (`ReviewScreen`, key `r`):** launch with
-  `aegean tui --review a.csv [--review b.csv] --corpus <id>`. Keys: `a` accept ·
-  `e` edit fields · `1`/`2`/`3` pick conflict option · `d` defer · `x` reject ·
-  `n`/`p` next/prev unresolved · `f` cycle filter (`all`/`unresolved`/`conflicts`/`flagged`) ·
-  `s` save CSV atomically.
 - **Export options:** `--selection all|flagged|unverified|sample`,
   `--layout full|editable` (editable moves immutable snapshot columns to a
-  SHA-256-bound `.companion.json` sidecar auto-loaded on merge/apply/TUI),
+  SHA-256-bound `.companion.json` sidecar auto-loaded on merge and apply),
   `--priority calibrated-risk --budget N`, repeatable `--field`
   (`lemma`, `pos`, `morph`, `head`, `deprel`), `--annotate`,
   `--annotated-output PATH`.
@@ -413,14 +363,14 @@ command accepts `--json`. Full prose: [Greek NLP](Greek-NLP).
 | `ipa` | Reconstructed IPA pronunciation | `--period` | `aegean greek ipa "λόγος" --period koine` |
 | `profile` | Observable text features (script, polytonic, Beta Code, editorial marks) | `--json` | `aegean greek profile "μῆνιν ἄειδε θεά"` |
 | `annotation-profiles list` / `show` | Inspect immutable annotation conventions and descriptive domain scopes | `--json` | `aegean greek annotation-profiles show pyaegean-canonical-v1 --json` |
-| `tag` | POS-tag (UD coarse tags) | `--treebank --tagger --neural --neural-variant --json` | `aegean greek tag "ἐν ἀρχῇ ἦν ὁ λόγος."` |
-| `lemmatize` | Lemmatize every word | `--treebank --lemmatizer --neural-lemmatizer --neural --neural-variant --json` | `aegean greek lemmatize "μῆνιν ἄειδε θεά"` |
+| `tag` | POS-tag (UD coarse tags) | `--treebank --neural --json` | `aegean greek tag "ἐν ἀρχῇ ἦν ὁ λόγος."` |
+| `lemmatize` | Lemmatize every word | `--treebank --neural --json` | `aegean greek lemmatize "μῆνιν ἄειδε θεά"` |
 | `morph` | Candidate morphological parses | `--treebank --json` | `aegean greek morph λόγον` |
 | `inflect` | Inflection synthesis (attested form(s) of a lemma from AGDT) | `--case --number --gender --tense --voice --mood --person --pos --paradigm --json` | `aegean greek inflect λόγος --case gen --number sg` |
-| `parse` | Dependency-parse a sentence | `--neural --neural-variant --parser --json` | `aegean greek parse "…" --neural` |
-| `constructions` | Recognize 23 canonical Greek grammatical constructions with Smyth and BDF references | `-s/--source --kind --list-kinds --neural --parser -o/--output --json` | `aegean greek constructions --source treebank.conllu --kind genitive_absolute` |
-| `diagram` | Render SVG dependency arcs, clause-indentation SVGs, ASCII outlines, or standalone HTML | `-s/--source --sentence --mode {arcs\|clauses\|text\|html} --theme {light\|dark\|print} --no-constructions --neural --parser -o/--output` | `aegean greek diagram --source treebank.conllu --mode arcs --theme print -o tree.svg` |
-| `discourse` | Exploratory rule-based pro-drop subject, pronoun anaphora, and entity-chain tracking | `-s/--source --max-distance --neural --parser -o/--output --json` | `aegean greek discourse --source treebank.conllu --max-distance 5` |
+| `parse` | Dependency-parse a sentence | `--neural --json` | `aegean greek parse "…" --neural` |
+| `constructions` | Recognize 23 canonical Greek grammatical constructions with Smyth and BDF references | `-s/--source --kind --list-kinds --neural -o/--output --json` | `aegean greek constructions --source treebank.conllu --kind genitive_absolute` |
+| `diagram` | Render SVG dependency arcs, clause-indentation SVGs, ASCII outlines, or standalone HTML | `-s/--source --sentence --mode {arcs\|clauses\|text\|html} --theme {light\|dark\|print} --no-constructions --neural -o/--output` | `aegean greek diagram --source treebank.conllu --mode arcs --theme print -o tree.svg` |
+| `discourse` | Exploratory rule-based pro-drop subject, pronoun anaphora, and entity-chain tracking | `-s/--source --max-distance --neural -o/--output --json` | `aegean greek discourse --source treebank.conllu --max-distance 5` |
 | `syntax-search` | Structural dependency tree search and 9 named Greek patterns (`@name`) | `-s/--source --limit/--top --offset --period --site --doc-id --no-index --offline --list-patterns --list-corpora -o/--output --json` | `aegean greek syntax-search "@genitive_absolute" --source corpus.db` |
 | `valency` | Profile verb complementation frames in one corpus or compare registers across corpora | `-s/--source --compare --max-examples --offline -o/--output --json` | `aegean greek valency λέγω -s classical=plato.db -s koine=nt.db --compare` |
 | `handout` | Export annotated Greek passage to LaTeX, Markdown, DOCX, or BibTeX (zero third-party deps) | `--text -f/--format {latex\|markdown\|docx\|bibtex} -t/--template {interlinear\|commentary} --title --citation --with-constructions -o/--output` | `aegean greek handout corpus.db -f latex -t commentary --with-constructions -o handout.tex` |
@@ -433,16 +383,16 @@ command accepts `--json`. Full prose: [Greek NLP](Greek-NLP).
 | `lexicon-link` | Logeion / Perseus deep-link for a word | `--service --no-lemmatize --json` | `aegean greek lexicon-link μήνιδος` |
 | `usage` | Dialect + register tags extracted from LSJ | `--json` | `aegean greek usage μῆνις` |
 | `rarity` | Vocabulary rarity vs a reference corpus | `--corpus --top --treebank --json` | `aegean greek rarity "μῆνιν ἄειδε θεά" --corpus nt` |
-| `missing-forms` | Word forms unresolved by active lemmatizer, ranked by frequency | `--limit --treebank --tagger --lemmatizer --neural-lemmatizer --neural --neural-variant --json` | `aegean greek missing-forms mytext.json` |
-| `pipeline` | Single-call pipeline with per-token records and sentence policy | `--parse --parser --treebank --tagger --lemmatizer --neural-lemmatizer --neural --neural-variant --confidence --confidence-domain --confidence-policy --partial --windowed --sentence-policy {default\|prose\|verse\|inscription\|papyrus} -o/--output --json` | `aegean greek pipeline "ἐν ἀρχῇ" --sentence-policy prose --json` |
+| `missing-forms` | Word forms unresolved by active lemmatizer, ranked by frequency | `--limit --treebank --neural --json` | `aegean greek missing-forms mytext.json` |
+| `pipeline` | Single-call pipeline with per-token records and sentence policy | `--parse --treebank --neural --confidence --confidence-domain --confidence-policy --partial --windowed --sentence-policy {default\|prose\|verse\|inscription\|papyrus} -o/--output --json` | `aegean greek pipeline "ἐν ἀρχῇ" --sentence-policy prose --json` |
 | `stream [INPUT]` | Neural JSONL token arrays → ordered JSONL `SentenceAnalysis`; `-` reads stdin | `--batch-size N --long-input {strict\|partial\|windowed} --partial --windowed --confidence --confidence-domain --confidence-policy --json` | `printf '%s\n' '["μῆνιν","ἄειδε"]' \| aegean greek stream - --batch-size 2` |
-| `explain` | Plain-language lemma evidence classes per token | `--treebank --tagger --lemmatizer --neural-lemmatizer --neural --neural-variant --confidence -o/--output --json` | `aegean greek explain "ἐν ἀρχῇ ἦν ὁ λόγος."` |
-| `interop export` / `import` / `report` | CoNLL-U ↔ portable JSON bundle (projection + SHA-256 sidecar + loss report) | `--target {conllu\|spacy\|stanza\|cltk}` `-o/--output` (`export`/`import`); `--json` | `aegean greek interop export treebank.conllu --target spacy -o treebank.spacy.json` |
+| `explain` | Plain-language lemma evidence classes per token | `--treebank --neural --confidence -o/--output --json` | `aegean greek explain "ἐν ἀρχῇ ἦν ὁ λόγος."` |
 | `conllu inspect` / `export` | Inspect complete CoNLL-U structure or copy bytes atomically | `--strict --json -o/--output` | `aegean greek conllu inspect treebank.conllu --json` |
+| `collections` | List the 8 categorized open Greek collections or browse works in one collection | `--author --limit --json` | `aegean greek collections chrysostom` |
 | `work` | Fetch a Greek work (Perseus / First1KGreek); `all AUTHOR` bulk-fetches | `--ref --source --edition --limit --dry-run --yes -o --json` | `aegean greek work tlg0012.tlg001 --ref 1.1-1.50` · `aegean greek work all homer` |
 | `works` | List 25 starter works; `--downloaded` lists cache; `--remove*` deletes cached works | `--downloaded --remove --remove-author --remove-all --json` | `aegean greek works --remove tlg0012.tlg001` |
 | `catalog` | Search the 1,778-work offline discovery index | `--author/-a --title/-t --source --limit/-n -o/--output --json` | `aegean greek catalog --author plato` |
-| `eval` | Reproduce official benchmarks (`ud` `proiel` `nt` `papygreek` `verse` `dbbe` `tagger` `lemmatizer` `parser`) | `--fold --split --schema --track --layer --documentary --bootstrap --drift --by-genre --batch-size --neural --tagger --lemmatizer --neural-lemmatizer -o/--output --json` | `aegean greek eval papygreek` |
+| `eval` | Reproduce official benchmarks (`ud` `proiel` `nt` `papygreek` `verse` `dbbe`) | `--fold --split --schema --track --layer --documentary --bootstrap --drift --by-genre --batch-size --neural -o/--output --json` | `aegean greek eval papygreek` |
 
 `greek profile TEXT` reports observable text features. `annotation-profiles`
 inspects immutable output conventions and descriptive domain scopes without
@@ -550,19 +500,15 @@ Each flag corresponds to a `use_*()` activation in Python:
 
 | flag | activates | first-use cost |
 |---|---|---|
-| `--treebank` | Perseus AGDT lexicon | shared prebuilt AGDT bundle; source build fallback |
-| `--tagger` | generalizing POS tagger | shared prebuilt AGDT bundle; source training fallback |
-| `--lemmatizer` | edit-tree lemmatizer | shared prebuilt AGDT bundle; source training fallback |
-| `--parser` | pure-Python arc-eager dependency parser | shared prebuilt AGDT bundle; source training fallback |
-| `--neural-lemmatizer` | GreTa seq2seq lemmatizer (`[neural]`) | ~232 MB model |
+| `--treebank` | Perseus AGDT lexicon | prebuilt `agdt-derived` bundle; source build fallback |
 | `--neural` | joint neural tagger/parser/lemmatizer (`grc-joint-v4`, `[neural]`) | ~179 MB model |
-| `--neural-variant LABEL` | Runtime artifact for `--neural` (only `default` currently exists) | no extra download unless a new artifact is released |
 | `grc-embed` (auto via `find --mode semantic\|hybrid` and `greek embed\|parallels\|index-semantic`) | dense semantic & cross-lingual bi-encoder (`grc-embed-v1`, `[neural]`, `greek.use_embedder()`) | ~115 MB tar.gz (110.1 MiB) |
+| `grc-restore` (auto via `greek restore`) | exploratory exact-length lacuna restorer (`grc-restore-v1`, `[neural]`, `greek.use_restorer()`) | ~134 MB tar.gz (128.1 MiB) |
 
 ```bash
 aegean greek pipeline "ἐν ἀρχῇ ἦν ὁ λόγος." --neural
 aegean greek parse "ἐν ἀρχῇ ἦν ὁ λόγος" --neural
-aegean greek tag "…" --treebank --tagger
+aegean greek tag "…" --treebank
 ```
 
 ### Loading Greek literary works
@@ -681,12 +627,11 @@ aegean greek conllu export treebank.conllu -o checked-copy.conllu --strict
 ### Reproducing published benchmarks (`eval`)
 
 `aegean greek eval TARGET` evaluates fetched gold folds (`ud`, `proiel`, `nt`,
-`papygreek`, `verse`, `dbbe`, `tagger`, `lemmatizer`, `parser`). For `ud`,
-`--fold` selects `perseus` or `proiel`, `--split` selects `dev` or `test`, and
-`--schema` selects a `grc-joint-v4` annotation schema (`agdt_perseus`, `gorman`,
-`pedalion`, `documentary`, `koine_proiel`). (Legacy `--treebank` warns and maps
-to `--fold`.) `--drift` reports POS and lemma confusion breakdowns; `-o/--output`
-saves results.
+`papygreek`, `verse`, `dbbe`). For `ud`, `--fold` selects `perseus` or `proiel`,
+`--split` selects `dev` or `test`, and `--schema` selects a `grc-joint-v4`
+annotation schema (`agdt_perseus`, `gorman`, `pedalion`, `documentary`,
+`koine_proiel`). (Legacy `--treebank` warns and maps to `--fold`.) `--drift`
+reports POS and lemma confusion breakdowns; `-o/--output` saves results.
 
 ```bash
 aegean greek eval ud --fold perseus --split test --neural
@@ -738,49 +683,53 @@ Surface analyses over syllabic and alphabetic corpora. Method notes:
 | `cooccur` | Words co-occurring in documents with `WORD`, ranked | `--top -o/--output --json` | `aegean analyze cooccur lineara KU-RO` |
 | `clusters` | Stems with productive-suffix derivations | `--min-size --top -o/--output --json` | `aegean analyze clusters lineara` |
 | `structure` | Heuristic document categories (accounting/libation/…) | `--site --period --scribe --support -o/--output --json` | `aegean analyze structure lineara` |
-| `hands` | Scribal-hand profiles and keyness (e.g. DAMOS) | `--hand --top --min-docs --signs --site --period --scribe --support -o/--output --json` | `aegean analyze hands damos` |
-| `hand` | Descriptive profile of one scribal hand (tablets, sites, series, top words) | `--top -o/--output --json` | `aegean analyze hand damos 117` |
-| `dossiers` | Linear B `(site, series)` archival dossiers | `--top --min-docs --site --period --scribe --support -o/--output --json` | `aegean analyze dossiers damos --min-docs 5` |
 | `syllabary` | Cypriot sign frequency across the syllabary grid and unattested gaps | `--top -o/--output --json` | `aegean analyze syllabary cypriot` |
 | `bridge` | Cypriot Greek-reading lexicon coverage broken down by editorial reading status | `-o/--output --json` | `aegean analyze bridge cypriot` |
 
-`assoc`, `cooccur`, `clusters`, `structure`, `hands`, `hand`, `dossiers`,
-`syllabary`, `bridge`, and `nearest` accept `-o FILE` (`.json`, `.csv`, `.txt`),
-and ranked tables accept `--top 0`. Full examples:
-[CLI: Corpora, Library, Analysis & Data](CLI-Corpora).
+`assoc`, `cooccur`, `clusters`, `structure`, `syllabary`, `bridge`, and
+`nearest` accept `-o FILE` (`.json`, `.csv`, `.txt`), and ranked tables accept
+`--top 0`. Full examples:
+[CLI: Corpora, Library & Analysis](CLI-Corpora).
 
 ---
 
-## Data — `aegean data …`
+## Library & Data Store — `aegean library …`
 
-Manages the SHA-256-verified local download store. Valid cached assets are
-reused without expiry; a changed pin or `--force` fetches a replacement, and
-`remove` deletes entries.
+Manages bundled corpora, downloadable packs, literary works, and the
+SHA-256-verified local data store. Valid cached assets are reused without
+expiry; a changed pin or `--force` fetches a replacement, and `remove` deletes
+entries explicitly.
 
 | Command | Purpose | Key flags | Example |
 |---|---|---|---|
-| `list` | Fetchable datasets with downloaded state and on-disk size (including kept `--version` pins) | `--json` | `aegean data list` |
-| `fetch` | Download into the store (idempotent); `--version v1` fetches a historical pin | `--force --version` | `aegean data fetch grc-joint` |
-| `remove` | Delete cached dataset(s); `--version v1` removes only one historical pin | `--all --version --json` | `aegean data remove nt-corpus` |
-| `versions` | Reproducibility manifest (version + SHA-256) | `--json` | `aegean data versions --json > data-versions.json` |
-| `store` | Store location and contents | `--json` | `aegean data store` |
+| `status` | Overview of installed counts, disk usage, and pack completion | `--json` | `aegean library status` |
+| `packs` | List the 12 curated downloadable packs | `--json` | `aegean library packs` |
+| `list` | List corpora, datasets, works, commentaries, lexica, and models with status and size | `--installed --downloaded --available --all -q/--query -n/--limit --json` | `aegean library list` |
+| `search` | Search across corpora, 3,844 collection works, ~1,778 Perseus/First1K works, commentaries, lexica, and models | `-c/--category --installed -n/--limit --json` | `aegean library search Chrysostom` |
+| `info` | Full metadata, license, aliases, and status for one item or pack | `--json` | `aegean library info grc-joint` |
+| `install` | Download packs, datasets, works, or `--all` staged setup; `--version v1` fetches a historical pin | `--all --profile --exclude-nc --dry-run --force --version --json` | `aegean library install grc-joint` |
+| `remove` | Delete cached datasets, works, or packs; `--version v1` removes only one historical pin | `--all --version --json` | `aegean library remove nt-corpus` |
+| `store` | Local data store directory and every downloaded entry on disk | `--json` | `aegean library store` |
+| `versions` | Reproducibility manifest (every pinned version and SHA-256) | `--json` | `aegean library versions --json > data-versions.json` |
 
-`aegean data list` shows the live registry (currently 62 entries). Use
-`aegean library packs` to install themed packs (`biblical`, `church-fathers`,
-`patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`,
-`literary`, `lexica`, `translations`, `neural`, `syntax`), and see
-[Data & Provenance](Data-and-Provenance) for sizes, SHA-256 pins, and licenses.
+`aegean library list` and `aegean library versions` expose the full remote
+registry (currently 61 entries). Use `aegean library packs` to install themed
+packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`,
+`byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`,
+`neural`, `syntax`), or `aegean setup` (`aegean library install --all`) for
+staged downloads, and see [Data & Provenance](Data-and-Provenance) for sizes,
+SHA-256 pins, and licenses.
 
 ```bash
-aegean data fetch grc-joint                       # pre-fetch before going offline
-aegean data remove lineara-images                 # delete one dataset (--all clears all)
-aegean data versions --json > data-versions.json  # pin dataset hashes
-aegean data store                                 # store path (override: PYAEGEAN_CACHE)
+aegean library install grc-joint                     # pre-fetch before going offline
+aegean library remove lineara-images                 # delete one dataset (--all clears all)
+aegean library versions --json > data-versions.json  # pin dataset hashes
+aegean library store                                 # store path (override: PYAEGEAN_CACHE)
 ```
 
-Two separate caches exist: the persistent **data store** (`aegean data store`,
-`PYAEGEAN_CACHE`; deprecated alias `aegean data cache`) and the opt-in
-**analysis cache** (`aegean cache`, `PYAEGEAN_ANALYSIS_CACHE=1`).
+Two separate caches exist: the persistent **data store** (`aegean library store`,
+`PYAEGEAN_CACHE`) and the opt-in **analysis cache** (`aegean cache`,
+`PYAEGEAN_ANALYSIS_CACHE=1`).
 
 ---
 
@@ -823,23 +772,19 @@ making a network request. See [AI Layer](AI-Layer) and [Limitations](Limitations
 | Command | Purpose | Key flags | Example |
 |---|---|---|---|
 | `providers` | List registered AI providers | `--json` | `aegean ai providers` |
-| `translate` | Grounded translation with uncertainty, checking draft, and reported changes | `--script --target --style annotated\|concise --mode --greek-backend --greek-variant --greek-long-input --grounding-failure --glosses/--no-glosses --verify --check-policy --lexical-evidence --dictionary --source-context --source-context-file --max-tokens --provider --model --trace -o/--output --json` | `aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος" --style concise` |
-| `translate-local` | Local Ancient Greek-to-English draft via `pyaegean-grc-gemma4-12b` (Ollama, LM Studio, `llama-server`, or `[local-mt]`, `exploratory=True`) | `--register --grounded/--no-grounded --backend auto\|server\|llama-cpp --url --model --quant Q4_K_M\|Q5_K_M\|Q6_K\|Q8_0 --max-tokens --n-gpu-layers --trace -o/--output --json` | `aegean ai translate-local "ἐν ἀρχῇ ἦν ὁ λόγος" --register koine_nt` |
-| `local-setup` | Inspect loopback servers, list GGUF tiers, download SHA-256-verified GGUF weights, or emit an Ollama `Modelfile` | `--quant Q4_K_M\|Q5_K_M\|Q6_K\|Q8_0 --download --modelfile --force --json` | `aegean ai local-setup --download --quant Q5_K_M` |
+| `translate` | Grounded translation with uncertainty, checking draft, and reported changes | `--script --target --style annotated\|concise --mode --greek-backend --greek-long-input --grounding-failure --glosses/--no-glosses --verify --check-policy --lexical-evidence --dictionary --source-context --source-context-file --max-tokens --provider --model --trace -o/--output --json` | `aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος" --style concise` |
+| `translate-local` | Local Ancient Greek-to-English draft via `pyaegean-grc-gemma4-12b` (Ollama, LM Studio, `llama-server`, or `[local-mt]`, `exploratory=True`) | `--register --grounded/--no-grounded --translation-memory/--no-translation-memory --chunk-chars --stream/--no-stream --backend auto\|server\|llama_cpp --url --model --quant Q4_K_M\|Q5_K_M\|Q6_K\|Q8_0 --gguf --max-tokens --temperature --trace -o/--output --json` | `aegean ai translate-local "ἐν ἀρχῇ ἦν ὁ λόγος" --register koine_nt --stream` |
+| `local-setup` | Inspect loopback servers, list GGUF tiers, download SHA-256-verified GGUF weights, or emit an Ollama `Modelfile` | `--quant Q4_K_M\|Q5_K_M\|Q6_K\|Q8_0 --download --force --modelfile --probe/--no-probe --json` | `aegean ai local-setup --download --quant Q5_K_M` |
 | `gloss` | Interlinear word-by-word gloss | `--source --provider --model --trace -o/--output --json` | `aegean ai gloss "μῆνιν ἄειδε θεά"` |
-| `summarize` | Short grounded passage summary | `--corpus --provider --model --trace -o/--output --json` | `aegean ai summarize "ἐν ἀρχῇ ἦν ὁ λόγος" --corpus nt` |
 | `hypotheses` | Exploratory decipherment hypotheses | `--corpus --provider --model --trace -o/--output --json` | `aegean ai hypotheses "A-TA-I-*301-WA-JA" --corpus lineara` |
-| `ask` | Answer from supplied grounding | `--corpus --provider --model --trace -o/--output --json` | `aegean ai ask "What is KU-RO?" --corpus lineara` |
-| `extract` | Structured JSON extraction | `--fields --instruction --corpus --provider --model -o/--output --json` | `aegean ai extract "OLE S 1" --fields commodity,amount` |
 | `eval` | Grounded-generation fidelity evaluation | `--provider --model -o/--output --json` | `aegean ai eval --provider anthropic` |
 
 ```bash
 aegean ai providers                                      # anthropic / gemini / grok / local / openai / openrouter
 aegean ai local-setup                                    # detect Ollama/LM Studio/llama-server + list GGUF tiers
-aegean ai translate-local "μῆνιν ἄειδε θεά" --register epic_verse
+aegean ai translate-local "μῆνιν ἄειδε θεά" --register epic_verse --stream --translation-memory
 aegean ai translate "KU-RO 130" --script lineara         # exploratory (undeciphered)
-aegean ai ask "What is KU-RO?" --corpus lineara --trace  # answer + grounding provenance
-aegean ai extract "OLE S 1" --fields commodity,amount    # → {"commodity":"OLE","amount":…}
+aegean ai hypotheses "KU-RO" --corpus lineara --trace    # hypotheses + grounding provenance
 ```
 
 - `--provider` accepts `anthropic` (default), `openai`, `grok`, `gemini`,
@@ -850,8 +795,8 @@ aegean ai extract "OLE S 1" --fields commodity,amount    # → {"commodity":"OLE
   second call (`--check-policy clauses` adds clause-level checks;
   `--lexical-evidence contextual` supplies bounded dictionary excerpts; repeat
   `--dictionary ID` to activate hosted lexica).
-- `--greek-backend default|baseline|neural` (`--greek-variant`,
-  `--greek-long-input strict|partial|windowed`,
+- `--greek-backend default|baseline|neural`
+  (`--greek-long-input strict|partial|windowed`,
   `--grounding-failure best-effort|strict`) controls local analysis ownership
   and failure handling.
 - `--style annotated` (default) displays model-reported uncertainties and
@@ -863,7 +808,7 @@ aegean ai extract "OLE S 1" --fields commodity,amount    # → {"commodity":"OLE
   disk (Python: `ExploratoryResult.to_dict()` / `to_json()` / `from_dict()`).
 
 ```bash
-aegean ai ask "What is KU-RO?" --corpus lineara -o answer.json
+aegean ai hypotheses "KU-RO" --corpus lineara -o hypotheses.json
 aegean ai translate "μῆνιν ἄειδε θεά" --verify --style concise --trace -o checked.json
 ```
 
@@ -871,7 +816,7 @@ aegean ai translate "μῆνιν ἄειδε θεά" --verify --style concise --
 
 ## MCP server — `aegean-mcp`
 
-Separate console script (`[mcp]` extra) serving **31 read/analysis tools** over
+Separate console script (`[mcp]` extra) serving **30 read/analysis tools** over
 stdio across corpora, library discovery, Greek NLP, and Biblical/Septuagint/Patristic
 Greek. Corpora and works are addressed by registry name or catalogue work id
 only, never by filesystem path. Full reference: [MCP](MCP).
@@ -893,10 +838,9 @@ aegean balance lineara --json | jq '[.[] | select(.balances | not)]' > discrepan
 cat chapter.txt | aegean greek lemmatize - --json | jq -r '.[].lemma'
 
 # Pin dataset hashes for a reproducibility appendix
-aegean data versions --json > data-versions.json
+aegean library versions --json > data-versions.json
 
-# Map find-sites and cite the filtered subset
-aegean geo lineara --output sites.geojson
+# Cite a filtered subset as BibTeX
 aegean cite lineara --site "Zakros" --style bibtex >> paper.bib
 
 # Package a verifiable research bundle
@@ -923,7 +867,7 @@ More workflows appear on [Recipes](Recipes).
 - **Heavy commands fetch on first use.** `--neural`, `greek work`, `greek eval`,
   `gloss`, and hosted corpora cache downloads on first run (with a stderr
   notice) and run offline afterward. Pre-fetch with `aegean library install` or
-  `aegean data fetch`.
+  `aegean setup`.
 - **The AI layer is exploratory.** Translations, glosses, and hypotheses for
   undeciphered scripts are labeled model output with grounding, not findings.
   Linear A and Cypro-Minoan remain undeciphered.

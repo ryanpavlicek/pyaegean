@@ -1,10 +1,11 @@
 """Multi-provider AI layer: grounded, exploratory-labeled.
 
 Providers: Anthropic (default), OpenAI, xAI Grok, Google Gemini, OpenRouter, and `local`
-(a locally hosted OpenAI-compatible endpoint: Ollama, LM Studio, llama.cpp, vLLM). Each is an
-optional extra, lazily imported. Capabilities: translate, gloss,
-decipher_hypotheses, nlp_assist, ask, summarize. Every generative output is an
-`ExploratoryResult` with provenance and an unverified flag.
+(a locally hosted OpenAI-compatible endpoint: Ollama, LM Studio, llama.cpp, vLLM). Each
+hosted provider is an optional extra, lazily imported; `local` needs no extra SDK.
+Capabilities: translate, verify_translation, gloss, decipher_hypotheses, nlp_assist,
+and grounded eval. Every generative output is an `ExploratoryResult` with provenance
+and an unverified flag.
 
     from aegean import ai
     client = ai.get_client("anthropic")          # needs pyaegean[anthropic] + a key
@@ -18,13 +19,10 @@ from . import providers  # noqa: F401 — registers the built-in providers on im
 from .cache import ResponseCache
 from .capabilities import (
     PROMPT_VERSION,
-    ask,
     decipher_hypotheses,
-    extract,
     gloss,
     nlp_assist,
     parse_json,
-    summarize,
     translate,
     verify_translation,
 )
@@ -80,9 +78,6 @@ __all__ = [
     "gloss",
     "decipher_hypotheses",
     "nlp_assist",
-    "ask",
-    "summarize",
-    "extract",
     "parse_json",
     "PROMPT_VERSION",
     # grounded-generation eval

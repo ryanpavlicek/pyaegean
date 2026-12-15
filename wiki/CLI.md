@@ -1,20 +1,20 @@
 # The `aegean` command line
 
 `aegean` exposes the pyaegean toolkit from the terminal: corpora, Greek NLP,
-Biblical and Koine Greek, surface analysis, research bundles, the local data
-store, SQLite full-text search, plots, and the exploratory AI layer. If you are
-new to the command line, start with [Getting Started](Getting-Started) to set up
-a terminal, then return here.
+Biblical and Koine Greek, surface analysis, research bundles, the local library
+store, SQLite full-text search, and the exploratory AI layer. If you are new to
+the command line, start with [Getting Started](Getting-Started) to set up a
+terminal, then return here.
 
 > **Quick lookup:** [CLI Cheatsheet](CLI-Cheatsheet) lists every command and
 > flag on one page. This page walks through each command group with worked
 > examples.
 
-> **Available in v0.83.0.** All commands, flags, Greek library collections,
+> **Available in v0.84.0.** All commands, flags, Greek library collections,
 > Septuagint parity options, morpho-syntactic search, SVG diagrams, scholarly
 > handouts, dense semantic/hybrid search, intertextual parallels, research
-> bundle workflows, multi-script workbench controls, and TUI review options on
-> this page match the current release.
+> bundle workflows, multi-script workbench controls, and local Greek translation
+> options on this page match the current release.
 
 ```bash
 pip install "pyaegean[cli]"     # adds typer + rich; core library stays zero-dependency
@@ -33,7 +33,7 @@ These four behaviors apply across the command tree:
 |---|---|---|
 | **`--json`** | Prints one JSON document to stdout with readable Greek (`ensure_ascii=False`), suitable for `jq` or scripts. When combined with `--output/-o`, writes the file (`wrote <path>` on stderr) and still prints JSON to stdout. | `aegean info lineara --json` |
 | **`-` reads stdin** | Any command accepting a `TEXT` argument reads from stdin when given `-`. | `echo "μῆνιν" \| aegean greek lemmatize -` |
-| **`--top` / `--limit`** | Aliases for the same row cap on ranked tables and result lists, including `plot`. Passing `0` removes the cap wherever `--help` says `0 = all` (`greek rarity` is the exception: its cap slices directly, so `0` prints nothing). | `aegean stats lineara --limit 3` |
+| **`--top` / `--limit`** | Aliases for the same row cap on ranked tables and result lists. Passing `0` removes the cap wherever `--help` says `0 = all` (`greek rarity` is the exception: its cap slices directly, so `0` prints nothing). | `aegean stats lineara --limit 3` |
 | **Exit codes** | `0` success · `1` domain error (one line on stderr prefixed `aegean:`) · `2` usage error (missing/invalid arguments). `balance --strict` exits `1` if any checked total fails. | see below |
 
 Exit code examples:
@@ -101,22 +101,21 @@ single quotes work too; on PowerShell, prefer double quotes.
 ## Command map
 
 ```bash
-aegean --version          # pyaegean 0.83.0
+aegean --version          # pyaegean 0.84.0
 ```
 
 | Group | Commands |
 |---|---|
-| **(top level)** | `quickstart` `setup` `repl` `tui` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` (`doctor corpus`) `balance` `cite` `export` `combine` `import` `geo` `sign` `bridge` `plot` `workbench` |
-| **`aegean library …`** | `status` `packs` `list` `search` `info` `install` (`--all`) `remove` (all 30 corpora, 62 datasets, 3,844 Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 12 named packs) |
-| **`aegean greek …`** | `normalize` `betacode` `transliterate` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse`, plus `constructions`, `diagram`, `discourse`, `syntax-search`, `valency`, `handout`, `embed`, `parallels`, `index-semantic`, `restore`, `pipeline`, `explain`, `stream`, `annotation-profiles list`/`show`, `interop export`/`import`/`report`, `gloss`/`usage`/`lexica`/`lexicon-link`, `rarity`, `missing-forms`, `conllu inspect`/`export`, `collections`/`work`/`works`/`catalog`, and `eval` |
+| **(top level)** | `quickstart` `setup` `repl` `browse` `info` `load` `show` `find` `search` `query` `stats` `dispersion` `keyness` `cache` `doctor` (`doctor corpus`) `balance` `cite` `export` `combine` `import` `sign` `bridge` `workbench` |
+| **`aegean library …`** | `status` `packs` `list` `search` `info` `install` (`--all`, `--version`, `--force`, `--dry-run`) `remove` (`--all`, `--version`) `store` `versions` (all 30 corpora, 61 remote datasets, 3,844 Greek collection works, ~1,778 Perseus/First1KGreek works, 112 patristic commentaries, lexica, models, and 12 named packs) |
+| **`aegean greek …`** | `normalize` `betacode` `transliterate` `strip` `tokenize` `syllabify` `accent` `accentuate` `sandhi` `quantities` `scan` `ipa` `profile` `tag` `lemmatize` `morph` `inflect` `parse`, plus `constructions`, `diagram`, `discourse`, `syntax-search`, `valency`, `handout`, `embed`, `parallels`, `index-semantic`, `restore`, `pipeline`, `explain`, `stream`, `annotation-profiles list`/`show`, `gloss`/`usage`/`lexica`/`lexicon-link`, `rarity`, `missing-forms`, `conllu inspect`/`export`, `collections`/`work`/`works`/`catalog`, and `eval` |
 | **`aegean bible …`** | `read` `compare` `witnesses` `strongs` `word-study` `search` `commentary` `books` `psalm` `status` `install` (9 Greek NT editions, 13 early 2nd–5th c. CE manuscripts, Extended Strong's + roots, 56 LXX books with Masoretic numbering & auto-interlinear, 112 patristic commentaries) |
-| **`aegean analyze …`** | `distance` `align` `compare` `nearest` `assoc` `cooccur` `clusters` `structure` `hands` `hand` `dossiers` `syllabary` `bridge` |
+| **`aegean analyze …`** | `distance` `align` `compare` `nearest` `assoc` `cooccur` `clusters` `structure` `syllabary` `bridge` |
 | **`aegean bundle …`** | `create` `inspect` `verify` `extract` `hydrate` (deterministic, SHA-256-verified, NC-safe research bundles `.zip`) |
-| **`aegean data …`** | `list` `fetch` `remove` `versions` `store` |
 | **`aegean db …`** | `build` `add` `index` `index-syntax` `search` `annotate` `job-status` (SQLite + FTS5 + lexical/syntactic indexes + resumable annotation jobs) |
 | **`aegean review …`** | `export` `merge` `apply` (human-in-the-loop annotation review, editable & calibrated-risk queues) |
-| **`aegean ai …`** | `providers` `translate` `translate-local` `local-setup` `gloss` `summarize` `hypotheses` `ask` `extract` `eval` (exploratory) |
-| **`aegean-mcp`** | Separate console script exposing 31 read/analysis tools to AI agents over MCP stdio |
+| **`aegean ai …`** | `providers` `translate` `translate-local` `local-setup` `gloss` `hypotheses` `eval` (exploratory) |
+| **`aegean-mcp`** | Separate console script exposing 30 read/analysis tools to AI agents over MCP stdio |
 
 ---
 
@@ -183,14 +182,6 @@ aegean db search ddbdp "βασιλέως" --limit 3
 aegean query nt --where "ins-contains-word=ἀγάπη" --limit 3
 # Contains exact word: ἀγάπη → 20 inscription(s)
 # table starting Matt 24 · John 17 · Rom 5, followed by the exact-subset citation
-```
-
-**Map where a word is attested** (case-insensitive):
-
-```bash
-aegean geo lineara --word a-du
-# lineara: 'a-du' attested at 3 located site(s)
-# Haghia Triada ×7, Khania ×2, Tylissos ×1
 ```
 
 **Check tablet arithmetic**:
@@ -360,8 +351,8 @@ aegean> :exit
 Every line dispatches through the regular CLI parser (`--json`, `-o`, corpus
 files, work ids). Syntax or domain errors print a message and keep the shell
 open. The shell requires the `[cli]` extra (which includes `prompt_toolkit`).
-The same completion engine powers the TUI command console (`:`) and shell
-tab-completion (`aegean --install-completion`).
+The same completion engine powers shell tab-completion
+(`aegean --install-completion`).
 
 ### Shell directives
 
@@ -369,7 +360,7 @@ Three directives work only inside the shell:
 
 - **`use CORPUS`** sets a session corpus for corpus-first commands (`info`,
   `load`, `show`, `search`, `query`, `stats`, `dispersion`, `keyness`,
-  `balance`, `cite`, `export`, `geo`, `sign`, `db build`, and corpus-taking
+  `balance`, `cite`, `export`, `sign`, `db build`, and corpus-taking
   `analyze` subcommands). After `use lineara`, `show HT13` targets `lineara`.
   Naming a corpus explicitly overrides the session default (`info linearb` still
   reads `linearb`). `use` alone shows the active corpus; `use off` clears it.
@@ -394,7 +385,7 @@ Three directives work only inside the shell:
 Command history persists in `~/.config/pyaegean/repl_history`
 (`XDG_CONFIG_HOME` is respected; on Windows,
 `%USERPROFILE%\.config\pyaegean\repl_history`). History is stored in the config
-directory instead of `PYAEGEAN_CACHE` so `aegean data store` tracks downloads
+directory instead of `PYAEGEAN_CACHE` so `aegean library store` tracks downloads
 only. If the config path is unwritable, the shell falls back to session-only
 history. Piped scripts are not saved to history.
 
@@ -472,35 +463,8 @@ By default (`--embed-corpus auto`), CC BY-NC* and restricted corpora (such as
 `damos`) are stored as retrieval pointers instead of embedded payloads so public
 bundles stay redistributable. Pass `--fetch` to `bundle hydrate` to reconstruct
 pointer corpora under their upstream licenses. See
-[CLI: Corpora, Library, Analysis & Data](CLI-Corpora#research-bundles--aegean-bundle-)
+[CLI: Corpora, Library & Analysis](CLI-Corpora#research-bundles--aegean-bundle-)
 for every option.
-
----
-
-## Terminal UI (`aegean tui`)
-
-```bash
-pip install "pyaegean[tui]"
-aegean tui
-aegean tui --corpus lineara
-aegean tui --review a.csv --review b.csv --corpus nt
-```
-
-Full-screen Textual interface with nine screens:
-
-- `h` Home (20 browsable corpora, including `lxx`)
-- `c` Corpus browser (inline downloads, reader with word cursor and line analysis)
-- `g` Greek workbench (Beta Code toggle, 10 meters, live pipeline/lexicon/IPA)
-- `b` Biblical Greek (6 tabs: Interlinear, Editions, Manuscripts, Word Study, Septuagint, Patristics)
-- `l` Library manager (12 packs, 62 datasets, 3,844 collection works, installed resources, filterable catalogue)
-- `r` Annotation review (`ReviewScreen`: single CSVs, multi-reviewer conflict adjudication with `a`/`e`/`1`/`2`/`3`/`d`/`x`/`n`/`p`/`f`/`s`, or live corpus risk queues)
-- `w` Works library (~1,778 Perseus/First1KGreek works)
-- `d` Data store (`aegean doctor` + dataset fetch/remove)
-- `:` Command console (CLI parity with live completion)
-
-Launch straight into annotation or conflict review with
-`aegean tui --review a.csv [--review b.csv] --corpus <id>`. See [TUI](TUI) for
-keybindings, screen walkthroughs, and theme persistence.
 
 ---
 
@@ -511,8 +475,8 @@ Each command group has a dedicated reference page:
 | Page | Covers |
 |---|---|
 | [CLI Cheatsheet](CLI-Cheatsheet) | One-page index of every command and flag |
-| [CLI: Corpora, Library, Analysis & Data](CLI-Corpora) | `aegean library`, top-level corpus commands (`info`, `load`, `show`, `find`, `search`, `query`, `stats`, `balance`, `export`, `import`, `geo`, `plot`, `workbench`), `aegean bundle`, `aegean analyze`, `aegean data`, and `aegean db` |
-| [CLI: Greek NLP & Review](CLI-Greek) | `aegean greek` (normalization, scansion, tagging, lemmatization, parsing, morpho-syntactic search, verb valency, constructions, SVG diagrams, discourse, scholarly handouts, dense embeddings, intertextual parallels, exploratory lacuna restoration, dictionaries, Perseus/First1KGreek works, CoNLL-U, interop, eval) and `aegean review` |
+| [CLI: Corpora, Library & Analysis](CLI-Corpora) | `aegean library` (`status`, `packs`, `list`, `search`, `info`, `install`, `remove`, `store`, `versions`), `aegean setup`, top-level corpus commands (`info`, `load`, `show`, `find`, `search`, `query`, `stats`, `balance`, `export`, `import`, `workbench`), `aegean bundle`, `aegean analyze`, and `aegean db` |
+| [CLI: Greek NLP & Review](CLI-Greek) | `aegean greek` (normalization, scansion, tagging, lemmatization, parsing, morpho-syntactic search, verb valency, constructions, SVG diagrams, discourse, scholarly handouts, dense embeddings, intertextual parallels, exploratory lacuna restoration, dictionaries, Perseus/First1KGreek works, CoNLL-U, eval) and `aegean review` |
 | [CLI: Biblical & Koine Greek](CLI-Bible) | `aegean bible` (`read`, `compare`, `witnesses`, `strongs`, `word-study`, `search`, `commentary`, `books`, `psalm`, `status`, `install`) |
-| [Greek Visual Browser](Greek-Browser) | `aegean browse` zero-dependency loopback Greek visual corpus reader and scholarly workspace (SVG arcs/clauses, Smyth/BDF constructions, inline proofing, semantic/hybrid search, Intertextual Parallels drawer, Restore Lacuna drawer; also launched from `aegean tui` with `v`) |
+| [Greek Visual Browser](Greek-Browser) | `aegean browse` zero-dependency loopback Greek visual corpus reader and scholarly workspace (SVG arcs/clauses, Smyth/BDF constructions, inline proofing, semantic/hybrid search, Intertextual Parallels drawer, Restore Lacuna drawer, streaming Local AI Draft drawer) |
 | [CLI: AI & MCP](CLI-AI) | `aegean ai`, `aegean-mcp`, troubleshooting, and recipes |

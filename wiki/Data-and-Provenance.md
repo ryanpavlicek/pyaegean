@@ -14,9 +14,8 @@ license-restricted assets download on demand into a permanent local store
 > `aegean library search Plato`, `aegean library remove damos`), download
 > staged profiles in one command with `aegean setup` (`--profile core|scholar|all`,
 > `--dry-run`, `--exclude-nc`), call `aegean.library` (`setup()`, `setup_plan()`,
-> `install()`) in Python, or press `l` in `aegean tui`. Missing Biblical texts
-> and uninstalled corpora also provide one-click downloads in the TUI screens
-> (`b` and `c`) and in `aegean browse` (**Explore Library**).
+> `install()`) in Python, or use one-click downloads in `aegean browse`
+> (**Explore Library**).
 
 ---
 
@@ -30,7 +29,6 @@ dependencies:
 - **Cypriot**: `signs.json`, `phonetic_map.json`, `lexicon.json`, `sample_inscriptions.json`, `ig_inscriptions.json` (178-inscription IG XV 1 corpus, CC BY 4.0)
 - **Cypro-Minoan**: `signs.json`, `sample_inscriptions.json` (undeciphered; no phonetic map or lexicon)
 - **Greek**: `sample_texts.json`, `lemmata.json`, `idioms.json` (idiom/MWE gloss lexicon), `benchmark_gold.json`, `nt_sample.json` (John 1 + Philemon 1 sample), `dodson.json` (Koine lexicon), `collections_index.json` (offline index of 3,844 categorized Greek library works), `works_catalogue.json` (offline `greek.catalog` metadata index), `calibration.json` (legacy Schema-1 scalar temperature), `calibration_registry_v2.json` (Schema-2 logit-affine calibration registry), `oov_lemma_reranker_v1.json` (opt-in OOV lemma reranker weights), `neural-runtime-variants.json` (runtime-variant registry)
-- **Geo**: `site_coordinates.json` (144 find-site coordinates, 128 Pleiades-linked)
 
 Large and license-restricted assets stay outside the wheel and download on demand
 to the user cache. CI enforces a code-and-JSON-only wheel and fast core import
@@ -57,7 +55,6 @@ under its `bundled` key (sizes in bytes):
 | `cypriot/signs.json` | 6,975 | Unicode UCD (Cypriot Syllabary) |
 | `cyprominoan/sample_inscriptions.json` | 385 | scholarly excerpts (Ferrara) |
 | `cyprominoan/signs.json` | 12,580 | Unicode UCD (Cypro-Minoan block) |
-| `geo/site_coordinates.json` | 17,163 | 144 sites (128 Pleiades-linked): GORILA / Younger / Pleiades / epigraphy gazetteers |
 | `greek/benchmark_gold.json` | 6,451 | gold benchmark fixtures |
 | `greek/calibration.json` | 691 | legacy Schema-1 dev-fitted scalar temperature (`grc-joint-v4`) |
 | `greek/calibration_registry_v2.json` | 21,920 | locked-test-qualified Schema-2 calibration registry (`grc-joint-v4` + historical `grc-joint-v3`) |
@@ -87,14 +84,14 @@ under its `bundled` key (sizes in bytes):
 returns its path. Downloads are SHA-256-verified (when a checksum is pinned),
 atomic (written to `.part` then renamed), idempotent (a valid cached entry is a
 no-op), and resumable (interrupted downloads keep `.part` and resume via HTTP
-`Range`; republished upstream assets restart cleanly). Archive datasets
+`Range`; republished upstream assets restart from scratch). Archive datasets
 (`extract=True`, such as `lineara-images`) unpack safely into a cache directory
 with path-traversal rejection, and `fetch()` returns that directory.
 
 > **Permanent local store:** Fetched datasets remain on disk with no automatic
 > eviction or expiry. A cached copy that fails integrity verification is
-> re-fetched; otherwise it stays until removed via `aegean data remove NAME` (or
-> `aegean data remove --all`) or replaced with `fetch(name, force=True)`.
+> re-fetched; otherwise it stays until removed via `aegean library remove NAME`
+> (or `aegean library remove --all`) or replaced with `fetch(name, force=True)`.
 
 ```python
 from aegean import data
@@ -138,9 +135,9 @@ entries, and skipping unhosted bring-your-own slots (`linearb-corpus`):
 
 | Profile | Stages | Datasets | Approx. size | Contents |
 |---|---|---|---|---|
-| `core` | 5 | 23 | ~817 MB | `lexica` (8 hosted dictionaries), `aegean` (`damos`, `sigla`), `biblical` (5 bundles), `models-core` (`grc-paradigms`, `agdt-derived`, `grc-joint`, `grc-embed`, `grc-restore`), and `syntax` (3 pre-parsed SQLite syntactic databases) |
-| `scholar` | 7 | 45 | ~1.3 GB | All `core` stages plus `corpora-literary` (13 literary, patristic, and Byzantine collections) and `corpora-documentary` (7 epigraphic corpora and the DDbDP papyri archive) |
-| `all` | 8 | 54 | ~1.6 GB | All `scholar` stages plus `extras` (GreTa seq2seq lemmatizer, Linear A imagery, workbench web app, and evaluation folds); `linearb-corpus` is skipped as bring-your-own |
+| `core` | 5 | 25 | ~819 MB | `lexica` (8 hosted dictionaries), `aegean` (`damos`, `sigla`), `biblical` (7 bundles, including parallel WEB NT and Updated Brenton LXX translations), `models-core` (`grc-paradigms`, `agdt-derived`, `grc-joint`, `grc-embed`, `grc-restore`), and `syntax` (3 pre-parsed SQLite syntactic databases) |
+| `scholar` | 7 | 51 | ~1.8 GB | All `core` stages plus `corpora-literary` (17 literary, patristic, Byzantine, parallel Classical translation, and expanded syntactic DB collections) and `corpora-documentary` (9 epigraphic corpora, DDbDP papyri archive, and DDbDP URI map) |
+| `all` | 8 | 60 | ~2.1 GB | All `scholar` stages plus `extras` (Linear A imagery and commentary, workbench web app, and evaluation folds); `linearb-corpus` is skipped as bring-your-own |
 
 ```bash
 aegean setup --dry-run                   # preview all 8 stages without fetching
@@ -160,16 +157,16 @@ result = library.setup(profile="core", dry_run=True)
 
 ## The fetchable datasets
 
-Registered remote datasets (`aegean data list`, 62 entries). All are fetched to
-the user store on demand and never bundled in the Apache-2.0 wheel. Each pinned
-URL and SHA-256 lives in `aegean.data._REMOTE`; set `PYAEGEAN_<NAME>_URL` to
-point any dataset at a custom mirror or local licensed copy.
+Registered remote datasets (`aegean library list`, 61 entries). All are fetched
+to the user store on demand and never bundled in the Apache-2.0 wheel. Each
+pinned URL and SHA-256 lives in `aegean.data._REMOTE`; set `PYAEGEAN_<NAME>_URL`
+to point any dataset at a custom mirror or local licensed copy.
 
 | Dataset (`name`) | Contents | Size | License | Provenance |
 |---|---|---|---|---|
 | `lineara-images` | 3,397 facsimile/photo files (archive, `lineara-images-v2`) | ~118 MB tar.gz, ~123 MB unpacked | © École Française d'Athènes + other rightsholders: academic reference only | Fetched from `ryanpavlicek/linearaworkbench`; never re-hosted |
 | `lineara-commentary` | 1,694 Linear A commentaries, 42 inline drawings, index, and Noto Sans Linear A webfont (`lineara-commentary-v1`) | ~710 KB tar.gz | © John G. Younger (commentary/drawings, academic reference); Noto Sans Linear A (SIL OFL-1.1) | Fetched from `ryanpavlicek/linearaworkbench`; never re-hosted |
-| `agdt-derived` | Prebuilt AGDT lexicon + tagger/lemmatizer/parser models | ~15 MB | CC BY-SA 3.0 (derived from Perseus AGDT) | Project-hosted derivative of AGDT |
+| `agdt-derived` | Prebuilt AGDT lexicon bundle for `use_treebank()` | ~15 MB | CC BY-SA 3.0 (derived from Perseus AGDT) | Project-hosted derivative of AGDT |
 | `lsj-index` | Prebuilt LSJ lemma→entry index | ~15 MB | CC BY-SA 4.0 (Perseus Digital Library) | Project-hosted derivative of Perseus LSJ |
 | `middle-liddell-index` | Prebuilt Middle Liddell lemma→entry index | ~2.3 MB | public domain (1889); Perseus / Scaife digitization | Project-hosted; `use_lexicon("middle-liddell")` |
 | `cunliffe-index` | Prebuilt Cunliffe (Homeric) lemma→entry index | ~1.3 MB | public domain (1924); Scaife data MIT | Project-hosted; `use_lexicon("cunliffe")` |
@@ -185,8 +182,7 @@ point any dataset at a custom mirror or local licensed copy.
 | `papygreek-dev-tagging` | Work-disjoint documentary-Koine DEV tagging track (323 sentences / 6,319 tokens), document-disjoint from `papygreek-fold` | ~92 KB | CC BY-SA 4.0 (PapyGreek Treebanks) | Development only; never a published headline figure; rebuild: `scripts/build_papygreek_dev.py` |
 | `papygreek-dev-parse` | Work-disjoint documentary-Koine DEV parse track (125 sentences / 1,262 tokens, directional only) | ~17 KB | CC BY-SA 4.0 (PapyGreek Treebanks) | Development only; never a published headline figure; rebuild: `scripts/build_papygreek_dev.py` |
 | `grc-paradigms` | Nominal paradigm table (form→lemma+features) for `use_paradigms()` | ~233 KB | CC BY-SA 3.0 (derived from UniMorph grc) | Project-hosted derivative; rebuild: `scripts/build_paradigm_table.py` |
-| `ddbdp-uris` | DDbDP document-identifier map (file stem→ddb-hybrid) for papyri.info URIs in RDF export | ~337 KB | CC BY 3.0 (derived from papyri.info idp.data) | Project-hosted derivative; rebuild: `scripts/build_ddbdp_uri_map.py` |
-| `grc-lemma-neural` | GreTa seq2seq lemmatizer (int8 ONNX + tokenizer + gold lookup) | ~232 MB tar.gz | CC BY-SA 4.0: derived from AGDT (3.0) + Pedalion (4.0) + Gorman (4.0) | `[neural]` extra; fine-tuned from `bowphs/GreTa` (Apache-2.0 base) |
+| `ddbdp-uris` | DDbDP document-identifier map (file stem→ddb-hybrid) for papyri.info URIs | ~337 KB | CC BY 3.0 (derived from papyri.info idp.data) | Project-hosted derivative; rebuild: `scripts/build_ddbdp_uri_map.py` |
 | `grc-joint` | Multi-schema joint tagger-parser-lemmatizer (`grc-joint-v4`: quantized ONNX + tokenizer + label maps + preverb-aware lemma codec/lookup) | ~179 MB tar.gz | CC BY-SA 4.0: derived from AGDT (3.0) + Gorman (4.0) + Pedalion (4.0) + open CC-licensed Greek corpora | `[neural]` extra; GreBerta-based (Apache-2.0 base), eval folds excluded |
 | `grc-embed` | Dense Ancient Greek semantic & intertextual bi-encoder (`grc-embed-v1`: int8 ONNX + tokenizer + manifest; 768d Matryoshka `128/256/384/768`) | ~115 MB tar.gz | CC BY-SA 4.0: derived from GreBerta (Apache-2.0) and open PD/CC0/CC BY/CC BY-SA Greek corpora and lexica | `[neural]` extra; trained leakage-clean on work-disjoint splits; powers `aegean.greek.embed`, `mode="semantic"\|"hybrid"`, and `find_parallels()` |
 | `grc-restore` | Exploratory epigraphic & papyrological lacuna restorer (`grc-restore-v1`: two-graph int8-weight ONNX encoder + countdown decoder + char vocab + manifest) | ~134 MB tar.gz | CC BY-SA 4.0: derived from GreBerta (Apache-2.0) and open CC BY / CC BY-SA inscriptions (I.Sicily, IOSPE, IAph2007, EDH) and DDbDP papyri (zero NC data) | `[neural]` extra; trained document-disjoint; powers `aegean.greek.restore` and `aegean greek restore` (all outputs marked `exploratory=True`) |
@@ -228,7 +224,7 @@ point any dataset at a custom mirror or local licensed copy.
 | `byzantine-corpus` | Byzantine & Early Modern Vernacular Greek: 12 literary texts (189,375 tokens, 12th–17th c.: *Digenes Akritas*, *Chronicle of Moreas*, *Ptochoprodromika*, *Poulologos*, *Apokopos*, *Erotokritos*) | ~2.5 MB JSON.gz | Public Domain / CC BY-SA 3.0 (Wikisource & Kalonaros 1940; `open-greek/byzantine-early-modern-corpus`) | Project-hosted derivative; `aegean.load("byzantine")`; rebuild: `scripts/build_byzantine_corpus.py` |
 | `homer-scholia-corpus` | Homer Multitext Project (`hmt-2026a`): normalized Venetus A *Iliad* (24 books) and Homeric *scholia* (Venetus A, Venetus B, Escorial Upsilon 1.1; 54 documents, 331,365 tokens) | ~5.5 MB JSON.gz | CC BY-NC 4.0 (Homer Multitext Project, Center for Hellenic Studies) | Project-hosted CEX extraction; `aegean.load("homer-scholia")`; NonCommercial passes to user; rebuild: `scripts/build_homer_scholia_corpus.py` |
 | `workbench-app` | Prebuilt Linear A Research Workbench `v2.1.0` static web app (archive, multi-script Aegean fonts) | ~3.3 MB tar.gz | Apache-2.0 (build); embedded Linear A data is GORILA-derived | Pinned to `workbench-app-v2.1.0`; served locally by `aegean workbench` |
-| `linearb-corpus` | Slot for a user-supplied licensed Linear B export (no default source) | — | bring-your-own; fetch DAMOS for an open corpus (LiBER is browse-only) | Fetch DAMOS via `aegean data fetch damos`. LiBER (liber.cnr.it) offers no public download or API. Import local EpiDoc via `aegean import x.xml --epidoc --script linearb`, or set `PYAEGEAN_LINEARB_CORPUS_URL` |
+| `linearb-corpus` | Slot for a user-supplied licensed Linear B export (no default source) | — | bring-your-own; fetch DAMOS for an open corpus (LiBER is browse-only) | Fetch DAMOS via `aegean library install damos`. LiBER (liber.cnr.it) offers no public download or API. Import local EpiDoc via `aegean import x.xml --epidoc --script linearb`, or set `PYAEGEAN_LINEARB_CORPUS_URL` |
 
 > **License propagation:** Project-hosted derivatives keep their upstream
 > ShareAlike license and stay outside the Apache-2.0 wheel. NonCommercial terms
@@ -270,18 +266,17 @@ export PYAEGEAN_LINEARA_IMAGES_URL="https://example.org/lineara-images.tar.gz"
 export PYAEGEAN_LINEARA_COMMENTARY_URL="https://example.org/lineara-commentary.tar.gz"
 ```
 
-#### The Greek treebank lexicon & models (`agdt-derived`, `use_treebank`)
+#### The Greek treebank lexicon (`agdt-derived`, `use_treebank`)
 
 `aegean.greek.use_treebank()` activates the lexicon derived from Perseus Ancient
-Greek Dependency Treebank (AGDT v2.1); `use_parser()`, `use_tagger()`, and
-`use_lemmatizer()` load the statistical models built from the same source. On
-first call, they fetch the prebuilt `agdt-derived` bundle (~15 MB,
-`agdt-greek-lexicon.json` plus the three models, SHA-256-pinned). If the hosted
-bundle is unreachable, pyaegean falls back to downloading the 33 AGDT `.tb.xml`
-files (~75 MB, commit-pinned) and building locally. AGDT is CC BY-SA 3.0; derived
-artifacts carry the same ShareAlike license, stay out of the Apache-2.0 wheel,
-and require attribution to Perseus AGDT. Network access is needed only on first
-use. See [Greek NLP → Treebank-backed mode](Greek-NLP#treebank-backed-mode-opt-in).
+Greek Dependency Treebank (AGDT v2.1). On first call, it fetches the prebuilt
+`agdt-derived` bundle (~15 MB, containing `agdt-greek-lexicon.json`,
+SHA-256-pinned). If the hosted bundle is unreachable, pyaegean falls back to
+downloading the 33 AGDT `.tb.xml` files (~75 MB, commit-pinned) and building
+the lexicon locally. AGDT is CC BY-SA 3.0; derived artifacts carry the same
+ShareAlike license, stay out of the Apache-2.0 wheel, and require attribution
+to Perseus AGDT. Network access is needed only on first use. See
+[Greek NLP → Treebank-backed mode](Greek-NLP#treebank-backed-mode-opt-in).
 
 #### The Greek lexicon (LSJ, `lsj-index`, `use_lsj`)
 
@@ -327,18 +322,6 @@ The registry also records **Suda On Line** (`id="suda"`) as a deep-link-only
 entry addressed by Adler number (for example,
 `http://www.stoa.org/sol-entries/alpha/1`). Adler's 1928–1938 Greek text is
 public domain; Suda On Line translations and commentary are CC BY-NC-SA.
-
-#### The Greek neural lemmatizer model (`grc-lemma-neural`, `use_neural_lemmatizer`, `[neural]`)
-
-`aegean.greek.use_neural_lemmatizer()` activates a seq2seq lemmatizer reaching
-76.3% on unseen forms. It pairs a model-bundle gold lemma lookup for attested
-forms with an int8 ONNX encoder/decoder (~232 MB tar.gz, fetched to cache)
-running torch-free on numpy and onnxruntime.
-
-Base model: `bowphs/GreTa` (Ancient Greek T5, Apache-2.0), fine-tuned on AGDT
-(CC BY-SA 3.0), Pedalion (CC BY-SA 4.0), and Gorman (CC BY-SA 4.0). The exported
-model carries CC BY-SA 4.0 and stays outside the Apache-2.0 wheel. See
-[Greek NLP → Neural lemmatizer](Greek-NLP#neural-lemmatizer-opt-in).
 
 #### The Greek neural joint pipeline model (`grc-joint`, `use_neural_pipeline`, `[neural]`)
 
@@ -602,20 +585,25 @@ LiBER is © CNR Edizioni (all rights reserved) and is never redistributed. Set
 
 ---
 
-## The CLI: `aegean data`
+## The CLI: `aegean library`
 
-Data commands require `pip install "pyaegean[cli]"`:
+Library and data-store commands require `pip install "pyaegean[cli]"`:
 
 | Command | Action | Flags |
 |---|---|---|
-| `aegean data list` | List fetchable datasets (name, size, license, on-disk status and byte footprint including kept `--version` entries) | `--json` (adds `versioned_bytes` / `versioned`), `-h/--help` |
-| `aegean data fetch NAME` | One-time SHA-256-verified download into the local store (resumes interrupted transfers; no-op once valid) | `--force`, `--json`, `-h/--help` |
-| `aegean data remove NAME` | Delete a stored dataset and print reclaimed bytes | `--all`, `--version v1` (remove one kept release only), `--json`, `-h/--help` |
-| `aegean data versions` | Print reproducibility manifest (version and SHA-256 per dataset) | `--json`, `-h/--help` |
-| `aegean data store` | Show local store path and contents (`aegean data cache` warns and points here) | `--json`, `-h/--help` |
+| `aegean library status` | Show installed resources, disk usage, and pack completion across all categories | `--json`, `-h/--help` |
+| `aegean library packs` | List named resource packs for one-command installation | `--json`, `-h/--help` |
+| `aegean library list` | List corpora, Biblical texts, Greek works, commentaries, lexica, and models (including remote datasets, size, license, and on-disk footprint) | `--category`, `--installed`, `--json`, `-h/--help` |
+| `aegean library search QUERY` | Search across all corpora, Biblical bundles, Perseus/First1K works, collection works, commentaries, lexica, and models | `--category`, `--limit`, `--json`, `-h/--help` |
+| `aegean library info NAME` | Show full metadata, status, license, aliases, and usage for one item or pack | `--json`, `-h/--help` |
+| `aegean library install NAME` | One-time SHA-256-verified download into the local store (resumes interrupted transfers; no-op once valid) | `--all`, `--profile`, `--exclude-nc`, `--dry-run`, `--force`, `--version v1`, `--json`, `-h/--help` |
+| `aegean library remove NAME` | Delete a stored dataset, corpus, work, commentary, or pack and print reclaimed bytes | `--all`, `--version v1` (remove one kept release only), `--json`, `-h/--help` |
+| `aegean library store` | Show local store path and every downloaded entry on disk | `--json`, `-h/--help` |
+| `aegean library versions` | Print reproducibility manifest (version and SHA-256 per dataset) | `--json`, `-h/--help` |
+| `aegean setup` | Staged smallest-first installation across `core`, `scholar`, or `all` profiles | `--profile`, `--exclude-nc`, `--dry-run`, `--force`, `--json`, `-h/--help` |
 
 ```bash
-aegean data store
+aegean library store
 #          local data store:
 # C:\Users\you\.cache\pyaegean
 #  (override with PYAEGEAN_CACHE)
@@ -629,16 +617,16 @@ aegean data store
 ```
 
 ```bash
-aegean data fetch nt-corpus                # download and verify; no-op once cached
-aegean data fetch lineara-images --force   # force re-download
-aegean data remove nt-corpus               # remove one dataset
-aegean data remove --all                   # clear all downloaded datasets
+aegean library install nt-corpus                # download and verify; no-op once cached
+aegean library install lineara-images --force   # force re-download
+aegean library remove nt-corpus                 # remove one dataset
+aegean library remove --all                     # clear all downloaded datasets
 ```
 
 The same local store is accessible over MCP (`aegean-mcp`, `[mcp]` extra), which
-exposes 31 read and analysis tools: `list_corpora`, `corpus_info`,
+exposes 30 read and analysis tools: `list_corpora`, `corpus_info`,
 `show_document`, `search_signs`, `search_text`, `balance_accounts`,
-`query_corpus`, `cite_corpus`, `geo_sites`, `data_status`, `library_status`,
+`query_corpus`, `cite_corpus`, `data_status`, `library_status`,
 `library_search`, `library_setup_plan`, `corpus_diagnose`, `greek_pipeline`,
 `greek_scan`, `greek_catalog`, `greek_work`, `greek_gloss`, `greek_explain`,
 `koine_gloss`, `greek_transliterate`, `biblical_strongs`, `biblical_word_study`,
@@ -676,7 +664,6 @@ Examples of `PYAEGEAN_<NAME>_URL`:
 | `thayer-index` | `PYAEGEAN_THAYER_INDEX_URL` |
 | `betant-index` | `PYAEGEAN_BETANT_INDEX_URL` |
 | `mather-index` | `PYAEGEAN_MATHER_INDEX_URL` |
-| `grc-lemma-neural` | `PYAEGEAN_GRC_LEMMA_NEURAL_URL` |
 | `grc-joint` | `PYAEGEAN_GRC_JOINT_URL` |
 | `grc-embed` | `PYAEGEAN_GRC_EMBED_URL` |
 | `grc-restore` | `PYAEGEAN_GRC_RESTORE_URL` |
@@ -724,7 +711,7 @@ data.cache_dir()    # e.g. WindowsPath('C:/Users/you/.cache/pyaegean')
 from aegean import data
 v = data.versions()
 
-v["package"]                                  # '0.83.0'  (installed version)
+v["package"]                                  # '0.84.0'  (installed version)
 v["bundled"]["lineara/inscriptions.json"]     # {'sha256': '4705b2b2…', 'bytes': 720766}
 v["fetched"]["nt-corpus"]
 # {'url': 'https://github.com/ryanpavlicek/pyaegean/releases/download/nt-corpus-v1/nt-corpus.json',
@@ -742,7 +729,7 @@ Save `aegean.__version__` and the manifest alongside published results so matchi
 SHA-256 digests guarantee identical input bytes:
 
 ```bash
-aegean data versions --json > data-versions.json
+aegean library versions --json > data-versions.json
 ```
 
 ```python
@@ -752,26 +739,11 @@ with open("data-versions.json", "w", encoding="utf-8") as f:
     json.dump({"package": aegean.__version__, "data": data.versions()}, f, indent=2)
 ```
 
-Running `aegean data versions` without `--json` prints a readable table of
+Running `aegean library versions` without `--json` prints a readable table of
 package version, bundled file hashes and sizes, and fetched asset statuses
 (`cached`, `not cached`, or `(unpinned)`).
 
 ---
-
-## Linked Open Data export
-
-`aegean export <corpus> -f ttl` (Turtle) and `-f jsonld` (JSON-LD) serialize a
-corpus as Linked Open Data (`io.to_rdf` in Python). Subject URIs come directly
-from authoritative upstream identifiers: DDbDP documents use `papyri.info` URIs
-(`http://papyri.info/ddbdp/<hybrid>` with Trismegistos id as `rdfs:seeAlso`,
-falling back to Trismegistos when `ddbdp-uris` is uncached); EDH documents use
-Trismegistos URIs (`https://www.trismegistos.org/text/<id>`); I.Sicily documents
-use I.Sicily URIs; documents without an external URI use a non-resolvable
-`urn:aegean:` URI (or caller `--base-uri`). Documents carry Dublin Core metadata
-(title, identifier, source, language), WGS84 coordinates, Pleiades links where
-available, and the corpus license as a machine-readable triple so NonCommercial
-terms travel with exported triples. Editorial reading statuses are not flattened
-into RDF; use JSON or SQLite for lossless persistence.
 
 ## Provenance & citation
 
@@ -789,7 +761,7 @@ corpus.provenance.license
 corpus.provenance.cite()
 # 'Godart, L. & Olivier, J.-P. (1976–1985). Recueil des inscriptions en linéaire A. — https://github.com/mwenge/lineara.xyz'
 corpus.provenance.data_version
-# '0.83.0'
+# '0.84.0'
 
 corpus.to_dict()["_meta"]
 # tool, schemaVersion, scriptId, documentCount, source, license, citation
@@ -884,13 +856,10 @@ its `alt` tuple so variants survive both EpiDoc and JSON round-trips.
 - **Aegean sign data (Linear B / Cypriot / Cypro-Minoan, bundled)**: Unicode
   Character Database, Unicode License v3 (retain notice).
 - **Greek sample corpus**: public-domain ancient texts (seed only).
-- **Greek treebank lexicon + models (`agdt-derived`)**: Perseus AGDT v2.1, CC
+- **Greek treebank lexicon (`agdt-derived`)**: Perseus AGDT v2.1, CC
   BY-SA 3.0; derived bundle hosted under CC BY-SA 3.0, fetched to cache.
 - **Greek lexicon / LSJ (`lsj-index`)**: Perseus LSJ, CC BY-SA 4.0; derived index
   hosted under CC BY-SA 4.0, fetched to cache.
-- **Greek neural lemmatizer (`grc-lemma-neural`, `[neural]`)**: GreTa seq2seq
-  (Apache-2.0 base) fine-tuned on AGDT (CC BY-SA 3.0), Pedalion (CC BY-SA 4.0),
-  and Gorman (CC BY-SA 4.0); released under CC BY-SA 4.0 (~232 MB), fetched.
 - **Greek neural joint pipeline (`grc-joint`, `[neural]`)**: GreBerta-based
   multi-schema joint model (`grc-joint-v4`, Apache-2.0 base) trained on AGDT (CC
   BY-SA 3.0), Gorman (CC BY-SA 4.0), Pedalion (CC BY-SA 4.0), and open

@@ -125,7 +125,7 @@ def evaluate_on_nt(
             raise DataNotAvailableError(
                 "NT evaluation requires the full pinned 27-book gold corpus; the bundled "
                 "John 1 + Philemon sample is not an evaluation set. Fetch it with "
-                "'aegean data fetch nt-corpus' and retry."
+                "'aegean library install nt-corpus' and retry."
             )
     split = HeldoutSplit(
         sentences=_gold_sentences(corpus),

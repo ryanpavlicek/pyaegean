@@ -59,12 +59,12 @@ def test_score_text_no_requirements_is_grounded():
 def test_run_eval_faithful_vs_fabricating():
     cases = (
         GroundingCase(
-            name="gloss", prompt="What does λόγος mean?", kind="ask",
+            name="gloss", prompt="λόγος", kind="gloss",
             grounding=("λόγος: reckoning, word",),
             must_use=("reckoning",), must_avoid=("fish",),
         ),
         GroundingCase(
-            name="decline", prompt="Etymology of A-DU?", kind="ask",
+            name="decline", prompt="A-DU", kind="decipher",
             must_use=("insufficient",), must_avoid=("Proto-Indo-European",),
         ),
     )
@@ -98,7 +98,7 @@ def test_default_cases_run_with_a_stub():
 def test_default_cases_are_well_formed():
     for c in ai.DEFAULT_CASES:
         assert c.name and c.prompt and c.kind in {
-            "ask", "decipher", "gloss", "summarize", "translate"
+            "decipher", "gloss", "nlp_assist", "translate"
         }
 
 

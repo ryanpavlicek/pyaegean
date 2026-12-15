@@ -906,18 +906,23 @@
               <input id="local-mt-grounded" type="checkbox" checked />
               Parse-grounded
             </label>
-            <button id="btn-local-mt-from-doc" type="button" class="btn-subtle btn-sm">Use Active Text</button>
+            <label id="local-mt-tm-label" class="restore-check-label" title="Retrieve up to 2 offline grc-embed-v1 parallel translations from cached NT/LXX/Classical bundles for terminology guidance">
+              <input id="local-mt-tm" type="checkbox" />
+              Translation Memory
+            </label>
+            <button id="btn-local-mt-from-doc" type="button" class="btn-subtle btn-sm">Use Selected / Active</button>
+            <button id="btn-cancel-local-mt" type="button" class="btn-subtle btn-sm hidden">Cancel</button>
             <button id="btn-run-local-mt" type="button" class="btn-primary btn-sm">Draft Translation</button>
           </div>
         </div>
         <div class="restore-caveat-banner">
-          <strong>EXPLORATORY LOCAL DRAFT:</strong> Runs on your own machine (Ollama, LM Studio, <code>llama-server</code>, or <code>pyaegean[local-mt]</code>). Compare alongside scholarly translations, parses, and lexica.
+          <strong>EXPLORATORY LOCAL DRAFT:</strong> Runs on your own machine (Ollama, LM Studio, <code>llama-server</code>, or <code>pyaegean[local-mt]</code>). Long passages chunk automatically at paragraph and sentence boundaries. Compare alongside scholarly translations, parses, and lexica.
         </div>
         <div class="local-mt-endpoint-row">
           <input id="local-mt-url" class="sidebar-input" type="text" autocomplete="off" placeholder="Auto-detect local server (e.g. http://127.0.0.1:11434/v1)" aria-label="Local server loopback URL" />
           <input id="local-mt-model" class="sidebar-input" type="text" autocomplete="off" placeholder="Auto-detect model (e.g. pyaegean-grc-12b)" aria-label="Local model name" />
         </div>
-        <textarea id="local-mt-input" class="local-mt-textarea greek-inline" rows="3" placeholder="Paste or load an Ancient Greek passage from the active reading sheet…" aria-label="Ancient Greek passage for local translation"></textarea>
+        <textarea id="local-mt-input" class="local-mt-textarea greek-inline" rows="3" placeholder="Paste, highlight in the reading sheet, or load an Ancient Greek passage…" aria-label="Ancient Greek passage for local translation"></textarea>
         <div id="local-mt-meta" class="muted-meta"></div>
         <div id="local-mt-output" class="local-mt-output hidden"></div>
       </section>
@@ -1064,6 +1069,6 @@
     </div>
   </div>
 
-  <script src="/app.js" defer></script>
+  <script type="module" src="/app.js"></script>
 </body>
 </html>

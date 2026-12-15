@@ -5,7 +5,7 @@ alphabetic Greek, Linear A, Linear B, Cypriot, and Cypro-Minoan. It combines a
 script-agnostic corpus layer, Greek NLP, quantitative analysis tools, grounded
 translation, and an optional multi-provider AI layer.
 
-> **Latest PyPI release: v0.83.0 (beta).** The API may still shift before 1.0.
+> **Latest PyPI release: v0.84.0 (beta).** The API may still shift before 1.0.
 > This wiki documents the current release. See the
 > [changelog](https://github.com/ryanpavlicek/pyaegean/blob/main/CHANGELOG.md)
 > for release history.
@@ -26,16 +26,16 @@ the New Testament, documentary papyri, and Byzantine epigrams. See
   maps tasks to tools, and [Tutorial](Tutorial) plus [Recipes](Recipes) provide
   complete examples.
 - **Prefer the terminal?** Install `pyaegean[cli]`, run `aegean quickstart`, and
-  use the [CLI guide](CLI) or [CLI cheatsheet](CLI-Cheatsheet). The `[tui]`
-  extra adds the 9-screen terminal UI (`aegean tui`), including interactive
-  annotation and conflict review (`aegean tui --review`).
+  use the [CLI guide](CLI) or [CLI cheatsheet](CLI-Cheatsheet). For visual
+  reading and inline annotation proofing, launch the zero-dependency
+  [Greek Visual Browser](Greek-Browser) with `aegean browse`.
 - **Browsing available texts and corpora?** [Corpus Catalog](Catalog) lists every
   registered corpus, Greek library collection (3,844 works), biblical book, manuscript
   witness, patristic commentary, inscription archive, lexicon, and Perseus/First1KGreek
   TEI edition by category.
 - **Choosing a Greek backend?** [Choosing a Pipeline](Choosing-a-Pipeline)
-  compares the deterministic, treebank, pure-Python, and neural options before
-  the full [Greek NLP](Greek-NLP) reference.
+  compares the deterministic baseline, treebank lookup, and neural
+  (`grc-joint-v4`) options before the full [Greek NLP](Greek-NLP) reference.
 - **Reviewing evidence or considering maintenance?** [Independent Review](Independent-Review)
   begins with one offline verification command and links the model card, data
   card, receipts, discrepancy form, and bounded ownership tasks.
@@ -76,19 +76,17 @@ greek.accentuation("λόγος").classification    # 'paroxytone'
 | [Cypriot](Cypriot) | Chiefly Arcado-Cypriot Greek (with Eteocypriot and undetermined material): 55-sign Unicode syllabary, transliteration, Greek-reading bridge (`pa-si-le-u-se → βασιλεύς`), and a bundled **178-inscription corpus** (*Inscriptiones Graecae* XV 1, BBAW, CC BY 4.0) plus two illustrative samples (**180 documents** total) |
 | [Cypro-Minoan](Cypro-Minoan) | Undeciphered Bronze Age Cyprus: 99-sign Unicode inventory and sign-sequence tokenization (no phonetics or Greek bridge) |
 | [Analysis](Analysis) | Accounting checks, sign-pattern and phonetic search, cross-script comparison, clustering, collocation and corpus statistics, structure detection, lexical/semantic/hybrid Greek search (`aegean.search`), and a compound query engine |
-| [Greek NLP](Greek-NLP) | Text utilities, real-time predictive Latin-to-Greek transliteration (`aegean.greek.transliterate`), named source-preserving sentence policies, metre, IPA, tagging, morphology, lemmatization, parsing, morpho-syntactic corpus search and verb valency profiling, 23 Smyth/BDF grammatical constructions, frame-based LSJ/Abbott-Smith sense narrowing, pure-stdlib SVG arc and clause-indentation diagrams, exploratory cross-sentence pro-drop/anaphora tracking, dense semantic/hybrid search and intertextual parallel discovery (`grc-embed-v1`, measured at 0.796 MRR@10 / 87.2% R@5 / 98.2% hard-negative win vs. 0.209 lexical), exploratory epigraphic and papyrological lacuna restoration (`grc-restore-v1`, `exploratory=True`, measured at 55.0% CER / 47.9% Top-5 vs. 71.0% CER lexical on 5,725 locked test spans), 9 dictionaries, 1,778 Perseus/First1KGreek works, and 3,844 categorized Greek collection works; optional treebank, pure-Python, and multi-schema neural (`grc-joint-v4`) backends, with the neural pipeline measured at 97.4 UPOS / 96.5 UFeats / 95.0 lemma / 90.9 UAS / 86.5 LAS on the UD Perseus test fold |
-| [Biblical & Koine Greek](New-Testament) | `aegean.greek.bible`, `aegean bible`, `aegean tui` (`b`), and MCP tools: **9 Greek NT editions** (`nestle1904`, `sblgnt`, `srgnt`, `bhp`, `tisch`, `wh`, `byz`, `antoniades`, `tr`) with word-level collation, **13 early 2nd–5th c. CE manuscripts** (`01`–`05`, `032`, `P45`–`P75`) with *nomina sacra* expansion, **Extended Strong's** (11,142 entries + root trees), the **complete 56-book Septuagint (LXX)** (`lxx-corpus-v2`, incl. Ecclesiastes, inline refs, Masoretic Psalm numbering, and automatic offline interlinear), and **112 Greek patristic commentaries** across 11 Church Fathers/traditions (First1KGreek, 26 John Chrysostom homily series, and *Patrologia Graeca*) |
+| [Greek NLP](Greek-NLP) | Text utilities, real-time predictive Latin-to-Greek transliteration (`aegean.greek.transliterate`), named source-preserving sentence policies, metre, IPA, tagging, morphology, lemmatization, parsing, morpho-syntactic corpus search and verb valency profiling, 23 Smyth/BDF grammatical constructions, frame-based LSJ/Abbott-Smith sense narrowing, pure-stdlib SVG arc and clause-indentation diagrams, exploratory cross-sentence pro-drop/anaphora tracking, dense semantic/hybrid search and intertextual parallel discovery (`grc-embed-v1`, measured at 0.796 MRR@10 / 87.2% R@5 / 98.2% hard-negative win vs. 0.209 lexical), exploratory epigraphic and papyrological lacuna restoration (`grc-restore-v1`, `exploratory=True`, measured at 55.0% CER / 47.9% Top-5 vs. 71.0% CER lexical on 5,725 locked test spans), 9 dictionaries, 1,778 Perseus/First1KGreek works, and 3,844 categorized Greek collection works; optional treebank and multi-schema neural (`grc-joint-v4`) backends, with the neural pipeline measured at 97.4 UPOS / 96.5 UFeats / 95.0 lemma / 90.9 UAS / 86.5 LAS on the UD Perseus test fold |
+| [Biblical & Koine Greek](New-Testament) | `aegean.greek.bible`, `aegean bible`, `aegean browse`, and MCP tools: **9 Greek NT editions** (`nestle1904`, `sblgnt`, `srgnt`, `bhp`, `tisch`, `wh`, `byz`, `antoniades`, `tr`) with word-level collation, **13 early 2nd–5th c. CE manuscripts** (`01`–`05`, `032`, `P45`–`P75`) with *nomina sacra* expansion, **Extended Strong's** (11,142 entries + root trees), the **complete 56-book Septuagint (LXX)** (`lxx-corpus-v2`, incl. Ecclesiastes, inline refs, Masoretic Psalm numbering, and automatic offline interlinear), and **112 Greek patristic commentaries** across 11 Church Fathers/traditions (First1KGreek, 26 John Chrysostom homily series, and *Patrologia Graeca*) |
 | Greek corpora ([Data & Provenance](Data-and-Provenance)) | Beyond the bundled sample: **8 categorized Greek library collections** (3,844 open-licensed works, 1,414 authors, 64.35M tokens, 8th c. BCE–1453 CE: John Chrysostom, Early & Nicene Fathers, Post-Nicene & Eastern Fathers, Classical, Hellenistic, Imperial, Late Antique, and Byzantine Literature), gold-annotated **Greek New Testament** (`nt`), **Septuagint** (`lxx`, 56 books), **Patrologia Graeca** (33 volumes, 6.79M words), **Open Apostolic Fathers** (15 works), **Greek OT Pseudepigrapha** (44 works), seven epigraphic corpora (**I.Sicily**, **IIP**, **IOSPE**, **IGCyr/GVCyr**, **Aphrodisias**, **Crete**, **EDH**), **DDbDP documentary papyri** (57,331 texts / ~4.4M tokens, SQLite FTS), **Byzantine Vernacular Greek** (12 works), and **Homer Multitext Venetus A *Iliad* & *Scholia*** (54 docs) |
-| [`aegean.io`](Architecture) | Import and export: load plain text or CSV (`from_text` / `from_text_file` / `from_text_dir` / `from_csv`, `aegean import`); export to EpiDoc (TEI), CSV, Parquet, CoNLL-U, Turtle, JSON-LD, workbench JSON bundles, and zero-dependency LaTeX, Markdown, OOXML DOCX, and BibTeX handouts/commentaries; [loss-aware adapters](Interoperability) preserve analyses across spaCy, Stanza, and CLTK |
+| [`aegean.io`](Architecture) | Import and export: load plain text or CSV (`from_text` / `from_text_file` / `from_text_dir` / `from_csv`, `aegean import`); export to JSON, CSV, EpiDoc (TEI), SQLite, CoNLL-U ([Interoperability](Interoperability)), workbench JSON bundles, and zero-dependency LaTeX, Markdown, OOXML DOCX, and BibTeX handouts/commentaries |
 | [`aegean.bundle`](Data-and-Provenance) | Portable, SHA-256-verified, license-clean research bundles (`aegean.bundle` / `aegean bundle create\|inspect\|verify\|extract\|hydrate`) packaging redistributable corpora (or retrieval pointers for NC-licensed datasets), citations, editable review tables, and analysis receipts into one `.zip` archive |
-| [CLI & TUI](CLI) | Interactive shell (bare `aegean`) with predictive completion, `aegean quickstart`, one-stop staged downloader (`aegean setup`), 9-screen TUI (`aegean tui`) with interactive annotation and conflict review (`r` / `aegean tui --review`) and browser launch (`v`), unified resource manager (`aegean library`), search (`aegean find`), bundles (`aegean bundle`), diagnostics (`aegean doctor`), JSON output, and stdin piping |
-| [Greek Visual Browser](Greek-Browser) | `aegean.browser` / `aegean browse`: zero-dependency loopback Greek reader and scholarly workspace with interlinear glosses, inline and side-by-side parallel translations, universal predictive autocomplete across all 13 search and filter inputs, English/Greek title lookup (such as `"Iliad 1.1-5"`), bounded-memory batched neural reading, calibrated uncertainty highlighting, SVG arc/clause diagrams, Smyth/BDF construction chips, frame-narrowed LSJ/Abbott-Smith senses, exploratory discourse tracking, and inline annotation editing (saved to SQLite or `aegean.bundle`). Includes lexical/semantic/hybrid search, an Intertextual Parallels drawer, an exploratory Restore Lacuna drawer (`grc-restore-v1`), an exploratory Local AI Draft translation drawer (`pyaegean-grc-gemma4-12b`), syntax search, LaTeX/Markdown/DOCX/BibTeX exports, Strong's/commentary inspectors, metrical scansion, live NLP toggles, and a collapsible 6-tab Library Explorer with One-Stop Staged Setup |
-| [MCP Server](MCP) | `aegean-mcp` (`[mcp]` extra): Model Context Protocol server exposing 31 read, search, corpus, lexicon, transliteration, and analysis tools over stdio |
-| [`aegean.library`](Data-and-Provenance) | Primary resource manager across Python, CLI (`aegean library`, `aegean setup`), TUI (`l`), and browser (`aegean browse`), alongside low-level `aegean data`: inspect bundled vs downloaded items, search hosted datasets, 3,844 Greek collection works, 1,778 Perseus/First1KGreek works, 112 commentaries, 9 lexica, and models, install **12 named packs** (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`) or run 8-stage setup (`setup()`), and remove cached files |
-| [Geography](Geography) | `aegean.geo`: convert a corpus into a geopandas GeoDataFrame (per-inscription or per-site points) from a bundled, Pleiades-aligned Mediterranean and Aegean gazetteer (`144` sites, `unmapped_sites()` coverage audit) |
-| `aegean.viz` ([Analysis](Analysis)) | One-line plots (`[viz]` extra): frequency bars, dispersion/keyness charts, co-occurrence networks, accounting diagonals, scansion grids, and `aegean plot` |
-| [AI Layer](AI-Layer) | Multi-provider clients (Anthropic, OpenAI, Grok, Gemini, OpenRouter, and zero-dependency stdlib HTTP for local Ollama, LM Studio, and `llama-server`), grounding, caching, exploratory-labeled outputs, hybrid translation, multi-register fidelity evaluation, and the local Ancient Greek GGUF translator (`pyaegean-grc-gemma4-12b`, `Q5_K_M` default 7.98 GiB, measured at **46.7 chrF++** / **+6.4** and **20.9 BLEU** / **+8.5** over stock Gemma 4 12B on 270 work-disjoint locked-test passages across 6 registers) |
-| [Data & Provenance](Data-and-Provenance) | Bundled data, 62 remote datasets (SHA-256-pinned on download), citation and licensing |
+| [CLI](CLI) | Interactive shell (bare `aegean`) with predictive completion, `aegean quickstart`, one-stop staged downloader (`aegean setup`), unified library manager (`aegean library`), search (`aegean find`), annotation review (`aegean review`), bundles (`aegean bundle`), diagnostics (`aegean doctor`), JSON output, and stdin piping |
+| [Greek Visual Browser](Greek-Browser) | `aegean.browser` / `aegean browse`: zero-dependency loopback Greek reader and scholarly workspace with interlinear glosses, inline and side-by-side parallel translations, universal predictive autocomplete across all 13 search and filter inputs, English/Greek title lookup (such as `"Iliad 1.1-5"`), bounded-memory batched neural reading, calibrated uncertainty highlighting, SVG arc/clause diagrams, Smyth/BDF construction chips, frame-narrowed LSJ/Abbott-Smith senses, exploratory discourse tracking, and inline annotation editing (saved to SQLite or `aegean.bundle`). Includes lexical/semantic/hybrid search, an Intertextual Parallels drawer, an exploratory Restore Lacuna drawer (`grc-restore-v1`), a streaming SSE exploratory Local AI Draft drawer (`pyaegean-grc-gemma4-12b` with optional offline `grc-embed-v1` translation memory), syntax search, LaTeX/Markdown/DOCX/BibTeX exports, Strong's/commentary inspectors, metrical scansion, live NLP toggles, and a collapsible 6-tab Library Explorer with One-Stop Staged Setup |
+| [MCP Server](MCP) | `aegean-mcp` (`[mcp]` extra): Model Context Protocol server exposing 30 read, search, corpus, lexicon, transliteration, and analysis tools over stdio |
+| [`aegean.library`](Data-and-Provenance) | Unified resource manager across Python, CLI (`aegean library`, `aegean setup`), and browser (`aegean browse`): inspect bundled vs downloaded items, search 61 hosted datasets, 3,844 Greek collection works, 1,778 Perseus/First1KGreek works, 112 commentaries, 9 lexica, and models, install **12 named packs** (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`) or run 8-stage setup (`setup()`), view store and SHA-256 versions (`store`, `versions`), and remove cached files |
+| [AI Layer](AI-Layer) | Multi-provider clients (Anthropic, OpenAI, Grok, Gemini, OpenRouter, and zero-dependency stdlib HTTP for local Ollama, LM Studio, and `llama-server`), grounding, caching, exploratory-labeled outputs, hybrid translation, multi-register fidelity evaluation, and the local Ancient Greek GGUF translator (`pyaegean-grc-gemma4-12b`, `Q5_K_M` default 7.98 GiB, supporting streaming, long-passage chunking, and offline translation memory; measured at **46.7 chrF++** / **+6.4** and **20.9 BLEU** / **+8.5** over stock Gemma 4 12B on 270 work-disjoint locked-test passages across 6 registers) |
+| [Data & Provenance](Data-and-Provenance) | Bundled data, 61 remote datasets (SHA-256-pinned on download), citation and licensing |
 
 The **[API reference](https://pyaegean.xyz/api/)** documents the supported facade modules,
 with public classes and functions generated from docstrings and type hints.
@@ -98,13 +96,11 @@ with public classes and functions generated from docstrings and type hints.
 ```bash
 pip install pyaegean            # core + Linear A + Greek + stdlib local-server client
 pip install "pyaegean[cli]"     # + the `aegean` command line
-pip install "pyaegean[tui]"     # + the `aegean tui` terminal UI (including annotation review)
 pip install "pyaegean[neural]"  # + local ONNX neural models (parsing, embeddings, lacuna restoration)
 pip install "pyaegean[local-mt]" # + optional in-process llama-cpp-python backend for GGUF translation
 pip install "pyaegean[ai]"      # + Anthropic / OpenAI / Grok / Gemini / OpenRouter clients
-pip install "pyaegean[mcp]"     # + the `aegean-mcp` Model Context Protocol server (31 tools)
-pip install "pyaegean[interop]" # + Python adapters; combine with [cli] for interop CLI commands
-pip install "pyaegean[all]"     # bundled runtime extras, including neural (excludes Parquet, viz-interactive, local-mt, and framework adapters)
+pip install "pyaegean[mcp]"     # + the `aegean-mcp` Model Context Protocol server (30 tools)
+pip install "pyaegean[all]"     # bundled runtime extras, including neural (excludes local-mt)
 ```
 
 See [Installation](Installation) for the full extras matrix, and
@@ -118,8 +114,7 @@ changes and completed work. Only open tracks remain below.
 ### Current priorities
 
 - [ ] **Local philology and documentary translation expansion:** extend `pyaegean-grc-gemma4-12b`
-  with grammatical commentary, semantic translation memory retrieval, and broader documentary,
-  patristic, and technical Greek coverage.
+  with grammatical commentary and broader documentary, patristic, and technical Greek coverage.
 
 ### Later tracks
 

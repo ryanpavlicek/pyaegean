@@ -81,7 +81,7 @@ def _load_witnesses_bundle(*, allow_fetch: bool = True) -> dict[str, Any]:
     if not paths:
         if not allow_fetch:
             raise DataNotAvailableError(
-                "nt-witnesses is not cached — run `aegean data fetch nt-witnesses` "
+                "nt-witnesses is not cached — run `aegean library install nt-witnesses` "
                 "or pass offline=False"
             )
         path = fetch("nt-witnesses")

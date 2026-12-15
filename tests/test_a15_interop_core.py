@@ -435,9 +435,7 @@ def blocked(name, *args, **kwargs):
 builtins.__import__ = blocked
 import aegean
 import aegean.io
-import aegean.io._interop_spacy
-import aegean.io._interop_stanza
-import aegean.io._interop_cltk
+import aegean.io.interop
 assert not targets.intersection(sys.modules)
 '''
     completed = subprocess.run(

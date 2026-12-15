@@ -49,7 +49,7 @@ constitute external peer review. Pass `--json` to emit the full receipt;
 | [Methodology](Methodology) | Data splits, model architecture, evaluation protocol, and leakage controls |
 | [Data and Provenance](Data-and-Provenance) | Dataset origins, licenses, pinned hashes, and cache boundaries |
 | [Limitations](Limitations) | Evidence, licensing, accuracy, and architectural boundaries |
-| [Validation and Review](Validation-and-Review) | Internal verification, TUI review, research bundles, and external review status |
+| [Validation and Review](Validation-and-Review) | Internal verification, spreadsheet and browser review, research bundles, and external review status |
 
 ## Report a discrepancy
 

@@ -1,5 +1,5 @@
 """Progress hooks on the two remaining silent long operations: token-level tabular
-exports (`io.to_csv` / `io.to_parquet`, ~140 s at DDbDP scale) and `data.fetch`
+exports (`io.to_csv`, ~140 s at DDbDP scale) and `data.fetch`
 (a ~206 MB download + archive extraction).
 
 Three dimensions per hook (the 0.32.0 rule):
@@ -35,7 +35,7 @@ from aegean.core.corpus import Corpus
 from aegean.core.model import Document, DocumentMeta, ReadingStatus, Token, TokenKind
 from aegean.core.provenance import Provenance
 from aegean.data import DataNotAvailableError, DataSpec, fetch
-from aegean.io import to_csv, to_parquet
+from aegean.io import to_csv
 
 # ══════════════════════════════════════════════════════════════════════════════
 # Tabular exports (io/tabular.py): progress counts DOCUMENTS through row generation
@@ -75,22 +75,6 @@ def test_to_csv_progress_counts_documents_and_is_byte_identical(tmp_path: Path, 
     assert (tmp_path / "with.csv").read_bytes() == (tmp_path / "without.csv").read_bytes()
 
 
-@pytest.mark.parametrize("level", ["document", "token"])
-def test_to_parquet_progress_counts_documents_and_is_byte_identical(
-    tmp_path: Path, level: str
-) -> None:
-    pytest.importorskip("pyarrow")
-    c = _corpus(4)
-    calls: list[tuple[int, int]] = []
-    to_parquet(c, tmp_path / "with.parquet", level=level,
-               progress=lambda d, t: calls.append((d, t)))
-    to_parquet(c, tmp_path / "without.parquet", level=level)
-    assert calls == [(1, 4), (2, 4), (3, 4), (4, 4)]  # per document, final (total, total)
-    # Parquet buffers the whole frame before its single write, so the final progress
-    # call lands before the write; byte-identity still holds (pyarrow is deterministic).
-    assert (tmp_path / "with.parquet").read_bytes() == (tmp_path / "without.parquet").read_bytes()
-
-
 def test_tabular_empty_corpus_makes_no_calls_and_stays_identical(tmp_path: Path) -> None:
     calls: list[tuple[int, int]] = []
     to_csv(_corpus(0), tmp_path / "with.csv", level="token",
@@ -112,21 +96,6 @@ def test_to_csv_raising_progress_aborts_loudly_keeping_prior_export(tmp_path: Pa
         to_csv(_corpus(4), out, level="token", progress=boom)
     assert out.read_bytes() == before  # the prior export is untouched (row gen precedes the write)
     assert not list(tmp_path.glob("*.tmp"))  # and no atomic-write debris
-
-
-def test_to_parquet_raising_progress_aborts_loudly_keeping_prior_export(tmp_path: Path) -> None:
-    pytest.importorskip("pyarrow")
-    out = tmp_path / "export.parquet"
-    to_parquet(_corpus(2), out)
-    before = out.read_bytes()
-
-    def boom(done: int, total: int) -> None:
-        raise RuntimeError("observer failed")
-
-    with pytest.raises(RuntimeError, match="observer failed"):
-        to_parquet(_corpus(4), out, level="token", progress=boom)
-    assert out.read_bytes() == before
-    assert not list(tmp_path.glob("*.tmp"))
 
 
 def test_progress_dataframe_bad_level_raises_like_to_dataframe(tmp_path: Path) -> None:
@@ -394,44 +363,3 @@ def test_fetch_extraction_bytes_and_members_stay_correct_without_progress(monkey
 def test_fetch_unknown_dataset_still_raises_cleanly() -> None:
     with pytest.raises(DataNotAvailableError, match="unknown dataset"):
         fetch("nonesuch", progress=lambda d, t: None)
-
-
-# ── the CLI live line ─────────────────────────────────────────────────────────
-
-
-def test_cli_fetch_progress_paints_download_then_extraction_tty_only() -> None:
-    """`_FetchProgress`: silent off a TTY; on a TTY, a repainted byte line for the
-    download phase then a member line for extraction, each phase change closing the
-    prior line."""
-    import sys
-
-    from aegean.cli._data import _FetchProgress
-
-    class _Tty(io.StringIO):
-        def isatty(self) -> bool:
-            return True
-
-    real = sys.stderr
-    paint = _FetchProgress("blob")
-    try:
-        sys.stderr = _Tty()
-        paint(1_000_000, 2_000_000)   # download, 50%
-        paint(2_000_000, 2_000_000)   # download, 100% -> closes the line
-        paint(1, 3)                    # extraction begins (total switches 2M -> 3)
-        paint(3, 3)                    # extraction complete
-        paint.close()
-        out = sys.stderr.getvalue()
-    finally:
-        sys.stderr = real
-    assert "fetching blob: 1.0/2.0 MB (50%)" in out
-    assert "fetching blob: 2.0/2.0 MB (100%)" in out
-    assert "extracting blob: 1/3 files (33%)" in out
-    assert out.rstrip().endswith("extracting blob: 3/3 files (100%)")
-
-    try:
-        sys.stderr = io.StringIO()  # a plain StringIO is not a TTY
-        _FetchProgress("blob")(1_000, 2_000)
-        piped = sys.stderr.getvalue()
-    finally:
-        sys.stderr = real
-    assert piped == ""  # piped / captured / --json runs stay clean

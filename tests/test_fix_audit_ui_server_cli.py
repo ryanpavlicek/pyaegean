@@ -1,4 +1,4 @@
-"""Regression tests for browser, MCP, TUI, and CLI hardening and bug fixes.
+"""Regression tests for browser, MCP, and CLI hardening and bug fixes.
 
 Covers:
 1. Browser server & service (`src/aegean/browser/_server.py`, `_service.py`, `static/*`):
@@ -14,13 +14,11 @@ Covers:
    - Non-Bible search ``doc_index`` resolution, ``total_documents`` & ``doc_index >= 200`` menu entry,
      ``token_index`` disambiguation on repeated words, and explicit neural error warnings
 2. MCP local-file & offline hardening (`src/aegean/mcp/_common.py`, `_corpora.py`)
-3. TUI reliability, thread safety, markup escaping, and correctness (`src/aegean/tui/*`)
-4. CLI fixes (`src/aegean/cli/*`)
+3. CLI fixes (`src/aegean/cli/*`)
 """
 
 from __future__ import annotations
 
-import asyncio
 import http.client
 import json
 import socket
@@ -243,9 +241,12 @@ def test_browser_strict_offline_enforcement_and_no_external_fonts(
     index_html = (_STATIC_DIR / "index.html").read_text(encoding="utf-8")
     assert "fonts.googleapis.com" not in index_html
     assert "fonts.gstatic.com" not in index_html
-    app_js = (_STATIC_DIR / "app.js").read_text(encoding="utf-8")
-    assert "state.offline = Boolean(cfg.offline)" in app_js
-    assert "&offline=true" not in app_js
+    all_js = "\n".join(
+        p.read_text(encoding="utf-8")
+        for p in sorted([_STATIC_DIR / "app.js", *(_STATIC_DIR / "js").glob("*.js")])
+    )
+    assert "state.offline = Boolean(cfg.offline)" in all_js
+    assert "&offline=true" not in all_js
 
     srv = create_server(host="127.0.0.1", port=0, offline=True)
     port = srv.port
@@ -496,275 +497,7 @@ def test_mcp_looks_like_path_and_cwd_file_block(
 
 
 # ─────────────────────────────────────────────────────────────────────────────
-# 3. TUI Reliability, Thread Safety, Markup Escaping, & Correctness
-# ─────────────────────────────────────────────────────────────────────────────
-
-
-def test_tui_greek_neural_restores_state_and_passes_literary_domain(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from aegean.greek import calibrate as _cal
-    from aegean.greek import joint as _joint
-    from aegean.tui import data as tui_data
-
-    state: dict[str, Any] = {
-        "neural": None,
-        "cal_reg": None,
-        "oov": False,
-        "pipeline_kwargs": [],
-    }
-
-    monkeypatch.setattr(_joint, "active", lambda: state["neural"])
-    monkeypatch.setattr("aegean.greek.use_neural_pipeline", lambda: state.__setitem__("neural", object()))
-    monkeypatch.setattr("aegean.greek.disable_neural_pipeline", lambda: state.__setitem__("neural", None))
-    monkeypatch.setattr(_cal, "active", lambda: None)
-    monkeypatch.setattr(_cal, "active_registry", lambda: state["cal_reg"])
-    monkeypatch.setattr("aegean.greek.use_calibration_registry", lambda: state.__setitem__("cal_reg", object()))
-    monkeypatch.setattr(_cal, "disable_calibration", lambda: state.__setitem__("cal_reg", None))
-    monkeypatch.setattr("aegean.greek.oov_lemma_reranker_active", lambda: state["oov"])
-    monkeypatch.setattr("aegean.greek.use_oov_lemma_reranker", lambda **_k: state.__setitem__("oov", True))
-    monkeypatch.setattr("aegean.greek.disable_oov_lemma_reranker", lambda: state.__setitem__("oov", False))
-
-    def fake_pipeline(text: str, **kwargs: Any) -> list[Any]:
-        state["pipeline_kwargs"].append(kwargs)
-        return [
-            types.SimpleNamespace(
-                index=1,
-                text="λόγος",
-                upos="NOUN",
-                lemma="λόγος",
-                review_recommended=False,
-                lemma_source=types.SimpleNamespace(value="neural"),
-                feats="Case=Nom",
-                relation="root",
-                head=0,
-                upos_confidence=0.95,
-                lemma_confidence=0.92,
-            )
-        ]
-
-    monkeypatch.setattr("aegean.greek.pipeline", fake_pipeline)
-
-    # 1. When neural was NOT active before: runs with confidence_domain="literary" and restores to None!
-    res = tui_data._greek_neural("λόγος", use_oov=True)
-    assert res.ok is True
-    assert state["pipeline_kwargs"][-1]["confidence_domain"] == "literary"
-    assert state["pipeline_kwargs"][-1]["with_confidence"] is True
-    assert state["neural"] is None
-    assert state["cal_reg"] is None
-    assert state["oov"] is False
-    assert "conf" in res.columns
-
-    # 2. On exception inside pipeline: still restores global state!
-    def boom_pipeline(*_a: Any, **_k: Any) -> Any:
-        raise RuntimeError("boom")
-
-    monkeypatch.setattr("aegean.greek.pipeline", boom_pipeline)
-    res_err = tui_data._greek_neural("λόγος")
-    assert res_err.ok is False
-    assert state["neural"] is None
-    assert state["cal_reg"] is None
-
-    # 3. When neural WAS already active before: preserves it after running!
-    existing = object()
-    state["neural"] = existing
-    monkeypatch.setattr("aegean.greek.pipeline", fake_pipeline)
-    res2 = tui_data._greek_neural("λόγος")
-    assert res2.ok is True
-    assert state["neural"] is existing
-
-
-def test_tui_list_corpora_uses_is_downloaded_for_non_extracted_assets(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    from aegean.data import _REMOTE
-    from aegean.tui import data as tui_data
-
-    monkeypatch.setenv("PYAEGEAN_DATA_DIR", str(tmp_path))
-    # Place the actual on-disk artifact for a non-extracted asset (nt-corpus -> nt-corpus.json),
-    # while (tmp_path / "nt-corpus") does NOT exist!
-    nt_filename = _REMOTE["nt-corpus"].url.rsplit("/", 1)[-1]
-    assert nt_filename != "nt-corpus"
-    (tmp_path / nt_filename).write_bytes(b"{}")
-
-    by_id = {e.id: e for e in tui_data.list_corpora()}
-    assert by_id["nt"].downloaded is True
-    assert by_id["damos"].downloaded is False
-
-
-def test_tui_detail_pane_undeciphered_caveat_and_interlinear_scroll(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    pytest.importorskip("textual")
-    from aegean.tui.data import DocDetail, DocLine, TokenCell
-    from aegean.tui.widgets import DetailPane
-
-    pane = DetailPane()
-    lines = tuple(
-        DocLine(
-            number=i + 1,
-            tokens=(
-                TokenCell(
-                    text=f"W{i}",
-                    kind="word",
-                    status="certain",
-                    alt=(),
-                    annotations={"lemma": f"lem{i}", "gloss": f"gloss{i}"},
-                ),
-            ),
-        )
-        for i in range(6)
-    )
-    # Undeciphered Linear A renders exploratory caveat without "not a reading".
-    undec = DocDetail(
-        id="HT13",
-        site="Hagia Triada",
-        period="LM IB",
-        support="tablet",
-        scribe="",
-        structure="list",
-        n_words=6,
-        n_tokens=6,
-        undeciphered=True,
-        lines=lines,
-    )
-    pane.show_document(undec)
-    rendered = str(pane.content).lower()
-    assert "undeciphered" in rendered
-    assert "exploratory" in rendered
-    assert "not a reading" not in rendered
-
-    # Interlinear scrolling uses exact row offsets (each glossed line occupies 2 rows).
-    plain_offsets = list(pane._line_row_offsets)
-    assert plain_offsets[3] - plain_offsets[0] == 3
-    pane.action_toggle_interlinear()
-    inter_offsets = list(pane._line_row_offsets)
-    assert inter_offsets[3] - inter_offsets[0] == 6
-
-    # Verify _scroll_to_cursor sends the exact interlinear row y to the parent scroll container.
-    scrolled: list[int] = []
-
-    class _FakeParent:
-        scroll_offset = types.SimpleNamespace(y=0)
-        size = types.SimpleNamespace(height=5)
-
-        def scroll_to(self, *, y: int, animate: bool = False) -> None:
-            scrolled.append(y)
-
-    fake_parent = _FakeParent()
-    monkeypatch.setattr(DetailPane, "parent", property(lambda _self: fake_parent))
-    pane._cursor = 5
-    pane._scroll_to_cursor()
-    assert scrolled and scrolled[-1] == inter_offsets[5] - 5 + 1
-
-
-def test_tui_review_session_temp_dir_cleanup() -> None:
-    import aegean
-    from aegean.tui import _review_data as rd
-
-    corpus = aegean.load("greek")
-    session = rd.ReviewSession.from_corpus(corpus, save_path=None)
-    tmp_dir = session._temp_dir
-    assert tmp_dir is not None and tmp_dir.is_dir()
-    assert tmp_dir in rd._TEMP_DIRS
-
-    session.cleanup()
-    assert not tmp_dir.exists()
-    assert tmp_dir not in rd._TEMP_DIRS
-
-
-def test_tui_review_screen_escapes_epigraphic_markup_and_uses_workers() -> None:
-    pytest.importorskip("textual")
-    from textual.widgets import Static
-
-    from aegean.tui._review_data import ConflictOption, ReviewItem, ReviewSession
-    from aegean.tui.app import AegeanApp
-    from aegean.tui.screens.bible import BiblicalScreen
-    from aegean.tui.screens.data import DataStoreScreen
-    from aegean.tui.screens.library import LibraryScreen
-    from aegean.tui.screens.review import ReviewScreen
-
-    # Verify all four screens define Textual @work(thread=True) workers.
-    assert hasattr(BiblicalScreen._refresh_all_worker, "__wrapped__")
-    assert hasattr(LibraryScreen._refresh_worker, "__wrapped__")
-    assert hasattr(DataStoreScreen._refresh_worker, "__wrapped__")
-    assert hasattr(ReviewScreen._load_paths_worker, "__wrapped__")
-
-    # Render bracketed epigraphic text & notes containing Rich-tag-like syntax without MarkupError!
-    item = ReviewItem(
-        index=0,
-        row_id="INS1#0",
-        doc_id="INS[1]",
-        position=0,
-        line_no=1,
-        ref="INS[1]:1",
-        token="[red]αβ[/b]γ",
-        dependency_sentence_id="",
-        dependency_index="",
-        form_diplomatic="[αβ]γ",
-        form_regularized="αβγ",
-        form_editorial_status="[restored]",
-        form_has_damage=True,
-        form_has_uncertainty=True,
-        needs_review=True,
-        evidence_class="[epigraphic]",
-        confidence=0.42,
-        review_fields=("lemma",),
-        inclusion_reasons=(),
-        pred={"lemma": "[cyan]αβγ[/bold]"},
-        decisions={"lemma": "correct"},
-        corrections={"lemma": "[green]δ[/red]"},
-        reviewer="alice[1]",
-        note="check [bold]bracket[/invalid] restoration",
-        evidence="IG II² [1234]",
-        sentence_context="... [red]αβ[/b]γ [lacuna] ...",
-        conflicts={
-            "lemma": (
-                ConflictOption(
-                    reviewer="bob[2]",
-                    action="correct",
-                    value="[yellow]ε[/b]",
-                    note="see [dim]plate[/bad]",
-                    evidence="",
-                ),
-            )
-        },
-        raw_row={},
-    )
-    session = ReviewSession([item], source_paths=(Path("epigraphy[1].csv"),))
-
-    async def body() -> None:
-        app = AegeanApp()
-        async with app.run_test(size=(120, 40)) as pilot:
-            await pilot.pause()
-            app.goto("review")
-            await pilot.pause()
-            screen = app.screen
-            assert isinstance(screen, ReviewScreen)
-            screen.load_session(session)
-            await pilot.pause()
-            # Force Rich markup rendering on all detail widgets.
-            for wid in (
-                "#review-status",
-                "#review-context",
-                "#review-fields",
-                "#review-conflicts",
-                "#review-evidence",
-            ):
-                w = screen.query_one(wid, Static)
-                w.render()
-            assert "αβ" in str(screen.query_one("#review-context", Static).content)
-            assert "bracket" in str(screen.query_one("#review-evidence", Static).content)
-
-    loop = asyncio.new_event_loop()
-    try:
-        loop.run_until_complete(body())
-    finally:
-        loop.close()
-
-
-# ─────────────────────────────────────────────────────────────────────────────
-# 4. CLI Fixes
+# 3. CLI Fixes
 # ─────────────────────────────────────────────────────────────────────────────
 
 
@@ -939,30 +672,6 @@ def test_cli_greek_work_rejects_unsupported_ogc_options() -> None:
         res = runner.invoke(app, ["greek", "work", "ogc002060", *extra])
         assert res.exit_code != 0
         assert "not supported" in res.output.lower()
-
-
-def test_cli_viz_closes_matplotlib_figure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    pytest.importorskip("typer")
-    plt = pytest.importorskip("matplotlib.pyplot")
-    from typer.testing import CliRunner
-
-    from aegean.cli import _build_app
-
-    closed: list[Any] = []
-    orig_close = plt.close
-
-    def spy_close(fig: Any = None) -> None:
-        closed.append(fig)
-        orig_close(fig)
-
-    monkeypatch.setattr(plt, "close", spy_close)
-    out = tmp_path / "freq.png"
-    res = CliRunner().invoke(_build_app(), ["plot", "freq", "lineara", "-o", str(out)])
-    assert res.exit_code == 0, res.output
-    assert out.is_file()
-    assert len(closed) >= 1 and closed[0] is not None
 
 
 def test_cli_init_docstring_mentions_db_and_review_subcommands() -> None:

@@ -212,8 +212,8 @@ aegean greek catalog sappho
 # No works match. Try a looser filter, or browse https://scaife.perseus.org
 ```
 
-> **Catalogue scope.** The index reflects exactly what the two open repositories
-> hold at their pinned commits, not the entire surviving Greek corpus. Authors
+> **Catalogue scope.** The index reflects the contents of the two open
+> repositories at their pinned commits. Authors
 > whose Greek texts are not openly digitized in those repos (such as Sappho) are
 > absent.
 
@@ -430,7 +430,7 @@ aegean greek work tlg0012.tlg001 -o iliad.json   # wrote 24 documents to iliad.j
 
 Pass `all` as the work ID to fetch every catalogued work by an author
 (case-insensitive). Already-cached files are skipped, so interrupted fetches
-resume cleanly:
+resume from where they stopped:
 
 ```bash
 aegean greek work all homer --dry-run    # preview works to fetch

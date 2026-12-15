@@ -458,18 +458,18 @@ def configure_engine_payload(options: dict[str, Any], *, offline: bool = False) 
                     raise PermissionError(
                         "cached grc-joint neural model does not match the current grc-joint-v4 pin "
                         "and cannot be refreshed in --offline mode; run "
-                        "`aegean data fetch grc-joint --force` when online"
+                        "`aegean library install grc-joint --force` when online"
                     )
                 raise PermissionError(
                     "grc-joint neural model is not cached locally and cannot be downloaded in --offline mode; "
-                    "run `aegean data fetch grc-joint` when online"
+                    "run `aegean library install grc-joint` when online"
                 )
             if bool(options.get("treebank")) and treebank.active() is None:
                 tb_file = cache_dir() / treebank._LEXICON_NAME
                 if not tb_file.exists():
                     raise PermissionError(
                         "AGDT treebank lexicon is not cached locally and cannot be downloaded in --offline mode; "
-                        "run `aegean data fetch agdt-derived` when online"
+                        "run `aegean library install agdt-derived` when online"
                     )
 
         if "neural" in options:
@@ -3761,7 +3761,7 @@ def activate_lexicon_payload(lexicon_id: str, *, offline: bool = False) -> dict[
             if offline and not bible.strongs_loaded():
                 raise PermissionError(
                     "strongs-greek is not cached locally and cannot be downloaded in --offline mode; "
-                    "run `aegean data fetch strongs-greek` when online"
+                    "run `aegean library install strongs-greek` when online"
                 )
             count = bible.use_strongs(fetch=not offline)
             _MANUAL_LEXICON_OVERRIDES["strongs-greek"] = True
@@ -4097,11 +4097,6 @@ _MODEL_ACTION_META: dict[str, tuple[str, str, str]] = {
         "open_engine",
         "Engine Settings",
         "Optional Classical treebank lexicon in Engine Settings",
-    ),
-    "grc-lemma-neural": (
-        "info",
-        "",
-        "Optional Seq2Seq lemmatizer (CLI / Python API)",
     ),
 }
 
@@ -4942,7 +4937,7 @@ def syntax_search_payload(
     )
 
 
-_MAX_LOCAL_TRANSLATE_CHARS = 8000
+_MAX_LOCAL_TRANSLATE_CHARS = 24000
 
 
 def local_translate_status_payload(*, probe_servers: bool = True) -> dict[str, Any]:
@@ -4952,31 +4947,33 @@ def local_translate_status_payload(*, probe_servers: bool = True) -> dict[str, A
     return local_mt_status(probe_servers=probe_servers)
 
 
-def local_translate_payload(
+def _validate_local_translate_args(
     text: str,
     *,
-    register: str | None = None,
-    grounded: bool = True,
-    backend: str = "auto",
-    base_url: str | None = None,
-    model: str | None = None,
-    quant: str = "Q5_K_M",
-    max_tokens: int = 640,
-) -> dict[str, Any]:
-    """Run an exploratory local Ancient Greek translation for the browser Translation pane."""
-    from ..translate import translate_local
+    register: str | None,
+    backend: str,
+    base_url: str | None,
+    max_tokens: int,
+    chunk_chars: int,
+) -> str:
+    from ..translate import LOCAL_MT_REGISTERS
 
     clean = text.strip()
     if not clean:
         raise ValueError("'text' must be a non-empty Ancient Greek passage")
     if len(clean) > _MAX_LOCAL_TRANSLATE_CHARS:
         raise ValueError(
-            f"'text' exceeds {_MAX_LOCAL_TRANSLATE_CHARS} characters; select a shorter passage or single page"
+            f"'text' exceeds {_MAX_LOCAL_TRANSLATE_CHARS} characters; select a shorter passage or single section"
         )
+    if register is not None and register.strip().lower() not in LOCAL_MT_REGISTERS:
+        known = ", ".join(sorted(LOCAL_MT_REGISTERS))
+        raise ValueError(f"unknown register {register!r}; expected one of: {known}")
     if backend not in ("auto", "server", "llama_cpp"):
         raise ValueError("'backend' must be 'auto', 'server', or 'llama_cpp'")
     if max_tokens < 1 or max_tokens > 2048:
         raise ValueError("'max_tokens' must be between 1 and 2048")
+    if chunk_chars < 0 or chunk_chars > 4000:
+        raise ValueError("'chunk_chars' must be between 0 and 4000")
 
     # Guard against browser-origin SSRF: only allow loopback base_url overrides from browser UI
     if base_url is not None and base_url.strip():
@@ -4988,11 +4985,39 @@ def local_translate_payload(
             raise ValueError(
                 "browser local translation only accepts loopback URLs (localhost, 127.0.0.1, or ::1)"
             )
+    return clean
 
+
+def local_translate_payload(
+    text: str,
+    *,
+    register: str | None = None,
+    grounded: bool = True,
+    translation_memory: bool = False,
+    chunk_chars: int = 900,
+    backend: str = "auto",
+    base_url: str | None = None,
+    model: str | None = None,
+    quant: str = "Q5_K_M",
+    max_tokens: int = 640,
+) -> dict[str, Any]:
+    """Run an exploratory local Ancient Greek translation for the browser Translation pane."""
+    from ..translate import translate_local
+
+    clean = _validate_local_translate_args(
+        text,
+        register=register,
+        backend=backend,
+        base_url=base_url,
+        max_tokens=max_tokens,
+        chunk_chars=chunk_chars,
+    )
     res = translate_local(
         clean,
         register=register,
         grounded=grounded,
+        translation_memory=translation_memory,
+        chunk_chars=chunk_chars,
         backend=cast(Literal["auto", "server", "llama_cpp"], backend),
         base_url=base_url,
         model=model,
@@ -5008,5 +5033,43 @@ def local_translate_payload(
         "data": res.data,
         "grounding_runtime": res.grounding_runtime,
     }
+
+
+def local_translate_stream_events(
+    text: str,
+    *,
+    register: str | None = None,
+    grounded: bool = True,
+    translation_memory: bool = False,
+    chunk_chars: int = 900,
+    backend: str = "auto",
+    base_url: str | None = None,
+    model: str | None = None,
+    quant: str = "Q5_K_M",
+    max_tokens: int = 640,
+) -> Any:
+    """Validate inputs and return the streaming event iterator for SSE local translation."""
+    from ..translate import translate_local_stream
+
+    clean = _validate_local_translate_args(
+        text,
+        register=register,
+        backend=backend,
+        base_url=base_url,
+        max_tokens=max_tokens,
+        chunk_chars=chunk_chars,
+    )
+    return translate_local_stream(
+        clean,
+        register=register,
+        grounded=grounded,
+        translation_memory=translation_memory,
+        chunk_chars=chunk_chars,
+        backend=cast(Literal["auto", "server", "llama_cpp"], backend),
+        base_url=base_url,
+        model=model,
+        quant=quant,
+        max_tokens=max_tokens,
+    )
 
 

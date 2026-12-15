@@ -2,7 +2,7 @@
 
 Four journeys, each asserting actual round-tripped values:
 
-1. Tabular (CSV/Parquet) token-level export carries the per-token editorial ``status``
+1. Tabular (CSV) token-level export carries the per-token editorial ``status``
    column and spreads ``Token.annotations`` (e.g. lemma) into columns.
 2. EpiDoc round-trips token text and `ReadingStatus` exactly, and — per the documented
    `to_epidoc` contract — drops ``Token.annotations``; a silent contract change fails here.
@@ -23,7 +23,7 @@ import pytest
 import aegean
 from aegean.core.corpus import Corpus
 from aegean.core.model import Document, DocumentMeta, ReadingStatus, Token, TokenKind
-from aegean.io import from_epidoc, from_workbench_export, to_csv, to_parquet, to_workbench, write_epidoc
+from aegean.io import from_epidoc, from_workbench_export, to_csv, to_workbench, write_epidoc
 
 
 # ── fixtures ──────────────────────────────────────────────────────────────────
@@ -80,18 +80,6 @@ def test_csv_token_export_carries_status_and_annotations(tmp_path: Path) -> None
     assert [r["text"] for r in rows] == ["λόγος", "θεοῦ", "ἦν"]
     assert [r["status"] for r in rows] == ["certain", "unclear", "restored"]
     assert [r["lemma"] for r in rows] == ["λόγος", "θεός", "εἰμί"]
-
-
-def test_parquet_token_export_carries_status_and_annotations(tmp_path: Path) -> None:
-    pytest.importorskip("pyarrow")
-    pd = pytest.importorskip("pandas")
-    out = tmp_path / "tokens.parquet"
-    to_parquet(_greek_status_corpus(), out, level="token")
-
-    df = pd.read_parquet(out)
-    assert list(df["text"]) == ["λόγος", "θεοῦ", "ἦν"]
-    assert list(df["status"]) == ["certain", "unclear", "restored"]
-    assert list(df["lemma"]) == ["λόγος", "θεός", "εἰμί"]
 
 
 # ── journey 2: the EpiDoc contract, pinned ─────────────────────────────────────

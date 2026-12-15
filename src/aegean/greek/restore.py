@@ -328,7 +328,7 @@ class RestoreManifest:
         if not manifest_path.is_file():
             raise RestoreBundleError(
                 f"missing manifest.json in {model_dir}; re-fetch with "
-                f"`aegean data remove {RESTORE_DATASET}` and `aegean data fetch {RESTORE_DATASET}`."
+                f"`aegean library remove {RESTORE_DATASET}` and `aegean library install {RESTORE_DATASET}`."
             )
         try:
             raw = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -378,7 +378,7 @@ class RestoreManifest:
                 if actual != expected:
                     raise RestoreBundleError(
                         f"{fname} SHA-256 mismatch in {model_dir}: expected {expected}, "
-                        f"got {actual}. Run `aegean data remove {RESTORE_DATASET}` and re-fetch."
+                        f"got {actual}. Run `aegean library remove {RESTORE_DATASET}` and re-fetch."
                     )
 
         man_sha = str(raw.get("manifest_sha256") or "").strip().lower()
@@ -646,7 +646,7 @@ class GreekRestorer:
         except Exception as exc:
             raise RestorerNotLoadedError(
                 f"could not load grc-restore ONNX graphs in {resolved_dir} (onnxruntime: {exc}). "
-                f"Re-fetch with `aegean data remove {RESTORE_DATASET}` and retry."
+                f"Re-fetch with `aegean library remove {RESTORE_DATASET}` and retry."
             ) from exc
 
         self._providers: tuple[str, ...] = tuple(self._enc_sess.get_providers())

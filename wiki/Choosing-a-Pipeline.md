@@ -130,12 +130,12 @@ mix with heuristic splits in the same document.
 | --- | --- | --- | --- | --- | --- |
 | Offline baseline | none (default) | rules and seed tables; can mistag ordinary open-class words | stdlib only | instant import, fast | all tokens, offline |
 | Treebank lexicon | `greek.use_treebank()` | gold lemmas and features for attested forms | prebuilt index fetch, cached | instant after fetch | attested forms only |
-| Pure-Python trained | `greek.use_tagger()`, then `greek.use_lemmatizer()`, `greek.use_parser()` | generalizes to unseen forms ([Greek NLP](Greek-NLP)) | small model fetch, cached | fast | open-class and unseen forms |
 | Neural pipeline | `greek.use_neural_pipeline(variant="default")` | highest measured on UD Perseus ([Benchmarks](Benchmarks)); only `default` is currently shipped | `[neural]` extra (`onnxruntime`, no PyTorch) | model fetch once (~179 MB), CPU or GPU inference ([Greek NLP](Greek-NLP)) | UPOS, UD FEATS, dependency trees, and lemmas across 5 schemas in one pass |
 | Dense semantic encoder | `greek.use_embedder()` / `mode="semantic"\|"hybrid"` / `greek.find_parallels()` | 0.7955 MRR@10 / 87.21% R@5 / 98.22% hard-negative win vs. 0.2086 lexical ([Benchmarks](Benchmarks)) | `[neural]` extra (`onnxruntime`, no PyTorch) | model fetch once (~115 MB) + lazy `float16` sidecar index | cross-lingual Greek/English retrieval, conceptual search, and intertextual parallels (`128/256/384/768d`) |
+| Exploratory lacuna restorer | `greek.use_restorer()` / `greek.restore_lacuna()` / `greek.restore_leiden()` | exploratory beam-search restoration (`grc-restore-v1`; [Benchmarks](Benchmarks)) | `[neural]` extra (`onnxruntime`, no PyTorch) | model fetch once (~134 MB) | character-level epigraphic and papyrological lacunae (always exploratory) |
 | Opt-in neural refinements | `greek.use_oov_lemma_reranker(config="weighted")` and `greek.use_calibration_registry()` | improves unseen/poetic/papyrus lemmas (+0.42 to +1.53 pp across locked folds) and provides calibrated probabilities for `literary` and `documentary_native` | bundled with neural pipeline (no extra download) | zero overhead when inactive | neural pipeline outputs; `grc-joint-v4` weights unchanged |
 | Dictionary registry | `greek.use_lsj()`, `greek.use_dodson()`, `greek.use_lexicon(id)` | scholarly lexica | index fetch (Dodson is bundled offline) | instant after fetch | glossing only |
-| Manual review | `aegean browse` (inline proofing → SQLite or `aegean.bundle`), `aegean tui --review` (`r` in `aegean tui`), or `aegean review export --layout editable` / `apply` | reviewer-verified | stdlib for `aegean browse`, `[tui]` for TUI review, `[cli]` for CSV export/apply | human-paced (prioritized via `priority="calibrated_risk"`) | any selected tokens or conflicts |
+| Manual review | `aegean browse` (inline proofing → SQLite or `aegean.bundle`), or `aegean review export --layout editable` / `apply` | reviewer-verified | stdlib for `aegean browse`, `[cli]` for CSV export/apply | human-paced (prioritized via `priority="calibrated_risk"`) | any selected tokens or conflicts |
 
 The `use_*` functions configure the module-level default. For isolated
 configurations in servers, notebooks, or tests, construct `GreekPipeline()`
@@ -166,10 +166,8 @@ Key distinctions across tiers:
   verify outputs against an edition or stronger backend before citing them.
 - **Treebank lexicon.** `use_treebank()` downloads one prebuilt index once and
   serves attested, properly accented lemmas and morphology with no heavy
-  dependencies. Unattested forms require the trained or neural backends.
-- **Trained pure-Python tiers.** `use_lemmatizer()` depends on POS predictions,
-  so call `use_tagger()` first. These generalize to unseen forms without
-  requiring ONNX Runtime.
+  dependencies. Unattested forms and dependency parsing require the neural
+  backend.
 - **Neural pipeline.** One forward pass predicts UPOS, morphology, dependency
   trees, and lemmas. It requires `[neural]` and a one-time model fetch, and runs
   more slowly on CPU than lookup tables. Use it when accuracy is the priority.

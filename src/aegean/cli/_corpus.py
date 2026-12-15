@@ -1,5 +1,5 @@
 """Top-level corpus commands: info, load, show, search, query, stats, dispersion,
-keyness, cache, balance, cite, export, combine, import, geo, sign, bridge."""
+keyness, cache, balance, cite, export, combine, import, sign, bridge."""
 
 from __future__ import annotations
 
@@ -29,12 +29,9 @@ from ._common import (
 _EXPORT_FORMATS: tuple[str, ...] = (
     "json",
     "csv",
-    "parquet",
     "epidoc",
     "sqlite",
     "workbench",
-    "ttl",
-    "jsonld",
 )
 
 
@@ -134,7 +131,6 @@ def register(app: typer.Typer) -> None:
     app.command()(export)
     app.command()(combine)
     app.command(name="import")(import_)
-    app.command()(geo)
     app.command()(sign)
     app.command()(bridge)
 
@@ -803,7 +799,7 @@ def cache_cmd(
     The cache is off by default; enable it per shell with PYAEGEAN_ANALYSIS_CACHE=1
     (or a path) so expensive analyses (dispersion, keyness, clustering) are reused
     across runs. Not the store of fetched corpora and models: that is
-    `aegean data store`."""
+    `aegean library store`."""
     from ..cache import clear as _clear
     from ..cache import stats as _stats
 
@@ -913,30 +909,23 @@ def export(
     corpus: str = CORPUS_ARG,
     fmt: str = typer.Option(
         ..., "--format", "-f",
-        help="One of: " + ", ".join(_EXPORT_FORMATS) + " (ttl = RDF Turtle).",
+        help="One of: " + ", ".join(_EXPORT_FORMATS) + ".",
     ),
     output: Path = typer.Option(..., "--output", "-o", help="Destination file."),
     level: str = typer.Option(
         "document", "--level",
-        help="For csv/parquet: document, token, or word (token carries NT lemma/morph/Strong's/gloss).",
-    ),
-    base_uri: str | None = typer.Option(
-        None, "--base-uri",
-        help="For ttl/jsonld: base namespace for documents without a Trismegistos/I.Sicily id "
-        "(default urn:aegean:, non-resolvable).",
+        help="For csv: document, token, or word (token carries NT lemma/morph/Strong's/gloss).",
     ),
     site: str | None = SITE_OPT,
     period: str | None = PERIOD_OPT,
     scribe: str | None = SCRIBE_OPT,
     support: str | None = SUPPORT_OPT,
 ) -> None:
-    """Export a (filtered) corpus: lossless JSON, tabular CSV/Parquet, EpiDoc TEI, a SQLite DB, or
-    Linked Open Data (RDF Turtle / JSON-LD).
+    """Export a (filtered) corpus: lossless JSON, tabular CSV, EpiDoc TEI, a SQLite DB,
+    or Linear A Workbench JSON.
 
-    ``--level token`` (csv/parquet) emits one row per token, spreading any per-token
-    annotations (such as the Greek NT's lemma/morph/Strong's/gloss) into columns. ``-f ttl`` / ``-f
-    jsonld`` mint a stable per-document URI (from a Trismegistos or I.Sicily id where the corpus
-    carries one, else a ``--base-uri`` fragment) and carry the corpus license through."""
+    ``--level token`` (csv) emits one row per token, spreading any per-token
+    annotations (such as the Greek NT's lemma/morph/Strong's/gloss) into columns."""
     from aegean.io import EXPORT_FORMATS
 
     if fmt not in EXPORT_FORMATS:
@@ -952,10 +941,6 @@ def export(
                 from aegean.io import to_csv
 
                 to_csv(c, output, level=level)
-            elif fmt == "parquet":
-                from aegean.io import to_parquet
-
-                to_parquet(c, output, level=level)
             elif fmt == "epidoc":
                 from aegean.io import write_epidoc
 
@@ -964,10 +949,6 @@ def export(
                 from aegean.db import to_sqlite
 
                 to_sqlite(c, output)
-            elif fmt in ("ttl", "jsonld"):
-                from aegean.io import to_rdf
-
-                to_rdf(c, output, fmt="turtle" if fmt == "ttl" else "jsonld", base_uri=base_uri)
             else:
                 from aegean.io import to_workbench
 
@@ -975,139 +956,6 @@ def export(
     except (ImportError, ValueError) as exc:  # a missing extra's pip hint, or a bad value
         raise fail(str(exc)) from None
     print(f"wrote {len(c)} documents to {output} ({fmt})", file=sys.stderr)
-
-
-def geo(
-    corpus: str = CORPUS_ARG,
-    word: str | None = typer.Option(
-        None, "--word", help="Map where this word is attested (per-site counts) instead of every site."
-    ),
-    level: str = typer.Option(
-        "site", "--level", help="GeoJSON granularity (with --output): site or inscription."
-    ),
-    site: str | None = SITE_OPT,
-    period: str | None = PERIOD_OPT,
-    scribe: str | None = SCRIBE_OPT,
-    support: str | None = SUPPORT_OPT,
-    output: Path | None = typer.Option(
-        None, "--output", "-o",
-        help="Write GeoJSON (.json or .geojson) here instead of printing a table.",
-    ),
-    json_out: bool = JSON_OPT,
-) -> None:
-    """Geographic view: find-site coordinates, or with --word the per-site attestations of one
-    word (GeoJSON needs the \\[geo] extra; the table does not).
-
-    Covers provenanced Aegean inscription corpora (lineara, linearb, cypriot, cyprominoan,
-    sigla, damos) and the seven openly-licensed Greek epigraphy corpora (isicily, iip, iospe,
-    igcyr, aphrodisias, crete, edh); literary corpora (greek, nt, work ids) carry no
-    find-spot. --word matching is case-insensitive."""
-    if level not in ("site", "inscription"):
-        raise fail(f"--level must be 'site' or 'inscription'; got {level!r}")
-    if output is not None and output.suffix.lower() not in (".json", ".geojson"):
-        raise fail(f"output {output.name!r}: GeoJSON takes a .json or .geojson extension")
-    c = apply_meta_filters(load_corpus(corpus), site, period, scribe, support)
-    from aegean.geo import site_coordinates
-
-    coords = site_coordinates()
-    if word is not None:
-        if output is not None:
-            try:
-                from aegean.geo import word_distribution
-
-                gdf = word_distribution(c, word)
-            except ImportError as exc:  # the missing extra's own pip-install one-liner
-                raise fail(str(exc)) from None
-            from aegean._atomic import atomic_path
-
-            with writing(output):
-                with atomic_path(output) as tmp:
-                    tmp.write_text(gdf.to_json(), encoding="utf-8")
-            if json_out:
-                emit_json({"written": len(gdf), "path": str(output)})
-                return
-            print(f"wrote {len(gdf)} features to {output}", file=sys.stderr)
-            return
-        from collections import Counter
-
-        from aegean.geo import _fold_word, _normalize_site
-
-        # resolve labels through the same whitespace-normalized view the geo module uses,
-        # so a line-split find-place label counts toward its gazetteer row
-        name_by_norm = {_normalize_site(k): k for k in coords}
-        counts: Counter[str] = Counter()
-        target = _fold_word(word)
-        for d in c:
-            resolved = name_by_norm.get(_normalize_site(d.meta.site)) if d.meta.site else None
-            if resolved is not None and any(_fold_word(t.text) == target for t in d.words):
-                counts[resolved] += 1
-        wrows = [
-            {"site": s, "lat": coords[s].lat, "lon": coords[s].lon, "count": n}
-            for s, n in counts.most_common()
-        ]
-        if json_out:
-            emit_json(wrows)
-            return
-        if not wrows:
-            print(f"{corpus}: {word!r} is not attested at any mapped find-site.")
-            return
-        table(
-            f"{corpus}: {word!r} attested at {len(wrows)} located site(s)",
-            ["site", "lat", "lon", "count"],
-            [[str(r["site"]), str(r["lat"]), str(r["lon"]), str(r["count"])] for r in wrows],
-        )
-        return
-    if output is not None:
-        try:
-            from aegean.geo import to_geodataframe
-
-            gdf = to_geodataframe(c, level=level)
-        except (ImportError, ValueError) as exc:  # missing extra, or a library-level bad value
-            raise fail(str(exc)) from None
-        from aegean._atomic import atomic_path
-
-        with writing(output):
-            with atomic_path(output) as tmp:
-                tmp.write_text(gdf.to_json(), encoding="utf-8")
-        if json_out:
-            emit_json({"written": len(gdf), "path": str(output)})
-            return
-        print(f"wrote {len(gdf)} features to {output}", file=sys.stderr)
-        return
-    from aegean.geo import _normalize_site
-
-    name_by_norm = {_normalize_site(k): k for k in coords}
-    sites = {d.meta.site for d in c if d.meta.site}
-    resolved_sites = {
-        r for s in sites for r in (name_by_norm.get(_normalize_site(s)),) if r is not None
-    }
-    rows = [
-        {
-            "site": s, "lat": coords[s].lat, "lon": coords[s].lon,
-            "pleiades": coords[s].pleiades or "", "contested": coords[s].contested or "",
-        }
-        for s in sorted(resolved_sites)
-    ]
-    if json_out:
-        emit_json(rows)
-        return
-    if not rows:
-        print(
-            f"{corpus}: no mapped find-sites. geo maps provenanced inscription corpora "
-            "(lineara, linearb, cypriot, cyprominoan, sigla, damos, and the Greek epigraphy "
-            "corpora isicily/igcyr/iospe/iip/edh); other corpora carry no find-spot or record "
-            "find-places the gazetteer does not yet map."
-        )
-        return
-    table(
-        f"{corpus}: {len(rows)} located site(s) of {len(sites)}",
-        ["site", "lat", "lon", "pleiades", "contested"],
-        [
-            [str(r["site"]), str(r["lat"]), str(r["lon"]), str(r["pleiades"]),
-             "disputed" if r["contested"] else ""]
-            for r in rows
-        ],
-    )
 
 
 def sign(

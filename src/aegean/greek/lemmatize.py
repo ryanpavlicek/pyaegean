@@ -711,18 +711,6 @@ def lemmatize_sourced(word: str) -> tuple[str, LemmaSource]:
         hit = lex.lemmatize(word)
         if hit is not None:
             return hit, LemmaSource.ATTESTED
-    from . import neural_lemmatizer
-
-    if neural_lemmatizer.active() is not None:  # GreTa seq2seq — strong on unseen forms
-        pred = neural_lemmatizer.predict(word)
-        changed = pred != unicodedata.normalize("NFC", word)
-        return pred, LemmaSource.NEURAL if changed else LemmaSource.IDENTITY
-    from . import lemmatizer
-
-    if lemmatizer.active() is not None:  # trained generalizer for unseen forms
-        pred = lemmatizer.predict(word)
-        changed = pred != unicodedata.normalize("NFC", word)
-        return pred, LemmaSource.NEURAL if changed else LemmaSource.IDENTITY
     lemma, known = seed_lemma_verbose(word)
     if known:
         return lemma, LemmaSource.SEED

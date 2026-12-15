@@ -1,16 +1,12 @@
 """The remaining analysis entry points read the documents they are handed.
 
 `Corpus.query` returns `aegean.analysis.QueryResults`, whose matched documents are its
-``inscriptions``. Accounting reconciliation, Harris segmentation, the editorial-apparatus
-surface, Greek terminology rarity, co-occurrence grounding, and the Cypriot profiles all
-measure a queried subset as itself: the answer equals the one from those same documents
-handed in directly, and from the subset rebuilt as a `Corpus`, and differs from the whole
+``inscriptions``. Accounting reconciliation, the editorial-apparatus surface, Greek
+terminology rarity, co-occurrence grounding, and the Cypriot profiles all measure a
+queried subset as itself: the answer equals the one from those same documents handed
+in directly, and from the subset rebuilt as a `Corpus`, and differs from the whole
 corpus's. A wrong argument fails with a ``TypeError`` naming what arrived, because a
 silently empty or corpus-wide answer to a subset question is a wrong answer.
-
-`variant_groups` is the exception and is pinned as one: it reports a *script's* sign
-inventory, which no subset of documents can narrow, so it takes a script id and refuses a
-corpus by name rather than answering about the whole catalogue.
 
 All offline over the bundled ``lineara``, ``cypriot``, and ``greek`` corpora plus one
 hand-built alt-bearing corpus; the assertions are known answers, not "the call runs".
@@ -27,8 +23,6 @@ import aegean
 from aegean.ai.grounding import cooccurrence_evidence
 from aegean.analysis import FilterRow
 from aegean.analysis.accounting import checkable_accounts
-from aegean.analysis.allographs import variant_groups
-from aegean.analysis.segmentation import candidate_morphs, segment
 from aegean.core.apparatus import alt_readings, apparatus_summary
 from aegean.core.corpus import Corpus
 from aegean.greek.rarity import terminology_rarity
@@ -77,62 +71,6 @@ def test_checkable_accounts_of_a_subset_with_none_is_empty_not_the_corpus() -> N
     _corpus, results, docs = _lineara([FilterRow("site-is", KHANIA)])
     assert len(docs) == 226
     assert checkable_accounts(results) == checkable_accounts(docs) == []
-
-
-# ── segmentation: the vocabulary is the input's, not the corpus's ────────────
-
-
-def test_candidate_morphs_over_query_results_use_the_subsets_vocabulary() -> None:
-    corpus, results, docs = _lineara([FilterRow("site-is", KHANIA)])
-    from_query = candidate_morphs(results, min_count=3)
-    assert from_query == candidate_morphs(docs, min_count=3)
-    assert from_query == candidate_morphs(results.to_corpus(corpus), min_count=3)
-    # Known answer: Khania's 96 word types yield five recurring final morphs; the
-    # whole corpus yields fifty, and the counts are an order of magnitude larger.
-    assert from_query == [("JA", 4), ("SI", 4), ("NE", 3), ("RE", 3), ("TE", 3)]
-    whole = candidate_morphs(corpus, min_count=3)
-    assert len(whole) == 50 and whole[:3] == [("TE", 37), ("NA", 36), ("JA", 34)]
-
-
-def test_segment_over_query_results_covers_the_subsets_word_types() -> None:
-    corpus, results, docs = _lineara([FilterRow("site-is", KHANIA)])
-    from_query = segment(results)
-    assert from_query == segment(docs) == segment(results.to_corpus(corpus))
-    # One record per distinct lexical word type of the subset, in first-appearance order.
-    assert len(from_query) == 96
-    assert [s.word for s in from_query] == list(
-        dict.fromkeys(t.text for d in docs for t in d.tokens if t.kind.value == "word")
-    )
-    assert len(segment(corpus)) == len({w for w, _ in corpus.word_frequencies()})
-
-
-def test_corpus_input_matches_the_documented_word_frequency_recipe() -> None:
-    # The documented call is candidate_morphs([w for w, _ in c.word_frequencies()]);
-    # handing the corpus over directly must not change a single row.
-    corpus = aegean.load("lineara")
-    types = [w for w, _ in corpus.word_frequencies()]
-    assert candidate_morphs(corpus, min_count=5) == candidate_morphs(types, min_count=5)
-    assert candidate_morphs(corpus, min_count=5)[:5] == [
-        ("TE", 37),
-        ("NA", 36),
-        ("JA", 34),
-        ("RE", 34),
-        ("TI", 29),
-    ]
-
-
-def test_plain_word_strings_still_segment_as_words() -> None:
-    # A list of strings is a vocabulary, not documents, and is unchanged by the coercion.
-    words = ["KA-NU", "KA-NU-ID", "PA-RO", "PA-RO-ID", "SI-DA", "SI-DA-ID"]
-    assert candidate_morphs(words, min_count=3) == [("ID", 3)]
-    assert [s.word for s in segment(words)] == words
-
-
-def test_words_only_results_carry_no_documents_to_segment() -> None:
-    corpus = aegean.load("lineara")
-    words = corpus.query([FilterRow("word-contains", "KU")], output="words")
-    assert words.words and not words.inscriptions
-    assert segment(words) == [] and candidate_morphs(words) == []
 
 
 # ── apparatus: the profile of the documents handed in ────────────────────────
@@ -322,36 +260,11 @@ def test_bridge_coverage_over_query_results_reads_only_the_subset() -> None:
     assert (whole.word_tokens, whole.read_tokens) == (572, 100)
 
 
-# ── variant_groups reports a script, and says so ─────────────────────────────
-
-
-def test_variant_groups_takes_a_script_id_and_reports_its_inventory() -> None:
-    report = variant_groups("lineara")
-    assert (report.script_id, report.n_signs) == ("lineara", 342)
-    assert [g.base for g in report.groups] == ["PA", "PU", "RA", "TA"]
-    assert variant_groups("linearb").n_signs == 211
-
-
-def test_variant_groups_refuses_documents_rather_than_answering_about_the_script() -> None:
-    # The report is read off the sign inventory, which 226 Khania tablets cannot
-    # narrow: accepting them would hand back the whole 342-sign catalogue as if it
-    # described the subset. Each refusal names what arrived and what to pass instead.
-    corpus, results, docs = _lineara([FilterRow("site-is", KHANIA)])
-    for arg, name in ((corpus, "Corpus"), (results, "QueryResults"), (docs, "list")):
-        with pytest.raises(TypeError, match=f"expects a script id.*got {name}"):
-            variant_groups(arg)
-    with pytest.raises(TypeError, match="pass the script id"):
-        variant_groups(results)
-    assert variant_groups(corpus.script_id).n_signs == 342
-
-
 # ── a wrong argument fails cleanly, naming what arrived ──────────────────────
 
 
 CALLS = [
     pytest.param(lambda arg: checkable_accounts(arg), id="checkable_accounts"),
-    pytest.param(lambda arg: segment(arg), id="segment"),
-    pytest.param(lambda arg: candidate_morphs(arg), id="candidate_morphs"),
     pytest.param(lambda arg: terminology_rarity("λόγος", arg), id="terminology_rarity"),
     pytest.param(lambda arg: cooccurrence_evidence(arg, "KU-RO"), id="cooccurrence_evidence"),
     pytest.param(lambda arg: syllabary_profile(arg), id="syllabary_profile"),

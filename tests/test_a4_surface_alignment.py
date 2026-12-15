@@ -17,7 +17,6 @@ from aegean.core.model import Document
 from aegean.greek import tokenize_aligned
 from aegean.io.review import REVIEW_COLUMNS, from_review_table, to_review_table
 from aegean.io.tabular import _progress_dataframe
-from aegean.tui.data import document_detail
 
 
 SOURCE = "  α\u0301\tλόγος.\r\n"
@@ -64,7 +63,7 @@ def test_public_alignment_type_and_pipeline_rows_are_lossless_json() -> None:
     assert rows[0]["alignment_normalization_ops"] == ["unicode:nfc"]
 
 
-def test_dataframe_progress_and_tui_preserve_alignment() -> None:
+def test_dataframe_progress_preserves_alignment() -> None:
     pytest.importorskip("pandas")
     corpus = _corpus()
     expected = corpus.to_dataframe("token")
@@ -72,13 +71,6 @@ def test_dataframe_progress_and_tui_preserve_alignment() -> None:
     actual = _progress_dataframe(corpus, "token", lambda done, total: calls.append((done, total)))
     assert actual.equals(expected)
     assert calls == [(1, 1)]
-
-    detail = document_detail(corpus, "source-doc")
-    assert detail.source_text == SOURCE
-    flat = [token for line in detail.lines for token in line.tokens]
-    assert flat[0].alignment is not None
-    assert flat[0].alignment["original_text"] == "α\u0301"
-    assert flat[0].alignment["normalization_ops"] == ("unicode:nfc",)
 
 
 def _edit_review(path: Path, **changes: str) -> None:

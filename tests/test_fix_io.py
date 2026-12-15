@@ -3,8 +3,6 @@
 - `write_epidoc` on a Corpus: two document ids that sanitize to the same filename must not
   silently overwrite each other; the collision is disambiguated deterministically (in id order)
   with a warning, and every document round-trips back intact.
-- `to_parquet`: a genuine round-trip through pyarrow (the token rows and columns survive
-  exactly), not just "the file exists".
 """
 
 from __future__ import annotations
@@ -13,10 +11,9 @@ from pathlib import Path
 
 import pytest
 
-import aegean
 from aegean.core.corpus import Corpus
 from aegean.core.model import Document, DocumentMeta, Token, TokenKind
-from aegean.io import from_epidoc, to_parquet, write_epidoc
+from aegean.io import from_epidoc, write_epidoc
 
 
 def _doc(doc_id: str, word: str) -> Document:
@@ -67,20 +64,3 @@ def test_write_epidoc_unique_ids_warn_nothing(tmp_path: Path) -> None:
         warnings.simplefilter("error")
         write_epidoc(Corpus([_doc("KN X 1", "KU-RO"), _doc("KN X 2", "TO-SO")], script_id="linearb"), out)
     assert sorted(p.name for p in out.glob("*.xml")) == ["KN_X_1.xml", "KN_X_2.xml"]
-
-
-def test_to_parquet_token_level_roundtrips_exactly(tmp_path: Path) -> None:
-    pytest.importorskip("pyarrow")
-    import pandas as pd
-    import pyarrow.parquet as pq
-
-    corpus = aegean.load("linearb")
-    expected = corpus.to_dataframe("token")
-    assert len(expected) > 0  # a trivially-empty frame would make the comparison vacuous
-
-    p = tmp_path / "lb.parquet"
-    to_parquet(corpus, p, level="token")
-    got = pq.read_table(p).to_pandas()
-
-    assert list(got.columns) == list(expected.columns)
-    pd.testing.assert_frame_equal(got, expected)

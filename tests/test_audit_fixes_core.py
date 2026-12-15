@@ -1,4 +1,4 @@
-"""Regression tests for Wave 2C audit fixes across core, scripts, analysis, viz,
+"""Regression tests for Wave 2C audit fixes across core, scripts, analysis,
 data, locking, library, bundle, cache, db, and io."""
 
 from __future__ import annotations
@@ -11,21 +11,16 @@ from typing import Any
 import pytest
 
 import aegean
-from aegean import bundle, cache, db, library, viz
+from aegean import bundle, cache, db, library
 from aegean import io as aegean_io
 from aegean._locking import FileLock
 from aegean.analysis import (
     FilterRow,
     collocation,
     compare,
-    edge,
-    hands,
-    multivariate,
-    procrustes,
     query,
     stats,
 )
-from aegean.analysis.embeddings import SignEmbeddings
 from aegean.core.corpus import Corpus
 from aegean.core.model import Document, DocumentMeta, Token, TokenKind
 from aegean.core.numerals import format_value
@@ -174,88 +169,7 @@ def test_fit_zipf_mandelbrot_mle_rejects_negative_and_non_finite_freqs() -> None
             stats.fit_zipf_mandelbrot_mle(bad)
 
 
-# ── 3. Viz: parse_period century parsing & plot limit validation ─────────────
-
-
-@pytest.mark.parametrize(
-    ("text", "expected"),
-    [
-        ("5th c. BCE", (-500, -401)),
-        ("4th c. BCE", (-400, -301)),
-        ("5th–4th c. BCE", (-500, -301)),
-        ("1st c. CE", (1, 100)),
-        ("3rd c. AD", (201, 300)),
-        ("2nd half of 4th c. BCE", (-400, -301)),
-        ("5th BCE", (-500, -401)),
-        ("5th cent. BCE", (-500, -401)),
-        ("IV c. BCE", (-400, -301)),
-        ("II-III c. CE", (101, 300)),
-        # Circa year ranges must NOT be misread as centuries:
-        ("c. 101-88 BC", (-101, -88)),
-        ("ca. 500 B.C.E.", (-500, -500)),
-        ("2nd half of 450 BC", (-450, -450)),
-    ],
-)
-def test_parse_period_century_abbreviations_and_ordinals(
-    text: str, expected: tuple[int, int]
-) -> None:
-    assert viz.parse_period(text) == expected
-
-
-def test_viz_plot_limit_validation() -> None:
-    docs = [
-        _doc("D1", ["ku-ro", "pa-i-to"], script_id="lineara"),
-        _doc("D2", ["ku-ro", "di-na"], script_id="lineara"),
-    ]
-    for bad_top in (0, -1, -5):
-        with pytest.raises(ValueError, match="top"):
-            viz.plot_sign_frequencies(docs, top=bad_top)
-        with pytest.raises(ValueError, match="top"):
-            viz.plot_keyness(docs[:1], docs[1:], top=bad_top)
-        with pytest.raises(ValueError, match="max_nodes"):
-            viz.plot_collocation_network(docs, max_nodes=bad_top)
-        with pytest.raises(ValueError, match="max_nodes"):
-            viz.plot_sign_network(docs, max_nodes=bad_top)
-
-    with pytest.raises(ValueError, match="annotate"):
-        viz.plot_dispersion(docs, annotate=-1)
-
-    ca = multivariate.correspondence_analysis(
-        ["r1", "r2", "r3"],
-        ["c1", "c2", "c3"],
-        [[10, 1, 1], [1, 10, 1], [1, 1, 10]],
-    )
-    assert ca is not None
-    with pytest.raises(ValueError, match="label_top"):
-        viz.plot_correspondence_analysis(ca, label_top=-1)
-
-
-# ── 4. Procrustes: leave_one_out requires >= 2 valid pairs ───────────────────
-
-
-def test_procrustes_rank_known_pairs_leave_one_out_requires_at_least_two() -> None:
-    emb = SignEmbeddings(
-        vocab=("A", "B", "C"),
-        vectors=((1.0, 0.0), (0.0, 1.0), (0.6, 0.8)),
-        dim=2,
-        window=1,
-    )
-    with pytest.raises(ValueError, match="at least 2"):
-        procrustes.rank_known_pairs(emb, emb, [("A", "A")], leave_one_out=True)
-    with pytest.raises(ValueError, match="at least 2"):
-        procrustes.rank_known_pairs(
-            emb, emb, [("A", "A"), ("NOPE", "NOPE")], leave_one_out=True
-        )
-    # In-sample single pair and leave-one-out >= 2 pairs both remain valid.
-    in_sample = procrustes.rank_known_pairs(emb, emb, [("A", "A")], leave_one_out=False)
-    assert in_sample.n == 1 and in_sample.leave_one_out is False
-    loo_two = procrustes.rank_known_pairs(
-        emb, emb, [("A", "A"), ("B", "B")], leave_one_out=True
-    )
-    assert loo_two.n == 2 and loo_two.leave_one_out is True
-
-
-# ── 5. Corpus & codec validation ─────────────────────────────────────────────
+# ── 3. Corpus & codec validation ─────────────────────────────────────────────
 
 
 def test_corpus_from_dict_rejects_missing_documents_lossy_dict_and_bad_optional_types() -> None:
@@ -451,23 +365,6 @@ def test_collocation_validation() -> None:
             collocation.pmi_interval(*args)
 
 
-def test_edge_affix_len_validation() -> None:
-    words = [("KU-RO", 3), ("PA-I-TO", 2)]
-    for bad in (0, -1, -3):
-        with pytest.raises(ValueError, match="affix_len"):
-            edge.affix_edge_bias(words, affix_len=bad)
-        with pytest.raises(ValueError, match="affix_len"):
-            edge.baayen_productivity(words, affix_len=bad)
-
-
-def test_hands_top_n_validation() -> None:
-    corpus = Corpus([_doc("KN Da 1", ["wa-na-ka", "po-me"], scribe="117")], script_id="linearb")
-    with pytest.raises(ValueError, match="top_n"):
-        hands.hand_profile(corpus, "117", top_n=-1)
-    rep = hands.hand_profile(corpus, "117", top_n=0)
-    assert rep.top_words == []
-
-
 def test_compare_nearest_validates_candidate_script() -> None:
     with pytest.raises(ValueError, match="cyprominoan"):
         compare.nearest("po-me", "linearb", ["CM001"], "cyprominoan")
@@ -475,15 +372,7 @@ def test_compare_nearest_validates_candidate_script() -> None:
         compare.nearest("po-me", "linearb", [], "unknown")
 
 
-def test_multivariate_label_propagation_max_iters_validation() -> None:
-    with pytest.raises(ValueError, match="max_iters"):
-        multivariate.label_propagation(["a", "b"], [("a", "b", 1.0)], max_iters=-1)
-    with pytest.warns(UserWarning, match="budget of 0"):
-        got = multivariate.label_propagation(["a", "b"], [("a", "b", 1.0)], max_iters=0)
-    assert set(got) == {"a", "b"}
-
-
-# ── 11. Commodities, SigLA, numerals, Linear B EpiDoc, cache, DB, CSV/TSV ────
+# ── 9. Commodities, SigLA, numerals, Linear B EpiDoc, cache, DB, CSV/TSV ────
 
 
 @pytest.mark.parametrize(

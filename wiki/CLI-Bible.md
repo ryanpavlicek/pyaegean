@@ -9,11 +9,11 @@ traditions (*Catenae*, Origen, John Chrysostom, Cyril of Alexandria, Methodius,
 Eusebius, Clement of Alexandria, Procopius of Gaza, Photius, Oecumenius, and
 Theophylact of Bulgaria).
 
-Every command runs in the terminal (`aegean bible …`), inside the bare `aegean`
-shell (`bible …` with live book, edition, manuscript, and work-ID completion),
-and inside the TUI `:` console. Every command accepts `--json`.
+Every command runs in the terminal (`aegean bible …`) and inside the bare
+`aegean` shell (`bible …` with live book, edition, manuscript, and work-ID
+completion). Every command accepts `--json`.
 
-Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [Biblical & Koine Greek (Python API)](New-Testament) · [TUI (`b`)](TUI)
+Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [Biblical & Koine Greek (Python API)](New-Testament) · [Greek Visual Browser](Greek-Browser)
 
 ---
 
@@ -53,10 +53,9 @@ aegean library install patristic            # Apostolic Fathers (15), OT Pseudep
 aegean bible install commentary:John        # download First1KGreek commentaries on John
 ```
 
-In the TUI (`aegean tui`, press `b`), selecting a tab or edition whose asset is
-not yet cached shows an inline **Download** bar (`f` downloads and reloads the
-view). See also `aegean library` in
-[CLI: Corpora, Library, Analysis & Data](CLI-Corpora).
+In the visual browser (`aegean browse`), open **Explore Library** (`l`) for
+one-click Biblical pack and commentary downloads. See also `aegean library` in
+[CLI: Corpora, Library & Analysis](CLI-Corpora).
 
 ---
 
@@ -322,11 +321,11 @@ aegean bible psalm 151 --from lxx    # extra-canonical in MT
 
 ---
 
-## Interactive shell and TUI workflows
+## Interactive shell and visual browser workflows
 
-Inside bare `aegean` or the TUI `:` console, omit the `aegean` prefix and use
-`Tab` or `Right`/`End` for live completion of books, editions, manuscript sigla,
-commentary verbs, and TLG work IDs:
+Inside bare `aegean`, omit the `aegean` prefix and use `Tab` or `Right`/`End`
+for live completion of books, editions, manuscript sigla, commentary verbs, and
+TLG work IDs:
 
 ```text
 aegean> bible read John 1:1-5 -i
@@ -336,8 +335,7 @@ aegean> bible commentary read Matt
 aegean> bible commentary search John λόγος
 ```
 
-For a full-screen terminal workspace (interlinear reader, 9-edition collation,
-early manuscripts, Strong's word study, and the **LXX & Patristics** tab with
-inline LXX and *Patrologia Graeca* reading/search), run `aegean tui` and press
-**`b`**. For a local browser reader with zero extra dependencies, run
+For a local visual workspace with zero extra dependencies (interlinear reader,
+parallel English translations, 9-edition collation, early manuscripts, Strong's
+word study, 56-book LXX, and 112 patristic commentaries), run
 `aegean browse "John 1:1-18"` (see [Greek Visual Browser](Greek-Browser)).

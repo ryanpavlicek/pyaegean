@@ -1,17 +1,16 @@
 """The AI jobs, grounded and exploratory-labeled.
 
-translate · gloss · decipher_hypotheses · nlp_assist · ask · summarize · extract
-(structured JSON). Each builds a task-specific system prompt, wraps untrusted
-source text, feeds optional grounding evidence, calls the active `LLMClient`, and
-returns an `ExploratoryResult`, since generative output is always labeled unverified
-with its provenance.
+translate · verify_translation · gloss · decipher_hypotheses · nlp_assist. Each
+builds a task-specific system prompt, wraps untrusted source text, feeds optional
+grounding evidence, calls the active `LLMClient`, and returns an `ExploratoryResult`,
+since generative output is always labeled unverified with its provenance.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable
 from typing import Any
 
 from .client import ExploratoryResult, LLMClient, get_client
@@ -643,53 +642,6 @@ def nlp_assist(
     )
 
 
-def ask(
-    question: str,
-    *,
-    grounding: Grounding = (),
-    max_tokens: int = 1024,
-    client: LLMClient | None = None,
-) -> ExploratoryResult:
-    """Answer a question over corpus/commentary grounding."""
-    grounding = list(grounding)
-    instruction = (
-        "Answer the following question using only the grounding evidence provided. "
-        "If the evidence is insufficient, say so plainly."
-    )
-    prompt = f"{instruction}\n\nQuestion: {question}"
-    ev = _grounded_block(grounding)
-    if ev:
-        prompt = f"{prompt}\n\n{ev}"
-    return _run(
-        client,
-        kind="ask",
-        system=_BASE_SYSTEM,
-        prompt=prompt,
-        grounding=grounding,
-        max_tokens=max_tokens,
-    )
-
-
-def summarize(
-    text: str,
-    *,
-    grounding: Grounding = (),
-    max_tokens: int = 1024,
-    client: LLMClient | None = None,
-) -> ExploratoryResult:
-    """Summarize a corpus excerpt or commentary."""
-    grounding = list(grounding)
-    instruction = "Summarize the following faithfully and concisely."
-    return _run(
-        client,
-        kind="summarize",
-        system=_BASE_SYSTEM,
-        prompt=_compose(instruction, text, grounding),
-        grounding=grounding,
-        max_tokens=max_tokens,
-    )
-
-
 # ── structured (JSON) output ─────────────────────────────────────────────────
 
 _JSON_SYSTEM = (
@@ -723,53 +675,3 @@ def parse_json(text: str) -> Any | None:
             except (json.JSONDecodeError, ValueError):
                 continue
     return None
-
-
-def extract(
-    text: str,
-    *,
-    instruction: str = "Extract the structured data from the following.",
-    schema: Mapping[str, str] | str | None = None,
-    grounding: Grounding = (),
-    max_tokens: int = 1024,
-    client: LLMClient | None = None,
-) -> ExploratoryResult:
-    """Ask for **structured (JSON) output** and parse it into ``result.data`` so
-    the AI layer can feed a pipeline or database.
-
-    ``schema`` describes the wanted shape (a mapping of ``field → description``
-    rendered as a field list, or a free-form shape string) and is appended to
-    ``instruction``. The model is told to return JSON only; the response is
-    parsed leniently (`parse_json`). ``result.data`` is the parsed value (or
-    ``None`` if the model didn't return parseable JSON; ``result.text`` always
-    has the raw response). Still exploratory and grounded like every capability.
-
-    >>> r = extract("KN Fp 1: OLE S 1", schema={"commodity": "ideogram",
-    ...             "amount": "number"}, client=client)   # doctest: +SKIP
-    >>> r.data                                            # doctest: +SKIP
-    {'commodity': 'OLE', 'amount': 1}
-    """
-    max_tokens = _validate_translation_max_tokens(max_tokens)
-    grounding = list(grounding)
-    shape = ""
-    if isinstance(schema, Mapping):
-        fields = ", ".join(f"{k} ({v})" for k, v in schema.items())
-        shape = f"Return a JSON object (or array of objects) with fields: {fields}."
-    elif isinstance(schema, str):
-        shape = f"Return JSON of this shape: {schema}"
-    full_instruction = f"{instruction}\n{shape}".strip()
-    c = _client(client)
-    resp = c.complete(
-        _compose(full_instruction, text, grounding),
-        system=_JSON_SYSTEM,
-        max_tokens=max_tokens,
-    )
-    return ExploratoryResult(
-        text=resp.text,
-        kind="extract",
-        provider=resp.provider,
-        model=resp.model,
-        prompt_version=PROMPT_VERSION,
-        grounding=tuple(as_item(g) for g in grounding if str(g)),
-        data=parse_json(resp.text),
-    )

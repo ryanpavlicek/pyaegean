@@ -20,7 +20,7 @@ from uuid import uuid4
 import typer
 
 from ._common import CORPUS_ARG, console, fail, load_corpus, table, write_corpus, writing
-from ._greek import LEMMATIZER_OPT, NEURAL_LEMM_OPT, NEURAL_OPT, TAGGER_OPT, _activate
+from ._greek import NEURAL_OPT, _activate
 
 if TYPE_CHECKING:
     from ..core.corpus import Corpus
@@ -34,16 +34,13 @@ review_app = typer.Typer(
 
 
 def _apply_hint(
-    corpus: str, output: Path, *, annotate: bool, tagger: bool, lemmatizer: bool,
-    neural_lemmatizer: bool, neural: bool,
+    corpus: str, output: Path, *, annotate: bool, neural: bool,
 ) -> str:
     args = ["aegean", "review", "apply", corpus, str(output), "-o", "corrected.json"]
     if annotate:
         args.append("--annotate")
-        args.extend(flag for flag, enabled in (
-            ("--tagger", tagger), ("--lemmatizer", lemmatizer),
-            ("--neural-lemmatizer", neural_lemmatizer), ("--neural", neural),
-        ) if enabled)
+        if neural:
+            args.append("--neural")
     return shlex.join(args)
 
 
@@ -86,9 +83,6 @@ def export(
              "complete neural morphology/syntax. Apply the saved analysis shown in the hint. "
              "Omit to review existing source annotations.",
     ),
-    tagger: bool = TAGGER_OPT,
-    lemmatizer: bool = LEMMATIZER_OPT,
-    neural_lemmatizer: bool = NEURAL_LEMM_OPT,
     neural: bool = NEURAL_OPT,
     layout: str = typer.Option(
         "full", "--layout",
@@ -156,8 +150,7 @@ def export(
     c = load_corpus(corpus)
     analysis_path: Path | None = None
     if annotate:
-        _activate(tagger=tagger, lemmatizer=lemmatizer,
-                  neural_lemmatizer=neural_lemmatizer, neural=neural)
+        _activate(neural=neural)
         if with_confidence:
             from aegean.greek import calibrate
 
@@ -210,9 +203,10 @@ def export(
     print(f"wrote {n} review rows to {output}", file=sys.stderr)
     if analysis_path is not None:
         print(f"saved generated analysis to {analysis_path}", file=sys.stderr)
-    hint = _apply_hint(str(analysis_path) if analysis_path is not None else corpus,
-                       output, annotate=False, tagger=False, lemmatizer=False,
-                       neural_lemmatizer=False, neural=False)
+    hint = _apply_hint(
+        str(analysis_path) if analysis_path is not None else corpus,
+        output, annotate=False, neural=False,
+    )
     print(f"record field decisions or corrections, then:  {hint}")
 
 
@@ -229,9 +223,6 @@ def apply(
         help="Generate a new analysis before applying old correction-only tables. "
              "Bound snapshots require the saved export analysis; a fresh run is stale even if values repeat.",
     ),
-    tagger: bool = TAGGER_OPT,
-    lemmatizer: bool = LEMMATIZER_OPT,
-    neural_lemmatizer: bool = NEURAL_LEMM_OPT,
     neural: bool = NEURAL_OPT,
 ) -> None:
     """Apply optional field decisions and corrections, retaining predictions and history.
@@ -250,8 +241,7 @@ def apply(
         raise fail(f"no review table at {table} (create one with `aegean review export`)")
     c = load_corpus(corpus)
     if annotate:
-        _activate(tagger=tagger, lemmatizer=lemmatizer,
-                  neural_lemmatizer=neural_lemmatizer, neural=neural)
+        _activate(neural=neural)
         c = greek.annotate_corpus(c)
     try:
         corrected = from_review_table(table, c, reviewer=reviewer)
@@ -282,9 +272,6 @@ def merge(
     annotate: bool = typer.Option(
         False, "--annotate", help="Generate an analysis for old correction-only tables; bound snapshots require the saved export analysis.",
     ),
-    tagger: bool = TAGGER_OPT,
-    lemmatizer: bool = LEMMATIZER_OPT,
-    neural_lemmatizer: bool = NEURAL_LEMM_OPT,
     neural: bool = NEURAL_OPT,
 ) -> None:
     """Combine several reviewers' decisions and corrections on copies of one export.
@@ -309,8 +296,7 @@ def merge(
     if annotate:
         from aegean import greek
 
-        _activate(tagger=tagger, lemmatizer=lemmatizer,
-                  neural_lemmatizer=neural_lemmatizer, neural=neural)
+        _activate(neural=neural)
         c = greek.annotate_corpus(c)
     # Always merge in report mode so the conflicts are structured and can be shown; the
     # --on-conflict flag then decides whether an unresolved conflict is a failure.
@@ -384,6 +370,5 @@ def merge(
         with writing(output):
             merged.to_csv(output)
         print(f"wrote {len(merged.rows)} merged review rows to {output}", file=sys.stderr)
-        hint = _apply_hint(corpus, output, annotate=annotate, tagger=tagger, lemmatizer=lemmatizer,
-                           neural_lemmatizer=neural_lemmatizer, neural=neural)
+        hint = _apply_hint(corpus, output, annotate=annotate, neural=neural)
         print(f"then:  {hint}")

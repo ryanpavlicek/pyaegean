@@ -221,7 +221,12 @@ def test_loopback_http_server_routes_and_security_guards() -> None:
         st_css, ct_css, css = _get(f"{srv.url}styles.css")
         assert st_css == 200 and "text/css" in ct_css and b"--font-greek" in css
         st_js, ct_js, js = _get(f"{srv.url}app.js")
-        assert st_js == 200 and "javascript" in ct_js and b"renderSyntaxSvg" in js
+        assert st_js == 200 and "javascript" in ct_js and b"./js/reading.js" in js
+        st_mod, ct_mod, mod_js = _get(f"{srv.url}js/reading.js")
+        assert st_mod == 200 and "javascript" in ct_mod and b"renderSyntaxSvg" in mod_js
+        with pytest.raises(urllib.error.HTTPError) as bad_js:
+            _get(f"{srv.url}js/nonexistent.js")
+        assert bad_js.value.code == 404
         st_fav, ct_fav, fav = _get(f"{srv.url}favicon.ico")
         assert st_fav == 200 and "svg" in ct_fav and b"<svg" in fav
 
@@ -329,8 +334,8 @@ def test_loopback_http_server_routes_and_security_guards() -> None:
         assert nf_info.value.code == 404
 
 
-def test_cli_browse_and_tui_browser_integration() -> None:
-    """`aegean browse --help`, lazy `aegean.browser`, and TUI web launch hook all resolve cleanly."""
+def test_cli_browse_integration() -> None:
+    """`aegean browse --help` and lazy `aegean.browser` resolve cleanly."""
     import re
 
     assert "browser" in dir(aegean)
@@ -353,20 +358,6 @@ def test_cli_browse_and_tui_browser_integration() -> None:
     assert "--neural" in plain
     assert "--offline" in plain
 
-    pytest.importorskip("textual")
-    from aegean.tui.app import AegeanApp
-
-    app = AegeanApp(corpus="greek")
-    binding_keys = [getattr(b, "key", None) for b in app.BINDINGS if hasattr(b, "key")]
-    assert "v" in binding_keys
-    app.action_open_browser(open_browser=False)
-    try:
-        assert app._browser_server is not None
-        assert app._browser_server.url.startswith("http://localhost:")
-    finally:
-        app.on_unmount()
-        assert app._browser_server is None
-
 
 def test_browser_transliteration_and_staged_setup_endpoints() -> None:
     """Live HTTP verification for /api/transliterate-suggest, Latin search auto-resolve, and /api/setup/plan."""
@@ -383,11 +374,11 @@ def test_browser_transliteration_and_staged_setup_endpoints() -> None:
         assert 'id="search-translit-banner"' in html_text
         assert 'id="exp-setup-panel"' in html_text
 
-        st_js, raw_js = _get(f"{srv.url}app.js")
-        assert st_js == 200
-        js_text = raw_js.decode("utf-8")
-        assert "attachGreekAutocomplete" in js_text
-        assert "runStagedSetup" in js_text
+        st_ev, raw_ev = _get(f"{srv.url}js/events.js")
+        st_lib, raw_lib = _get(f"{srv.url}js/library.js")
+        assert st_ev == 200 and st_lib == 200
+        assert "attachGreekAutocomplete" in raw_ev.decode("utf-8")
+        assert "runStagedSetup" in raw_lib.decode("utf-8")
 
         # 2. Predictive transliteration suggestions endpoint
         st_tr, raw_tr = _get(f"{srv.url}api/transliterate-suggest?q=anthr&limit=5")
@@ -594,10 +585,14 @@ def test_browser_catalog_suggest_and_predictive_wiring() -> None:
         # 2. Static HTML/JS/CSS wiring guards (regressions from 0.80.0)
         st_html, raw_html = _get(srv.url)
         st_js, raw_js = _get(f"{srv.url}app.js")
+        st_core, raw_core = _get(f"{srv.url}js/core.js")
+        st_ev, raw_ev = _get(f"{srv.url}js/events.js")
+        st_lib, raw_lib = _get(f"{srv.url}js/library.js")
+        st_rd, raw_rd = _get(f"{srv.url}js/reading.js")
         st_css, raw_css = _get(f"{srv.url}styles.css")
-        assert st_html == 200 and st_js == 200 and st_css == 200
+        assert st_html == 200 and st_js == 200 and st_core == 200 and st_ev == 200 and st_lib == 200 and st_rd == 200 and st_css == 200
         html_text = raw_html.decode("utf-8")
-        js_text = raw_js.decode("utf-8")
+        js_text = "\n".join(b.decode("utf-8") for b in (raw_js, raw_core, raw_ev, raw_lib, raw_rd))
         css_text = raw_css.decode("utf-8")
 
         # apiGet MUST accept and serialize query params via URLSearchParams
@@ -650,7 +645,7 @@ def test_browser_catalog_suggest_and_predictive_wiring() -> None:
         probe = r"""
 const fs = require("fs");
 const js = fs.readFileSync(process.argv[1], "utf8");
-const m = js.match(/async function apiGet\(url, params(?:, [A-Za-z0-9_]+)?\)\s*\{[\s\S]*?\n  \}/);
+const m = js.match(/async function apiGet\(url, params(?:, [A-Za-z0-9_]+)?\)\s*\{[\s\S]*?\n\}/);
 if (!m) throw new Error("apiGet(url, params) missing");
 const urls = [];
 global.fetch = async (u) => {
@@ -676,8 +671,8 @@ const apiGet = eval("(" + m[0] + ")");
   }
 })().catch((e) => { console.error(e); process.exit(1); });
 """
-        app_js_path = str(Path(__file__).resolve().parents[1] / "src" / "aegean" / "browser" / "static" / "app.js")
-        proc = subprocess.run([node_bin, "-e", probe, app_js_path], capture_output=True, text=True, check=False)
+        core_js_path = str(Path(__file__).resolve().parents[1] / "src" / "aegean" / "browser" / "static" / "js" / "core.js")
+        proc = subprocess.run([node_bin, "-e", probe, core_js_path], capture_output=True, text=True, check=False)
         assert proc.returncode == 0, proc.stderr
 
 

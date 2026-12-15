@@ -110,9 +110,9 @@ def _rich_lemmatizer_active(greek_pipeline: GreekPipeline | None = None) -> bool
     if greek_pipeline is not None:
         # An explicit instance is isolated from every legacy module-level backend.
         return greek_pipeline.neural_active
-    from ..greek import joint, lemmatizer, neural_lemmatizer, treebank
+    from ..greek import joint, treebank
 
-    return any(m.active() is not None for m in (joint, treebank, neural_lemmatizer, lemmatizer))
+    return any(m.active() is not None for m in (joint, treebank))
 
 
 def _selected_pipeline(
@@ -992,6 +992,7 @@ from .eval import (  # noqa: E402
 )
 
 from ._local import (  # noqa: E402
+    DEFAULT_CHUNK_CHARS,
     LOCAL_MT_DEFAULT_QUANT,
     LOCAL_MT_MODELS,
     LOCAL_MT_PROMPT_VERSION,
@@ -999,17 +1000,22 @@ from ._local import (  # noqa: E402
     LOCAL_MT_REPO,
     LOCAL_MT_SYSTEM_PROMPT,
     LocalMTModelSpec,
+    TranslationMemoryMatch,
     build_local_mt_prompt,
+    chunk_greek_passage,
     download_local_mt_model,
     local_mt_models,
     local_mt_path,
     local_mt_status,
     probe_local_servers,
     render_ollama_modelfile,
+    retrieve_translation_memory,
     translate_local,
+    translate_local_stream,
 )
 
 __all__ = [
+    "DEFAULT_CHUNK_CHARS",
     "DEFAULT_FIDELITY_CASES",
     "EVAL_REGISTERS",
     "FIDELITY_DIMENSIONS",
@@ -1029,7 +1035,9 @@ __all__ = [
     "LocalMTModelSpec",
     "TranslationConfigSpec",
     "TranslationEvalCase",
+    "TranslationMemoryMatch",
     "build_local_mt_prompt",
+    "chunk_greek_passage",
     "download_local_mt_model",
     "evaluate_translation_fidelity",
     "grounding_for",
@@ -1039,7 +1047,9 @@ __all__ = [
     "probe_local_servers",
     "render_ollama_modelfile",
     "render_fidelity_report",
+    "retrieve_translation_memory",
     "score_translation_case",
     "translate",
     "translate_local",
+    "translate_local_stream",
 ]

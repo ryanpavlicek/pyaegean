@@ -20,9 +20,9 @@ travels with the text.
 
 | Register | Scope | Marking | What a wrong result means |
 |---|---|---|---|
-| **Established** | Facts carried from editions, lexica, and Unicode: Linear B and Cypriot sign values, Greek lexicon and morphology (Perseus AGDT, LSJ), bundled transliterations, and the find-site gazetteer. | Source citations via `info`/`cite`, [Data & Provenance](Data-and-Provenance), and `NOTICE`. | A **correction** against the source. |
-| **Measured** | Model accuracies evaluated on held-out folds without training leakage (Greek lemmatizer, tagger, parser, joint neural pipeline, and the dense semantic/intertextual encoder `grc-embed-v1`). | Reproducible protocol and figures in [Benchmarks](Benchmarks) and [Methodology](Methodology). | A **reproduction or challenge** to the measurement. |
-| **Exploratory** | Analytical output over undeciphered scripts (cross-linguistic distances, morphological clusters, structure heuristics, metrological estimates), cross-sentence Greek pro-drop/anaphora tracking (`greek.track_discourse`), epigraphic and papyrological lacuna restoration (`grc-restore-v1`, `greek.restore_leiden`), and all AI-layer output. | `[EXPLORATORY …]` prefix, `exploratory=True` flag, amber/red badge, and auditable provenance/`trace()`. | A **validation** (confirmation or refutation). |
+| **Established** | Facts carried from editions, lexica, and Unicode: Linear B and Cypriot sign values, Greek lexicon and morphology (Perseus AGDT, LSJ), and bundled transliterations. | Source citations via `info`/`cite`, [Data & Provenance](Data-and-Provenance), and `NOTICE`. | A **correction** against the source. |
+| **Measured** | Model accuracies evaluated on held-out folds without training leakage (Greek offline baseline, joint neural pipeline `grc-joint-v4`, dense semantic/intertextual encoder `grc-embed-v1`, and exploratory lacuna restorer `grc-restore-v1`). | Reproducible protocol and figures in [Benchmarks](Benchmarks) and [Methodology](Methodology). | A **reproduction or challenge** to the measurement. |
+| **Exploratory** | Analytical output over undeciphered scripts (cross-linguistic distances, morphological clusters, structure heuristics), cross-sentence Greek pro-drop/anaphora tracking (`greek.track_discourse`), epigraphic and papyrological lacuna restoration (`grc-restore-v1`, `greek.restore_leiden`), and all AI-layer output. | `[EXPLORATORY …]` prefix, `exploratory=True` flag, amber/red badge, and auditable provenance/`trace()`. | A **validation** (confirmation or refutation). |
 
 Limits imposed by evidence, licensing, engineering scope, and deliberate
 trade-offs are catalogued on [Limitations](Limitations).
@@ -96,7 +96,7 @@ print(p.cite())    # one-line citation with edition and URL
 ```
 
 The bundled `linearb` dataset is an 18-tablet illustrative sample for offline
-use, not a full corpus; `aegean info linearb` states this explicitly:
+use; `aegean info linearb` states this scope explicitly:
 
 ```bash
 aegean info linearb
@@ -283,13 +283,11 @@ prompt provenance, and supplied local evidence.
 
 | Capability | Python | CLI | Function |
 |---|---|---|---|
-| Translate | `ai.translate(text, …)` | `aegean ai translate` | Locally grounded LLM translation |
+| Translate (hybrid) | `translate.translate(text, …)` / `ai.translate(text, …)` | `aegean ai translate` | Locally grounded LLM translation |
+| Translate (local specialist) | `translate.translate_local(text, …)` / `translate_local_stream` | `aegean ai translate-local` | Local Ancient Greek specialist GGUF translator with chunking, streaming, and offline translation memory |
 | Gloss | `ai.gloss(text, …)` | `aegean ai gloss` | Interlinear word-by-word gloss |
 | Decipher | `ai.decipher_hypotheses(seq, …)` | `aegean ai hypotheses` | Evidence-linked Linear A hypotheses |
 | NLP assist | `ai.nlp_assist(text, …)` | — | Context disambiguation for ambiguous lemmas/POS |
-| Ask | `ai.ask(q, grounding=…)` | `aegean ai ask` | Answer constrained to supplied grounding |
-| Summarize | `ai.summarize(text, …)` | `aegean ai summarize` | Excerpt summary |
-| Extract | `ai.extract(text, schema=…)` | `aegean ai extract` | Structured JSON extraction into `result.data` |
 
 Providers install as optional extras; hosted providers require API keys, while
 `local` connects to a local OpenAI-compatible server without a key:
@@ -435,13 +433,13 @@ for target files and test requirements.
 
 ### 6.1 Filing a correction
 
-An error in established data (sign value, gloss, lemma, coordinate) is a bug.
-Provide the corrected value and its published authority. Common target files:
+An error in established data (sign value, gloss, lemma, or bridge reading) is a
+bug. Provide the corrected value and its published authority. Common target
+files:
 
 | Correction type | File |
 |---|---|
 | Sign sound value, variant glyph, or attribute | `src/aegean/data/bundled/<script>/signs.json` |
-| Missing Pleiades ID for a find-site | `src/aegean/data/bundled/geo/site_coordinates.json` (include Pleiades URI) |
 | Missing closed-class Greek form (article, particle, pronoun) | `src/aegean/greek/pos.py` |
 
 ### 6.2 Filing a validation
@@ -467,7 +465,6 @@ greek.syllabify("προσφέρω")   # ['προσ', 'φέ', 'ρω']  (curated c
 |---|---|---|
 | Syllabification exception | `_EXCEPTIONS` in `src/aegean/greek/syllabify.py` | Rejoins to the original word and differs from phonotactic rules |
 | Sign-inventory entry | `src/aegean/data/bundled/<script>/signs.json` | Inventory round-trips; sourced value |
-| Gazetteer alignment (Pleiades ID) | `src/aegean/data/bundled/geo/site_coordinates.json` | Valid coordinates and URI |
 | Association / collocation measure | `src/aegean/analysis/collocation.py` | Golden-value test and literature citation |
 | Closed-class Greek form | `src/aegean/greek/pos.py` | Lexicon coverage test |
 | Benchmark sentence (gold lemma/POS) | `aegean.greek.benchmark` | Scored in harness; edition cited |

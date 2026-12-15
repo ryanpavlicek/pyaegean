@@ -5,15 +5,15 @@ tokenization, syllabification, accentuation, sandhi, scansion, IPA,
 POS/lemma/morphology/parsing, grammatical constructions, SVG dependency and
 clause diagrams, exploratory discourse tracking, morpho-syntactic search, verb
 valency profiling, scholarly handouts, dense semantic embeddings and
-intertextual parallels, dictionaries, Perseus & First1KGreek literary works,
-CoNLL-U, interoperability bundles, and benchmark reproductions) and annotation
-review workflows (`aegean review …`).
+intertextual parallels, exploratory lacuna restoration, dictionaries, Perseus &
+First1KGreek literary works, CoNLL-U, and benchmark reproductions) and
+annotation review workflows (`aegean review …`).
 
 For Greek New Testament editions, early manuscripts, Strong's lexicon,
 Septuagint (LXX), and patristic commentaries, see
 [CLI: Biblical & Koine Greek](CLI-Bible).
 
-Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [CLI: Corpora, Library, Analysis & Data](CLI-Corpora) · [CLI: Biblical & Koine Greek](CLI-Bible) · [CLI: AI & MCP](CLI-AI)
+Back to [CLI Overview](CLI) · [CLI Cheatsheet](CLI-Cheatsheet) · [CLI: Corpora, Library & Analysis](CLI-Corpora) · [CLI: Biblical & Koine Greek](CLI-Bible) · [CLI: AI & MCP](CLI-AI)
 
 ---
 
@@ -354,17 +354,17 @@ positional `MORE_SOURCES`), `--compare`, `--max-examples` (`3` default),
 - **`constructions`** recognizes 23 canonical Ancient Greek grammatical
   constructions across 16 Smyth/BDF families (list them with `--list-kinds`,
   filter with repeatable `--kind`). Accepts inline `TEXT` (or `-` for stdin) or
-  `-s/--source` (`.conllu`, `.db`, `.json`, or corpus ID), plus `--neural` or
-  `--parser`, `-o/--output`, and `--json`.
+  `-s/--source` (`.conllu`, `.db`, `.json`, or corpus ID), plus `--neural`,
+  `-o/--output`, and `--json`.
 - **`diagram`** renders zero-dependency SVG dependency arcs (`--mode arcs`,
   default), SVG clause-indentation diagrams (`--mode clauses`), plain-text
   outlines (`--mode text`), or standalone HTML (`--mode html`) with `--theme
   light|dark|print`, `--sentence N` (1-based), `--no-constructions`,
-  `--neural`/`--parser`, and `-o/--output`.
+  `--neural`, and `-o/--output`.
 - **`discourse`** runs exploratory rule-based pro-drop, anaphora, and
   entity-chain tracking across sentences (`--max-distance` default `5`,
-  `--source`, `--neural`/`--parser`, `-o/--output`, `--json`). Treat linked
-  chains as exploratory hypotheses rather than verified coreference.
+  `--source`, `--neural`, `-o/--output`, `--json`). Treat linked chains as
+  exploratory hypotheses rather than verified coreference.
 - **`handout`** exports an annotated Greek passage from positional `[SOURCE]`
   (`.db`, `.json`, `.conllu`, or corpus ID) or `--text TEXT` (`-` for stdin) to
   `-f/--format latex|markdown|docx|bibtex` using `-t/--template
@@ -448,13 +448,8 @@ prebuilt index to the local cache (noted on stderr); later runs stay offline.
 
 | flag | activates | first-use cost |
 |---|---|---|
-| `--treebank` | Perseus AGDT lexicon | shared prebuilt AGDT bundle; ~75 MB source fallback |
-| `--tagger` | generalizing POS tagger | shared prebuilt AGDT bundle; source training fallback |
-| `--lemmatizer` | edit-tree lemmatizer | shared prebuilt AGDT bundle; source training fallback |
-| `--parser` | pure-Python arc-eager dependency parser | shared prebuilt AGDT bundle; source training fallback |
-| `--neural-lemmatizer` | GreTa seq2seq lemmatizer (`[neural]`) | ~232 MB model |
+| `--treebank` | Perseus AGDT lexicon | prebuilt `agdt-derived` bundle; ~75 MB source fallback |
 | `--neural` | joint neural tagger/parser/lemmatizer (`grc-joint-v4`, `[neural]`) | ~179 MB model |
-| `--neural-variant LABEL` | Runtime artifact for `--neural`: `default`, `fast`, `compact`, `balanced` (only `default` currently exists) | no extra download unless a separate artifact is released |
 | `grc-embed` (auto via `embed` / `parallels` / `index-semantic` / `find --mode semantic\|hybrid`) | dense semantic & cross-lingual bi-encoder (`grc-embed-v1`, `[neural]`, `greek.use_embedder()`) | ~115 MB tar.gz (110.1 MiB) |
 | `grc-restore` (auto via `restore`) | exploratory exact-length lacuna restorer (`grc-restore-v1`, `[neural]`, `greek.use_restorer()`) | ~134 MB tar.gz (128.1 MiB) |
 | `greek gloss --dict <id>` | dictionary glossing (`lsj` default, `middle-liddell`, `cunliffe`, `autenrieth`, `betant`, `mather`, `thayer`, `abbott-smith`, or bundled `dodson`) | ~130 KB–15 MB prebuilt index per fetched dictionary (`dodson` bundled offline; `lsj` ~15 MB index with ~270 MB source fallback) |
@@ -462,9 +457,8 @@ prebuilt index to the local cache (noted on stderr); later runs stay offline.
 ```bash
 # downloads the model once, then runs offline:
 aegean greek pipeline "ἐν ἀρχῇ ἦν ὁ λόγος." --neural
-aegean greek pipeline "ἐν ἀρχῇ ἦν ὁ λόγος." --neural --neural-variant default
 aegean greek parse "ἐν ἀρχῇ ἦν ὁ λόγος" --neural          # UD dependency tree
-aegean greek tag "…" --treebank --tagger                  # AGDT lookup + perceptron tagger
+aegean greek tag "…" --treebank                           # AGDT attested-gold lookup
 ```
 
 ### Loading Greek literary works
@@ -679,8 +673,8 @@ the raw MISC entry undecoded.
 ### Reproducing published evaluations (`eval`)
 
 `aegean greek eval TARGET` runs the official evaluation scripts against fetched
-gold data. Supported targets: `ud`, `proiel`, `nt`, `papygreek`, `verse`,
-`dbbe`, `tagger`, `lemmatizer`, `parser`.
+gold data. Supported targets: `ud`, `proiel`, `nt`, `papygreek`, `verse`, and
+`dbbe`.
 
 ```bash
 # fetches gold data and the model on first run:
@@ -730,12 +724,10 @@ Published figures and protocols live on [Benchmarks](Benchmarks),
 
 #### Worked evaluation run
 
-The pure-Python tagger on the Perseus `dev` split (using the cached
-`agdt-derived` bundle):
+The zero-dependency offline baseline on the Perseus `dev` split:
 
 ```bash
-aegean greek eval ud --fold perseus --split dev --tagger
-# aegean: activating the POS tagger (first use may download/build)…   [stderr]
+aegean greek eval ud --fold perseus --split dev
 ```
 ```text
               eval: ud
@@ -745,7 +737,7 @@ aegean greek eval ud --fold perseus --split dev --tagger
 │ treebank    │ perseus            │
 │ split       │ dev                │
 │ parsed      │ False              │
-│ upos        │ 0.8262480234922069 │
+│ upos        │ 0.5426248023492207 │
 │ xpos        │ 0.0                │
 │ ufeats      │ 0.36638807318726   │
 │ lemma       │ 0.6045629094194714 │
@@ -757,11 +749,12 @@ aegean greek eval ud --fold perseus --split dev --tagger
 └─────────────┴────────────────────┘
 ```
 
-Only stages active under the chosen backend flag populate metrics: `--tagger`
-runs no parser, leaving `parsed=False` and `uas`/`las`/`clas` as `None`,
-whereas `--neural` fills dependency metrics too. These `dev`-split numbers are a
-local check; official test-split numbers and evaluation protocols are recorded
-on [Benchmarks](Benchmarks) and [Greek NLP](Greek-NLP).
+Only stages active under the chosen backend flag populate metrics: the offline
+baseline runs no parser, leaving `parsed=False` and `uas`/`las`/`clas` as
+`None`, whereas `--neural` populates full POS, morphology, lemma, and
+dependency metrics. These `dev`-split numbers are a local check; official
+test-split numbers and evaluation protocols are recorded on
+[Benchmarks](Benchmarks) and [Greek NLP](Greek-NLP).
 
 ---
 
@@ -769,11 +762,9 @@ on [Benchmarks](Benchmarks) and [Greek NLP](Greek-NLP).
 
 The review workflow exports machine annotations to CSV for human verification,
 merges multi-reviewer sheets, and writes verified corrections back with full
-attribution and history. Exported CSVs can be edited in a spreadsheet or
-reviewed interactively in the terminal with
-`aegean tui --review review.csv` (or
-`aegean tui --review alice.csv --review bob.csv --corpus analysis.json`; see
-[TUI → Annotation review (`r`)](TUI#annotation-review-r)).
+attribution and history. Exported CSVs can be edited in a spreadsheet, or
+individual scholars can inspect and proof annotations inline in
+`aegean browse` ([Greek Visual Browser](Greek-Browser)).
 
 | Command | Purpose | Key flags | Example |
 |---|---|---|---|
@@ -855,8 +846,7 @@ aegean review export analysis.json --selection flagged -o triage.csv
 aegean review export greek --annotate --neural --with-confidence --confidence-domain literary \
     --layout editable --priority calibrated-risk --budget 50 -o queue.csv
 
-# 4. Review in a spreadsheet or in `aegean tui --review alice.csv --review bob.csv --corpus analysis.json`,
-#    then merge and apply against the saved annotated corpus:
+# 4. Edit copies in a spreadsheet, then merge and apply against the saved annotated corpus:
 aegean review merge alice.csv bob.csv -c analysis.json -o merged.csv --on-conflict report
 aegean review apply analysis.json merged.csv -o greek-reviewed.json --reviewer "Review team"
 ```
@@ -871,7 +861,7 @@ attribution in `reviewer_records`. See
 `--layout full` (default) includes all guarded `alignment_*` and `form_*`
 columns plus `form_state_json` inline. `--layout editable` puts decision and
 correction columns first and stores immutable snapshot and provenance columns in
-a SHA-256-bound `<name>.companion.json` sidecar that `review merge`,
-`review apply`, and `aegean tui --review` load automatically. Both layouts
-reject rows whose form state no longer matches the corpus; older review CSVs
-without form columns remain readable under token-text and identity checks.
+a SHA-256-bound `<name>.companion.json` sidecar that `review merge` and
+`review apply` load automatically. Both layouts reject rows whose form state no
+longer matches the corpus; older review CSVs without form columns remain
+readable under token-text and identity checks.

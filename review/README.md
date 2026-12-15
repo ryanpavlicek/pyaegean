@@ -27,8 +27,9 @@ only while diagnosing a local change; a dirty run is not a clean reproduction.
 
 A pass means that the bounded records named in
 [`review-manifest-v1.json`](review-manifest-v1.json) have their reviewed bytes and
-that the small deterministic package journey matches its reviewed result. This is a
-tamper-evident receipt, not a claim that every number has been independently rerun.
+that the small deterministic package journey matches its reviewed result. This
+receipt verifies file integrity and the offline fixture without rerunning every
+published benchmark.
 
 The offline benchmark is a project-authored regression fixture. Its counts are not
 the published neural accuracy rows. The neural rows require separately downloaded
@@ -64,8 +65,8 @@ flowchart LR
 | What is known not to work or not to be known? | [Limitations register](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations) |
 | What has and has not received outside review? | [Validation and review](https://github.com/ryanpavlicek/pyaegean/wiki/Validation-and-Review) |
 
-The manifest is the authoritative list of files checked by the command. The table is
-an orientation aid, not a second manifest.
+The manifest is the authoritative list of files checked by the command; this table
+serves as a quick index.
 
 ## Limitations to examine first
 
@@ -73,7 +74,7 @@ an orientation aid, not a second manifest.
 | --- | --- | --- |
 | Linear A and Cypro-Minoan | Undeciphered; analytical and generated results are exploratory | [Limits of the evidence](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#limits-of-the-evidence-not-fixable-by-code) |
 | Fetched corpora and models | Some assets are kept out of the wheel because of size or license terms | [Limits of licensing](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#limits-of-licensing-fixable-only-by-permission) |
-| Baseline Greek NLP | The no-download rules are useful floors, not the accuracy tier | [Measured accuracy boundaries](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#measured-accuracy-boundaries) |
+| Baseline Greek NLP | The no-download rules provide a fast floor with lower accuracy than the neural tier | [Measured accuracy boundaries](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations#measured-accuracy-boundaries) |
 | Neural Greek NLP (`grc-joint-v4`) | Accuracy changes by domain and annotation convention (bare apposition `cc` drift was historical in `v3` and corrected in `v4`) | [`docs/benchmarks.md`](../docs/benchmarks.md) |
 | `grc-embed-v1` semantic retrieval | Dense retrieval trails lexical search on verbatim Greek quotations; use hybrid RRF for Greek-to-Greek queries | [`docs/benchmarks.md`](../docs/benchmarks.md) |
 | `grc-restore-v1` lacuna restoration | Exact-length (1 to 20 NFC character) epigraphic and papyrological proposals are always `exploratory=True` hypotheses, never attested readings | [`docs/benchmarks.md`](../docs/benchmarks.md) |

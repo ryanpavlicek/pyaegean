@@ -26,27 +26,25 @@ pip install -e ".[dev]"
 ```
 
 For full-stack work including the neural Greek pipeline, install
-`pip install -e ".[dev,all]"` (`[all]` includes `[neural]`; `[parquet]` stays a
-separate opt-in because of its compiled dependency). For framework adapters, add
-`pip install -e ".[dev,all,interop]"` (CLTK installs on Python 3.13+ only).
+`pip install -e ".[dev,all]"` (`[all]` includes `[neural]`; `[local-mt]` stays a
+separate optional extra for in-process GGUF loading).
 
-The default `pytest` run excludes `framework_interop`, `released_wheel`, and
-`neural_integration` markers while running core schemas, bundles, CLI behavior,
-lazy imports, and missing-extra errors. Run real spaCy, Stanza, and CLTK adapter
-tests with `pytest -m framework_interop`.
+The default `pytest` run excludes `released_wheel` and `neural_integration`
+markers while running core schemas, bundles, CLI and browser behavior, lazy
+imports, and missing-extra errors.
 
 Verify the install:
 
 ```bash
 python -c "import aegean; print(aegean.__version__, aegean.registered_scripts())"
-# 0.83.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
+# 0.84.0 ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 ```
 
 ### What `[dev]` installs
 
 `pip install -e ".[dev]"` installs test runners, linters, build tools, static
 API validation, and the optional runtime extras exercised by the core test
-matrix. Real framework-adapter tests also need `[interop]`:
+matrix:
 
 | Tool | Role |
 | --- | --- |
@@ -57,13 +55,10 @@ matrix. Real framework-adapter tests also need `[interop]`:
 | `griffelib`, `PyYAML` | static validation of the public API facade (`scripts/check_api.py`) |
 | `build`, `twine` | wheel/sdist builds and PyPI metadata validation |
 | `nbmake`, `ipykernel` | execute example notebooks under pytest |
-| `pandas` | DataFrame interop tests (`[data]`) |
+| `pandas` | DataFrame interop and CSV export tests (`[data]`) |
 | `typer`, `rich`, `prompt_toolkit` | `aegean` CLI and REPL (`[cli]`) |
 | `lxml` | Linear B DAMOS EpiDoc import and schema validation (`[epidoc]`); generic token-carrier EpiDoc uses stdlib XML |
-| `spaCy`, `Stanza`, `CLTK` | real-object interop tests when `[interop]` is installed (CLTK requires Python 3.13+) |
-| `matplotlib` | static plotting (`[viz]`) |
 | `mcp` | `aegean-mcp` Model Context Protocol server (`[mcp]`) |
-| `textual` | `aegean tui` terminal UI (`[tui]`) |
 
 `[dev]` excludes `[neural]` (`onnxruntime`, `tokenizers`, `numpy`) and AI
 provider SDKs; tests requiring models or provider keys skip when absent. Install
@@ -100,7 +95,6 @@ locally anytime:
 ```bash
 python scripts/check_assets.py                 # verify every pinned URL resolves
 python scripts/check_assets.py --verify-hashes # verify release asset SHA-256 digests (slow)
-python scripts/check_gazetteer.py              # verify Pleiades-linked find-site coordinates
 ```
 
 Quick corpus smoke check:
@@ -124,7 +118,7 @@ untyped optional libraries sit under `ignore_missing_imports`:
 
 ```bash
 mypy
-# Success: no issues found in 253 source files
+# Success: no issues found in ... source files
 ```
 
 **3. Tests (pytest).** Run the full suite or a focused file:
@@ -135,11 +129,10 @@ pytest tests/test_numerals.py -q
 # ......                                                                   [100%]
 ```
 
-Run in parallel with `pytest -n auto --dist loadgroup`. `tests/conftest.py` pins
-TUI Pilot tests to a single worker group (use `--dist loadgroup`, not
-`loadfile`). CI runs `pytest -n auto --dist loadgroup` across Python 3.10–3.15
-with `--cov=aegean --cov-report=term-missing` (`COVERAGE_CORE=sysmon`) on
-Python 3.12.
+Run in parallel with `pytest -n auto --dist loadgroup`. CI runs
+`pytest -n auto --dist loadgroup` across Python 3.10–3.15 with
+`--cov=aegean --cov-report=term-missing` (`COVERAGE_CORE=sysmon`) on Python
+3.12.
 
 **4. Footprint guard.** Verifies that `import aegean` stays fast and pulls zero
 heavy dependencies. Run against a core-only install (no extras) for a clean
@@ -158,7 +151,7 @@ Wheel check confirming code and JSON only (no binaries):
 
 ```bash
 python scripts/check_footprint.py --wheel "dist/*.whl"
-# wheel dist/pyaegean-0.83.0-py3-none-any.whl: ... KB uncompressed, ... files
+# wheel dist/pyaegean-0.84.0-py3-none-any.whl: ... KB uncompressed, ... files
 # OK  nothing-heavy-bundled
 ```
 
@@ -166,7 +159,7 @@ Metadata check for PyPI:
 
 ```bash
 python -m twine check dist/*
-# Checking dist/pyaegean-0.83.0-py3-none-any.whl: PASSED
+# Checking dist/pyaegean-0.84.0-py3-none-any.whl: PASSED
 ```
 
 ### The footprint guard in detail
@@ -180,25 +173,23 @@ and a 9 MiB uncompressed wheel ceiling:
 | **import-fast** | (no args) | fastest of 5 cold subprocess imports (after 1 warmup) stays under 750 ms on Windows and 500 ms in CI |
 | **nothing-heavy-bundled** | `--wheel <path>` | wheel contains code and JSON only (no `.so`, `.pyd`, `.dll`, `.onnx`, `.npy`, `.gz`, …) under the 9 MiB ceiling |
 
-Watched modules: `pandas`, `numpy`, `scipy`, `lxml`, `anthropic`, `openai`,
-`google`, `torch`, `onnxruntime`, `tokenizers`, `transformers`, `geopandas`,
-`shapely`, `textual`, `markdown_it`, `pyarrow`, `matplotlib`, `plotly`, `spacy`,
-`stanza`, `cltk`, `mcp`, `typer`, `rich`, `prompt_toolkit`, plus stdlib
-`sqlite3` (unvendored by Pyodide; a top-level `import sqlite3` breaks the
-browser demo). Import all of these lazily inside functions.
+Watched runtime packages include `pandas`, `numpy`, `scipy`, `lxml`,
+`anthropic`, `openai`, `google`, `torch`, `onnxruntime`, `tokenizers`,
+`transformers`, `mcp`, `typer`, `rich`, and `prompt_toolkit` (alongside other
+heavy third-party packages), plus stdlib `sqlite3` (unvendored by Pyodide; a
+top-level `import sqlite3` breaks the browser demo). Import all optional
+packages lazily inside functions.
 
 ### What CI runs
 
-`.github/workflows/ci.yml` defines eleven jobs:
+`.github/workflows/ci.yml` defines nine jobs:
 
 | Job | Scope |
 | --- | --- |
 | **quality** | `ruff` → `mypy` → `scripts/check_api.py` on Python 3.12 |
 | **test** | parallel `pytest -n auto --dist loadgroup` across Python 3.10–3.15, with `sysmon` coverage on Python 3.12 |
 | **cross-platform** | storage, locking, Unicode, SQLite, and review tests natively on Windows and macOS |
-| **extras-ai-viz** | installs `[dev,ai,viz-interactive]` and runs offline AI SDK and Plotly tests with `-rs` skip reporting |
-| **geo** | installs `[dev,geo,parquet]` and runs the geo and Parquet test modules with `-rs` |
-| **interop** | installs `[dev,interop]` on Python 3.14 and runs real spaCy, Stanza, and CLTK adapter tests |
+| **extras-ai** | installs `[dev,ai]` and runs offline AI SDK tests with `-rs` skip reporting |
 | **neural-integration** | provisions the pinned neural model and runs bounded CPU integration, error-message, and joint batch parity tests |
 | **demo-released-wheel** | verifies `docs/demo` against the published PyPI wheel |
 | **notebooks** | executes notebooks under `notebooks/` via `nbmake` |
@@ -217,8 +208,8 @@ The build enforces two dependency rules:
 1. **Zero core third-party dependencies.** `pyproject.toml` keeps
    `dependencies = []`. Core modeling, collocation statistics, numerals, queries,
    structure detection, SQLite persistence, and research bundles use the Python
-   standard library alone. `numpy`/`pandas`, `onnxruntime`, `lxml`,
-   `matplotlib`, `textual`, and provider SDKs are optional extras.
+   standard library alone. `numpy`/`pandas`, `onnxruntime`, `lxml`, and
+   provider SDKs are optional extras.
 2. **Lazy heavy imports.** Import optional or heavy libraries inside the
    function that needs them, never at module top level, keeping cold imports
    fast and preserving Pyodide compatibility.
@@ -247,14 +238,14 @@ atomic, idempotent). See [Data and Provenance](Data-and-Provenance).
 
 ## Conventions
 
-- **Lazy heavy imports.** Import `numpy`, `pandas`, `onnxruntime`, `lxml`,
-  `textual`, and provider SDKs inside functions.
+- **Lazy heavy imports.** Import `numpy`, `pandas`, `onnxruntime`, `lxml`, and
+  provider SDKs inside functions.
 - **Script-agnostic core.** Writing systems are plugins; `aegean.core` accesses
   scripts only through `Script` and loader registries.
 - **No large/binary assets in git or wheels.** Use `aegean.data.fetch()`.
 - **Exploratory labeling.** Linear A and Cypro-Minoan are undeciphered. Mark all
-  decipherment, cross-linguistic, metrological, and AI outputs exploratory with
-  provenance in docstrings and at point of use ([Limitations](Limitations)).
+  decipherment, cross-linguistic, and AI outputs exploratory with provenance in
+  docstrings and at point of use ([Limitations](Limitations)).
 - **Parity-tested ports.** Behavior ported from the Linear A Workbench asserts
   against shared golden fixtures in `tests/fixtures/golden/` so Python and
   TypeScript outputs cannot diverge.
@@ -272,7 +263,6 @@ Well-scoped additions from `CONTRIBUTING.md`:
 | --- | --- | --- |
 | Syllabification exception | `_EXCEPTIONS` in `src/aegean/greek/syllabify.py` | verifies division rejoins to form and differs from rule output |
 | Sign-inventory fact (sound value, variant glyph, attribute) | `src/aegean/data/bundled/<script>/signs.json` | inventory tests; cite a scholarly source |
-| Gazetteer alignment (Pleiades ID) | `src/aegean/data/bundled/geo/site_coordinates.json` | `scripts/check_gazetteer.py`; include Pleiades URI |
 | Collocation / association measure | `src/aegean/analysis/collocation.py` | golden-value test + literature reference |
 | Closed-class Greek form | `src/aegean/greek/pos.py` | POS tests |
 | Gold benchmark sentence | `aegean.greek.benchmark` | cite the printed edition |
@@ -533,34 +523,28 @@ src/aegean/
                linearb/{loader,inventory,phonetic,lexicon,epidoc,damos}
                cypriot/{loader,inventory,phonetic,lexicon,analysis}
                cyprominoan/{loader,inventory}  (undeciphered — signs only)
-  analysis/    distance align collocation morphology patterns query accounting structure
-               allographs clustering commodity compare edge embeddings graph hands
-               lb_divergence multivariate null_models procrustes profiling scribal
-               segmentation seriation significance stats surprisal
-  greek/       normalize tokenize syllabify accent prosody meter phonology pos morphology lemmatize
-               pipeline treebank lexicon lexicons paradigms syntax neural_lemmatizer
-               joint _v4_codec mst udfeats lemma_rerank documentary confidence calibrate
+  analysis/    accounting align collocation commodity compare distance morphology
+               patterns query significance stats structure
+  greek/       normalize tokenize transliterate syllabify accent prosody meter phonology pos
+               morphology lemmatize pipeline treebank lexicon lexicons paradigms syntax
+               joint _v4_codec _ort mst udfeats lemma_rerank documentary confidence calibrate
                annotation_profiles model_variants syntactic_search constructions diagrams
-               discourse embed
+               discourse embed restore
                bible/{_catalogs,_editions,_lxx,_mes,_strongs,_study,_witnesses}
                proiel ud papygreek dbbe verse_eval nt_eval benchmark
-  io/          text epidoc tabular workbench rdf review interop scholarly_export
+  io/          text epidoc tabular workbench review interop scholarly_export
   bundle.py    zero-dep portable SHA-256 research bundles (aegean-research-bundle/1)
-  library.py   pack/corpus/work/model library manager
+  library.py   pack/corpus/work/model library manager (+ _setup.py staged setup)
   browser/     `aegean browse` zero-dep loopback Greek visual corpus browser (+ _workspace)
   cli/         `aegean` CLI + REPL ([cli] extra; typer + rich + prompt_toolkit)
-  tui/         `aegean tui` terminal UI ([tui] extra; textual), including
-               tui/screens/review.py and tui/_review_data.py
   db.py        SQLite corpus persistence + FTS5 + lexical/syntactic indexes (+ db_jobs.py resumable jobs)
   search.py    FTS5 lexical, dense semantic (grc-embed-v1), and hybrid RRF Greek search
-  geo/         Pleiades-aligned gazetteer (GeoDataFrames require [geo])
-  viz.py       plotting ([viz] matplotlib; [viz-interactive] plotly)
   cache.py     opt-in analysis cache
-  mcp/         MCP tool implementations + mcp_server.py (`aegean-mcp`, [mcp] extra)
+  mcp/         MCP tool implementations + mcp_server.py (`aegean-mcp`, 30 tools, [mcp] extra)
   ai/          client cache providers grounding idioms sense capabilities eval
-  translate/   hybrid morphology/lexicon + LLM translator (+ eval.py fidelity harness)
-  data/        bundled/{lineara,linearb,cypriot,cyprominoan,greek,geo}/*.json + _registry.py / fetch()
-tests/         fixtures/golden/ (+ parity, property, CLI, TUI, and corpus tests)
+  translate/   hybrid morphology/lexicon + LLM translator + local specialist _local.py (+ eval.py fidelity harness)
+  data/        bundled/{lineara,linearb,cypriot,cyprominoan,greek}/*.json + _registry.py / fetch()
+tests/         fixtures/golden/ (+ parity, property, CLI, browser, and corpus tests)
 packaging/     conda-forge/recipe.yaml (staged rattler-build v1 recipe)
 wiki/          documentation pages (synced to the GitHub wiki by CI)
 docs/          benchmarks.md, methodology.md, large-corpora.md + mkdocs API reference site
@@ -586,11 +570,11 @@ overwrites. The mkdocs API reference lives under `docs/` (built with the
 - **Check CI after local passes.** Width-sensitive tests (such as CLI `--help`
   rendering) can differ between local terminals and CI runners.
 - **Heavy and network-dependent tests** (neural models, AI providers, large
-  corpus fetches, real framework interop) run in opt-in markers or dedicated CI
-  jobs rather than the fast local gate.
+  corpus fetches) run in opt-in markers or dedicated CI jobs rather than the fast
+  local gate.
 - **Label exploratory work explicitly.** Linear A and Cypro-Minoan are
   undeciphered; sign sound values carry confidence weights, and decipherment,
-  cross-linguistic, metrological, and AI outputs must carry caveats
+  cross-linguistic, and AI outputs must carry caveats
   ([Limitations](Limitations)).
 
 See [Architecture](Architecture) for the module map and

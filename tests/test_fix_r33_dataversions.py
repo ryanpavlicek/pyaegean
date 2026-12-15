@@ -88,8 +88,21 @@ def err(app, *args: str) -> str:  # type: ignore[no-untyped-def]
     return _output(res)
 
 
+def _stdout(res) -> str:  # type: ignore[no-untyped-def]
+    try:
+        return res.stdout
+    except (ValueError, AttributeError):
+        return res.output
+
+
+def ok_json(app, *args: str):  # type: ignore[no-untyped-def]
+    res = runner.invoke(app, list(args))
+    assert res.exit_code == 0, _output(res)
+    return json.loads(_stdout(res))
+
+
 def _list_row(app, name: str) -> dict:  # type: ignore[no-untyped-def]
-    return next(r for r in json.loads(ok(app, "data", "list", "--json")) if r["name"] == name)
+    return next(r for r in ok_json(app, "library", "list", "--json") if r["id"] == name)
 
 
 # ── (A) the enumerator: exact prefix, all-versions and single-version ────────────
@@ -152,106 +165,101 @@ def test_is_downloaded_ignores_a_versioned_only_store(store) -> None:
     assert versioned_bytes("epi", store) == len(V1)
 
 
-# ── (C) data list counts versioned bytes (additive --json keys, visible column) ──
-def test_data_list_counts_versioned_bytes_when_current_present(app, store, tmp_path, monkeypatch):
+# ── (C) library list / versions account for versioned entries ────────────────
+def test_library_list_counts_versioned_bytes_when_current_present(app, store, tmp_path, monkeypatch):
     # type: ignore[no-untyped-def]
     _register(monkeypatch, tmp_path, "epi", current=CURRENT, v1=V1)
-    ok(app, "data", "fetch", "epi")  # current pin
-    ok(app, "data", "fetch", "epi", "--version", "v1")  # kept version
+    ok(app, "library", "install", "epi")  # current pin
+    data.fetch("epi", version="v1")  # kept version
     assert (store / "epi").exists() and (store / "epi@v1").exists()
 
     row = _list_row(app, "epi")
-    assert row["downloaded"] is True
-    # existing key: the footprint (now inclusive of the versioned entry)
+    assert row["installed"] is True
+    # footprint includes both current and versioned bytes
     assert row["bytes"] == len(CURRENT) + len(V1)
-    # additive keys: the versioned footprint split out, with a per-version breakdown
-    assert row["versioned_bytes"] == len(V1)
-    assert row["versioned"] == [{"version": "v1", "bytes": len(V1)}]
 
 
-def test_data_list_surfaces_a_versioned_only_dataset(app, store, tmp_path, monkeypatch):
+def test_library_versions_surfaces_a_versioned_only_dataset(app, store, tmp_path, monkeypatch):
     # type: ignore[no-untyped-def]
-    """When only a kept version is on disk, its bytes are still visible, not lost."""
+    """When only a kept version is on disk, `library versions` surfaces it as cached."""
     _register(monkeypatch, tmp_path, "epi", current=CURRENT, v1=V1)
-    ok(app, "data", "fetch", "epi", "--version", "v1")  # ONLY the kept version
+    data.fetch("epi", version="v1")  # ONLY the kept version
     assert not (store / "epi").exists()
 
-    row = _list_row(app, "epi")
-    assert row["downloaded"] is False  # the current pin is not present
-    assert row["bytes"] == len(V1)  # but the versioned bytes are surfaced
-    assert row["versioned_bytes"] == len(V1)
+    manifest = ok_json(app, "library", "versions", "--json")
+    entry = manifest["fetched"]["epi"]
+    assert entry["cached"] is False  # the current pin is not present
+    assert entry["history"][0]["version"] == "v1"
+    assert entry["history"][0]["cached"] is True
 
 
-def test_data_list_human_table_shows_versioned(app, store, tmp_path, monkeypatch):
+def test_library_versions_human_table_shows_cached_versioned_entry(app, store, tmp_path, monkeypatch):
     # type: ignore[no-untyped-def]
     _register(monkeypatch, tmp_path, "epi", current=CURRENT, v1=V1)
-    ok(app, "data", "fetch", "epi")
-    ok(app, "data", "fetch", "epi", "--version", "v1")
-    out = ok(app, "data", "list")
-    # only epi has versioned entries in this isolated store, so the word is unique to
-    # its size cell (rich wraps rather than truncates, so it survives any column squeeze)
-    assert "versioned" in out
+    data.fetch("epi", version="v1")
+    out = ok(app, "library", "versions")
+    assert "epi@v1" in out
 
 
-# ── (D) data remove reclaims the versioned entries ──────────────────────────────
+# ── (D) library remove reclaims the versioned entries ────────────────────────
 def test_remove_reclaims_current_and_versioned(app, store, tmp_path, monkeypatch):
     # type: ignore[no-untyped-def]
     _register(monkeypatch, tmp_path, "epi", current=CURRENT, v1=V1)
-    ok(app, "data", "fetch", "epi")
-    ok(app, "data", "fetch", "epi", "--version", "v1")
+    ok(app, "library", "install", "epi")
+    data.fetch("epi", version="v1")
 
-    payload = json.loads(ok(app, "data", "remove", "epi", "--json"))
+    payload = ok_json(app, "library", "remove", "epi", "--json")
     assert payload["reclaimed_bytes"] == len(CURRENT) + len(V1)  # both reclaimed
     assert not (store / "epi").exists() and not (store / "epi@v1").exists()
-    # and data versions no longer reports the kept version cached
+    # and library versions no longer reports the kept version cached
     assert data.versions()["fetched"]["epi"]["history"][0]["cached"] is False
 
 
 def test_remove_all_sweeps_versioned_entries(app, store, tmp_path, monkeypatch):
     # type: ignore[no-untyped-def]
-    _register(monkeypatch, tmp_path, "epi", current=None, v1=V1)  # BYO current slot
-    ok(app, "data", "fetch", "epi", "--version", "v1")  # only the kept version on disk
+    _register(monkeypatch, tmp_path, "epi", current=CURRENT, v1=V1)
+    ok(app, "library", "install", "epi")
+    data.fetch("epi", version="v1")
     assert (store / "epi@v1").exists()
 
-    out = ok(app, "data", "remove", "--all")
+    out = ok(app, "library", "remove", "--all")
     assert "reclaimed" in out
-    assert not (store / "epi@v1").exists()  # --all swept the orphaned versioned entry
+    assert not (store / "epi").exists() and not (store / "epi@v1").exists()
 
 
-# ── (E) surgical single-version removal ─────────────────────────────────────────
+# ── (E) surgical single-version removal & CLI validation ─────────────────────
 def test_remove_version_deletes_only_the_named_release(app, store, tmp_path, monkeypatch):
     # type: ignore[no-untyped-def]
     _register(monkeypatch, tmp_path, "epi", current=CURRENT, v1=V1)
-    # a second kept version planted directly (v2), to prove only v1 is removed
-    ok(app, "data", "fetch", "epi")
-    ok(app, "data", "fetch", "epi", "--version", "v1")
+    ok(app, "library", "install", "epi")
+    data.fetch("epi", version="v1")
     (store / "epi@v2").write_bytes(b"2" * 300)
 
-    payload = json.loads(ok(app, "data", "remove", "epi", "--version", "v1", "--json"))
-    assert payload["reclaimed_bytes"] == len(V1)
-    assert payload["removed"] == [
-        {"name": "epi@v1", "path": str(store / "epi@v1"), "bytes": len(V1)}
-    ]
+    removed = data.remove_dataset("epi", version="v1")
+    assert removed == {
+        "name": "epi@v1",
+        "path": str(store / "epi@v1"),
+        "bytes": len(V1),
+    }
     # the current pin and the other kept version are untouched
     assert (store / "epi").read_bytes() == CURRENT
     assert (store / "epi@v2").exists()
     assert not (store / "epi@v1").exists()
 
 
-def test_remove_version_not_downloaded_is_a_clean_error(app, store, tmp_path, monkeypatch):
+def test_remove_version_not_downloaded_returns_none(app, store, tmp_path, monkeypatch):
     # type: ignore[no-untyped-def]
     _register(monkeypatch, tmp_path, "epi", current=CURRENT, v1=V1)
-    ok(app, "data", "fetch", "epi")  # current present, v1 never fetched
-    out = err(app, "data", "remove", "epi", "--version", "v1")
-    assert "version 'v1'" in out and "not downloaded" in out
+    ok(app, "library", "install", "epi")  # current present, v1 never fetched
+    assert data.remove_dataset("epi", version="v1") is None
     assert (store / "epi").read_bytes() == CURRENT  # the current copy is left alone
 
 
-def test_remove_version_with_all_is_rejected(app, store) -> None:
-    out = err(app, "data", "remove", "epi", "--version", "v1", "--all")
+def test_remove_target_with_all_is_rejected(app, store) -> None:
+    out = err(app, "library", "remove", "epi", "--all")
     assert "--all" in out
 
 
-def test_remove_version_without_a_name_is_rejected(app, store) -> None:
-    out = err(app, "data", "remove", "--version", "v1")
-    assert "name a dataset" in out
+def test_remove_without_target_or_all_is_rejected(app, store) -> None:
+    out = err(app, "library", "remove")
+    assert "--all" in out

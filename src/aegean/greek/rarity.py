@@ -31,7 +31,7 @@ __all__ = ["RarityResult", "WordRarity", "terminology_rarity"]
 _FREQ_CACHE_MAXSIZE = 8
 _FREQ_CACHE_LOCK = Lock()
 _FREQ_CACHE: OrderedDict[
-    tuple[tuple[tuple[int, str, int], ...], tuple[int, int, int, int, int]],
+    tuple[tuple[tuple[int, str, int], ...], tuple[int, int, int]],
     tuple[tuple[Document, ...], Counter[str]],
 ] = OrderedDict()
 
@@ -103,14 +103,12 @@ def _reference_documents(corpus: object) -> list[Document]:
     return out
 
 
-def _backend_signature() -> tuple[int, int, int, int, int]:
-    from . import joint, lemmatizer, neural_lemmatizer, paradigms, treebank
+def _backend_signature() -> tuple[int, int, int]:
+    from . import joint, paradigms, treebank
 
     return (
         id(joint.active()),
         id(treebank.active()),
-        id(neural_lemmatizer.active()),
-        id(lemmatizer.active()),
         id(paradigms.active()),
     )
 

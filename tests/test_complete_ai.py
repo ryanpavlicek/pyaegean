@@ -291,44 +291,6 @@ def test_verify_translation_makes_exactly_one_call():
     assert len(c.calls) == 1
 
 
-# ── capabilities.ask: question embedded, NOT wrapped as untrusted source ─────
-def test_ask_embeds_question_and_grounding_without_untrusted_wrapping():
-    # ask answers a question over grounding. The question is a directive to the model, not
-    # source data, so unlike translate/gloss/summarize it is NOT wrapped in the
-    # do-not-follow markers. Assert that contract plus the grounding-only instruction.
-    c = RecordingClient()
-    r = ai.ask("What deity is invoked?", grounding=["μῆνιν: wrath of Achilles"], client=c)
-    assert r.kind == "ask"
-    _system, prompt = c.calls[-1]
-    assert "Question: What deity is invoked?" in prompt
-    assert "Answer the following question using only the grounding evidence provided." in prompt
-    assert "μῆνιν: wrath of Achilles" in prompt
-    assert "<<<SOURCE" not in prompt  # a question is not wrapped as untrusted source text
-
-
-def test_ask_without_grounding_has_no_evidence_block():
-    # With no grounding, the evidence block is omitted entirely (not an empty header).
-    c = RecordingClient()
-    ai.ask("Why?", client=c)
-    _system, prompt = c.calls[-1]
-    assert "Corpus/lexicon evidence" not in prompt
-
-
-# ── capabilities.summarize: source IS wrapped untrusted; grounding flows ──────
-def test_summarize_wraps_source_as_untrusted_and_includes_grounding():
-    # summarize treats its input as untrusted source data: it must be fenced in the
-    # do-not-follow markers, carry the faithful-and-concise instruction, and append the
-    # grounding evidence block.
-    c = RecordingClient()
-    r = ai.summarize("a long commentary excerpt", grounding=["context: book 1"], client=c)
-    assert r.kind == "summarize"
-    _system, prompt = c.calls[-1]
-    assert prompt.startswith("Summarize the following faithfully and concisely.")
-    assert "<<<SOURCE" in prompt and "SOURCE>>>" in prompt
-    assert "a long commentary excerpt" in prompt
-    assert "context: book 1" in prompt
-
-
 # ── client.register_provider: register + look up by provider name ────────────
 def test_register_provider_registers_and_returns_class():
     # register_provider is a small decorator-style registrar: it inserts the class under its

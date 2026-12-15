@@ -8,7 +8,7 @@ configuring your terminal.
 **The core install requires one command and zero third-party dependencies.** The
 wheel contains Python code and bundled JSON only, so `import aegean` starts fast
 and runs offline. Heavier tools (`pandas`, the neural Greek pipeline, AI
-provider SDKs, plotting, the CLI, and the TUI) are optional extras installed
+provider SDKs, the CLI, and the MCP server) are optional extras installed
 only when requested. Datasets and model bundles download only when you invoke a
 command or function that uses them.
 
@@ -16,16 +16,16 @@ command or function that uses them.
 > **[Getting Started](Getting-Started)** for Python setup and virtual
 > environments, run the 5-minute offline
 > [quickstart notebook](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb),
-> or open [the web demo](https://pyaegean.xyz/demo/) to try the core pipeline
+> or open [the 6-card web demo](https://pyaegean.xyz/demo/) to try the core pipeline
 > without installing anything.
 
 ## Requirements
 
-- **Python 3.10 or newer.** Core `pyaegean` and all pure-Python, data, and
-  interop extras are tested on Python 3.10–3.15. The `[neural]` and `[all]`
-  extras currently require **Python 3.10–3.14** until upstream `onnxruntime`
-  publishes Python 3.15 wheels on PyPI. Check your version with
-  `python --version` (or `python3 --version` on macOS/Linux).
+- **Python 3.10 or newer.** Core `pyaegean` and all pure-Python and data extras
+  are tested on Python 3.10–3.15. The `[neural]` and `[all]` extras currently
+  require **Python 3.10–3.14** until upstream `onnxruntime` publishes Python
+  3.15 wheels on PyPI. Check your version with `python --version` (or
+  `python3 --version` on macOS/Linux).
 - Internet access is needed only for `pip install` and for downloading opt-in
   datasets or models on first use. Cached assets remain available offline.
 
@@ -69,11 +69,10 @@ on macOS do not expand the square brackets:
 
 ```bash
 pip install "pyaegean[ai]"          # generative AI provider SDKs
-pip install "pyaegean[neural]"      # neural Greek pipeline, lemmatizer, semantic encoder, and lacuna restorer
-pip install "pyaegean[interop]"     # spaCy/Stanza, plus CLTK on Python 3.13+
-pip install "pyaegean[cli,interop]" # adapters plus interop CLI commands
-pip install "pyaegean[cli,viz]"     # combine extras with commas
-pip install "pyaegean[all]"         # bundled runtime extras; excludes [parquet], [viz-interactive], and framework adapters
+pip install "pyaegean[neural]"      # neural Greek pipeline, semantic encoder, and lacuna restorer
+pip install "pyaegean[cli,neural]"  # combine extras with commas
+pip install "pyaegean[local-mt]"    # optional in-process GGUF runner (llama-cpp-python)
+pip install "pyaegean[all]"         # bundled runtime extras; excludes [local-mt]
 ```
 
 Complete extras matrix:
@@ -81,11 +80,7 @@ Complete extras matrix:
 | Extra | Pulls in | What it adds |
 | --- | --- | --- |
 | `pyaegean[data]` | `pandas>=2.2.2` | DataFrame interop (`corpus.to_dataframe()`) |
-| `pyaegean[neural]` | `onnxruntime>=1.23`, `tokenizers>=0.20`, `numpy>=1.24` | neural Greek pipeline (`greek.use_neural_pipeline()`), lemmatizer (`greek.use_neural_lemmatizer()`), dense semantic encoder (`greek.use_embedder()`), and exploratory lacuna restorer (`greek.use_restorer()`), without PyTorch |
-| `pyaegean[spacy]` | `spacy>=3.8.13` | loss-aware spaCy `Doc` import/export |
-| `pyaegean[stanza]` | `stanza>=1.13.0` | loss-aware Stanza `Document` import/export (installs Stanza's PyTorch runtime) |
-| `pyaegean[cltk]` | `cltk>=2.5.1` | CLTK `Doc` import/export and explicit `Process` integration (Python 3.13+) |
-| `pyaegean[interop]` | `spacy`, `stanza`, and (Python 3.13+) `cltk` | all available framework document adapters for the active Python version |
+| `pyaegean[neural]` | `onnxruntime>=1.23`, `tokenizers>=0.20`, `numpy>=1.24` | joint neural Greek pipeline (`greek.use_neural_pipeline()`), dense semantic encoder (`greek.use_embedder()`), and exploratory lacuna restorer (`greek.use_restorer()`), without PyTorch |
 | `pyaegean[anthropic]` | `anthropic>=0.40` | Anthropic (default) AI provider |
 | `pyaegean[openai]` | `openai>=1.55.3` | OpenAI provider |
 | `pyaegean[grok]` | `openai>=1.55.3` | xAI Grok (OpenAI-API-compatible) |
@@ -93,23 +88,17 @@ Complete extras matrix:
 | `pyaegean[local]` | *(none; stdlib HTTP)* | local OpenAI-compatible server (Ollama, LM Studio, `llama-server`, vLLM; zero extra dependencies, no API key) |
 | `pyaegean[local-mt]` | `llama-cpp-python` | optional in-process GGUF backend for `aegean.translate.translate_local()` (excluded from `[all]` because it compiles C++ extensions on some platforms) |
 | `pyaegean[gemini]` | `google-genai>=0.3` | Google Gemini provider |
-| `pyaegean[ai]` | `anthropic`, `openai`, `google-genai` | all AI providers |
+| `pyaegean[ai]` | `anthropic`, `openai`, `google-genai` | all hosted AI providers |
 | `pyaegean[epidoc]` | `lxml>=5.0` | Linear B DAMOS EpiDoc reader and schema validation (writing and generic `io.from_epidoc` use the stdlib) |
-| `pyaegean[geo]` | `geopandas>=0.14`, `shapely>=2.0.4` | geographic analysis and GeoJSON |
-| `pyaegean[viz]` | `matplotlib>=3.8` | static plots (`aegean.viz`, `aegean plot`) |
-| `pyaegean[viz-interactive]` | `plotly>=5` | interactive plots (`backend="plotly"`) |
-| `pyaegean[parquet]` | `pyarrow>=16.1` | Parquet export (`io.to_parquet`) |
 | `pyaegean[cli]` | `typer>=0.16`, `rich>=13`, `prompt_toolkit>=3.0` | [`aegean` command line](CLI), including interactive shell (`aegean` / `aegean repl`) and `aegean browse` |
-| `pyaegean[tui]` | `textual>=8.0` + `cli` deps | [`aegean tui`](TUI) 9-screen terminal UI (home, corpus browser, Greek workbench, Biblical Greek, library manager, interactive annotation & conflict review, data store, works, command console) |
 | `pyaegean[mcp]` | `mcp>=2` | `aegean-mcp` Model Context Protocol server for AI agents |
-| `pyaegean[all]` | `ai`, `epidoc`, `geo`, `data`, `cli`, `viz`, `mcp`, `tui`, `neural` | full runtime stack; excludes `parquet`, `viz-interactive`, `local-mt`, and framework adapters |
+| `pyaegean[all]` | `ai`, `epidoc`, `data`, `cli`, `mcp`, `neural` | full runtime stack; excludes `local-mt` |
 
-- **`[all]` includes `[neural]` and omits `[parquet]`, `[viz-interactive]`, `[local-mt]`, and `[interop]`.**
+- **`[all]` includes `[neural]` and omits `[local-mt]`.**
   It installs ONNX Runtime, Tokenizers, and NumPy, while neural model weights
-  still download on first use with SHA-256 verification. Parquet (`pyarrow`),
-  interactive plots (`plotly`), in-process `llama-cpp-python` (`[local-mt]`),
-  and framework adapters (Stanza brings PyTorch) remain separate extras. See
-  [Interoperability](Interoperability) for target-specific installs.
+  still download on first use with SHA-256 verification. In-process
+  `llama-cpp-python` (`[local-mt]`) remains a separate extra because it can
+  require C++ compilation on some platforms.
 - **GPU inference for `[neural]`.** Replace the CPU wheel with a GPU wheel
   (`pip uninstall onnxruntime`, then `pip install onnxruntime-gpu` for NVIDIA or
   `onnxruntime-directml` on Windows). Provider selection detects the GPU and
@@ -128,13 +117,13 @@ Complete extras matrix:
 ### Extras that add console commands
 
 Installing `[cli]` adds `aegean` to your PATH; installing `[mcp]` adds
-`aegean-mcp` (31 tools documented in [MCP Server](MCP)). Check immediately after
+`aegean-mcp` (30 tools documented in [MCP Server](MCP)). Check immediately after
 installation:
 
 ```bash
 pip install "pyaegean[cli]"
 aegean --version
-# pyaegean 0.83.0
+# pyaegean 0.84.0
 ```
 
 ### One-stop full setup (packages + all hosted assets)
@@ -143,19 +132,19 @@ Python wheels on PyPI never bundle multi-hundred-megabyte models or corpora, so
 installing everything takes two commands:
 
 ```bash
-pip install "pyaegean[all]"        # all Python runtime extras (CLI, TUI, MCP, AI, neural, viz, geo)
+pip install "pyaegean[all]"        # all Python runtime extras (CLI, MCP, AI, neural, data, epidoc)
 aegean setup                       # download all 60 hosted assets in 8 predetermined stages (~2.1 GB)
 ```
 
 `aegean setup` (also available as `aegean library install --all`, Python
 `aegean.library.setup()`, and the **One-Stop Staged Setup** panel inside
 `aegean browse` → **Explore Library** → **Curated Packs**) fetches assets
-smallest-first, skips already-verified files so interrupted runs resume cleanly,
+smallest-first, skips already-verified files so interrupted runs can resume,
 and automatically skips bring-your-own slots (`linearb-corpus`):
 
 ```bash
 aegean setup --dry-run                   # preview all 8 stages and remaining counts
-aegean setup --profile core              # lexica + Aegean + Biblical + neural models + Wave 1 syntax DBs (~817 MB)
+aegean setup --profile core              # lexica + Aegean + Biblical + neural models + Wave 1 syntax DBs (~819 MB)
 aegean setup --profile scholar           # core + all literary, patristic, epigraphic, papyrus corpora & Wave 2 syntax DBs (~1.8 GB)
 aegean setup --profile all --exclude-nc  # every commercial-safe hosted asset (skips CC BY-NC & academic-only)
 ```
@@ -166,7 +155,7 @@ Run this offline check against the bundled data:
 
 ```python
 import aegean
-print(aegean.__version__)                 # 0.83.0
+print(aegean.__version__)                 # 0.84.0
 print(aegean.registered_scripts())        # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 print(len(aegean.load("lineara")))        # 1721
 print(len(aegean.load("greek")))          # 5  (bundled offline sample; full works
@@ -183,7 +172,7 @@ With `[cli]` installed:
 
 ```bash
 aegean --version
-# pyaegean 0.83.0
+# pyaegean 0.84.0
 
 aegean info lineara
 ```
@@ -212,7 +201,7 @@ Greek library collections index (`greek.collections()`), the Dodson Koine
 lexicon, and all phonology, metre, and analysis code.
 
 **Fetched on demand into a user cache** (never bundled in the Apache-2.0 wheel;
-SHA-256-verified on download and cached for offline reuse): 62 hosted assets
+SHA-256-verified on download and cached for offline reuse): 61 hosted assets
 (including **8 categorized Ancient, Classical, Patristic, and Byzantine Greek
 collections** covering 3,844 works across 1,414 authors and 64.35M tokens,
 including the complete open Greek corpus of John Chrysostom), Biblical & Koine
@@ -228,16 +217,15 @@ papyri, DAMOS Linear B, SigLA Linear A, eight prebuilt lexica, AGDT/neural
 models, facsimile imagery, and the local multi-script browser workbench
 (`workbench-app-v2.1.0`).
 
-Use `aegean library` (or the TUI Library Manager via `l`) as the primary
-resource manager, with `aegean data` available for low-level dataset cache
-operations:
+Use `aegean library` (or **Explore Library** inside `aegean browse`) to manage
+all local and downloadable resources:
 
 ```bash
 aegean library status                 # installed vs available assets and disk usage
 aegean library packs                  # 12 named packs: biblical, church-fathers, patristic, ancient-greek, byzantine-pack, …
 aegean library install biblical       # download a pack in one command
 aegean library remove <name>          # remove cached datasets, works, or packs
-aegean data list                      # live table of all 62 remote datasets
+aegean library list                   # live list of corpora, datasets, lexica, and models (61 remote datasets)
 ```
 
 To package corpora (or retrieval pointers for non-commercial datasets),
@@ -248,21 +236,20 @@ hosting policy.
 
 Greek backends fetch small prebuilt artifacts instead of building from upstream
 source: `greek.use_lsj()` fetches a ~15 MB index rather than ~270 MB of Perseus
-TEI, and `greek.use_treebank()` / `use_tagger()` / `use_lemmatizer()` /
-`use_parser()` share one ~15 MB AGDT-derived bundle instead of a 75 MB download
-and local training. Each falls back to building from upstream source if a
-prebuilt artifact is unavailable. The neural models are fetched only when you
-call `greek.use_neural_lemmatizer()`, `greek.use_neural_pipeline()`,
+TEI, and `greek.use_treebank()` fetches the ~15 MB prebuilt `agdt-derived`
+bundle instead of a 75 MB download and local build. Each falls back to building
+from upstream source if a prebuilt artifact is unavailable. The neural models
+are fetched only when you call `greek.use_neural_pipeline()`,
 `greek.use_embedder()` (including semantic/hybrid search and
 `greek.find_parallels()`), or `greek.use_restorer()` (exploratory lacuna
 restoration) under `[neural]`.
 
 ### Cache location and overrides
 
-`aegean data store` prints the cache directory and its contents:
+`aegean library store` prints the cache directory and its contents:
 
 ```bash
-aegean data store
+aegean library store
 #          local data store:
 # C:\Users\<you>\.cache\pyaegean
 #  (override with PYAEGEAN_CACHE)
@@ -280,11 +267,11 @@ $env:PYAEGEAN_CACHE = "D:\aegean-cache"
 export PYAEGEAN_CACHE=/data/aegean-cache
 ```
 
-Pre-download packs with `aegean library install <pack>` or individual remote
-datasets with `aegean data fetch <name>` (both skip already-cached valid files).
-`aegean data versions` prints the reproducibility manifest (version and SHA-256
-per dataset). See [Data & Provenance](Data-and-Provenance) for full source,
-license, and citation details.
+Pre-download packs or individual remote datasets with
+`aegean library install <name>` (skips already-cached valid files).
+`aegean library versions` prints the reproducibility manifest (version and
+SHA-256 per dataset). See [Data & Provenance](Data-and-Provenance) for full
+source, license, and citation details.
 
 ## Set up your terminal
 
@@ -319,10 +306,6 @@ four scripts in one file, but its 2024 license restricts free use to personal
 purposes and requires a paid license for educational or commercial use. Without
 Aegean glyph fonts installed, transliterations (`KU-RO`, `po-me`) still display
 normally.
-
-These fonts are especially helpful in [`aegean tui`](TUI), which displays
-columns of Linear A and Linear B glyphs together. Run `aegean tui` with
-`PYTHONUTF8=1` on Windows to keep Greek and Aegean glyphs displaying properly.
 
 **Polytonic and epigraphic Greek.** Ordinary polytonic Greek requires no extra
 font. For complete diacritic combinations and epigraphic/papyrological brackets
@@ -382,9 +365,9 @@ pip uninstall pyaegean                  # remove the package
 ```
 
 Uninstalling leaves downloaded datasets intact in your local cache so reinstalls
-do not re-download them. To reclaim disk space, run `aegean library remove` /
-`aegean data remove --all` (or `aegean data remove NAME`), or delete the
-directory shown by `aegean data store`.
+do not re-download them. To reclaim disk space, run `aegean library remove --all`
+(or `aegean library remove NAME`), or delete the directory shown by
+`aegean library store`.
 
 ## From source
 

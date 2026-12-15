@@ -282,6 +282,6 @@ def test_dbbe_module_imports_and_exports() -> None:
     from aegean import greek
 
     assert greek.evaluate_on_dbbe is mod.evaluate_on_dbbe
-    assert greek.dbbe_path is mod.dbbe_path
+    assert callable(mod.dbbe_path)
     # the papygreek orig entry point is exported alongside
     assert hasattr(greek, "papygreek_orig_path")

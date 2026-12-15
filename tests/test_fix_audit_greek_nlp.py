@@ -10,7 +10,6 @@ import json
 import sys
 import threading
 import types
-from collections import OrderedDict
 from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
@@ -621,11 +620,9 @@ def test_runtime_config_roundtrip_length_bucket_and_isolation(
 ) -> None:
     from aegean.greek import (
         joint,
-        lemmatizer,
-        neural_lemmatizer,
         paradigms,
         runtime,
-        tagger,
+        treebank,
     )
 
     # 1. GreekPipeline.analyze_sentences forwards length_bucket=True.
@@ -675,45 +672,14 @@ def test_runtime_config_roundtrip_length_bucket_and_isolation(
     assert "oov_reranker" not in plain_dict
     assert "documentary_reconciliation" not in plain_dict
 
-    # 3. Isolated neural GreekPipeline does NOT leak global paradigms/tagger/lemmatizer/neural_lemmatizer.
+    # 3. Isolated neural GreekPipeline does NOT leak global paradigms or treebank.
     fake_paradigm = paradigms.ParadigmLexicon({"γυναικός": [{"lemma": "γυνή", "pos": "NOUN"}]})
     monkeypatch.setattr(paradigms, "_ACTIVE", fake_paradigm)
-    monkeypatch.setattr(tagger, "_ACTIVE", {"fake": True})
-    monkeypatch.setattr(lemmatizer, "_ACTIVE", {"fake": True})
-    monkeypatch.setattr(neural_lemmatizer, "_ACTIVE", SimpleNamespace(predict=lambda w: "FAKE"))
+    monkeypatch.setattr(treebank, "_ACTIVE", SimpleNamespace(lemmatize=lambda w: "FAKE"))
 
     with runtime._bind(pipe):
         assert paradigms.active() is None
-        assert tagger.active() is None
-        assert lemmatizer.active() is None
-        assert neural_lemmatizer.active() is None
-        with pytest.raises(tagger.TaggerNotLoadedError):
-            tagger.tag_pos(["λόγος"])
-        with pytest.raises(lemmatizer.LemmatizerNotLoadedError):
-            lemmatizer.predict("λόγος")
-        with pytest.raises(neural_lemmatizer.NeuralLemmatizerNotLoadedError):
-            neural_lemmatizer.predict("λόγος")
-
-
-def test_neural_lemmatizer_caches_repeated_oov_generations() -> None:
-    from aegean.greek.neural_lemmatizer import _NeuralModel
-
-    m = object.__new__(_NeuralModel)
-    m._lookup = {}
-    m._lookup_folded = {}
-    m._session_lock = threading.Lock()
-    m._generate_cache = OrderedDict()
-    gen_calls: list[str] = []
-
-    def _fake_generate(nf: str) -> str:
-        gen_calls.append(nf)
-        return nf + "_lem"
-
-    m._generate = _fake_generate  # type: ignore[method-assign]
-    assert m.predict("ἄγνωστος") == "ἄγνωστος_lem"
-    assert m.predict("ἄγνωστος") == "ἄγνωστος_lem"
-    assert m.predict("ἄγνωστος") == "ἄγνωστος_lem"
-    assert gen_calls == ["ἄγνωστος"]
+        assert treebank.active() is None
 
 
 # ---------------------------------------------------------------------------

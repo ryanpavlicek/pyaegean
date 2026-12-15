@@ -138,13 +138,11 @@ def _capture_backend_identity(
             "documentary": doc_cfg,
             "oov_reranker": oov_cfg,
         }
-    from . import lemmatizer, paradigms, tagger, treebank
+    from . import paradigms, treebank
 
     return {
         "kind": "baseline",
         "treebank_active": treebank.active() is not None,
-        "tagger_active": tagger.active() is not None,
-        "lemmatizer_active": lemmatizer.active() is not None,
         "paradigms_active": paradigms.active() is not None,
     }
 

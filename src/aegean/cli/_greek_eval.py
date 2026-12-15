@@ -17,17 +17,13 @@ from ._common import (
     table,
 )
 
-_TAGGER_OPT = typer.Option(False, "--tagger", help="Activate the generalizing POS tagger (trains from the AGDT on first use).")
-_LEMMATIZER_OPT = typer.Option(False, "--lemmatizer", help="Activate the edit-tree lemmatizer (trains from the AGDT on first use).")
-_NEURAL_LEMM_OPT = typer.Option(False, "--neural-lemmatizer", help="Activate the seq2seq lemmatizer (~232 MB model, \\[neural] extra).")
 _NEURAL_OPT = typer.Option(False, "--neural", help="Activate the joint neural pipeline (~179 MB model, \\[neural] extra).")
 
 
 def evaluate(
     target: str = typer.Argument(
         ...,
-        help="ud, proiel, nt, papygreek, dbbe, verse, tagger, lemmatizer, or parser "
-        "(heavy: fetches/trains).",
+        help="ud, proiel, nt, papygreek, dbbe, or verse (heavy: fetches gold data).",
     ),
     fold: str = typer.Option(
         "perseus", "--fold", help="For ud: which UD Ancient Greek fold, perseus or proiel."
@@ -79,24 +75,20 @@ def evaluate(
              "published number.",
     ),
     neural: bool = _NEURAL_OPT,
-    tagger: bool = _TAGGER_OPT,
-    lemmatizer: bool = _LEMMATIZER_OPT,
-    neural_lemmatizer: bool = _NEURAL_LEMM_OPT,
     output: Path | None = RESULT_OPT,
     json_out: bool = JSON_OPT,
 ) -> None:
     """Reproduce pyaegean's measured numbers (official evaluators, fetched gold data).
 
     `ud` scores the active pipeline on a UD Ancient Greek fold with the official
-    CoNLL 2018 evaluator; `proiel` is the neutral out-of-AGDT check; the rest
-    are the leakage-free held-out evaluations of the trainable backends."""
+    CoNLL 2018 evaluator; `proiel` is the neutral out-of-AGDT check; `nt`, `papygreek`,
+    `dbbe`, and `verse` score Koine, documentary papyri, Byzantine epigrams, and tragedy."""
     from aegean import greek
     from . import _greek
 
-    valid_targets = ("ud", "proiel", "nt", "papygreek", "dbbe", "verse", "tagger", "lemmatizer", "parser")
+    valid_targets = ("ud", "proiel", "nt", "papygreek", "dbbe", "verse")
     if target not in valid_targets:
-        raise fail("target must be ud, proiel, nt, papygreek, dbbe, verse, tagger, lemmatizer, "
-                   "or parser")
+        raise fail("target must be ud, proiel, nt, papygreek, dbbe, or verse")
     if fold_alias is not None:
         # On every other greek command --treebank is the boolean AGDT activation;
         # here it was the fold selector. Deprecated in 0.17, removal per policy.
@@ -163,10 +155,7 @@ def evaluate(
         raise fail("--documentary applies to `eval ud`, `eval nt`, `eval papygreek`, and "
                    "`eval verse` score runs (not --drift/--bootstrap/--by-genre); it "
                    "post-processes the neural pipeline's output.")
-    _greek._activate(
-        tagger=tagger, lemmatizer=lemmatizer,
-        neural_lemmatizer=neural_lemmatizer, neural=neural,
-    )
+    _greek._activate(neural=neural)
 
     restore_reconciliation_off = False
     restore_rescue_off = False
@@ -346,16 +335,8 @@ def evaluate(
                 )
             else:
                 result = greek.evaluate_on_verse(track=tr, progress=live_progress)
-    elif target == "tagger":
-        result = greek.evaluate_tagger()
-    elif target == "lemmatizer":
-        result = greek.evaluate_lemmatizer()
-    elif target == "parser":
-        _greek._activate(parser=True)
-        result = greek.evaluate_parser()
     else:
-        raise fail("target must be ud, proiel, nt, papygreek, dbbe, verse, tagger, lemmatizer, "
-                   "or parser")
+        raise fail("target must be ud, proiel, nt, papygreek, dbbe, or verse")
     if emit_result(result, json_output=json_out, output=output):
         return
     if isinstance(result, dict):

@@ -224,6 +224,17 @@ def _make_handler(
                 self._send_bytes(200, fpath.read_bytes(), ctype)
                 return
 
+            if route.startswith("/js/"):
+                rel = route[4:]
+                if re.fullmatch(r"[a-z][a-z0-9_-]*\.js", rel):
+                    js_root = (_STATIC_DIR / "js").resolve()
+                    fpath = (js_root / rel).resolve()
+                    if fpath.is_relative_to(js_root) and fpath.is_file():
+                        self._send_bytes(200, fpath.read_bytes(), "application/javascript; charset=utf-8")
+                        return
+                self._send_error_json(404, f"static module {route!r} not found")
+                return
+
             if route == "/favicon.ico":
                 svg = (
                     b'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">'
@@ -1054,7 +1065,7 @@ def _make_handler(
                     )
                     return
 
-                if route == "/api/translate/local":
+                if route in ("/api/translate/local", "/api/translate/local/stream"):
                     raw_text = body.get("text")
                     if not isinstance(raw_text, str):
                         raise ValueError("'text' must be a string")
@@ -1070,19 +1081,50 @@ def _make_handler(
                     raw_max_tok = body.get("max_tokens", 640)
                     if isinstance(raw_max_tok, bool):
                         raise ValueError("'max_tokens' must be an integer")
-                    self._send_json(
-                        200,
-                        _service.local_translate_payload(
-                            raw_text,
-                            register=(raw_reg.strip() or None) if raw_reg is not None else None,
-                            grounded=bool(body.get("grounded", True)),
-                            backend=str(body.get("backend") or "auto"),
-                            base_url=(raw_url.strip() or None) if raw_url is not None else None,
-                            model=(raw_model.strip() or None) if raw_model is not None else None,
-                            quant=str(body.get("quant") or "Q5_K_M"),
-                            max_tokens=int(raw_max_tok),
-                        ),
-                    )
+                    raw_chunk_chars = body.get("chunk_chars", 900)
+                    if isinstance(raw_chunk_chars, bool):
+                        raise ValueError("'chunk_chars' must be an integer")
+                    common_kw: dict[str, Any] = {
+                        "register": (raw_reg.strip() or None) if raw_reg is not None else None,
+                        "grounded": bool(body.get("grounded", True)),
+                        "translation_memory": bool(body.get("translation_memory", False)),
+                        "chunk_chars": int(raw_chunk_chars),
+                        "backend": str(body.get("backend") or "auto"),
+                        "base_url": (raw_url.strip() or None) if raw_url is not None else None,
+                        "model": (raw_model.strip() or None) if raw_model is not None else None,
+                        "quant": str(body.get("quant") or "Q5_K_M"),
+                        "max_tokens": int(raw_max_tok),
+                    }
+                    if route == "/api/translate/local":
+                        self._send_json(
+                            200,
+                            _service.local_translate_payload(raw_text, **common_kw),
+                        )
+                        return
+
+                    # Validate inputs BEFORE opening the SSE stream so invalid inputs return HTTP 400 JSON.
+                    ev_iter = _service.local_translate_stream_events(raw_text, **common_kw)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Cache-Control", "no-cache")
+                    self.send_header("X-Accel-Buffering", "no")
+                    self.end_headers()
+                    try:
+                        for ev in ev_iter:
+                            frame = f"data: {json.dumps(ev, ensure_ascii=False)}\n\n".encode("utf-8")
+                            self.wfile.write(frame)
+                            self.wfile.flush()
+                    except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+                        return
+                    except Exception as exc:
+                        err_frame = (
+                            f"data: {json.dumps({'event': 'error', 'error': str(exc)}, ensure_ascii=False)}\n\n"
+                        ).encode("utf-8")
+                        try:
+                            self.wfile.write(err_frame)
+                            self.wfile.flush()
+                        except OSError:
+                            pass
                     return
 
                 if route == "/api/export":

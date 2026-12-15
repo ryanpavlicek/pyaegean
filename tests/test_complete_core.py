@@ -47,16 +47,13 @@ PROV = Provenance(
 )
 
 
-def test_analysis_and_viz_namespaces_are_lazy_and_discoverable() -> None:
+def test_analysis_namespace_is_lazy_and_discoverable() -> None:
     code = (
         "import sys, aegean\n"
-        "assert {'analysis', 'viz'} <= set(dir(aegean))\n"
+        "assert 'analysis' in dir(aegean)\n"
         "assert 'aegean.analysis' not in sys.modules\n"
-        "assert 'aegean.viz' not in sys.modules\n"
         "assert aegean.analysis.__name__ == 'aegean.analysis'\n"
         "assert 'aegean.analysis' in sys.modules\n"
-        "assert aegean.viz.__name__ == 'aegean.viz'\n"
-        "assert 'aegean.viz' in sys.modules\n"
     )
     subprocess.run([sys.executable, "-c", code], check=True)
 
@@ -593,12 +590,10 @@ def test_register_custom_script_is_retrievable() -> None:
 def test_disable_toggles_clear_active_state() -> None:
     """The disable_* toggles set their backend's active() to None — no network, pure local
     state. This is the always-true half of the toggle contract."""
-    from aegean.greek import joint, lexicon, neural_lemmatizer, treebank
+    from aegean.greek import joint, lexicon, treebank
 
     joint.disable_neural_pipeline()
     assert joint.active() is None
-    neural_lemmatizer.disable_neural_lemmatizer()
-    assert neural_lemmatizer.active() is None
     treebank.disable_treebank()
     assert treebank.active() is None
     lexicon.disable_lsj()
@@ -660,7 +655,5 @@ def test_disable_lexicon_is_a_noop_for_inactive_id() -> None:
 
 
 # The neural-pipeline *activation* contract (use_neural_pipeline flips joint.active() and pulls
-# onnxruntime) is owned by test_joint.py / test_neural_lemmatizer.py, which order it after their
-# import-cleanliness check. It is deliberately NOT re-tested here: importing onnxruntime would leak
-# into sys.modules and break test_neural_lemmatizer::test_import_stays_clean. The always-offline
-# disable half is covered in test_disable_toggles_clear_active_state above.
+# onnxruntime) is owned by test_joint.py, which orders it after its import-cleanliness check.
+# The always-offline disable half is covered in test_disable_toggles_clear_active_state above.

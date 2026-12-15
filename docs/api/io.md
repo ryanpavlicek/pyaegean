@@ -1,5 +1,15 @@
 # aegean.io
 
+Import plain text (`from_text`, `from_text_file`, `from_text_dir`), CSV
+(`from_csv`), or token-carrier EpiDoc (`from_epidoc`). Standard corpus exports
+cover `EXPORT_FORMATS = ("json", "csv", "epidoc", "sqlite", "workbench")`,
+with JSON and SQLite as the lossless archive formats. Loss-aware CoNLL-U
+interoperability (`from_conllu`, `to_conllu`, `InteropDocument`,
+`InteropResult`, `InteropReport`; CLI: `aegean greek conllu`) preserves
+multiword ranges, empty nodes, enhanced dependencies, and an integrity-bound
+JSON sidecar using only the Python standard library; deterministic `.zip`
+research archives live in [`aegean.bundle`](bundle.md).
+
 `to_review_table(corpus, path, selection="all")` exports annotations for review.
 Choose `"flagged"` for rows selected by `needs_review_flag`, or `"unverified"`
 for words with an unverified requested field (`fields=("lemma",)` by default). The default,

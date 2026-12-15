@@ -12,11 +12,6 @@ from pathlib import Path
 import pytest
 
 import aegean
-from aegean.analysis.lb_divergence import (
-    build_lb_divergence,
-    linear_a_sign_value_counts,
-    parse_damos_frequencies,
-)
 from aegean.analysis.structure import LIBATION_WORDS, classify_structure
 from aegean.cli._workbench import (
     _build_launch_url,
@@ -65,16 +60,6 @@ class TestLinearAParityFixes:
             if "-" in t.text and "NI" in t.text.split("-") and is_lexical_word(t.text)
         }
         assert len(ni_words) == 45
-
-    def test_lb_divergence_bridges_labiovelars_and_affricates_and_counts_ni(self) -> None:
-        la = linear_a_sign_value_counts([("QA-QE", 2), ("ZA-ZE-ZO", 1), ("MA-NI", 3)])
-        assert la.by_value["ni"].count == 3
-        lb = parse_damos_frequencies(
-            {"documents": [{"content": ".1. qa-qe za-ze-zo ma-ni"}]}
-        )
-        rows = {r.value: r for r in build_lb_divergence(la, lb)}
-        for val in ("kwa", "kwe", "dza", "dze", "dzo", "ma", "ni"):
-            assert val in rows, f"missing bridged value {val}"
 
     def test_phonetic_map_has_we_and_wo(self) -> None:
         pmap = phonetic_map()

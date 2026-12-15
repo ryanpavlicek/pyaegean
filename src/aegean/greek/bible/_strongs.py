@@ -229,7 +229,7 @@ def use_strongs(*, fetch: bool = True, force: bool = False) -> int:
         return len(idx.entries)
     if not fetch:
         raise RuntimeError(
-            "strongs-greek is not cached — run `aegean data fetch strongs-greek` "
+            "strongs-greek is not cached — run `aegean library install strongs-greek` "
             "or call use_strongs(fetch=True)"
         )
     from ...data import fetch as data_fetch

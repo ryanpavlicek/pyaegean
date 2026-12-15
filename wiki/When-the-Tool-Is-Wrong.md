@@ -70,7 +70,7 @@ them back to the corpus:
 ```bash
 aegean review export nt -o review.csv          # one row per token; add --annotate to generate predictions
 # Edit decision_lemma / decision_pos / decision_morph and correct_* columns
-# (or review interactively with `aegean tui --review review.csv`)
+# (or proof Greek passages visually inline in `aegean browse`)
 aegean review apply nt review.csv -o nt-reviewed.json --reviewer "Your Name"
 ```
 
@@ -104,11 +104,10 @@ aegean review export corpus.json -o review.csv \
 Use `--confidence-domain documentary_native` for documentary papyri.
 `--layout editable` places decision columns first and stores full provenance in
 a SHA-256-bound `.companion.json` sidecar. You can edit the CSV in a
-spreadsheet, review and adjudicate multi-reviewer copies directly in the
-terminal via `aegean tui --review review.csv`, or proof Greek passages visually
-inline in `aegean browse` with Schema-2 uncertainty highlighting (see
-[Greek Visual Browser](Greek-Browser), [Validation & Review](Validation-and-Review),
-and [TUI](TUI)).
+spreadsheet, merge multi-reviewer copies with `aegean review merge`, or proof
+Greek passages visually inline in `aegean browse` with Schema-2 uncertainty
+highlighting (see [Greek Visual Browser](Greek-Browser) and
+[Validation & Review](Validation-and-Review)).
 
 ### Recording decisions and preserving history
 
@@ -145,8 +144,8 @@ a **Correction** or **Validation** issue citing the published authority; see
 
 - [Reading a Parse](Reading-a-Parse): token fields, provenance classes, and
   calibrated confidence
-- [Validation & Review](Validation-and-Review): interactive TUI adjudication
-  and reproducible research bundles
+- [Validation & Review](Validation-and-Review): interactive proofing, review
+  adjudication, and reproducible research bundles
 - [Using Critical Editions](Using-Critical-Editions): `ReadingStatus` and
   `TokenFormState` across epigraphy and papyri
 - [Benchmarks](Benchmarks) and [Evaluation](Evaluation): measured accuracy and

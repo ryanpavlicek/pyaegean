@@ -101,9 +101,9 @@ jobs:
           tests/test_checkpoint_s11_interchange_review.py
           tests/test_checkpoint_s12_hardening.py
 
-  # Exercise the optional AI provider SDKs and interactive Plotly backend offline so their
-  # import and adapter paths are verified in CI without external network calls.
-  extras-ai-viz:
+  # Exercise the optional AI provider SDKs offline so their import and adapter
+  # paths are verified in CI without external network calls.
+  extras-ai:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -114,8 +114,8 @@ jobs:
           python-version: "3.12"
           cache: pip
       - run: python -m pip install --upgrade pip
-      - run: pip install -e ".[dev,ai,viz-interactive]"
-      - name: Offline AI SDK and Plotly backend tests
+      - run: pip install -e ".[dev,ai]"
+      - name: Offline AI SDK tests
         run: >-
           pytest -n auto -rs
           tests/test_ai.py
@@ -126,73 +126,6 @@ jobs:
           tests/test_fix_ai.py
           tests/test_fix_ai_cache.py
           tests/test_translation_fidelity_contract.py
-          tests/test_viz.py
-          tests/test_viz_new.py
-          tests/test_fix_r33_viz.py
-
-  # The [geo] extra (geopandas/shapely) is heavy, so it gets one dedicated cell instead of
-  # widening the whole matrix; [parquet] rides along so the real pyarrow write path runs too.
-  # Scope to all geo/parquet-exercising test modules instead of re-running the entire suite
-  # (which the 6-version test matrix already covers); -rs surfaces whatever still skips.
-  geo:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ inputs.ref || github.sha }}
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.12"
-          cache: pip
-      - run: python -m pip install --upgrade pip
-      - run: pip install -e ".[dev,geo,parquet]"
-      - name: Geo and Parquet extra tests (skips reported)
-        run: >-
-          pytest -n auto -rs
-          tests/test_geo.py
-          tests/test_gazetteer_greek.py
-          tests/test_fix_dbgeo.py
-          tests/test_fix_r33_geograph.py
-          tests/test_fix_r33_viz.py
-          tests/test_fix_wave2_promises.py
-          tests/test_io.py
-          tests/test_fix_io.py
-          tests/test_complete_io.py
-          tests/test_journey_exports.py
-          tests/test_progress_followup.py
-          tests/test_cli_ux_corpus.py
-          tests/test_cli_doctor.py
-          tests/test_checkpoint_s13_philology.py
-
-  # The interoperability targets are large optional frameworks. Exercise their
-  # real object models in one Python 3.14 cell instead of widening the five-version
-  # core matrix; the ordinary matrix still runs the dependency-absent contract.
-  interop:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          ref: ${{ inputs.ref || github.sha }}
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.14"
-          cache: pip
-      - run: python -m pip install --upgrade pip
-      - run: pip install -e ".[dev,interop]"
-      - name: Real-framework adapter tests (opt-in suite)
-        run: >-
-          pytest -rs -m framework_interop
-          tests/test_a15_interop_spacy.py
-          tests/test_a15_interop_stanza.py
-          tests/test_a15_interop_cltk.py
-      - name: Framework-neutral interoperability contracts
-        run: >-
-          pytest -rs
-          tests/test_a15_interop_core.py
-          tests/test_a15_interop_bundle.py
-          tests/test_a15_interop_dependency_contract.py
-          tests/test_cli_interop.py
-          tests/test_cli_doctor.py
 
   neural-integration:
     runs-on: ubuntu-latest

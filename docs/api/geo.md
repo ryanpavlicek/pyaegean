@@ -1,3 +1,0 @@
-# aegean.geo
-
-::: aegean.geo

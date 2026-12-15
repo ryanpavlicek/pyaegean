@@ -98,19 +98,23 @@ def test_seed_lemma_verbose_returns_nfc_for_unknown_nfd_input() -> None:
 
 def test_seed_lemma_verbose_ignores_active_backends(monkeypatch) -> None:
     """Contract from the docstring: the seed tier reads the bundled table ONLY and never
-    consults the trained backends (the morphology/rule layers depend on that — their
+    consults active opt-in backends (the morphology/rule layers depend on that — their
     features must not shift with backend state, and the backends call back into the seed
-    tier). Stub both predictors to explode; seed_lemma_verbose must still return the
+    tier). Stub active backends to explode; seed_lemma_verbose must still return the
     table answer without touching them."""
-    from aegean.greek import lemmatizer, neural_lemmatizer
+    from aegean.greek import joint, paradigms, treebank
 
-    def boom(*_a: object, **_k: object) -> str:
-        raise AssertionError("seed tier consulted a trained backend")
+    def boom(*_a: object, **_k: object) -> object:
+        raise AssertionError("seed tier consulted an active backend")
 
-    monkeypatch.setattr(lemmatizer, "active", lambda: object())
-    monkeypatch.setattr(lemmatizer, "predict", boom)
-    monkeypatch.setattr(neural_lemmatizer, "active", lambda: object())
-    monkeypatch.setattr(neural_lemmatizer, "predict", boom)
+    class _ExplodingBackend:
+        lemmatize = staticmethod(boom)
+        lemma_options = staticmethod(boom)
+
+    monkeypatch.setattr(joint, "active", lambda: object())
+    monkeypatch.setattr(joint, "analyze_sentence", boom)
+    monkeypatch.setattr(treebank, "active", lambda: _ExplodingBackend())
+    monkeypatch.setattr(paradigms, "active", lambda: _ExplodingBackend())
 
     assert seed_lemma_verbose("θεόν") == ("θεός", True)
     assert seed_lemma_verbose("ξένος") == ("ξένος", False)

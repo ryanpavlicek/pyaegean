@@ -253,54 +253,6 @@ def test_export_level_validated_up_front(app, tmp_path) -> None:  # type: ignore
     assert not out.exists()
 
 
-def test_geo_level_validated_on_table_path(app) -> None:  # type: ignore[no-untyped-def]
-    # was silently ignored (exit 0) when no --output was given
-    res = err(app, "geo", "lineara", "--level", "bogus")
-    assert "--level must be 'site' or 'inscription'; got 'bogus'" in res.output
-
-
-def test_geo_output_extension_validated(app, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    res = err(app, "geo", "lineara", "-o", str(tmp_path / "geo.csv"))
-    assert ".json or .geojson extension" in res.output
-    assert not (tmp_path / "geo.csv").exists()
-
-
-def test_geo_metadata_filter_table(app) -> None:  # type: ignore[no-untyped-def]
-    rows = json.loads(ok(app, "geo", "lineara", "--site", "Zakros", "--json").stdout)
-    assert [r["site"] for r in rows] == ["Zakros"]
-    assert rows[0]["lat"] == pytest.approx(35.1, abs=0.05)
-    assert rows[0]["lon"] == pytest.approx(26.26, abs=0.05)
-
-
-def test_geo_geojson_write_filtered(app, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    pytest.importorskip("geopandas")
-    out = tmp_path / "sub" / "dir" / "zakros.geojson"  # parents are created by the guard
-    res = ok(app, "geo", "lineara", "--site", "Zakros", "-o", str(out))
-    assert "wrote 1 features" in res.output
-    gj = json.loads(out.read_text(encoding="utf-8"))
-    assert gj["type"] == "FeatureCollection" and len(gj["features"]) == 1
-    assert gj["features"][0]["properties"]["site"] == "Zakros"
-
-
-def test_geo_missing_extra_is_one_line(app, monkeypatch) -> None:  # type: ignore[no-untyped-def]
-    import aegean.geo
-
-    def boom(*a, **k):  # type: ignore[no-untyped-def]
-        raise ImportError(
-            "geographic analysis needs the optional dependencies: pip install 'pyaegean[geo]'"
-        )
-
-    monkeypatch.setattr(aegean.geo, "word_distribution", boom)
-    res = err(app, "geo", "lineara", "--word", "KU-RO", "-o", "geo_out.json")
-    assert "pip install 'pyaegean[geo]'" in res.output
-    assert "Traceback" not in res.output
-
-
-def test_geo_help_renders_extra_brackets_literally(app) -> None:  # type: ignore[no-untyped-def]
-    out = ok(app, "geo", "--help").output
-    assert "[geo]" in out  # rich markup must not eat the extra's name
-
-
 # ── sign close-matches ───────────────────────────────────────────────────────
 def test_sign_unknown_label_close_matches(app) -> None:  # type: ignore[no-untyped-def]
     res = err(app, "sign", "lineara", "KUU")
@@ -314,10 +266,10 @@ def test_sign_hopeless_label_has_no_close_line(app) -> None:  # type: ignore[no-
 
 
 # ── cache help cross-reference ───────────────────────────────────────────────
-def test_cache_help_cross_references_data_cache(app) -> None:  # type: ignore[no-untyped-def]
+def test_cache_help_cross_references_library_store(app) -> None:  # type: ignore[no-untyped-def]
     from aegean.cli._corpus import cache_cmd
 
-    assert "aegean data store" in (cache_cmd.__doc__ or "")
+    assert "aegean library store" in (cache_cmd.__doc__ or "")
 
 
 # ── analyze group ────────────────────────────────────────────────────────────
@@ -328,8 +280,7 @@ def test_analyze_group_help_names_every_command() -> None:
     keyword = {
         "distance": "distance", "align": "alignment", "compare": "compare",
         "nearest": "nearest", "assoc": "association", "cooccur": "co-occurrence",
-        "clusters": "clusters", "structure": "structure", "hands": "scribal hands",
-        "hand": "hand profile", "dossiers": "dossiers", "syllabary": "syllabary",
+        "clusters": "clusters", "structure": "structure", "syllabary": "syllabary",
         "bridge": "Greek-bridge",
     }
     assert registered == set(keyword)  # a new command must be added to this map + the help
@@ -351,27 +302,6 @@ def test_analyze_structure_single_doc_output(app, tmp_path) -> None:  # type: ig
     out = tmp_path / "one.json"
     ok(app, "analyze", "structure", "lineara", "HT13", "-o", str(out))
     assert json.loads(out.read_text(encoding="utf-8")) == {"doc": "HT13", "category": "accounting"}
-
-
-def test_analyze_hands_filters_and_top_zero(app, tmp_path) -> None:  # type: ignore[no-untyped-def]
-    c = Corpus(
-        documents=[
-            _doc("T1", ["α"], scribe="A", site="Knossos"),
-            _doc("T2", ["β"], scribe="A", site="Knossos"),
-            _doc("T3", ["γ"], scribe="B", site="Pylos"),
-        ],
-        script_id="greek",
-    )
-    p = tmp_path / "hands.json"
-    c.to_json(p)
-    profiles = json.loads(ok(app, "analyze", "hands", str(p), "--json").stdout)
-    assert {(pr["hand"], pr["doc_count"]) for pr in profiles} == {("A", 2), ("B", 1)}
-    knossos = json.loads(
-        ok(app, "analyze", "hands", str(p), "--site", "Knossos", "--json").stdout
-    )
-    assert [(pr["hand"], pr["doc_count"]) for pr in knossos] == [("A", 2)]
-    all_rows = json.loads(ok(app, "analyze", "hands", str(p), "--top", "0", "--json").stdout)
-    assert len(all_rows) == 2  # 0 = all, not an empty slice
 
 
 def test_analyze_nearest_output_and_ranking(app, tmp_path, tiny_json) -> None:  # type: ignore[no-untyped-def]

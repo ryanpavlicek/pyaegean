@@ -6,17 +6,11 @@ import pathlib
 
 import pytest
 
-from aegean.core.corpus import Corpus
-from aegean.core.model import Document, DocumentMeta, ReadingStatus, Token, TokenKind
+from aegean.core.model import ReadingStatus, TokenKind
 
 
-def test_iota_subscript_preserved_in_word_folding_and_dodson() -> None:
-    from aegean.geo import _fold_word
+def test_iota_subscript_preserved_in_dodson() -> None:
     from aegean.greek.koine import DodsonEntry, DodsonLexicon, _exact_key
-
-    assert _fold_word("ἐκκλησίᾳ") != _fold_word("ἐκκλησίαι")
-    assert _fold_word("Ἐκκλησίᾳ") == _fold_word("ἐκκλησίᾳ")
-    assert _fold_word("ΛΌΓΟΣ") == _fold_word("λόγος")
 
     assert _exact_key("ἐκκλησίᾳ") != _exact_key("ἐκκλησίαι")
     lex = DodsonLexicon(
@@ -27,34 +21,6 @@ def test_iota_subscript_preserved_in_word_folding_and_dodson() -> None:
     )
     assert lex.lookup("ἐκκλησίᾳ") == lex.by_strongs("1")
     assert lex.lookup("ἐκκλησίαι") == lex.by_strongs("2")
-
-
-def test_mcp_geo_map_preserves_iota_subscript_and_normalizes_sites(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from aegean import mcp_server
-
-    doc_dat = Document(
-        id="d1",
-        script_id="greek",
-        tokens=[Token("ἐκκλησίᾳ", TokenKind.WORD, (), None, 0, 0)],
-        lines=[[0]],
-        meta=DocumentMeta(site="Knossos\n"),
-    )
-    doc_nom = Document(
-        id="d2",
-        script_id="greek",
-        tokens=[Token("ἐκκλησίαι", TokenKind.WORD, (), None, 0, 0)],
-        lines=[[0]],
-        meta=DocumentMeta(site="Pylos"),
-    )
-    corpus = Corpus([doc_dat, doc_nom], script_id="greek")
-    monkeypatch.setattr(mcp_server, "_load_corpus", lambda _name: (corpus, None))
-
-    res_dat = mcp_server.geo_sites("greek", word="ἐκκλησίᾳ")
-    assert [r["site"] for r in res_dat["sites"]] == ["Knossos"]
-    res_nom = mcp_server.geo_sites("greek", word="ἐκκλησίαι")
-    assert [r["site"] for r in res_nom["sites"]] == ["Pylos"]
 
 
 def test_morphology_imperfect_2sg_and_iota_subscript_verbs() -> None:
@@ -98,26 +64,6 @@ def test_sandhi_grave_crasis_and_rough_breathing_crasis() -> None:
         r = resolve_sandhi(surface)
         assert r.kind == "crasis" and not r.uncertain, surface
         assert r.words == expected, surface
-
-
-def test_tagger_form_features_not_poisoned_by_treebank_backend(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from aegean.greek import tagger, treebank
-    from aegean.greek.morphology import Analysis, _bare
-
-    class _FakeLexicon:
-        def analyze(self, word: str) -> tuple[Analysis, ...]:
-            return (Analysis(lemma=word, pos="INTJ"),)
-
-    tagger._form_features.cache_clear()
-    try:
-        monkeypatch.setattr(treebank, "active", lambda: _FakeLexicon())
-        feats_with_tb = tagger._form_features("λύεις", _bare("λύεις"))
-        assert "rule=VERB" in feats_with_tb
-        assert "rule=INTJ" not in feats_with_tb
-    finally:
-        tagger._form_features.cache_clear()
 
 
 def test_neural_pos_tags_segments_sentences_and_uses_windowed(

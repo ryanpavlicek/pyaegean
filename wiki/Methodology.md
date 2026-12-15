@@ -38,9 +38,9 @@ the kind of claim being made and determines how errors are handled.
 
 | Register | Scope | Marking | Error handling |
 | --- | --- | --- | --- |
-| **Established** | Facts taken from editions, lexica, and Unicode: Linear B and Cypriot sign values, Greek lexicon and morphology (Perseus AGDT, LSJ), bundled transliterations, and the find-site gazetteer. | Source citations (`info` / `cite`, [Data & Provenance](Data-and-Provenance), `NOTICE`). | **Correction** against the source |
-| **Measured** | Model accuracies evaluated on held-out folds without training leakage (Greek lemmatizer, tagger, parser, neural pipeline, and dense semantic encoder `grc-embed-v1`). | Reproducible protocol ([Benchmarks](Benchmarks), [Greek NLP](Greek-NLP)). | **Reproduce or challenge** the figure |
-| **Exploratory** | Analytical output over undeciphered scripts (cross-linguistic distances, morphological clusters, structure heuristics, metrological estimates), cross-sentence Greek pro-drop/anaphora tracking (`greek.track_discourse`, `exploratory=True`), and all AI-layer output. | `[EXPLORATORY …]` tag, `exploratory=True` flag, red Jupyter badge, and auditable `trace()`. | **Validation** (confirm or refute) |
+| **Established** | Facts taken from editions, lexica, and Unicode: Linear B and Cypriot sign values, Greek lexicon and morphology (Perseus AGDT, LSJ), and bundled transliterations. | Source citations (`info` / `cite`, [Data & Provenance](Data-and-Provenance), `NOTICE`). | **Correction** against the source |
+| **Measured** | Model accuracies evaluated on held-out folds without training leakage (Greek offline baseline, joint neural pipeline `grc-joint-v4`, dense semantic encoder `grc-embed-v1`, and exploratory lacuna restorer `grc-restore-v1`). | Reproducible protocol ([Benchmarks](Benchmarks), [Greek NLP](Greek-NLP)). | **Reproduce or challenge** the figure |
+| **Exploratory** | Analytical output over undeciphered scripts (cross-linguistic distances, morphological clusters, structure heuristics), cross-sentence Greek pro-drop/anaphora tracking (`greek.track_discourse`, `exploratory=True`), lacuna restoration candidates (`grc-restore-v1`), and all AI-layer output. | `[EXPLORATORY …]` tag, `exploratory=True` flag, red Jupyter badge, and auditable `trace()`. | **Validation** (confirm or refute) |
 
 ### Editorial certainty on tokens
 
@@ -206,12 +206,14 @@ training.
 
 ### Zero-dependency baseline
 
-The pure-Python stack (`use_treebank() + use_tagger() + use_lemmatizer() +
-use_parser()`) runs offline without third-party dependencies (Perseus test UPOS
-86.73, PROIEL test UPOS 78.84). Because its lookup tables and parser derive from
-the full AGDT (which includes the UD-Perseus test sentences), its Perseus score is
-an in-training upper bound reported for reference, while the held-out PROIEL
-score reflects generalization. Accuracy claims rest on the neural pipeline.
+The offline rule, seed, paradigm (`use_paradigms()`), and AGDT treebank
+(`use_treebank()`) baseline runs without third-party neural dependencies (66.98%
+lemma accuracy bare on the full NT, 71.21% with `use_paradigms()`; historical
+pure-Python stack reference rows appear in [Benchmarks](Benchmarks)). Because
+`use_treebank()` builds from the full AGDT (which includes UD-Perseus test
+forms), its Perseus lookup coverage is an in-training upper bound, while PROIEL
+and NT reflect out-of-domain performance. Generalization accuracy claims rest
+on the neural pipeline.
 
 ### Reproducing the measurements
 
@@ -245,9 +247,10 @@ UD Perseus converts sentences directly from the Perseus AGDT, so naive training
 on AGDT leaks the evaluation set. Two controls prevent test leakage in the
 neural pipeline:
 
-- **UD-Perseus exclusion manifest.** `greek.agdt_ud_overlap()` maps every
-  UD-Perseus dev and test sentence back to its AGDT source and confirms identity
-  by NFC form-sequence matching: **2,443 form-identical sentences across 5 AGDT
+- **UD-Perseus exclusion manifest.** `aegean.greek.ud.agdt_ud_overlap()` maps
+  every UD-Perseus dev and test sentence back to its AGDT source and confirms
+  identity by NFC form-sequence matching: **2,443 form-identical sentences
+  across 5 AGDT
   files**. Neural training excludes every sentence in that manifest (cached at
   `ud-grc/agdt-ud-exclusion.json`).
 - **Held-out PROIEL and cross-treebank deduplication.** No pyaegean model trains
@@ -281,7 +284,7 @@ recorded runs live in
 - **Train:** AGDT + Gorman + Pedalion (~1.41M tokens) plus leakage-filtered open
   CC-licensed Greek corpora for continued pretraining and 5-teacher silver
   distillation, minus all sentences in the UD-Perseus dev+test exclusion
-  manifest (`greek.agdt_ud_overlap()`) and all PROIEL/Herodotus/PapyGreek
+  manifest (`aegean.greek.ud.agdt_ud_overlap()`) and all PROIEL/Herodotus/PapyGreek
   overlaps.
 - **Dev:** UD-Perseus dev and PapyGreek dev folds, used for early stopping,
   checkpoint selection, OOV reranker weight fitting, calibration fitting, and
@@ -493,7 +496,7 @@ with open("data-versions.json", "w", encoding="utf-8") as f:
 ```
 
 ```bash
-aegean data versions --json > data-versions.json
+aegean library versions --json > data-versions.json
 ```
 
 Store `aegean.__version__` and this manifest alongside published results, or

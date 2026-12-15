@@ -77,9 +77,6 @@ def test_walk_command_paths_covers_bible_and_3level_nested_commands(group) -> No
         "greek annotation-profiles show",
         "greek conllu export",
         "greek conllu inspect",
-        "greek interop export",
-        "greek interop import",
-        "greek interop report",
     ):
         assert nested3 in paths
 
@@ -127,15 +124,15 @@ def test_complete_line_all_other_cli_groups_and_directives(group) -> None:  # ty
         return [c.insert for c in complete_line(group, line)]
 
     # 3-level nested Greek subcommands
-    assert set(inserts("greek interop ")) == {"export", "import", "report"}
-    assert "spacy" in inserts("greek interop export f.conllu --target s")
+    assert set(inserts("greek conllu ")) == {"export", "inspect"}
+    assert set(inserts("greek annotation-profiles ")) == {"list", "show"}
 
     # Greek meters, dictionaries, policies, corpora, datasets, shell directives
     assert "hexameter" in inserts("greek scan line --meter h")
     assert "sapphic_hendecasyllable" in inserts("greek scan line --meter s")
     assert "lsj" in inserts("greek gloss λόγος -d l")
     assert "lineara" in inserts("show lin")
-    assert "lxx-corpus" in inserts("data fetch lxx")
+    assert "lxx-corpus" in inserts("library install lxx")
     assert "lineara" in inserts("use lin")
     assert "off" in inserts("use o")
     assert ":examples" in inserts(":ex")

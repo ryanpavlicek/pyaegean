@@ -1,4 +1,4 @@
-"""Tests for aegean.io: EpiDoc (TEI) export — round-tripping through the reader — and CSV/Parquet.
+"""Tests for aegean.io: EpiDoc (TEI) export — round-tripping through the reader — and CSV.
 
 The EpiDoc *writer* uses the stdlib XML module (no extra needed); the round-trip tests read the
 output back with the lxml-based reader, so they skip when lxml is absent (like test_linearb)."""
@@ -23,7 +23,7 @@ from aegean.core.model import (
     TokenFormState,
     TokenKind,
 )
-from aegean.io import to_csv, to_epidoc, to_parquet, write_epidoc
+from aegean.io import to_csv, to_epidoc, write_epidoc
 
 FIXTURE = Path(__file__).parent / "fixtures" / "linearb-epidoc"
 
@@ -126,19 +126,6 @@ def test_to_csv_document_and_token_levels(tmp_path: Path) -> None:
     tok_csv = tmp_path / "tok.csv"
     to_csv(c, tok_csv, level="token")
     assert "text" in tok_csv.read_text(encoding="utf-8").splitlines()[0]
-
-
-def test_to_parquet_or_clear_error(tmp_path: Path) -> None:
-    c = aegean.load("linearb")
-    p = tmp_path / "lb.parquet"
-    try:
-        import pyarrow  # noqa: F401
-    except ModuleNotFoundError:
-        with pytest.raises(ImportError, match=r"pyaegean\[parquet\]"):
-            to_parquet(c, p)
-    else:
-        to_parquet(c, p)
-        assert p.exists()
 
 
 @pytest.fixture(scope="session")

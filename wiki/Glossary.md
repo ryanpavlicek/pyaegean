@@ -276,7 +276,7 @@ uses observed valency frames to narrow LSJ and Abbott-Smith sub-senses.
 Vector retrieval that maps Greek and English passages into a shared embedding
 space (`grc-embed-v1`, `[neural]` extra) so conceptually related passages match
 even without shared vocabulary. Matryoshka representation lets the same 768d
-model truncate cleanly to `128`, `256`, `384`, or `768` dimensions (`256`
+model truncate to `128`, `256`, `384`, or `768` dimensions (`256`
 default for compact float16 sidecars via `aegean greek index-semantic`).
 
 ### Reciprocal Rank Fusion (RRF)
@@ -432,22 +432,6 @@ See [Greek Works & Books](Greek-Works-and-Books#3-finding-any-other-work).
 | **Research bundle (`aegean.bundle`)** | Deterministic, SHA-256-verified `.zip` archive (`aegean bundle create\|inspect\|verify\|extract\|hydrate`) packaging redistributable corpora (or retrieval pointers for NC-licensed datasets), citations, workbench state, editable review tables, and analysis receipts. | [Data & Provenance](Data-and-Provenance), [CLI](CLI) |
 | **Greek Visual Browser (`aegean browse`)** | Local, zero-dependency loopback web reader and scholarly workspace for alphabetic Greek corpora, Biblical editions, Greek library collections, lexica, commentaries, scansion, SVG arc/clause diagrams, Smyth/BDF constructions, inline proofing, semantic/hybrid search, and the Intertextual Parallels drawer. | [Greek Visual Browser](Greek-Browser), [CLI](CLI) |
 | **Workbench (`workbench-app-v2.1.0`)** | Local multi-script browser UI for Linear A, Linear B, Cypriot, and Cypro-Minoan served via `aegean workbench --corpus` and interoperable with `aegean.io.to_workbench_bundle`. | [CLI](CLI), [Linear A](Linear-A) |
-| **Pleiades** | Open gazetteer of ancient places; pyaegean attaches verified Pleiades IDs to 128 of 144 bundled Aegean and Greek epigraphy find-sites. | [Geography](Geography) |
-
-```bash
-aegean geo lineara
-# lineara: 52 located site(s) of 52
-# site            lat    lon    pleiades   contested
-# Apodoulou       35.16  24.73  119143959
-# Arkhalkhori     35.15  25.3   220781958
-# Gournia         35.11  25.79  771100776
-# Haghia Triada   35.06  24.79  589672
-# ...
-```
-
-Sites without a Pleiades ID leave that cell blank. The `contested` column reads
-`disputed` for find-spots carried in the record but not accepted as genuine
-(here Margiana) and is blank elsewhere.
 
 EpiDoc export writes one TEI XML file per document, so pass a directory path to
 `--output`:
@@ -467,15 +451,15 @@ evaluation and are distinct from attested readings or verified translations:
 
 ```bash
 aegean ai --help
-# Generative (exploratory; API key per hosted provider, none for local):
-# translate, gloss, summarize, hypotheses, ask, extract, eval, providers.
+# Generative (exploratory; API key per hosted provider, zero-dep for local):
+# translate, translate-local, local-setup, gloss, hypotheses, eval, providers.
 ```
 
 ### Grounding
 Local evidence supplied alongside a generative prompt (lexicon entries,
 transliteration, corpus context) so model output is tied to verifiable inputs.
-`aegean ai ask` answers strictly from the provided grounding; translation
-commands build local grounding before calling a model. See [AI Layer](AI-Layer).
+Translation and hypothesis commands build local grounding before calling a
+model. See [AI Layer](AI-Layer).
 
 ---
 
@@ -491,7 +475,7 @@ commands build local grounding before calling a model. See [AI Layer](AI-Layer).
   **Cypro-Minoan bundles an illustrative sample only**. Both scripts include
   complete Unicode sign inventories.
 - **Opt-in Greek backends and hosted datasets download on demand** into the
-  local cache (`aegean library` / `aegean data`); the core install runs
+  local cache (`aegean library` / `aegean setup`); the core install runs
   offline.
 
 For the full scope and limits of each module, read [Limitations](Limitations).

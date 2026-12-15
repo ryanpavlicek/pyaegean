@@ -1,5 +1,5 @@
 """Regression tests: append-mode provenance/inventory preservation and Greek-aware search
-case folding (aegean.db), and schema-correct empty GeoDataFrames (aegean.geo)."""
+case folding (aegean.db)."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from pathlib import Path
 
 import pytest
 
-import aegean
 from aegean import db
 from aegean.core.corpus import Corpus
 from aegean.core.model import Sign, SignInventory
@@ -133,53 +132,3 @@ def test_search_substring_respects_limit(tmp_path: Path) -> None:
     p = _greek_db(tmp_path, True)
     assert len(db.search(p, "ΌΓΟ", mode="substring", limit=1)) == 1
 
-
-# ── geo: zero-match results keep the GeoDataFrame schema ─────────────────
-
-
-def _unmapped_corpus() -> Corpus:
-    # a corpus whose (fictional) site is not in the gazetteer: zero mappable rows
-    return Corpus.from_records(
-        [{"id": "X1", "text": "AA BB", "meta": {"site": "Atlantis"}}], script_id="lineara"
-    )
-
-
-def test_to_geodataframe_empty_corpus_keeps_schema() -> None:
-    pytest.importorskip("geopandas")
-    full = aegean.geo.to_geodataframe(aegean.load("lineara"))
-    empty = aegean.geo.to_geodataframe(_unmapped_corpus())
-    assert len(empty) == 0
-    assert list(empty.columns) == list(full.columns)  # schema matches a populated result
-    assert str(empty.crs).upper().endswith("4326")
-    assert empty.geometry.name == "geometry"
-    assert str(empty["geometry"].dtype) == "geometry"
-
-
-def test_to_geodataframe_empty_site_level_keeps_schema() -> None:
-    pytest.importorskip("geopandas")
-    full = aegean.geo.to_geodataframe(aegean.load("lineara"), level="site")
-    empty = aegean.geo.to_geodataframe(_unmapped_corpus(), level="site")
-    assert len(empty) == 0
-    assert list(empty.columns) == list(full.columns)
-    assert str(empty.crs).upper().endswith("4326")
-    assert empty.geometry.name == "geometry"
-
-
-def test_word_distribution_unattested_word_keeps_schema() -> None:
-    pytest.importorskip("geopandas")
-    c = aegean.load("lineara")
-    attested = aegean.geo.word_distribution(c, "KU-RO")
-    empty = aegean.geo.word_distribution(c, "ZZZ-NOT-A-WORD")
-    assert len(empty) == 0
-    assert list(empty.columns) == list(attested.columns)
-    assert str(empty.crs).upper().endswith("4326")
-    assert empty.geometry.name == "geometry"
-
-
-def test_empty_geodataframe_exports_geojson() -> None:
-    # the CLI --output path writes gdf.to_json(); the empty frame must survive it
-    pytest.importorskip("geopandas")
-    import json
-
-    gj = json.loads(aegean.geo.word_distribution(_unmapped_corpus(), "AA").to_json())
-    assert gj["type"] == "FeatureCollection" and gj["features"] == []

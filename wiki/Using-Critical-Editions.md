@@ -92,10 +92,10 @@ Roughly 23% of I.Sicily tokens (6,774 of 28,913) are restored, unclear, or lost.
 Accounting for that share is standard practice in quantitative epigraphy.
 
 `ReadingStatus` round-trips through `Corpus.to_json` / `from_json`, SQLite
-(`aegean.db`), and EpiDoc export, and appears as a `status` column in `to_csv`,
-`to_parquet`, and `to_dataframe`. Schema-3 JSON and SQLite also preserve
-`TokenFormState`, while CSV and Parquet expose `form_*` columns and a JSON
-`form_segments` cell. Two exceptions apply: the Workbench export format stores
+(`aegean.db`), and EpiDoc export, and appears as a `status` column in `to_csv`
+and `to_dataframe`. Schema-3 JSON and SQLite also preserve `TokenFormState`,
+while CSV exposes `form_*` columns and a JSON `form_segments` cell. Two
+exceptions apply: the Workbench export format stores
 token text and inline Linear A apparatus (erased marks and brackets are
 re-classified on `from_workbench_export`), so round-tripping through Workbench
 drops out-of-band `ReadingStatus` overrides, `TokenFormState`, and

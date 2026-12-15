@@ -154,7 +154,7 @@ the finished database atomically only when all documents succeed.
 
 In-memory `greek.pipeline(text)`, `GreekPipeline.analyze(text)`,
 `greek.annotate_corpus(...)`, CoNLL-U parsing/serialization/evaluation, and whole-vocabulary
-statistics (dispersion, keyness, clustering) still collect results in memory.
+statistics (dispersion, keyness, morphological clustering) still collect results in memory.
 
 For searching DDbDP (`aegean.load("ddbdp")`, 57,331 documentary papyri, ~4.4M tokens)
 without loading it into memory, use `aegean.db.stream(ddbdp_db())` to read one papyrus at

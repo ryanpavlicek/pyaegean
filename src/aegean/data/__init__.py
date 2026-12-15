@@ -6,7 +6,7 @@ NOT bundled; they are fetched on demand from upstream into a user cache. This
 is how the package stays small regardless of how large the source corpora are.
 The "cache" is a permanent local store, not an evicting one: a fetched dataset
 is downloaded once in full and stays on disk (never re-fetched, evicted, or
-expired) until you remove it (``aegean data remove``).
+expired) until you remove it (``aegean library remove``).
 
 Downloads are sha256-verified (when a checksum is pinned), atomic (written to a
 ``.part`` file then renamed), idempotent (a present, valid cache file is a
@@ -180,7 +180,7 @@ def cache_dir() -> pathlib.Path:
     """Where fetched datasets are stored (override with ``PYAEGEAN_CACHE``).
 
     A permanent local store, not an evicting cache: entries stay until
-    explicitly removed (``aegean data remove``, or deleting this directory)."""
+    explicitly removed (``aegean library remove``, or deleting this directory)."""
     override = _STORE_ROOT_OVERRIDE.get()
     if override is not None:
         override.mkdir(parents=True, exist_ok=True)
@@ -298,7 +298,7 @@ def _resolve_version(name: str, version: str) -> tuple[str, str, bool, str]:
     avail = ([cur] if cur else []) + [p.version for p in _REMOTE_HISTORY.get(name, ())]
     raise DataNotAvailableError(
         f"dataset {name!r} has no version {version!r}; available: {avail or ['(none)']}. "
-        "`aegean data versions` lists the kept historical pins."
+        "`aegean library versions` lists the kept historical pins."
     )
 
 
@@ -882,7 +882,7 @@ def _download(
     raise DataNotAvailableError(
         f"could not fetch {name!r} from {url}: {last_exc}. Nothing was downloaded, so "
         f"{name!r} is not in your local store ({dest_part.parent}). Check your network "
-        f"connection and retry; run 'aegean data list' to see what is already downloaded."
+        f"connection and retry; run 'aegean library list' to see what is already downloaded."
     ) from last_exc
 
 
@@ -1536,7 +1536,7 @@ def load_corpus_version(
             raise DataNotAvailableError(
                 f"versioned load is not supported for {script_id!r} (its data layout is "
                 f"not a plain Corpus.to_json); its pinned versions can be fetched with "
-                f"`aegean data fetch {name} --version <v>` (kept: {kept})."
+                f"`aegean library install {name} --version <v>` (kept: {kept})."
             )
         raise DataNotAvailableError(
             f"aegean.load(..., version=...) is available only for corpora with kept "

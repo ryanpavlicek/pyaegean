@@ -44,7 +44,7 @@ not be used to substitute one fold for another.
 ## Separation and leakage controls
 
 For `grc-joint-v4`, UD Perseus development and test sentences are removed from training
-by normalized form-sequence identity, not only by repository or filename. PapyGreek adds
+by normalized form-sequence identity in addition to repository and filename. PapyGreek adds
 a source-native work-identity exclusion before sentence-level comparisons. Evaluation
 folds are kept separate because genre, register, orthography, available labels, and
 annotation scheme differ.
@@ -99,7 +99,7 @@ uppercase diacritic-folded epigraphic form (`fold_greek_epigraphic`), plus a ded
 | `grc-joint-v4` neural bundle | CC BY-SA 4.0; fetched because of size and kept outside the Apache-2.0 wheel |
 | `grc-embed-v1` neural bundle | CC BY-SA 4.0; fetched because of size and kept outside the Apache-2.0 wheel |
 | `grc-restore-v1` neural bundle | CC BY-SA 4.0; fetched because of size and kept outside the Apache-2.0 wheel |
-| Project-authored offline review fixture | Included under the project's Apache-2.0 license; a regression fixture, not neural gold evidence |
+| Project-authored offline review fixture | Included under the project's Apache-2.0 license as an offline regression fixture |
 | Other evaluation sources | Governed by their recorded upstream license and task-specific protocol |
 
 The authoritative per-asset notices are [`NOTICE`](../NOTICE), the package data

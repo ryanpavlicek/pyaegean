@@ -7,8 +7,8 @@ use pyaegean without writing Python:
 * corpora & search: ``list_corpora``, ``corpus_info``, ``show_document``,
   ``search_signs``, ``search_text`` (diacritic-insensitive SQLite FTS5 across corpora,
   LXX, NT editions, and Patrologia Graeca), ``balance_accounts``, ``query_corpus``,
-  ``cite_corpus``, ``geo_sites``, ``corpus_diagnose``, and ``data_status``;
-* library: ``library_status`` (all 62 datasets + 12 packs + disk footprint),
+  ``cite_corpus``, ``corpus_diagnose``, and ``data_status``;
+* library: ``library_status`` (datasets + packs + disk footprint),
   ``library_search`` (search corpora, works, commentaries, lexica, and models), and
   ``library_setup_plan`` (read-only staged setup plan for ``core`` / ``scholar`` / ``all``);
 * Greek NLP: ``greek_pipeline``, ``greek_explain``, ``greek_scan``, ``greek_catalog``,
@@ -54,7 +54,6 @@ from .mcp._corpora import (
     corpus_diagnose,
     corpus_info,
     data_status,
-    geo_sites,
     list_corpora,
     query_corpus,
     search_signs,
@@ -89,7 +88,6 @@ __all__ = [
     "balance_accounts",
     "query_corpus",
     "cite_corpus",
-    "geo_sites",
     "data_status",
     "library_status",
     "library_search",
@@ -124,7 +122,6 @@ TOOLS = (
     balance_accounts,
     query_corpus,
     cite_corpus,
-    geo_sites,
     data_status,
     library_status,
     library_search,

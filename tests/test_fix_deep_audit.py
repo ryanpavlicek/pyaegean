@@ -168,20 +168,17 @@ def test_mcp_query_corpus_does_not_negate_on_a_false_string() -> None:
     assert negated["total_inscriptions"] != plain["total_inscriptions"]
 
 
-# ── [8] data-store visibility reaches MCP and the TUI ─────────────────────────
+# ── [8] data-store visibility reaches MCP ─────────────────────────────────────
 
 
-def test_mcp_data_status_and_tui_rows_agree_with_the_cli_probe() -> None:
+def test_mcp_data_status_agrees_with_the_cli_probe() -> None:
     from aegean import mcp_server
     from aegean.data import _REMOTE, cache_dir, is_downloaded
-    from aegean.tui.data import dataset_rows
 
     root = cache_dir()
     expected = {name: is_downloaded(spec, root) for name, spec in _REMOTE.items()}
     mcp = {d["name"]: d["downloaded"] for d in mcp_server.data_status()["datasets"]}
-    tui = {r.name: r.downloaded for r in dataset_rows()}
     assert mcp == expected
-    assert tui == expected
 
 
 # ── [9] check_balances: a marker-set mismatch does not raise ──────────────────

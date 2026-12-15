@@ -1089,8 +1089,7 @@ class Corpus:
     ) -> Path:
         """Export this corpus to ``path`` (auto-detecting format from extension unless ``fmt`` is given).
 
-        Supported formats: ``json``, ``csv``, ``parquet``, ``db``/``sqlite``, ``epidoc``/``xml``,
-        ``ttl`` (RDF Turtle), and ``jsonld``.
+        Supported formats: ``json``, ``csv``, ``db``/``sqlite``, and ``epidoc``/``xml``.
         """
         dest = Path(path)
         kind = (fmt or dest.suffix.lstrip(".")).lower()
@@ -1100,27 +1099,15 @@ class Corpus:
             from ..io.tabular import to_csv
 
             to_csv(self, dest, level=level)
-        elif kind == "parquet":
-            from ..io.tabular import to_parquet
-
-            to_parquet(self, dest, level=level)
         elif kind in ("db", "sqlite", "sqlite3"):
             self.to_sql(dest)
         elif kind in ("xml", "epidoc"):
             from ..io.epidoc import write_epidoc
 
             write_epidoc(self, dest)
-        elif kind in ("ttl", "turtle"):
-            from ..io.rdf import to_rdf
-
-            to_rdf(self, dest, fmt="turtle")
-        elif kind in ("jsonld", "json-ld"):
-            from ..io.rdf import to_rdf
-
-            to_rdf(self, dest, fmt="jsonld")
         else:
             raise ValueError(
-                f"unsupported export format {kind!r}; expected json, csv, parquet, db, xml/epidoc, ttl, or jsonld"
+                f"unsupported export format {kind!r}; expected json, csv, db, or xml/epidoc"
             )
         return dest
 

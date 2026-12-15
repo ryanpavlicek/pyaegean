@@ -1,7 +1,6 @@
-"""Export a corpus to tabular formats (CSV, Parquet) via its DataFrame view.
+"""Export a corpus to tabular CSV via its DataFrame view.
 
-Thin wrappers over `aegean.core.corpus.Corpus.to_dataframe`. pandas is the ``[data]`` extra;
-Parquet additionally needs a parquet engine (the ``[parquet]`` extra, pyarrow).
+Thin wrapper over `aegean.core.corpus.Corpus.to_dataframe` (pandas is the ``[data]`` extra).
 """
 
 from __future__ import annotations
@@ -77,29 +76,3 @@ def to_csv(
     df = _progress_dataframe(corpus, level, progress)  # rows built (progress fires) then written
     with atomic_path(path) as tmp:
         df.to_csv(tmp, index=False)
-
-
-def to_parquet(
-    corpus: Corpus,
-    path: str | Path,
-    *,
-    level: str = "document",
-    progress: Callable[[int, int], None] | None = None,
-) -> None:
-    """Write the corpus's ``level`` DataFrame to Parquet (needs a parquet engine).
-
-    ``progress`` (``progress(done, total)`` per document, ``total`` = document count) covers
-    the row-generation phase only: Parquet buffers the whole DataFrame before its single
-    write call, so the final progress call lands at ``(total, total)`` and the write follows.
-    The default (``None``) is the byte-identical original path."""
-    if progress is None:
-        df = corpus.to_dataframe(level)
-    else:
-        df = _progress_dataframe(corpus, level, progress)
-    try:
-        with atomic_path(path) as tmp:
-            df.to_parquet(tmp, index=False)
-    except ImportError as e:  # no parquet engine (pyarrow/fastparquet) installed
-        raise ImportError(
-            "Parquet export needs a parquet engine: pip install 'pyaegean[parquet]'"
-        ) from e

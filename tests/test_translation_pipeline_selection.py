@@ -290,7 +290,6 @@ def test_cli_translation_backend_and_failure_options(monkeypatch: pytest.MonkeyP
     # artifacts, not against one terminal's byte sequence.
     compact_help = "".join(unstyle(help_result.output).split())
     assert "--greek-backend" in compact_help
-    assert "--greek-variant" in compact_help
     assert "--grounding-failure" in compact_help
 
     result = runner.invoke(
@@ -318,11 +317,10 @@ def test_cli_translation_backend_and_failure_options(monkeypatch: pytest.MonkeyP
         app,
         [
             "ai", "translate", "λόγος", "--greek-backend", "neural",
-            "--greek-variant", "compact",
         ],
     )
     assert neural_result.exit_code == 0, neural_result.output
-    assert selected == ["compact"]
+    assert selected == ["default"]
 
     seen.clear()
     default_result = runner.invoke(app, ["ai", "translate", "λόγος"])
@@ -357,10 +355,6 @@ def test_cli_rejects_invalid_grounding_options_before_client(
         app,
         ["ai", "translate", "KU-RO", "--script", "lineara", "--greek-backend", "neural"],
     )
-    orphan_variant = runner.invoke(
-        app,
-        ["ai", "translate", "λόγος", "--greek-variant", "compact"],
-    )
 
     def unavailable_neural(
         cls: type[GreekPipeline], **_kwargs: object
@@ -376,14 +370,12 @@ def test_cli_rejects_invalid_grounding_options_before_client(
         bad_backend.exit_code
         == bad_failure.exit_code
         == wrong_script.exit_code
-        == orphan_variant.exit_code
         == unavailable.exit_code
         == 1
     )
     assert "must be default, baseline, or neural" in bad_backend.output
     assert "must be best-effort or strict" in bad_failure.output
     assert "applies only to --script greek" in wrong_script.output
-    assert "requires --greek-backend neural" in orphan_variant.output
     assert "could not activate the neural Greek pipeline" in unavailable.output
     assert calls == 0
 

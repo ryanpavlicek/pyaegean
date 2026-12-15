@@ -149,40 +149,6 @@ def test_import_epidoc_roundtrip(app, tmp_path):
     assert "document" in res.output and back.exists()
 
 
-def test_geo_table(app):
-    rows = json.loads(ok(app, "geo", "lineara", "--json"))
-    assert any(r["site"] == "Haghia Triada" for r in rows)
-    assert all("lat" in r and "lon" in r for r in rows)
-
-
-def test_geo_word_distribution(app):
-    rows = json.loads(ok(app, "geo", "lineara", "--word", "KU-RO", "--json"))
-    assert rows and all({"site", "lat", "lon", "count"} <= set(r) for r in rows)
-    assert any(r["site"] == "Haghia Triada" and r["count"] > 0 for r in rows)
-
-
-def test_geo_contested_flag(app):
-    rows = json.loads(ok(app, "geo", "lineara", "--json"))
-    by_site = {r["site"]: r for r in rows}
-    # ordinary sites carry an empty contested field
-    assert by_site["Haghia Triada"]["contested"] == ""
-    # the disputed find-spot is listed and flagged with its reason
-    assert "not a genuine find-spot" in by_site["Margiana"]["contested"]
-
-
-def test_geo_word_case_insensitive(app):
-    # a lowercase query returns the identical result to the uppercase-stored form (KU-RO)
-    lower = json.loads(ok(app, "geo", "lineara", "--word", "ku-ro", "--json"))
-    upper = json.loads(ok(app, "geo", "lineara", "--word", "KU-RO", "--json"))
-    assert lower == upper
-    assert any(r["site"] == "Haghia Triada" and r["count"] > 0 for r in lower)
-
-
-def test_geo_empty_corpus_hint(app):
-    # a corpus with no find-sites prints a one-line hint instead of an empty grid
-    assert "no mapped find-sites" in ok(app, "geo", "greek")
-
-
 def test_sign_lookup(app):
     data = json.loads(ok(app, "sign", "lineara", "KU", "--json"))
     assert data["phonetic"] == "ku" and data["codepoint"] == "U+10642"
@@ -197,15 +163,14 @@ def test_bridge(app):
     assert "no attested" in err(app, "bridge", "linearb", "zz-zz")
 
 
-# ── data group ───────────────────────────────────────────────────────────────
-def test_data_list_and_cache(app):
-    names = [d["name"] for d in json.loads(ok(app, "data", "list", "--json"))]
-    assert "grc-joint" in names and "lineara-images" in names
-    store = json.loads(ok(app, "data", "store", "--json"))
-    assert "cache_dir" in store
-    # the deprecated alias keeps working while the policy window is open
-    assert "cache_dir" in json.loads(ok(app, "data", "cache", "--json"))
-    assert "unknown dataset" in err(app, "data", "fetch", "not-a-dataset")
+# ── library group ────────────────────────────────────────────────────────────
+def test_library_list_and_store(app):
+    ids = [d["id"] for d in json.loads(ok(app, "library", "list", "--json"))]
+    assert "grc-joint" in ids and "lineara-images" in ids
+    store = json.loads(ok(app, "library", "store", "--json"))
+    assert "cache_dir" in store and "store" in store
+    msg = err(app, "library", "install", "not-a-dataset")
+    assert "unknown" in msg and "not-a-dataset" in msg
 
 
 # ── greek group ──────────────────────────────────────────────────────────────
@@ -404,7 +369,7 @@ def test_greek_parse_requires_backend(app):
 def test_greek_pipeline_json_and_parse_error(app):
     recs = json.loads(ok(app, "greek", "pipeline", "ἦν ὁ λόγος.", "--json"))
     assert recs[-1]["upos"] == "PUNCT" and recs[0]["lemma"] == "εἰμί"
-    assert "needs a parser" in err(app, "greek", "pipeline", "ἦν ὁ λόγος.", "--parse")
+    assert "needs the neural parser" in err(app, "greek", "pipeline", "ἦν ὁ λόγος.", "--parse")
 
 
 def test_greek_eval_rejects_bad_target(app):
@@ -497,10 +462,6 @@ def test_ai_providers(app):
     assert set(json.loads(ok(app, "ai", "providers", "--json"))) == {
         "anthropic", "openai", "grok", "gemini", "openrouter", "local",
     }
-
-
-def test_ai_summarize_registered(app):
-    assert "summary" in ok(app, "ai", "summarize", "--help").lower()
 
 
 def test_ai_unknown_provider_is_clean(app):

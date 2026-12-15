@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+from collections.abc import Iterator
 from typing import Any
 
 from .cache import ResponseCache
@@ -263,6 +264,38 @@ class LocalClient(_OpenAICompatibleClient):
         # Local servers usually accept any key; send the configured one or a harmless placeholder.
         return self._api_key or "local"
 
+    def _build_stdlib_payload(
+        self,
+        *,
+        prompt: str,
+        system: str | None,
+        max_tokens: int,
+        stream: bool = False,
+    ) -> dict[str, Any]:
+        messages: list[dict[str, str]] = []
+        if system:
+            messages.append({"role": "system", "content": system})
+        messages.append({"role": "user", "content": prompt})
+
+        payload: dict[str, Any] = {
+            "model": self.model,
+            "messages": messages,
+            "max_tokens": max_tokens,
+        }
+        if stream:
+            payload["stream"] = True
+        if self._temperature is not None:
+            payload["temperature"] = self._temperature
+        if self._extra_body is not None:
+            payload.update(self._extra_body)
+            if stream:
+                payload["stream"] = True
+        elif _is_gemma4_model(self.model):
+            # llama-server / vLLM read chat_template_kwargs; Ollama reads reasoning_effort="none".
+            payload["chat_template_kwargs"] = {"enable_thinking": False}
+            payload["reasoning_effort"] = "none"
+        return payload
+
     def _complete_stdlib(
         self,
         *,
@@ -275,23 +308,9 @@ class LocalClient(_OpenAICompatibleClient):
         import urllib.request
 
         assert self.base_url is not None
-        messages: list[dict[str, str]] = []
-        if system:
-            messages.append({"role": "system", "content": system})
-        messages.append({"role": "user", "content": prompt})
-
-        payload: dict[str, Any] = {
-            "model": self.model,
-            "messages": messages,
-            "max_tokens": max_tokens,
-        }
-        if self._temperature is not None:
-            payload["temperature"] = self._temperature
-        if self._extra_body is not None:
-            payload.update(self._extra_body)
-        elif _is_gemma4_model(self.model):
-            payload["chat_template_kwargs"] = {"enable_thinking": False}
-
+        payload = self._build_stdlib_payload(
+            prompt=prompt, system=system, max_tokens=max_tokens, stream=False
+        )
         endpoint = f"{self.base_url.rstrip('/')}/chat/completions"
         req = urllib.request.Request(
             endpoint,
@@ -344,6 +363,136 @@ class LocalClient(_OpenAICompatibleClient):
         msg = first.get("message") if isinstance(first, dict) else None
         text = str(msg.get("content") or "") if isinstance(msg, dict) else ""
         return LLMResponse(text, self.provider, self.model, raw=data)
+
+    def stream_complete(
+        self,
+        prompt: str,
+        *,
+        system: str | None = None,
+        max_tokens: int = 1024,
+    ) -> Iterator[str]:
+        """Stream assistant text deltas from a local OpenAI-compatible SSE server.
+
+        Uses Python's stdlib ``urllib.request`` directly (zero third-party deps).
+        Falls back gracefully if the server returns a non-streaming JSON response.
+        """
+        import json
+        import urllib.error
+        import urllib.request
+
+        if not self.model:
+            raise ProviderCallError(
+                "no model set for the 'local' provider; set $PYAEGEAN_LOCAL_MODEL or pass "
+                "model= (the name of a model your local server has, e.g. one you pulled in Ollama)"
+            )
+        if max_tokens <= 0:
+            raise ValueError("max_tokens must be positive")
+        assert self.base_url is not None
+        payload = self._build_stdlib_payload(
+            prompt=prompt, system=system, max_tokens=max_tokens, stream=True
+        )
+        endpoint = f"{self.base_url.rstrip('/')}/chat/completions"
+        req = urllib.request.Request(
+            endpoint,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Content-Type": "application/json",
+                "Accept": "text/event-stream, application/json",
+                "Authorization": f"Bearer {self._require_key()}",
+            },
+            method="POST",
+        )
+        try:
+            resp = urllib.request.urlopen(req, timeout=self._timeout)
+        except urllib.error.HTTPError as exc:
+            detail = ""
+            try:
+                body_text = exc.read(512).decode("utf-8", errors="replace").strip()
+                if body_text:
+                    detail = f" — {body_text}"
+            except Exception:
+                pass
+            raise ProviderCallError(
+                f"local streaming request failed (HTTP {exc.code}, model {self.model!r}){detail}"
+            ) from exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise ProviderCallError(
+                f"local streaming request failed (model {self.model!r}): {exc}"
+            ) from exc
+
+        try:
+            with resp:
+                ctype = str(resp.headers.get("Content-Type") or "").lower()
+                if "application/json" in ctype and "text/event-stream" not in ctype:
+                    raw_bytes = resp.read()
+                    try:
+                        data = json.loads(raw_bytes.decode("utf-8"))
+                    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                        raise ProviderCallError(
+                            f"local server returned invalid JSON (model {self.model!r}): {exc}"
+                        ) from exc
+                    if isinstance(data, dict):
+                        choices = data.get("choices")
+                        if isinstance(choices, list) and choices:
+                            first = choices[0]
+                            msg = first.get("message") if isinstance(first, dict) else None
+                            text = str(msg.get("content") or "") if isinstance(msg, dict) else ""
+                            if text:
+                                yield text
+                            return
+                        detail_err = data.get("error")
+                        raise ProviderCallError(
+                            f"local returned no choices (model {self.model!r})"
+                            + (f": {detail_err}" if detail_err else "")
+                        )
+                    raise ProviderCallError(
+                        f"local server returned unexpected response type (model {self.model!r})"
+                    )
+
+                for raw_line in resp:
+                    line = raw_line.decode("utf-8", errors="replace").strip()
+                    if not line or line.startswith(":"):
+                        continue
+                    if not line.startswith("data:"):
+                        continue
+                    data_str = line[5:].strip()
+                    if not data_str:
+                        continue
+                    if data_str == "[DONE]":
+                        break
+                    try:
+                        chunk = json.loads(data_str)
+                    except json.JSONDecodeError:
+                        continue
+                    if not isinstance(chunk, dict):
+                        continue
+                    if "error" in chunk and not chunk.get("choices"):
+                        raise ProviderCallError(
+                            f"local stream error (model {self.model!r}): {chunk['error']}"
+                        )
+                    choices = chunk.get("choices")
+                    if not isinstance(choices, list) or not choices:
+                        continue
+                    first = choices[0]
+                    if not isinstance(first, dict):
+                        continue
+                    delta = first.get("delta")
+                    if isinstance(delta, dict):
+                        piece = delta.get("content")
+                        if isinstance(piece, str) and piece:
+                            yield piece
+                    else:
+                        msg = first.get("message")
+                        if isinstance(msg, dict):
+                            piece = msg.get("content")
+                            if isinstance(piece, str) and piece:
+                                yield piece
+        except ProviderCallError:
+            raise
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            raise ProviderCallError(
+                f"local stream interrupted (model {self.model!r}): {exc}"
+            ) from exc
 
     def _complete(self, *, prompt: str, system: str | None, max_tokens: int) -> LLMResponse:
         if not self.model:

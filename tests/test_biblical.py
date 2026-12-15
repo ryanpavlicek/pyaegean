@@ -1,4 +1,4 @@
-"""Tests for the Biblical & Koine Greek specialist pillar (aegean.greek.bible, CLI, TUI)."""
+"""Tests for the Biblical & Koine Greek specialist pillar (aegean.greek.bible, CLI)."""
 
 from __future__ import annotations
 
@@ -318,7 +318,6 @@ def test_cli_bible_commands_json():
 def test_lxx_offline_subverses_psalm_and_nomina_sacra(monkeypatch):
     from aegean.greek.bible import _lxx as lxx_mod
     from aegean.data import DataNotAvailableError
-    from aegean.tui import data as tui_data
 
     # 1. Offline Swete LXX sample (Gen 1:1-5 & Ps 22:1-6) when full bundle is absent
     monkeypatch.setattr(lxx_mod, "_load_lxx_bundle", lambda *, allow_fetch=True, force=False: None)
@@ -386,12 +385,6 @@ def test_lxx_offline_subverses_psalm_and_nomina_sacra(monkeypatch):
     assert expanded == "Θεός ην ο λογος, και Πνεῦμα αγιον."
     assert len(notes) == 2
 
-    # 4. TUI helpers (LXX fallback in bible_read_text + inline search/passage in bible_lxx_and_catenae_text)
-    monkeypatch.setattr(lxx_mod, "_load_lxx_bundle", lambda *, allow_fetch=True, force=False: None)
-    assert "ἐποίησεν" in tui_data.bible_read_text("Gen 1.1-2", offline=True)
-    assert "Gen 1:3" in tui_data.bible_lxx_and_catenae_text("φῶς")
-    assert "ποιμαίνει" in tui_data.bible_lxx_and_catenae_text("Ps 22.1-2")
-
 
 def test_commentary_excerpt_search(monkeypatch):
     from aegean.core.corpus import Corpus
@@ -420,39 +413,6 @@ def test_commentary_excerpt_search(monkeypatch):
     assert excerpts[0].section_id == "1.1"
     assert excerpts[0].work_id == "tlg4102.tlg005"
     assert excerpts[0].matched_words == ("Λόγος",)
-
-
-@pytest.mark.xdist_group("tui")
-def test_tui_biblical_screen_smoke():
-    import asyncio
-
-    pytest.importorskip("textual")
-    from textual.widgets import Input, Static
-
-    from aegean.tui.app import AegeanApp
-    from aegean.tui.screens.bible import BiblicalScreen
-
-    async def _run() -> None:
-        app = AegeanApp()
-        async with app.run_test() as pilot:
-            await pilot.press("b")
-            await pilot.pause()
-            assert isinstance(app.screen, BiblicalScreen)
-            inter = app.screen.query_one("#bible-interlinear", Static).render()
-            assert "Λόγος" in str(inter)
-            study = app.screen.query_one("#bible-study", Static).render()
-            assert "λόγος" in str(study)
-            lxx_inp = app.screen.query_one("#bible-lxx-filter", Input)
-            lxx_inp.value = "23"
-            await pilot.pause()
-            lxx_txt = str(app.screen.query_one("#bible-lxx", Static).render())
-            assert "LXX Psalm 22" in lxx_txt
-
-    loop = asyncio.new_event_loop()
-    try:
-        loop.run_until_complete(_run())
-    finally:
-        loop.close()
 
 
 def test_bible_cli_lxx_autodetect_and_colon_refs():

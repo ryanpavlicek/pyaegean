@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import unicodedata
-from dataclasses import asdict, replace
+from dataclasses import replace
 from fractions import Fraction
 
 import pytest
@@ -278,10 +278,6 @@ def test_cli_and_mcp_expose_selected_counts_and_eligibility(tmp_path, monkeypatc
     row = json.loads(result.output)[0]
     assert row["exact_difference"] == "1/2" and not row["account_eligible"]
     assert mcp.balance_accounts("lineara", "HT13", exact=True)[0] == row
-    from aegean.tui.data import balance_rows as tui_balance_rows
-    import aegean
-
-    assert asdict(tui_balance_rows(aegean.load("lineara").get("HT13"))[0]) == balance_rows(aegean.load("lineara").get("HT13"))[0]
 
 
 @pytest.mark.parametrize("value", [-1, float("nan"), float("inf")])

@@ -27,31 +27,29 @@ optional review, counting choices, and translation evidence.
     - exploratory epigraphic and papyrological lacuna restoration (`grc-restore-v1`, `EXPLORATORY`): `use_restorer`, `restore_leiden`, `restore_lacuna`, `parse_leiden_lacuna`, `fold_greek_epigraphic`, and `make_diplomatic_uppercase`;
     - work & collection discovery: `catalog()` (1,778 Perseus/First1KGreek works), `popular_works()`, and the 8 categorized open-licensed Greek library collections (`collections()`, `collection_works()`, `load_collection()`, `load_collection_work()`, `resolve_collection_work()` covering 3,844 works across 1,414 authors, 8th c. BCE–1453 CE).
 - [`aegean.greek.bible`](greek_bible.md): Biblical and Koine Greek tools, covering 9 Greek NT editions with word-level collation (`load_nt`, `nt_books`, `compare_editions`), 13 early 2nd–5th c. CE manuscript witnesses (`load_witness`, `compare_witnesses`, `expand_nomina_sacra`), Extended Strong's & etymological root trees (`strongs_entry`, `search_strongs`, `strongs_roots`), unified word studies & cross-Testament concordance (`word_study`, `search_bible`, `study_verse`), complete 56-book Septuagint (LXX) reader with inline references, Masoretic Psalm numbering, and automatic offline interlinear (`load_lxx`, `enrich_lxx_interlinear`, `search_lxx`, `convert_psalm`), and 112 patristic commentaries across 11 Church Fathers/traditions (`load_commentary`, `commentary_excerpt`).
-- [`aegean.library`](library.md): unified resource manager across all 5 bundled corpora, 55 hosted datasets (including the 8 categorized Ancient/Classical/Patristic/Byzantine Greek collections totaling 3,844 works, Patrologia Graeca, Open Apostolic Fathers, Old Testament Pseudepigrapha, 7 Greek epigraphy corpora, DDbDP papyri, Byzantine Vernacular Greek, Homer Multitext *Iliad* & *scholia*, and 3 pre-parsed Greek syntactic SQLite databases), ~1,778 Perseus/First1KGreek literary works, 112 patristic commentaries, lexica, models, and 11 named packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `neural`, `syntax`).
-- [`aegean.analysis`](analysis.md): accounting reconciliation, sign-pattern search, statistics, comparison.
+- [`aegean.library`](library.md): unified resource manager across all 5 bundled corpora, 61 hosted datasets (including the 8 categorized Ancient/Classical/Patristic/Byzantine Greek collections totaling 3,844 works, Patrologia Graeca, Open Apostolic Fathers, Old Testament Pseudepigrapha, 7 Greek epigraphy corpora, DDbDP papyri, Byzantine Vernacular Greek, Homer Multitext *Iliad* & *scholia*, parallel English translation bundles, and 6 pre-parsed Greek syntactic SQLite databases totaling 5.10M tokens), 1,778 Perseus/First1KGreek literary works, 112 patristic commentaries, lexica, models, and 12 named packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`).
+- [`aegean.analysis`](analysis.md): 12 core analysis modules covering accounting reconciliation, sign-pattern search, phonetic distance and cross-script alignment, collocation and commodity statistics, morphological word-family clustering, corpus dispersion/keyness/richness statistics, paired significance tests, document structure classification, and the compound query engine.
 - [`aegean.scripts`](scripts.md): the built-in writing-system plugins and their public facades for [Linear A](scripts-lineara.md), [Linear B](scripts-linearb.md), [Cypriot](scripts-cypriot.md), [Cypro-Minoan](scripts-cyprominoan.md), and [alphabetic Greek](scripts-greek.md).
-- [`aegean.io`](io.md): import your own text or token-carrier EpiDoc; export to EpiDoc, CSV, Parquet, RDF Turtle/JSON-LD, zero-dependency LaTeX/Markdown/OOXML DOCX/BibTeX scholarly handouts (`export_scholarly_handout`, `export_latex`, `export_markdown`, `export_docx`, `export_bibtex`), editable and risk-prioritized review spreadsheets, and workbench JSON bundles (`to_workbench`, `to_workbench_bundle`). Also exposes complete CoNLL-U envelopes, loss-aware spaCy/Stanza/CLTK adapters, and portable SHA-256-bound interoperability bundles. JSON and SQLite remain the full-fidelity corpus archives.
+- [`aegean.io`](io.md): import your own text, CSV, or token-carrier EpiDoc; export to JSON, SQLite, EpiDoc, CSV, workbench JSON bundles (`to_workbench`, `to_workbench_bundle`), lossless CoNLL-U (`from_conllu`, `to_conllu`, `InteropDocument`), editable and risk-prioritized review spreadsheets, and zero-dependency LaTeX/Markdown/OOXML DOCX/BibTeX scholarly handouts (`export_scholarly_handout`, `export_latex`, `export_markdown`, `export_docx`, `export_bibtex`). JSON and SQLite remain the full-fidelity corpus archives.
 - [`aegean.bundle`](bundle.md): portable, deterministic, SHA-256-verified research bundles (`create_bundle`, `inspect_bundle`, `verify_bundle`, `extract_bundle`, `hydrate_bundle`) with license-clean NC retrieval pointers, citations, workbench state, review tables, and analysis receipts.
-- [`aegean.browser`](browser.md): local Greek visual corpus browser and interactive scholarly workspace (`serve`, `create_server`, `BrowserServer`) with uncertainty highlighting, SVG diagrams, construction chips, inline proofing, lexical/semantic/hybrid search, an Intertextual Parallels drawer, an exploratory Restore Lacuna drawer, and an exploratory Local AI Draft translation drawer, also reachable via `aegean browse` and the TUI (`v`).
+- [`aegean.browser`](browser.md): local zero-dependency Greek visual corpus browser and interactive scholarly workspace (`serve`, `create_server`, `BrowserServer`, backed by native ES modules) with uncertainty highlighting, SVG diagrams, construction chips, inline proofing, Linear A archive browsing, lexical/semantic/hybrid search, an Intertextual Parallels drawer, an exploratory Restore Lacuna drawer, and an exploratory Local AI Draft translation drawer, launched via `aegean browse`.
 - [`aegean.db`](db.md): SQLite round-trip persistence for a `Corpus` (stdlib-only, queryable rows, FTS5, optional lexical and trigger-invalidated morpho-syntactic indexes via `build_lexical_index` / `build_syntactic_index`, lazy streaming, and durable resumable annotation jobs).
-- [`aegean.data`](data.md) and [`aegean.cache`](cache.md): SHA-256-pinned remote dataset store (`fetch`, `list_datasets`, `remove_dataset`, `versions`) and opt-in analysis memoization cache.
-- [`aegean.geo`](geo.md) and [`aegean.viz`](viz.md): site coordinates / GeoJSON export and matplotlib/plotly charts.
-- [`aegean.ai`](ai.md) and [`aegean.translate`](translate.md): provider-agnostic BYOAI clients (with zero-dependency stdlib HTTP for local Ollama, LM Studio, and `llama-server`), lexicon/morphology-grounded translation with clause-by-clause checking, local Ancient Greek GGUF translation (`translate_local`, `local_mt_status`, `download_local_mt_model`), and the multi-register fidelity evaluation harness (`evaluate_translation_fidelity`).
-- [`aegean.mcp_server`](mcp.md): the `aegean-mcp` Model Context Protocol server (the `[mcp]` extra).
+- [`aegean.data`](data.md) and [`aegean.cache`](cache.md): SHA-256-pinned remote dataset store (`fetch`, `remove_dataset`, `versions`, `present_paths`) and opt-in analysis memoization cache.
+- [`aegean.ai`](ai.md) and [`aegean.translate`](translate.md): provider-agnostic BYOAI clients (with zero-dependency stdlib HTTP for local Ollama, LM Studio, and `llama-server`), lexicon/morphology-grounded translation with clause-by-clause checking, local Ancient Greek GGUF translation (`translate_local`, `translate_local_stream`, `chunk_greek_passage`, `retrieve_translation_memory`, `local_mt_status`, `download_local_mt_model`), and the multi-register fidelity evaluation harness (`evaluate_translation_fidelity`).
+- [`aegean.mcp_server`](mcp.md): the `aegean-mcp` Model Context Protocol server exposing 30 tools over stdio (the `[mcp]` extra).
 
-### `aegean.io` interoperability facade
+### `aegean.io` CoNLL-U interoperability facade
 
 The reviewed public entry points are the typed core envelope (`InteropDocument`,
 `InteropTokenMetadata`, `InteropSentenceMetadata`, `InteropResult`, and
-`InteropReport`), CoNLL-U conversion (`from_conllu`, `to_conllu`,
-`from_token_records`, `from_ud_document`), optional framework adapters
-(`to_spacy`/`from_spacy`, `to_stanza`/`from_stanza`, `to_cltk`/`from_cltk`), and
-portable `InteropBundle` helpers (`bundle_from_document`, `dumps_interop_bundle`,
-`loads_interop_bundle`, `read_interop_bundle`, `write_interop_bundle`), and the
-explicit CLTK seam (`make_cltk_process`). `bundle_from_result`, the sidecar
-codecs, schema constants, and typed interoperability errors are also public and
-are listed in the generated [`aegean.io` reference](io.md). The adapter
-dependencies are lazy and stay outside the core import path.
+`InteropReport`), lossless CoNLL-U conversion (`from_conllu`, `to_conllu`,
+`from_token_records`, `from_ud_document`), and the integrity-bound JSON sidecar
+helpers (`encode_sidecar`, `decode_sidecar`, `SIDECAR_COMMENT_PREFIX`) together
+with typed interoperability errors (`InteropError`, `InteropLossError`,
+`InteropSchemaError`, `InteropDependencyError`), all listed in the generated
+[`aegean.io` reference](io.md). Everything in the CoNLL-U interoperability
+facade is pure Python stdlib. For portable `.zip` research archives that bundle
+corpora, review tables, citations, and receipts, use [`aegean.bundle`](bundle.md).
 
 ### API policy
 
@@ -119,7 +117,7 @@ $ aegean greek catalog --author plato --source perseus -n 2
 
 ```bash
 pip install pyaegean            # core + Linear A + Greek (zero heavy dependencies)
-pip install "pyaegean[all]"     # bundled runtime extras, including neural (not Parquet/framework adapters)
+pip install "pyaegean[all]"     # full runtime stack ([ai,epidoc,data,cli,mcp,neural]; excludes [local-mt])
 ```
 
 See the [README](https://github.com/ryanpavlicek/pyaegean#optional-extras) for the full extras

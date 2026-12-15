@@ -48,10 +48,18 @@ CORPUS_DOCTOR_OUTPUT_OPT = typer.Option(
 )
 
 
+def _human_size(n: int) -> str:
+    if n >= 1e9:
+        return f"{n / 1e9:.1f} GB"
+    if n >= 1e6:
+        return f"{n / 1e6:.1f} MB"
+    if n >= 1e3:
+        return f"{n / 1e3:.1f} kB"
+    return f"{n} B"
+
+
 def _flatten_doctor_rows(report: dict[str, Any]) -> list[dict[str, str]]:
     """Flatten every section of ``build_report()`` into a unified ``section,name,status,detail`` table."""
-    from ._data import _human_size
-
     rows: list[dict[str, str]] = []
     v = report["versions"]
     rows.append(
@@ -288,8 +296,6 @@ def _write_corpus_report(report: Any, output: Path) -> None:
 
 
 def _render(report: dict[str, Any]) -> None:
-    from ._data import _human_size
-
     v = report["versions"]
     python_state = v["python"] if v["python_ok"] else f"{v['python']} (pyaegean needs 3.10+)"
     table(

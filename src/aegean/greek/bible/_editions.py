@@ -114,7 +114,7 @@ def _load_editions_bundle(
     if not paths:
         if not allow_fetch:
             raise DataNotAvailableError(
-                "nt-editions is not cached — run `aegean data fetch nt-editions` "
+                "nt-editions is not cached — run `aegean library install nt-editions` "
                 "or pass allow_fetch=True"
             )
         path = fetch("nt-editions")
@@ -137,7 +137,7 @@ def _load_editions_bundle(
         if not allow_fetch:
             raise DataNotAvailableError(
                 f"cached nt-editions bundle does not include {required_edition!r} (pre-v2 cache) — "
-                "run `aegean data fetch nt-editions --force` to upgrade to v2 (8 editions)"
+                "run `aegean library install nt-editions --force` to upgrade to v2 (8 editions)"
             )
         path = fetch("nt-editions", force=True)
         key = _editions_file_key(path)

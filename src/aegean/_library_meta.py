@@ -370,14 +370,6 @@ _DATASET_META: dict[str, tuple[str, str, tuple[str, ...], tuple[str, ...], str |
         None,
         "~128 MB",
     ),
-    "grc-lemma-neural": (
-        "Neural Greek Seq2Seq Lemmatizer (GreTa ONNX)",
-        "model",
-        ("model",),
-        ("lemma-neural", "greta"),
-        None,
-        "~232 MB",
-    ),
     "agdt-derived": (
         "AGDT Prebuilt Lexicon, Tagger, Lemmatizer & Parser",
         "model",

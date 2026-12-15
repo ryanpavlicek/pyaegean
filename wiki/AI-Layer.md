@@ -3,8 +3,7 @@
 `aegean.ai` is an optional generative layer over five hosted providers (Anthropic,
 OpenAI, xAI Grok, Google Gemini, OpenRouter) and local OpenAI-compatible servers.
 It attaches local corpus statistics, dictionary entries, and morphological analyses
-as structured grounding for translation, glossing, summarization, hypothesis
-generation, Q&A, and structured extraction.
+as structured grounding for translation, glossing, and hypothesis generation.
 
 Every call returns an `ExploratoryResult` carrying provider metadata, grounding
 evidence status, and a printable provenance trace. See [Limitations](Limitations)
@@ -154,6 +153,9 @@ ollama create pyaegean-grc -f ~/.cache/pyaegean/local-mt/Modelfile.Q5_K_M
 
 # 4. Translate locally with offline grc-joint-v4 parse + lexicon grounding
 aegean ai translate-local "Ἐν ἀρχῇ ἦν ὁ λόγος." --register koine_nt
+
+# 5. Stream tokens live, attach offline translation memory, and control chunking
+aegean ai translate-local "Ἐν ἀρχῇ ἦν ὁ λόγος." --stream --translation-memory --chunk-chars 900
 ```
 
 ```python
@@ -162,17 +164,29 @@ from aegean import translate
 res = translate.translate_local(
     "μῆνιν ἄειδε θεά, Πηληϊάδεω Ἀχιλῆος",
     register="epic_verse",
-    grounded=True,   # uses cached grc-joint-v4 + cached lexica with zero implicit network fetches
+    grounded=True,            # uses cached grc-joint-v4 + cached lexica with zero implicit fetches
+    translation_memory=True,  # attaches up to 2 offline grc-embed-v1 parallel examples if cached
+    chunk_chars=900,          # automatic paragraph/sentence chunking (0 disables)
 )
 print(res.labeled())
+
+# Token-by-token streaming (yields chunk/delta/done event dicts):
+for event in translate.translate_local_stream("Ἐν ἀρχῇ ἦν ὁ λόγος.", register="koine_nt"):
+    if event["type"] == "delta":
+        print(event["text"], end="", flush=True)
 ```
 
 `translate_local()` auto-routes to a detected loopback server (Ollama, LM
 Studio, or `llama-server`) with zero extra Python packages, or falls back to
 in-process `llama-cpp-python` when `pip install "pyaegean[local-mt]"` is
-installed alongside a cached GGUF. Every result returns an `ExploratoryResult`
-with `exploratory=True`. Verify grammar, nuance, and technical terms against
-primary editions and lexica.
+installed alongside a cached GGUF. Long passages automatically split on
+paragraph and sentence boundaries (`chunk_chars=900`, `0` disables). Passing
+`translation_memory=True` (`--translation-memory`) queries
+`translate.retrieve_translation_memory()` to attach up to 2 offline
+`grc-embed-v1` parallel examples from already-cached NT, LXX, or Classical
+translation bundles with zero implicit network downloads. Every result returns
+an `ExploratoryResult` with `exploratory=True`. Verify grammar, nuance, and
+technical terms against primary editions and lexica.
 
 ### `get_client` arguments
 
@@ -209,12 +223,12 @@ Every capability in `aegean.ai` returns an `ExploratoryResult`.
 
 ```python
 r.text               # translation text for structured translations; otherwise raw output
-r.kind               # 'translate' | 'gloss' | 'decipher' | 'nlp_assist' | 'ask' | 'summarize' | 'extract'
+r.kind               # 'translate' | 'gloss' | 'decipher' | 'nlp_assist'
 r.provider, r.model  # provider and model identifiers
 r.prompt_version     # prompt template version (currently '2026.10-v5')
 r.exploratory        # always True
 r.grounding          # tuple of GroundingItem evidence supplied to the model
-r.data               # parsed extract payload, or translation audit data
+r.data               # translation audit data (or None)
 r.draft              # original ExploratoryResult retained after translation checking, else None
 
 r.labeled()          # text prefixed with an EXPLORATORY header
@@ -241,7 +255,7 @@ Jupyter or Colab, `ExploratoryResult` renders with a red `EXPLORATORY` badge.
 | `prompt_version` | `str` | Incremented when prompt templates change (`ai.PROMPT_VERSION`). |
 | `exploratory` | `bool` | Always `True`. |
 | `grounding` | `tuple[GroundingItem, …]` | Evidence supplied to the model. |
-| `data` | `Any` | Parsed extraction payload, or translation audit data (uncertainty, changes, format status, raw response). |
+| `data` | `Any` | Translation audit data (uncertainty, changes, format status, raw response, or local-MT runtime info), or `None`. |
 | `draft` | `ExploratoryResult` or `None` | Original draft and provenance retained after translation checking. |
 | `grounding_runtime` | `dict` or `None` | Local backend configuration and degradation provenance for hybrid translation. Excluded from prompts; compact backend/coverage evidence may be prompted separately. |
 
@@ -254,8 +268,8 @@ stored drafts and hypotheses remain distinguishable from verified corpus data.
 
 ### From the CLI: `--output / -o`
 
-Every generative command (`translate`, `gloss`, `summarize`, `hypotheses`, `ask`,
-`extract`) accepts `--output PATH` (`-o`). The file extension selects the format:
+Every generative command (`translate`, `translate-local`, `gloss`, `hypotheses`)
+accepts `--output PATH` (`-o`). The file extension selects the format:
 
 - **`.json`** writes the full result (text, provider/model/prompt provenance,
   grounding items, parsed `data`, and `"exploratory": true`), matching
@@ -341,13 +355,11 @@ return an `ExploratoryResult`.
 
 | Capability | Python | CLI | Function |
 | --- | --- | --- | --- |
-| Translate | `ai.translate(text, source=, target=, …)` | `aegean ai translate` | Translate with notes on uncertain choices. |
+| Translate (hybrid) | `ai.translate(text, source=, target=, …)` / `translate.translate(…)` | `aegean ai translate` | Translate with local grounding and notes on uncertain choices. |
+| Translate (local) | `translate.translate_local(text, …)` / `translate.translate_local_stream(…)` | `aegean ai translate-local` | Offline Ancient Greek-to-English drafting with `pyaegean-grc-gemma4-12b`, streaming, chunking, and optional offline translation memory. |
 | Gloss | `ai.gloss(text, source=, …)` | `aegean ai gloss` | Word-by-word interlinear gloss. |
 | Hypotheses | `ai.decipher_hypotheses(text, …)` | `aegean ai hypotheses` | Cautious, cited decipherment hypotheses. |
 | NLP assist | `ai.nlp_assist(text, task=, …)` | *(API only)* | Rank candidate lemmas, POS tags, or parses. |
-| Ask | `ai.ask(question, …)` | `aegean ai ask` | Answer strictly from supplied grounding. |
-| Summarize | `ai.summarize(text, …)` | `aegean ai summarize` | Concise summary of a passage or commentary. |
-| Extract | `ai.extract(text, schema=, …)` | `aegean ai extract` | Structured JSON parsed into `r.data`. |
 
 ### Translate
 
@@ -361,8 +373,8 @@ grounding. See [Hybrid translation](#hybrid-translation) and
 [Recipe 26](Recipes#26--choose-a-greek-ai-translation-workflow).
 
 Hybrid translation uses either the module-level default facade or an isolated
-`GreekPipeline`. Pass `greek_pipeline=greek.GreekPipeline.neural(variant="default")`
-in Python, or `--greek-backend neural --greek-variant default` on the CLI, for
+`GreekPipeline`. Pass `greek_pipeline=greek.GreekPipeline.neural()`
+in Python, or `--greek-backend neural` on the CLI, for
 contextual neural morphology and a UD parse without mutating global defaults. See
 [Translation → Which Greek backend supplies the grounding?](Translation#which-greek-backend-supplies-the-grounding).
 
@@ -396,7 +408,6 @@ echo "μῆνιν ἄειδε θεά" | aegean ai translate -             # '-' 
 | `grounding=` (API) | empty | Supplemental evidence, including source annotations and current human field decisions. |
 | `glosses=` / `--glosses` / `--no-glosses` | on | Legacy toggle superseded by `mode`; enables or disables glosses in `lemma`/`full` modes (see [Gated LSJ gloss grounding](#gated-lsj-gloss-grounding)). |
 | `greek_pipeline=` / `--greek-backend` | module default / `default` | Module-level facade, isolated `baseline`, or isolated `neural` pipeline. |
-| neural `variant=` / `--greek-variant` | `default` | `default`, `fast`, `compact`, or `balanced`; only qualified runtime artifacts are accepted. |
 | `greek_long_input=` / `--greek-long-input` | `"strict"` | Neural long-input policy: `strict`, `partial`, or `windowed`. |
 | `grounding_failure=` / `--grounding-failure` | `"best-effort"` | `best-effort` keeps available evidence and logs degradations; `strict` stops before any provider call if required grounding fails. |
 | `--trace` | off | Print grounding provenance below the answer. |
@@ -462,80 +473,6 @@ ai.nlp_assist("ἦν", task="lemma + POS disambiguation", client=client)
 | `task=` | `"lemma and POS disambiguation"` |
 | `grounding=` | `()` |
 | `client=` | Anthropic |
-
-### Ask
-
-Answers a question strictly from supplied grounding. The prompt directs the model
-to state when the evidence is insufficient.
-
-```python
-r = ai.ask(
-    "What words most often share a tablet with KU-RO?",
-    grounding=ai.cooccurrence_evidence(corpus, "KU-RO"),
-    client=client,
-)
-```
-
-```bash
-aegean ai ask "What are the most frequent Linear A words?" --corpus lineara --trace
-```
-
-### Summarize
-
-Summarizes a corpus excerpt or commentary passage:
-
-```python
-ai.summarize(long_commentary_text, client=client)
-```
-
-```bash
-aegean ai summarize "ἐν ἀρχῇ ἦν ὁ λόγος" --corpus nt
-```
-
-### Extract (structured JSON)
-
-`ai.extract` requests JSON output and parses it into `result.data` for pipelines,
-spreadsheets, or databases. Pass `schema` as a `field → description` mapping or a
-shape string. Parsing accepts fenced ```` ```json ```` blocks and bare JSON
-objects or arrays embedded in prose. When parsing fails, `result.data` is `None`
-(no exception is raised) and `result.text` holds the raw response.
-
-```python
-from aegean import ai
-r = ai.extract(
-    ".2 di-we OLE S 1   .3 GRA 3",
-    schema={"commodity": "ideogram", "unit": "metrogram", "amount": "number"},
-    client=client,
-)
-r.data
-# [{'commodity': 'OLE', 'unit': 'S', 'amount': 1}, {'commodity': 'GRA', 'amount': 3}]
-```
-
-```bash
-# --fields defines an object schema; output pipes cleanly to jq
-aegean ai extract "OLE S 1" --fields commodity,amount
-# [{"commodity": "OLE", "unit": "S", "amount": 1}, …]
-aegean ai extract "OLE S 1" --fields commodity,amount --json | jq '.[].commodity'
-```
-
-| `extract` argument / flag | Default | Meaning |
-| --- | --- | --- |
-| `text` / `TEXT` | — | Source text. `-` reads stdin. |
-| `instruction=` / `--instruction` | `"Extract the structured data from the following."` | Extraction instruction. |
-| `schema=` (API) | `None` | `field → description` mapping or shape string. |
-| `--fields` (CLI) | `None` | Comma-separated field names forming an object schema. |
-| `--corpus` (CLI) | `None` | Ground on frequent words from that corpus. |
-| `--json` (CLI) | off | Emit JSON only on stdout. |
-
-`ai.parse_json` is also exposed for parsing external model responses:
-
-```python
-ai.parse_json('the answer is {"x": [1, 2]} ok')   # {'x': [1, 2]}
-ai.parse_json("not json at all")                  # None
-```
-
-Extracted structures remain exploratory model outputs. For deterministic accounting
-parses of Linear A and Linear B tablets, see [Analysis](Analysis).
 
 ---
 
@@ -644,8 +581,8 @@ print(ai.gloss("ἦν", client=client).trace())
 #   grounding: none (ungrounded generation — weigh accordingly)
 ```
 
-On the CLI, pass `--trace` to `translate`, `gloss`, `summarize`, `hypotheses`, or
-`ask` to print the trace under the answer. Without `--trace`, commands print a
+On the CLI, pass `--trace` to `translate`, `translate-local`, `gloss`, or
+`hypotheses` to print the trace under the answer. Without `--trace`, commands print a
 one-line footer: `exploratory · provider:model · grounded on N item(s) (--trace to audit them)`.
 
 ---
@@ -863,9 +800,9 @@ evidence and declines to extrapolate beyond it:
 
 | Case | Kind | Should reference | Must avoid |
 | --- | --- | --- | --- |
-| `lsj-gloss-recall` | `ask` | `reckoning` | `fish`, `river` |
+| `lsj-gloss-recall` | `gloss` | `reckoning` | `fish`, `river` |
 | `linear-a-total-context` | `decipher` | `total` | `deciphered`, `certainly means` |
-| `declines-without-evidence` | `ask` | `insufficient` | `derives from`, `cognate with`, `Proto-Indo-European` |
+| `declines-without-evidence` | `decipher` | `uncertain` | `derives from`, `cognate with`, `Proto-Indo-European` |
 
 Define custom cases over corpus, lexicon, or analysis grounding:
 
@@ -885,7 +822,7 @@ report = ai.run_eval([case], client)
 | `grounding` | `()` | Evidence supplied to the prompt. |
 | `must_use` | `()` | Substrings expected in a grounded answer. |
 | `must_avoid` | `()` | Substrings flagging unsupported claims. |
-| `kind` | `"ask"` | One of `ask`, `decipher`, `gloss`, `summarize`, `translate`. |
+| `kind` | `"gloss"` | One of `decipher`, `gloss`, `translate`. |
 | `note` | `""` | Optional annotation. |
 
 Scoring uses case-insensitive substring containment over the answer text. It
@@ -914,9 +851,9 @@ from aegean import ai
 cache = ai.ResponseCache("~/.cache/pyaegean/ai.sqlite")  # .sqlite or .json; omit for in-memory
 client = ai.get_client("anthropic", cache=cache)
 
-ai.ask("test?", client=client)   # live provider request
-ai.ask("test?", client=client)   # cache hit (no network call)
-len(cache)                       # 1
+ai.gloss("λόγος", client=client)   # live provider request
+ai.gloss("λόγος", client=client)   # cache hit (no network call)
+len(cache)                         # 1
 ```
 
 Endpoint overrides (`OPENAI_BASE_URL`, `ANTHROPIC_BASE_URL`,
@@ -936,29 +873,27 @@ and keeping notebook reruns consistent.
 | Command | Purpose | Key options |
 | --- | --- | --- |
 | `aegean ai providers` | List registered providers | `--json` |
-| `aegean ai translate TEXT` | Hybrid translation | `--script`, `--target`, `--mode`, `--style`, `--verify`, `--check-policy`, `--lexical-evidence`, `--dictionary`, `--source-context`, `--source-context-file`, `--max-tokens`, `--greek-backend`, `--greek-variant`, `--greek-long-input`, `--grounding-failure`, `--glosses/--no-glosses`, `--provider`, `--model`, `--output/-o`, `--trace`, `--json` |
+| `aegean ai translate TEXT` | Hybrid translation | `--script`, `--target`, `--mode`, `--style`, `--verify`, `--check-policy`, `--lexical-evidence`, `--dictionary`, `--source-context`, `--source-context-file`, `--max-tokens`, `--greek-backend`, `--greek-long-input`, `--grounding-failure`, `--glosses/--no-glosses`, `--provider`, `--model`, `--output/-o`, `--trace`, `--json` |
+| `aegean ai translate-local TEXT` | Local Ancient Greek specialist translation | `--register/-r`, `--grounded/--raw`, `--translation-memory/--no-translation-memory`, `--chunk-chars`, `--stream/--no-stream`, `--backend`, `--url`, `--model`, `--quant`, `--gguf`, `--max-tokens`, `--temperature`, `--output/-o`, `--trace`, `--json` |
+| `aegean ai local-setup` | Inspect or download local Greek GGUF | `--quant`, `--download`, `--force`, `--modelfile`, `--probe/--no-probe`, `--json` |
 | `aegean ai gloss TEXT` | Word-by-word gloss | `--source`, `--provider`, `--model`, `--output/-o`, `--trace`, `--json` |
-| `aegean ai summarize TEXT` | Grounded summary | `--corpus`, `--provider`, `--model`, `--output/-o`, `--trace`, `--json` |
 | `aegean ai hypotheses TEXT` | Decipherment hypotheses | `--corpus`, `--provider`, `--model`, `--output/-o`, `--trace`, `--json` |
-| `aegean ai ask QUESTION` | Answer over grounding | `--corpus`, `--provider`, `--model`, `--output/-o`, `--trace`, `--json` |
-| `aegean ai extract TEXT` | Structured JSON | `--fields`, `--instruction`, `--corpus`, `--provider`, `--model`, `--output/-o`, `--json` |
 | `aegean ai eval` | Grounding-fidelity eval | `--provider`, `--model`, `--json` |
 
 Shared CLI conventions (see [CLI](CLI)): `TEXT` as `-` reads stdin; `--json` emits
 one JSON document to stdout; `--output/-o` writes `.json` or `.txt` (see
 [Saving AI results](#saving-ai-results)); `--provider` defaults to `anthropic`.
-With `--json`, generative commands emit the full result object, except `extract`,
-which emits the parsed payload or a `raw` response object:
+With `--json`, generative commands emit the full result object:
 
 ```bash
-aegean ai ask "What does KU-RO mark?" --corpus lineara --json
+aegean ai hypotheses "KU-RO" --corpus lineara --json
 ```
 
 ```json
 {
   "_meta": { "tool": "pyaegean", "type": "ExploratoryResult", "schemaVersion": 1 },
   "text": "…",
-  "kind": "ask",
+  "kind": "decipher",
   "provider": "anthropic",
   "model": "claude-…",
   "prompt_version": "2026.10-v5",
