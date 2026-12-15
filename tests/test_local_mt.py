@@ -1002,6 +1002,11 @@ def test_build_plain_study_notes_grammar_glosses_and_hostile_inputs(
 
     monkeypatch.setattr(joint, "active", lambda: None)
     monkeypatch.setattr(local_mod, "_is_grc_joint_cached_offline", lambda: True)
+    monkeypatch.setattr(
+        local_mod.importlib.util,
+        "find_spec",
+        lambda name: object() if name == "onnxruntime" else None,
+    )
     local_mod._LOCAL_NEURAL_CACHE.clear()
 
     class _FakePipe:
