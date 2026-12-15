@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
@@ -317,4 +318,5 @@ def test_greek_cli_activates_neural_and_rejects_removed_variant_flag(
         ["greek", "tag", "λόγος", "--neural-variant", "compact"],
     )
     assert removed.exit_code == 2
-    assert "No such option: --neural-variant" in removed.output
+    plain = re.sub(r"\x1b\[[0-9;]*m", "", removed.output)
+    assert "No such option: --neural-variant" in plain
