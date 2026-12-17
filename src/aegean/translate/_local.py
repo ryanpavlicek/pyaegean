@@ -48,12 +48,12 @@ from ..data import _REMOTE, _urlopen_verified, cache_dir, present_paths
 
 LOCAL_MT_REPO = "ryanpavlicek/pyaegean-grc-gemma4-12b-gguf"
 LOCAL_MT_DEFAULT_QUANT = "Q5_K_M"
-LOCAL_MT_PROMPT_VERSION = "local-mt-v5"
+LOCAL_MT_PROMPT_VERSION = "local-mt-v2"
 
 LOCAL_MT_SYSTEM_PROMPT = (
     "You are an expert Ancient Greek philologist and translator. "
-    "Translate the Ancient Greek passage into accurate, natural English that faithfully "
-    "preserves voice, tense-aspect, case roles, negation, particles, and register. "
+    "Translate the Ancient Greek passage into accurate, natural English matching the requested style, "
+    "faithfully preserving voice, tense-aspect, case roles, negation, particles, and register. "
     "Output ONLY the English translation with no commentary or notes."
 )
 
@@ -231,43 +231,43 @@ class LocalMTModelSpec:
 LOCAL_MT_MODELS: dict[str, LocalMTModelSpec] = {
     "Q4_K_M": LocalMTModelSpec(
         quant="Q4_K_M",
-        filename="pyaegean-grc-gemma4-12b-Q4_K_M.gguf",
-        bytes=7_407_574_720,
-        sha256="39abdab61b0f788ae9c1ca6451fc0ee085b69610c514196ba9ea970d4a8bf4c1",
+        filename="pyaegean-grc-gemma4-12b-v2-Q4_K_M.gguf",
+        bytes=7_407_588_096,
+        sha256="ad4f058cddcea99d43c8f93460b890e2cb23f44ec0a419e160b0054e9c047705",
         min_vram_gb=8,
         min_ram_gb=16,
         recommended=False,
-        summary="Fastest tier; fits 8 GB VRAM GPUs or 16 GB unified memory.",
+        summary="Fastest v2 tier; fits 8 GB VRAM GPUs or 16 GB unified memory.",
     ),
     "Q5_K_M": LocalMTModelSpec(
         quant="Q5_K_M",
-        filename="pyaegean-grc-gemma4-12b-Q5_K_M.gguf",
-        bytes=8_573_460_160,
-        sha256="316155af56fe1103aa671d293d880cd6188535786e179be3325262b27538495a",
+        filename="pyaegean-grc-gemma4-12b-v2-Q5_K_M.gguf",
+        bytes=8_573_473_536,
+        sha256="d2650766ce030098bf46b241e3d270e3f9d03bde952353e8791d11ec1ffe623c",
         min_vram_gb=10,
         min_ram_gb=16,
         recommended=True,
-        summary="Recommended default; matches Q8_0 quality on locked_test at 7.98 GiB.",
+        summary="Recommended v2 default; top 9-domain locked_test score with zero empty outputs at 7.98 GiB.",
     ),
     "Q6_K": LocalMTModelSpec(
         quant="Q6_K",
-        filename="pyaegean-grc-gemma4-12b-Q6_K.gguf",
-        bytes=9_812_213_440,
-        sha256="835b84626a3fb5f8d23a3944de4dda458e50e63d2e6db8107a312153d9ab9a7a",
+        filename="pyaegean-grc-gemma4-12b-v2-Q6_K.gguf",
+        bytes=9_812_226_816,
+        sha256="288b68496469c8c84ec1941eae0e2a8dce369bff271077d7e39efc799c09b1ec",
         min_vram_gb=12,
         min_ram_gb=24,
         recommended=False,
-        summary="High precision for 12-16 GB VRAM GPUs or 24 GB unified memory.",
+        summary="High-precision v2 tier for 12-16 GB VRAM GPUs or 24 GB unified memory.",
     ),
     "Q8_0": LocalMTModelSpec(
         quant="Q8_0",
-        filename="pyaegean-grc-gemma4-12b-Q8_0.gguf",
-        bytes=12_703_456_960,
-        sha256="d7bb0835b9403b296092df94c5cce9641c07ded83e2a1388085022076142ae95",
+        filename="pyaegean-grc-gemma4-12b-v2-Q8_0.gguf",
+        bytes=12_703_470_336,
+        sha256="365ee16475992f32ff6fed53168de0f6d26301000c8cd79f6d4d6a15091037ea",
         min_vram_gb=16,
         min_ram_gb=32,
         recommended=False,
-        summary="Near-lossless 8-bit reference for 16-24 GB VRAM GPUs or 32 GB+ RAM.",
+        summary="Near-lossless 8-bit v2 reference for 16-24 GB VRAM GPUs or 32 GB+ RAM.",
     ),
 }
 
@@ -303,7 +303,7 @@ def render_ollama_modelfile(gguf_path: str | pathlib.Path) -> str:
     """Render a ready-to-use Ollama ``Modelfile`` targeting ``gguf_path``."""
     p = pathlib.Path(gguf_path)
     return (
-        "# Ollama Modelfile for pyaegean Ancient Greek -> English (Gemma 4 12B, Option B v5)\n"
+        "# Ollama Modelfile for pyaegean Ancient Greek -> English v2 (Gemma 4 12B, 9 domains)\n"
         f"FROM {p}\n\n"
         "PARAMETER temperature 0.0\n"
         "PARAMETER top_p 1.0\n"
@@ -876,7 +876,7 @@ def _build_offline_scaffold(
     *,
     register: str,
 ) -> tuple[str, dict[str, Any], tuple[GroundingItem, ...]]:
-    """Build Option B v5 morphosyntactic + lexical scaffold strictly from cached local assets."""
+    """Build the morphosyntactic and lexical scaffold strictly from cached local assets."""
     from ..core.model import TokenKind
     from ..greek.tokenize import tokenize
 
@@ -1569,7 +1569,7 @@ def build_local_mt_prompt(
     translation_memory: bool = False,
     tm_limit: int = 2,
 ) -> tuple[str, dict[str, Any], tuple[GroundingItem, ...]]:
-    """Build the Option B user prompt, runtime metadata, and grounding items."""
+    """Build the local specialist user prompt, runtime metadata, and grounding items."""
     clean_text = unicodedata.normalize("NFC", text.strip())
     if not clean_text:
         raise ValueError("text to translate must not be empty")
@@ -1803,6 +1803,8 @@ def _complete_llama_cpp(
     temperature: float,
     n_gpu_layers: int,
     n_ctx: int,
+    top_p: float = 1.0,
+    top_k: int = 1,
 ) -> str:
     with _LLAMA_LOCK:
         llm = _load_llama_cpp(gguf_path, n_gpu_layers=n_gpu_layers, n_ctx=n_ctx)
@@ -1813,8 +1815,8 @@ def _complete_llama_cpp(
                     {"role": "user", "content": prompt},
                 ],
                 temperature=temperature,
-                top_p=1.0,
-                top_k=1,
+                top_p=top_p,
+                top_k=top_k,
                 max_tokens=max_tokens,
             )
         except Exception as exc:
@@ -1838,6 +1840,8 @@ def _stream_llama_cpp(
     temperature: float,
     n_gpu_layers: int,
     n_ctx: int,
+    top_p: float = 1.0,
+    top_k: int = 1,
 ) -> Iterator[str]:
     with _LLAMA_LOCK:
         llm = _load_llama_cpp(gguf_path, n_gpu_layers=n_gpu_layers, n_ctx=n_ctx)
@@ -1848,8 +1852,8 @@ def _stream_llama_cpp(
                     {"role": "user", "content": prompt},
                 ],
                 temperature=temperature,
-                top_p=1.0,
-                top_k=1,
+                top_p=top_p,
+                top_k=top_k,
                 max_tokens=max_tokens,
                 stream=True,
             )
@@ -1948,11 +1952,14 @@ def _resolve_local_backend(
     return "llama_cpp", None, None, resolved_gguf
 
 
-def _server_extra_body() -> dict[str, Any]:
+_EMPTY_RETRY_TEMPERATURE = 0.15
+
+
+def _server_extra_body(*, retry: bool = False) -> dict[str, Any]:
     # llama-server / vLLM read chat_template_kwargs; Ollama reads reasoning_effort="none".
     return {
-        "top_p": 1.0,
-        "top_k": 1,
+        "top_p": 0.95 if retry else 1.0,
+        "top_k": 20 if retry else 1,
         "chat_template_kwargs": {"enable_thinking": False},
         "reasoning_effort": "none",
     }
@@ -1977,7 +1984,7 @@ def translate_local(
     text: str,
     *,
     register: str | None = None,
-    style: str | None = None,
+    style: str | None = "modern",
     include_notes: bool = False,
     grounded: bool = True,
     translation_memory: bool = False,
@@ -1998,10 +2005,13 @@ def translate_local(
 
     Automatically splits long multi-paragraph or multi-sentence passages cleanly
     at paragraph/sentence boundaries (``chunk_chars=900``; pass ``0`` to disable),
-    builds Option B morphosyntactic + lexical scaffolds per chunk from cached
+    builds morphosyntactic and lexical scaffolds per chunk from cached
     ``grc-joint-v4`` and cached lexica (with optional offline ``grc-embed-v1``
-    translation-memory parallels via ``translation_memory=True``), and optionally
+    translation-memory parallels via ``translation_memory=True``), defaults to
+    ``style="modern"`` (or ``"traditional"`` for literary English), and optionally
     attaches deterministic plain-English Study Notes (``include_notes=True``).
+    If a quantized GGUF emits an empty greedy response at ``temperature=0.0``,
+    performs one automatic low-temperature retry (``0.15``) to recover output.
     Always returns an explicitly labeled ``ExploratoryResult`` with full provenance.
     """
     if backend not in ("auto", "server", "llama_cpp"):
@@ -2042,6 +2052,7 @@ def translate_local(
     first_rt = dict(built_chunks[0][1])
     reg_resolved = str(first_rt.get("register", register or "classical"))
     translated_pieces: list[tuple[str, bool]] = []
+    empty_retries = 0
 
     if resolved_backend == "server":
         assert resolved_model is not None
@@ -2053,6 +2064,7 @@ def translate_local(
             timeout=timeout,
             cache=cache,
         )
+        retry_client: LocalClient | None = None
         out_model = resolved_model
         for user_prompt, g_rt, g_items, new_para in built_chunks:
             all_ground_items.extend(g_items)
@@ -2064,12 +2076,33 @@ def translate_local(
                 max_tokens=max_tokens,
             )
             out_model = resp.model
-            translated_pieces.append((_clean_local_output(resp.text), new_para))
+            cleaned = _clean_local_output(resp.text)
+            if not cleaned and temperature == 0.0:
+                if retry_client is None:
+                    retry_client = LocalClient(
+                        model=resolved_model,
+                        base_url=resolved_url,
+                        temperature=_EMPTY_RETRY_TEMPERATURE,
+                        extra_body=_server_extra_body(retry=True),
+                        timeout=timeout,
+                        cache=None,
+                    )
+                retry_resp = retry_client.complete(
+                    user_prompt,
+                    system=LOCAL_MT_SYSTEM_PROMPT,
+                    max_tokens=max_tokens,
+                )
+                out_model = retry_resp.model
+                cleaned = _clean_local_output(retry_resp.text)
+                empty_retries += 1
+            translated_pieces.append((cleaned, new_para))
 
         merged_rt = dict(first_rt)
         merged_rt["lexica"] = sorted(all_lexica)
         merged_rt["chunks"] = len(built_chunks)
         merged_rt["translation_memory"] = all_tm
+        if empty_retries:
+            merged_rt["empty_retries"] = empty_retries
         data_srv: dict[str, Any] = {
             "mode": "local_specialist",
             "backend": "server",
@@ -2108,12 +2141,29 @@ def translate_local(
             n_gpu_layers=n_gpu_layers,
             n_ctx=n_ctx,
         )
-        translated_pieces.append((_clean_local_output(raw_out), new_para))
+        cleaned = _clean_local_output(raw_out)
+        if not cleaned and temperature == 0.0:
+            raw_retry = _complete_llama_cpp(
+                resolved_gguf,
+                system=LOCAL_MT_SYSTEM_PROMPT,
+                prompt=user_prompt,
+                max_tokens=max_tokens,
+                temperature=_EMPTY_RETRY_TEMPERATURE,
+                n_gpu_layers=n_gpu_layers,
+                n_ctx=n_ctx,
+                top_p=0.95,
+                top_k=20,
+            )
+            cleaned = _clean_local_output(raw_retry)
+            empty_retries += 1
+        translated_pieces.append((cleaned, new_para))
 
     merged_rt = dict(first_rt)
     merged_rt["lexica"] = sorted(all_lexica)
     merged_rt["chunks"] = len(built_chunks)
     merged_rt["translation_memory"] = all_tm
+    if empty_retries:
+        merged_rt["empty_retries"] = empty_retries
     data_cpp: dict[str, Any] = {
         "mode": "local_specialist",
         "backend": "llama_cpp",
@@ -2143,7 +2193,7 @@ def translate_local_stream(
     text: str,
     *,
     register: str | None = None,
-    style: str | None = None,
+    style: str | None = "modern",
     include_notes: bool = False,
     grounded: bool = True,
     translation_memory: bool = False,
@@ -2201,6 +2251,7 @@ def translate_local_stream(
 
     provider_name = "local" if resolved_backend == "server" else "local-llama-cpp"
     client: LocalClient | None = None
+    retry_client: LocalClient | None = None
     if resolved_backend == "server":
         assert resolved_model is not None
         client = LocalClient(
@@ -2235,6 +2286,7 @@ def translate_local_stream(
     all_tm: list[dict[str, Any]] = []
     translated_pieces: list[tuple[str, bool]] = []
     emitted_any = False
+    empty_retries = 0
 
     for idx, (user_prompt, g_rt, g_items, new_para) in enumerate(built_chunks, start=1):
         all_ground_items.extend(g_items)
@@ -2281,12 +2333,61 @@ def translate_local_stream(
             emitted_any = True
             chunk_buf.append(tail)
             yield {"event": "delta", "text": tail, "chunk": idx}
-        translated_pieces.append(("".join(chunk_buf).strip(), new_para))
+
+        chunk_text_out = "".join(chunk_buf).strip()
+        if not chunk_text_out and temperature == 0.0:
+            retry_cleaner = _StreamCleaner()
+            retry_buf: list[str] = []
+            if client is not None:
+                assert resolved_model is not None
+                if retry_client is None:
+                    retry_client = LocalClient(
+                        model=resolved_model,
+                        base_url=resolved_url,
+                        temperature=_EMPTY_RETRY_TEMPERATURE,
+                        extra_body=_server_extra_body(retry=True),
+                        timeout=timeout,
+                    )
+                retry_iter = retry_client.stream_complete(
+                    user_prompt,
+                    system=LOCAL_MT_SYSTEM_PROMPT,
+                    max_tokens=max_tokens,
+                )
+            else:
+                assert resolved_gguf is not None
+                retry_iter = _stream_llama_cpp(
+                    resolved_gguf,
+                    system=LOCAL_MT_SYSTEM_PROMPT,
+                    prompt=user_prompt,
+                    max_tokens=max_tokens,
+                    temperature=_EMPTY_RETRY_TEMPERATURE,
+                    n_gpu_layers=n_gpu_layers,
+                    n_ctx=n_ctx,
+                    top_p=0.95,
+                    top_k=20,
+                )
+            for raw_piece in retry_iter:
+                clean_piece = retry_cleaner.feed(raw_piece)
+                if clean_piece:
+                    emitted_any = True
+                    retry_buf.append(clean_piece)
+                    yield {"event": "delta", "text": clean_piece, "chunk": idx}
+            retry_tail = retry_cleaner.flush()
+            if retry_tail:
+                emitted_any = True
+                retry_buf.append(retry_tail)
+                yield {"event": "delta", "text": retry_tail, "chunk": idx}
+            chunk_text_out = "".join(retry_buf).strip()
+            empty_retries += 1
+
+        translated_pieces.append((chunk_text_out, new_para))
 
     merged_rt = dict(first_rt)
     merged_rt["lexica"] = sorted(all_lexica)
     merged_rt["chunks"] = total_chunks
     merged_rt["translation_memory"] = all_tm
+    if empty_retries:
+        merged_rt["empty_retries"] = empty_retries
     data_payload: dict[str, Any] = {
         "mode": "local_specialist",
         "backend": resolved_backend,

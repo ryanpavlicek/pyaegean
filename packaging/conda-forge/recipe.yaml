@@ -3,7 +3,7 @@ schema_version: 1
 
 context:
   name: pyaegean
-  version: "0.84.1"
+  version: "0.85.0"
   python_min: "3.10"
 
 package:

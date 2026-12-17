@@ -5,7 +5,7 @@ alphabetic Greek, Linear A, Linear B, Cypriot, and Cypro-Minoan. It combines a
 script-agnostic corpus layer, Greek NLP, quantitative analysis tools, grounded
 translation, and an optional multi-provider AI layer.
 
-> **Latest PyPI release: v0.84.1 (beta).** The API may still shift before 1.0.
+> **Latest PyPI release: v0.85.0 (beta).** The API may still shift before 1.0.
 > This wiki documents the current release. See the
 > [changelog](https://github.com/ryanpavlicek/pyaegean/blob/main/CHANGELOG.md)
 > for release history.
@@ -84,10 +84,10 @@ len(aegean.load("lineara"))                  # 1721 bundled Linear A inscription
 | [`aegean.io`](Architecture) | Import and export: load plain text or CSV (`from_text` / `from_text_file` / `from_text_dir` / `from_csv`, `aegean import`); export to JSON, CSV, EpiDoc (TEI), SQLite, CoNLL-U ([Interoperability](Interoperability)), workbench JSON bundles, and zero-dependency LaTeX, Markdown, OOXML DOCX, and BibTeX handouts/commentaries |
 | [`aegean.bundle`](Data-and-Provenance) | Portable, SHA-256-verified, license-clean research bundles (`aegean.bundle` / `aegean bundle create\|inspect\|verify\|extract\|hydrate`) packaging redistributable corpora (or retrieval pointers for NC-licensed datasets), citations, editable review tables, and analysis receipts into one `.zip` archive |
 | [CLI](CLI) | Interactive shell (bare `aegean`) with predictive completion, `aegean quickstart`, one-stop staged downloader (`aegean setup`), unified library manager (`aegean library`), search (`aegean find`), annotation review (`aegean review`), bundles (`aegean bundle`), diagnostics (`aegean doctor`), JSON output, and stdin piping |
-| [Greek Visual Browser](Greek-Browser) | `aegean.browser` / `aegean browse`: zero-dependency loopback Greek reader and scholarly workspace with interlinear glosses, inline and side-by-side parallel translations, universal predictive autocomplete across all 13 search and filter inputs, English/Greek title lookup (such as `"Iliad 1.1-5"`), bounded-memory batched neural reading, calibrated uncertainty highlighting, SVG arc/clause diagrams, Smyth/BDF construction chips, frame-narrowed LSJ/Abbott-Smith senses, exploratory discourse tracking, and inline annotation editing (saved to SQLite or `aegean.bundle`). Includes lexical/semantic/hybrid search, an Intertextual Parallels drawer, an exploratory Restore Lacuna drawer (`grc-restore-v1`), a streaming SSE exploratory Local AI Draft drawer (`pyaegean-grc-gemma4-12b` with optional offline `grc-embed-v1` translation memory), syntax search, LaTeX/Markdown/DOCX/BibTeX exports, Strong's/commentary inspectors, metrical scansion, live NLP toggles, and a collapsible 6-tab Library Explorer with One-Stop Staged Setup |
+| [Greek Visual Browser](Greek-Browser) | `aegean.browser` / `aegean browse`: zero-dependency loopback Greek reader and scholarly workspace with interlinear glosses, inline and side-by-side parallel translations, universal predictive autocomplete across all 13 search and filter inputs, English/Greek title lookup (such as `"Iliad 1.1-5"`), bounded-memory batched neural reading, calibrated uncertainty highlighting, SVG arc/clause diagrams, Smyth/BDF construction chips, frame-narrowed LSJ/Abbott-Smith senses, exploratory discourse tracking, and inline annotation editing (saved to SQLite or `aegean.bundle`). Includes lexical/semantic/hybrid search, an Intertextual Parallels drawer, an exploratory Restore Lacuna drawer (`grc-restore-v1`), a streaming SSE exploratory Local AI Draft drawer (`pyaegean-grc-gemma4-12b` `v2` with Clear Modern / Traditional styles, Study Notes, and optional offline `grc-embed-v1` translation memory), syntax search, LaTeX/Markdown/DOCX/BibTeX exports, Strong's/commentary inspectors, metrical scansion, live NLP toggles, and a collapsible 6-tab Library Explorer with One-Stop Staged Setup |
 | [MCP Server](MCP) | `aegean-mcp` (`[mcp]` extra): Model Context Protocol server exposing 30 read, search, corpus, lexicon, transliteration, and analysis tools over stdio |
 | [`aegean.library`](Data-and-Provenance) | Unified resource manager across Python, CLI (`aegean library`, `aegean setup`), and browser (`aegean browse`): inspect bundled vs downloaded items, search 61 hosted datasets, 3,844 Greek collection works, 1,778 Perseus/First1KGreek works, 112 commentaries, 9 lexica, and models, install **12 named packs** (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`) or run 8-stage setup (`setup()`), view store and SHA-256 versions (`store`, `versions`), and remove cached files |
-| [AI Layer](AI-Layer) | Multi-provider clients (Anthropic, OpenAI, Grok, Gemini, OpenRouter, and zero-dependency stdlib HTTP for local Ollama, LM Studio, and `llama-server`), grounding, caching, exploratory-labeled outputs, hybrid translation, multi-register fidelity evaluation, and the local Ancient Greek GGUF translator (`pyaegean-grc-gemma4-12b`, `Q5_K_M` default 7.98 GiB, supporting streaming, long-passage chunking, and offline translation memory; measured at **46.7 chrF++** / **+6.4** and **20.9 BLEU** / **+8.5** over stock Gemma 4 12B on 270 work-disjoint locked-test passages across 6 registers) |
+| [AI Layer](AI-Layer) | Multi-provider clients (Anthropic, OpenAI, Grok, Gemini, OpenRouter, and zero-dependency stdlib HTTP for local Ollama, LM Studio, and `llama-server`), grounding, caching, exploratory-labeled outputs, hybrid translation, multi-register fidelity evaluation, and the local Ancient Greek GGUF translator (`pyaegean-grc-gemma4-12b` `v2`, `Q5_K_M` default 7.98 GiB, supporting Clear Modern / Traditional styles, plain-English Study Notes, streaming, long-passage chunking, and offline translation memory; measured at **48.1 chrF++** / **+5.9**, **21.3 BLEU** / **+7.4**, and **96.7%** probe fidelity over stock Gemma 4 12B on 360 work-disjoint locked-test passages across 9 registers and 60 unseen works) |
 | [Data & Provenance](Data-and-Provenance) | Bundled data, 61 remote datasets (SHA-256-pinned on download), citation and licensing |
 
 The **[API reference](https://pyaegean.xyz/api/)** documents the supported facade modules,
@@ -112,13 +112,6 @@ See [Installation](Installation) for the full extras matrix, and
 
 The [changelog](https://github.com/ryanpavlicek/pyaegean/blob/main/CHANGELOG.md) records released
 changes and completed work. Only open tracks remain below.
-
-### Current priorities
-
-- [ ] **Local philology and documentary translation expansion:** extend `pyaegean-grc-gemma4-12b`
-  with grammatical commentary and broader documentary, patristic, and technical Greek coverage.
-
-### Later tracks
 
 - [ ] **More Aegean syllabic data:** broader open Linear B and Cypro-Minoan corpora as
   open-licensed editions become available, alongside deeper cross-script structural analysis

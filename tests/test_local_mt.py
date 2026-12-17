@@ -389,7 +389,7 @@ def test_cli_local_setup_and_translate_local(
     assert data["repo"] == tr.LOCAL_MT_REPO
     assert data["default_quant"] == "Q5_K_M"
     assert len(data["models"]) == 4
-    assert mf_out.is_file() and "pyaegean-grc-gemma4-12b-Q5_K_M.gguf" in mf_out.read_text(encoding="utf-8")
+    assert mf_out.is_file() and "pyaegean-grc-gemma4-12b-v2-Q5_K_M.gguf" in mf_out.read_text(encoding="utf-8")
 
     with _MockOpenAIServer(models=["pyaegean-grc-12b"], reply_text="Sing, goddess, the anger of Achilles.") as srv:
         r2 = runner.invoke(
@@ -1352,3 +1352,181 @@ def test_browser_local_mt_setup_download_ollama_and_study_notes_routes(
         assert exc_st.value.code == 400
     finally:
         srv_on.stop()
+
+
+def test_translate_local_v2_default_style_and_empty_retry_server(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """v2 defaults to style='modern' and automatically retries once on empty greedy output."""
+    monkeypatch.setitem(sys.modules, "openai", None)
+
+    class _SequenceServer:
+        def __init__(self, replies: list[str]) -> None:
+            self.replies = list(replies)
+            self.requests: list[dict[str, Any]] = []
+            self._server: http.server.ThreadingHTTPServer | None = None
+            self._thread: threading.Thread | None = None
+
+        @property
+        def base_url(self) -> str:
+            assert self._server is not None
+            host, port = self._server.server_address[:2]
+            return f"http://{host}:{port}/v1"
+
+        def __enter__(self) -> _SequenceServer:
+            parent = self
+
+            class _Handler(http.server.BaseHTTPRequestHandler):
+                def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+                    return
+
+                def do_POST(self) -> None:  # noqa: N802
+                    n = int(self.headers.get("Content-Length") or "0")
+                    req = json.loads(self.rfile.read(n).decode("utf-8"))
+                    parent.requests.append(req)
+                    idx = len(parent.requests) - 1
+                    txt = parent.replies[idx] if idx < len(parent.replies) else ""
+                    if req.get("stream"):
+                        lines = [
+                            "data: "
+                            + json.dumps({"choices": [{"delta": {"content": txt}}]})
+                            + "\n\n",
+                            "data: [DONE]\n\n",
+                        ]
+                        body = "".join(lines).encode("utf-8")
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/event-stream")
+                        self.send_header("Content-Length", str(len(body)))
+                        self.end_headers()
+                        self.wfile.write(body)
+                        return
+                    body = json.dumps(
+                        {
+                            "id": f"chatcmpl-{idx}",
+                            "object": "chat.completion",
+                            "choices": [
+                                {
+                                    "index": 0,
+                                    "message": {"role": "assistant", "content": txt},
+                                    "finish_reason": "stop",
+                                }
+                            ],
+                        }
+                    ).encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/json")
+                    self.send_header("Content-Length", str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+
+            self._server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+            self._thread = threading.Thread(target=self._server.serve_forever, daemon=True)
+            self._thread.start()
+            return self
+
+        def __exit__(self, *args: object) -> None:
+            if self._server is not None:
+                self._server.shutdown()
+                self._server.server_close()
+            if self._thread is not None:
+                self._thread.join(timeout=5)
+
+    # 1. Blocking translate_local: greedy returns empty, automatic retry recovers text
+    with _SequenceServer(["", "Now this command is for you, priests."]) as srv:
+        res = tr.translate_local(
+            "καὶ νῦν ἡ ἐντολὴ αὕτη πρὸς ὑμᾶς, οἱ ἱερεῖς.",
+            register="lxx_koine",
+            grounded=False,
+            backend="server",
+            base_url=srv.base_url,
+            model="pyaegean-grc-12b",
+        )
+        assert res.text == "Now this command is for you, priests."
+        assert res.data["style"] == "modern"
+        assert res.grounding_runtime["empty_retries"] == 1
+        assert len(srv.requests) == 2
+        assert srv.requests[0]["temperature"] == 0.0
+        assert srv.requests[0]["top_k"] == 1
+        assert "Style: Clear Modern English\n" in srv.requests[0]["messages"][1]["content"]
+        assert srv.requests[1]["temperature"] == pytest.approx(0.15)
+        assert srv.requests[1]["top_p"] == pytest.approx(0.95)
+        assert srv.requests[1]["top_k"] == 20
+
+    # 2. Streaming translate_local_stream: greedy returns empty, automatic retry streams text
+    with _SequenceServer(["<|channel>thought\n<channel|>", "Recovered streaming output."]) as srv:
+        evs = list(
+            tr.translate_local_stream(
+                "λόγος",
+                register="koine_nt",
+                grounded=False,
+                backend="server",
+                base_url=srv.base_url,
+                model="pyaegean-grc-12b",
+            )
+        )
+        done = [e for e in evs if e["event"] == "done"][0]["result"]
+        deltas = "".join(e["text"] for e in evs if e["event"] == "delta")
+        assert deltas == "Recovered streaming output."
+        assert done["text"] == "Recovered streaming output."
+        assert done["data"]["style"] == "modern"
+        assert done["grounding_runtime"]["empty_retries"] == 1
+        assert len(srv.requests) == 2
+        assert srv.requests[1]["temperature"] == pytest.approx(0.15)
+
+
+def test_translate_local_empty_retry_llama_cpp(
+    tmp_path: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """In-process llama_cpp backend performs one low-temp retry on empty greedy output."""
+    fake_gguf = tmp_path / "pyaegean-grc-gemma4-12b-v2-Q8_0.gguf"
+    fake_gguf.write_bytes(b"GGUF-mock")
+
+    calls: list[dict[str, Any]] = []
+
+    class _EmptyThenOkLlama:
+        def __init__(self, **kw: Any) -> None:
+            self.kw = kw
+
+        def create_chat_completion(self, **kw: Any) -> Any:
+            calls.append(kw)
+            is_retry = kw.get("temperature", 0.0) > 0.0
+            if kw.get("stream"):
+                return iter([{"choices": [{"delta": {"content": "Recovered." if is_retry else ""}}]}])
+            return {"choices": [{"message": {"content": "Recovered." if is_retry else ""}}]}
+
+    fake_mod = types.ModuleType("llama_cpp")
+    fake_mod.Llama = _EmptyThenOkLlama  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "llama_cpp", fake_mod)
+    local_mod._LLAMA_CACHE.clear()
+    try:
+        res = tr.translate_local(
+            "λόγος",
+            register="documentary",
+            grounded=False,
+            backend="llama_cpp",
+            gguf_path=fake_gguf,
+        )
+        assert res.text == "Recovered."
+        assert res.grounding_runtime["empty_retries"] == 1
+        assert len(calls) == 2
+        assert calls[0]["temperature"] == 0.0 and calls[0]["top_k"] == 1
+        assert calls[1]["temperature"] == pytest.approx(0.15) and calls[1]["top_k"] == 20
+
+        calls.clear()
+        evs = list(
+            tr.translate_local_stream(
+                "λόγος",
+                register="documentary",
+                grounded=False,
+                backend="llama_cpp",
+                gguf_path=fake_gguf,
+            )
+        )
+        done = [e for e in evs if e["event"] == "done"][0]["result"]
+        assert done["text"] == "Recovered."
+        assert done["grounding_runtime"]["empty_retries"] == 1
+        assert len(calls) == 2 and calls[1]["temperature"] == pytest.approx(0.15)
+    finally:
+        local_mod._LLAMA_CACHE.clear()
+

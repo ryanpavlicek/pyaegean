@@ -111,7 +111,7 @@ fee.
 | --- | --- | --- |
 | **Ollama** | `ollama serve`, then `ollama create pyaegean-grc -f Modelfile.Q5_K_M` | `http://localhost:11434/v1` (default) |
 | **LM Studio** | load GGUF and start its local server | `http://localhost:1234/v1` |
-| **llama.cpp** | `llama-server -m pyaegean-grc-gemma4-12b-Q5_K_M.gguf --jinja` | `http://localhost:8080/v1` |
+| **llama.cpp** | `llama-server -m pyaegean-grc-gemma4-12b-v2-Q5_K_M.gguf --jinja` | `http://localhost:8080/v1` |
 | **vLLM / LocalAI** | per server docs | that server's base URL |
 
 ```bash
@@ -137,9 +137,9 @@ local servers ignore the API key, so `local` sends a placeholder unless
 For dedicated offline Ancient Greek-to-English drafting, pyaegean provides a
 fine-tuned 12B Gemma 4 model (`ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`,
 Apache-2.0, extended 270,336-token polytonic Greek BPE vocabulary) in four
-SHA-256-verified GGUF quantizations (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB
+SHA-256-verified `v2` GGUF quantizations (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB
 recommended default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB). See
-[Benchmarks](Benchmarks) for locked-test scores across six registers.
+[Benchmarks](Benchmarks) for locked-test scores across nine registers.
 
 ```bash
 # 1. Inspect detected loopback servers and GGUF hardware tiers
@@ -879,8 +879,8 @@ and keeping notebook reruns consistent.
 | --- | --- | --- |
 | `aegean ai providers` | List registered providers | `--json` |
 | `aegean ai translate TEXT` | Hybrid translation | `--script`, `--target`, `--mode`, `--style`, `--verify`, `--check-policy`, `--lexical-evidence`, `--dictionary`, `--source-context`, `--source-context-file`, `--max-tokens`, `--greek-backend`, `--greek-long-input`, `--grounding-failure`, `--glosses/--no-glosses`, `--provider`, `--model`, `--output/-o`, `--trace`, `--json` |
-| `aegean ai translate-local TEXT` | Local Ancient Greek specialist translation | `--register/-r`, `--grounded/--raw`, `--translation-memory/--no-translation-memory`, `--chunk-chars`, `--stream/--no-stream`, `--backend`, `--url`, `--model`, `--quant`, `--gguf`, `--max-tokens`, `--temperature`, `--output/-o`, `--trace`, `--json` |
-| `aegean ai local-setup` | Inspect or download local Greek GGUF | `--quant`, `--download`, `--force`, `--modelfile`, `--probe/--no-probe`, `--json` |
+| `aegean ai translate-local TEXT` | Local Ancient Greek specialist translation | `--register/-r`, `--style`, `--notes/--no-notes` (`--study-notes`), `--grounded/--raw`, `--translation-memory/--no-translation-memory`, `--chunk-chars`, `--stream/--no-stream`, `--backend`, `--url`, `--model`, `--quant`, `--gguf`, `--max-tokens`, `--temperature`, `--output/-o`, `--trace`, `--json` |
+| `aegean ai local-setup` | Inspect or download local Greek GGUF | `--quant`, `--download`, `--force`, `--ollama`, `--model-name`, `--modelfile`, `--probe/--no-probe`, `--json` |
 | `aegean ai gloss TEXT` | Word-by-word gloss | `--source`, `--provider`, `--model`, `--output/-o`, `--trace`, `--json` |
 | `aegean ai hypotheses TEXT` | Decipherment hypotheses | `--corpus`, `--provider`, `--model`, `--output/-o`, `--trace`, `--json` |
 | `aegean ai eval` | Grounding-fidelity eval | `--provider`, `--model`, `--json` |

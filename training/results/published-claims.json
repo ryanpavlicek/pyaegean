@@ -714,6 +714,255 @@
    }
   },
   "source_evidence": "training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json",
-  "protocol": "One-shot locked-test qualification of pyaegean-grc-gemma4-12b GGUF exports (Q4_K_M, Q5_K_M, Q8_0) vs. stock google/gemma-4-12B-it Q4_K_M on a balanced 270-passage slice (45 passages x 6 registers across 13 unseen works, work-disjoint from training) via llama.cpp llama-server (--jinja, greedy decoding, enable_thinking=false, max_tokens=640) in both raw and grc-joint-v4 parse-grounded modes. All outputs carry exploratory=True."
+  "protocol": "One-shot locked-test qualification of pyaegean-grc-gemma4-12b GGUF exports (Q4_K_M, Q5_K_M, Q8_0) vs. stock google/gemma-4-12B-it Q4_K_M on a balanced 270-passage slice (45 passages x 6 registers across 13 unseen works, work-disjoint from training) via llama.cpp llama-server (--jinja, greedy decoding, enable_thinking=false, max_tokens=640) in both raw and grc-joint-v4 parse-grounded modes. All outputs carry exploratory=True.",
+  "claim_status": "historical v1 (superseded by grc_local_mt_v2 in v0.85.0)"
+ },
+ "grc_local_mt_v2": {
+  "model_id": "ryanpavlicek/pyaegean-grc-gemma4-12b-gguf",
+  "release_version": "v2",
+  "base_model": "google/gemma-4-12B-it",
+  "license": "Apache-2.0",
+  "exploratory": true,
+  "default_quant": "Q5_K_M",
+  "extended_vocab_size": 270336,
+  "added_polytonic_greek_tokens": 8192,
+  "n_passages": 360,
+  "per_register": 40,
+  "n_registers": 9,
+  "unique_works": 60,
+  "default_q5_k_m_zero_empty_outputs": true,
+  "zero_template_leaks_all_models": true,
+  "artifacts": {
+   "Q4_K_M": {
+    "filename": "pyaegean-grc-gemma4-12b-v2-Q4_K_M.gguf",
+    "bytes": 7407588096,
+    "sha256": "ad4f058cddcea99d43c8f93460b890e2cb23f44ec0a419e160b0054e9c047705"
+   },
+   "Q5_K_M": {
+    "filename": "pyaegean-grc-gemma4-12b-v2-Q5_K_M.gguf",
+    "bytes": 8573473536,
+    "sha256": "d2650766ce030098bf46b241e3d270e3f9d03bde952353e8791d11ec1ffe623c"
+   },
+   "Q6_K": {
+    "filename": "pyaegean-grc-gemma4-12b-v2-Q6_K.gguf",
+    "bytes": 9812226816,
+    "sha256": "288b68496469c8c84ec1941eae0e2a8dce369bff271077d7e39efc799c09b1ec"
+   },
+   "Q8_0": {
+    "filename": "pyaegean-grc-gemma4-12b-v2-Q8_0.gguf",
+    "bytes": 12703470336,
+    "sha256": "365ee16475992f32ff6fed53168de0f6d26301000c8cd79f6d4d6a15091037ea"
+   }
+  },
+  "stock_gemma4_12b_q4_k_m": {
+   "raw": {
+    "chrf_pp": 42.07,
+    "bleu": 13.97,
+    "probes_weighted_fidelity": 93.4,
+    "modern_archaic_rate": 0.4,
+    "traditional_archaic_rate": 41.5,
+    "empty_outputs": 0,
+    "template_leaks": 0,
+    "tok_per_s": 68.2
+   },
+   "grounded": {
+    "chrf_pp": 42.28,
+    "bleu": 13.87,
+    "probes_weighted_fidelity": 83.5,
+    "modern_archaic_rate": 0.4,
+    "traditional_archaic_rate": 38.1,
+    "empty_outputs": 0,
+    "template_leaks": 0,
+    "tok_per_s": 56.1
+   },
+   "study_notes": {
+    "total": 27,
+    "structured_ok": 27,
+    "ud_tag_leaks": 0,
+    "length_truncated_count": 6
+   }
+  },
+  "pyaegean_v1_q5_k_m": {
+   "raw": {
+    "chrf_pp": 46.4,
+    "bleu": 18.95,
+    "probes_weighted_fidelity": 89.0,
+    "modern_archaic_rate": 1.7,
+    "traditional_archaic_rate": 53.4,
+    "empty_outputs": 0,
+    "template_leaks": 0,
+    "tok_per_s": 67.2
+   },
+   "grounded": {
+    "chrf_pp": 46.88,
+    "bleu": 19.36,
+    "probes_weighted_fidelity": 92.3,
+    "modern_archaic_rate": 1.7,
+    "traditional_archaic_rate": 50.0,
+    "empty_outputs": 0,
+    "template_leaks": 0,
+    "tok_per_s": 56.5
+   }
+  },
+  "pyaegean_v2_q4_k_m": {
+   "raw": {
+    "chrf_pp": 46.83,
+    "bleu": 19.88,
+    "probes_weighted_fidelity": 96.7,
+    "modern_archaic_rate": 0.8,
+    "traditional_archaic_rate": 61.0,
+    "empty_outputs": 0,
+    "template_leaks": 0,
+    "tok_per_s": 73.2
+   },
+   "grounded": {
+    "chrf_pp": 46.45,
+    "bleu": 19.91,
+    "probes_weighted_fidelity": 96.7,
+    "modern_archaic_rate": 0.4,
+    "traditional_archaic_rate": 55.1,
+    "empty_outputs": 4,
+    "template_leaks": 0,
+    "tok_per_s": 60.3
+   },
+   "study_notes": {
+    "total": 27,
+    "structured_ok": 26,
+    "ud_tag_leaks": 0,
+    "length_truncated_count": 0
+   }
+  },
+  "pyaegean_v2_q5_k_m": {
+   "raw": {
+    "chrf_pp": 47.38,
+    "bleu": 20.37,
+    "probes_weighted_fidelity": 93.4,
+    "modern_archaic_rate": 1.2,
+    "traditional_archaic_rate": 64.4,
+    "empty_outputs": 0,
+    "template_leaks": 0,
+    "tok_per_s": 66.5
+   },
+   "grounded": {
+    "chrf_pp": 48.13,
+    "bleu": 21.3,
+    "probes_weighted_fidelity": 96.7,
+    "modern_archaic_rate": 0.8,
+    "traditional_archaic_rate": 56.8,
+    "empty_outputs": 0,
+    "template_leaks": 0,
+    "tok_per_s": 55.4
+   },
+   "study_notes": {
+    "total": 27,
+    "structured_ok": 27,
+    "ud_tag_leaks": 0,
+    "length_truncated_count": 0
+   }
+  },
+  "pyaegean_v2_q8_0": {
+   "raw": {
+    "chrf_pp": 47.35,
+    "bleu": 20.54,
+    "probes_weighted_fidelity": 90.1,
+    "modern_archaic_rate": 0.8,
+    "traditional_archaic_rate": 59.3,
+    "empty_outputs": 0,
+    "template_leaks": 0,
+    "tok_per_s": 51.0
+   },
+   "grounded": {
+    "chrf_pp": 47.74,
+    "bleu": 21.46,
+    "probes_weighted_fidelity": 96.7,
+    "modern_archaic_rate": 0.0,
+    "traditional_archaic_rate": 61.0,
+    "empty_outputs": 4,
+    "template_leaks": 0,
+    "tok_per_s": 44.5
+   },
+   "study_notes": {
+    "total": 27,
+    "structured_ok": 27,
+    "ud_tag_leaks": 0,
+    "length_truncated_count": 0
+   }
+  },
+  "by_register_grounded_q5_k_m": {
+   "documentary": {
+    "chrf_pp": 55.67,
+    "bleu": 29.12,
+    "v1_chrf_pp": 44.56,
+    "v1_bleu": 16.9,
+    "stock_chrf_pp": 42.28,
+    "stock_bleu": 13.42
+   },
+   "drama": {
+    "chrf_pp": 39.66,
+    "bleu": 11.03,
+    "v1_chrf_pp": 37.98,
+    "v1_bleu": 8.8,
+    "stock_chrf_pp": 36.38,
+    "stock_bleu": 6.58
+   },
+   "epic_verse": {
+    "chrf_pp": 45.26,
+    "bleu": 13.63,
+    "v1_chrf_pp": 45.69,
+    "v1_bleu": 13.46,
+    "stock_chrf_pp": 40.07,
+    "stock_bleu": 8.47
+   },
+   "history_prose": {
+    "chrf_pp": 37.06,
+    "bleu": 12.82,
+    "v1_chrf_pp": 37.41,
+    "v1_bleu": 13.54,
+    "stock_chrf_pp": 32.33,
+    "stock_bleu": 7.44
+   },
+   "koine_nt": {
+    "chrf_pp": 65.33,
+    "bleu": 48.62,
+    "v1_chrf_pp": 68.11,
+    "v1_bleu": 52.78,
+    "stock_chrf_pp": 59.76,
+    "stock_bleu": 39.16
+   },
+   "lxx_koine": {
+    "chrf_pp": 62.33,
+    "bleu": 44.87,
+    "v1_chrf_pp": 63.49,
+    "v1_bleu": 47.46,
+    "stock_chrf_pp": 50.01,
+    "stock_bleu": 26.47
+   },
+   "patristic": {
+    "chrf_pp": 54.81,
+    "bleu": 27.36,
+    "v1_chrf_pp": 53.84,
+    "v1_bleu": 26.38,
+    "stock_chrf_pp": 49.69,
+    "stock_bleu": 20.18
+   },
+   "philosophy_oratory": {
+    "chrf_pp": 48.52,
+    "bleu": 21.64,
+    "v1_chrf_pp": 49.35,
+    "v1_bleu": 22.87,
+    "stock_chrf_pp": 42.71,
+    "stock_bleu": 12.89
+   },
+   "technical": {
+    "chrf_pp": 50.37,
+    "bleu": 20.01,
+    "v1_chrf_pp": 49.19,
+    "v1_bleu": 18.14,
+    "stock_chrf_pp": 44.91,
+    "stock_bleu": 14.04
+   }
+  },
+  "source_evidence": "training/results/grc-local-mt-v2-locked-test-qualification-2026-12-17.json",
+  "protocol": "One-shot locked-test qualification of pyaegean-grc-gemma4-12b v2 GGUF exports (Q4_K_M, Q5_K_M, Q8_0) vs. legacy pyaegean v1 Q5_K_M and stock google/gemma-4-12B-it Q4_K_M on a balanced 360-passage slice (40 passages x 9 registers across 60 unseen works, work-disjoint from v2 training/dev) via llama.cpp llama-server (--jinja, greedy decoding, enable_thinking=false, max_tokens=640) in raw, grc-joint-v4 parse-grounded, and 27-passage plain-English Study Notes modes. All outputs carry exploratory=True."
  }
 }

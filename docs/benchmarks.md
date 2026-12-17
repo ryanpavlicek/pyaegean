@@ -441,38 +441,59 @@ By lacuna length bucket (`n = 5,725` locked test, polytonic):
 Hugging Face `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`, Apache-2.0) is a local Ancient
 Greek-to-English translator fine-tuned from `google/gemma-4-12B-it` with an extended
 270,336-token polytonic Greek BPE vocabulary (+8,192 Greek tokens, tied embeddings, 4/4 top-1
-merge logit parity). Every output carries `exploratory=True`; verify wording, syntax, and
-technical terminology against primary editions and lexica.
+merge logit parity). Release `v2` (default in `v0.85.0`) covers all nine Greek registers,
+supports Clear Modern English and Traditional / Literary English style switching, and generates
+plain-English grammatical Study Notes. Every output carries `exploratory=True`; verify wording,
+syntax, study notes, and technical terminology against primary editions and lexica.
 
-Locked-test qualification (`n = 270` passages: 45 per register across 6 registers and 13
-unseen works, work-disjoint from training; `llama-server --jinja`, greedy decoding,
-`enable_thinking=false`, `max_tokens=640`, NVIDIA L4; zero empty outputs and zero template
-leaks; evidence: `training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json`):
+One-shot `v2` locked-test qualification (`n = 360` passages: 40 per register across 9 registers
+and 60 unseen works, work-disjoint from `v2` training and development; `llama-server --jinja`,
+greedy decoding, `enable_thinking=false`, `max_tokens=640`, NVIDIA L4; zero template leaks
+across all models and zero empty outputs on the default `v2 Q5_K_M` tier; evidence:
+`training/results/grc-local-mt-v2-locked-test-qualification-2026-12-17.json`):
 
-| Model (GGUF) | Size | Raw chrF++ | Raw BLEU | Raw Probe Fidelity | Grounded chrF++ | Grounded BLEU | Grounded Probe Fidelity | Speed (raw / grounded tok/s) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Stock `google/gemma-4-12B-it` (`Q4_K_M`) | 6.87 GiB | 39.93 | 12.08 | **93.4%** | 40.31 | 12.36 | 90.1% | 66.0 / 52.1 |
-| `pyaegean-grc-gemma4-12b` (`Q4_K_M`) | 6.90 GiB | 45.93 | 20.12 | 89.0% | 46.31 | 20.45 | **92.3%** | **71.3** / **56.2** |
-| **`pyaegean-grc-gemma4-12b` (`Q5_K_M`, default)** | **7.98 GiB** | 46.24 | **20.66** | 89.0% | **46.74** | 20.86 | 89.0% | 65.0 / 52.3 |
-| `pyaegean-grc-gemma4-12b` (`Q8_0`) | 11.83 GiB | **46.44** | 20.57 | 89.0% | 46.64 | **21.02** | **92.3%** | 50.3 / 42.6 |
+| Model (GGUF) | Size | Raw chrF++ | Raw BLEU | Raw Probe Fidelity | Grounded chrF++ | Grounded BLEU | Grounded Probe Fidelity | Study Notes (`27`) | Speed (raw / grounded tok/s) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Stock `google/gemma-4-12B-it` (`Q4_K_M`) | 6.87 GiB | 42.07 | 13.97 | 83.5% | 42.28 | 13.87 | 83.5% | 27/27 (6 trunc) | 68.2 / 56.1 |
+| `pyaegean-grc-gemma4-12b` `v1` (`Q5_K_M`) | 7.98 GiB | 46.40 | 18.95 | 92.3% | 46.88 | 19.36 | 92.3% | n/a | 67.2 / 56.5 |
+| `pyaegean-grc-gemma4-12b` `v2` (`Q4_K_M`) | 6.90 GiB | 46.83 | 19.88 | **96.7%** | 46.45 | 19.91 | **96.7%** | 26/27 (0 trunc) | **73.2** / **60.3** |
+| **`pyaegean-grc-gemma4-12b` `v2` (`Q5_K_M`, default)** | **7.98 GiB** | **47.38** | 20.37 | **96.7%** | **48.13** | 21.30 | **96.7%** | **27/27 (0 trunc)** | 66.5 / 55.4 |
+| `pyaegean-grc-gemma4-12b` `v2` (`Q8_0`) | 11.83 GiB | 47.35 | **20.54** | **96.7%** | 47.74 | **21.46** | **96.7%** | **27/27 (0 trunc)** | 51.0 / 44.5 |
 
-Grounded per-register scores (`n = 45` per register; `grc-joint-v4` morphosyntactic parse +
+Grounded per-register scores (`n = 40` per register; `grc-joint-v4` morphosyntactic parse +
 Autenrieth / Middle Liddell / Dodson lexica):
 
-| Register | Stock `Q4_K_M` chrF++ | `Q5_K_M` chrF++ | Gain | Stock `Q4_K_M` BLEU | `Q5_K_M` BLEU | Gain |
-|---|---:|---:|---:|---:|---:|---:|
-| Septuagint Koine (`lxx_koine`) | 46.78 | **60.38** | +13.60 | 22.89 | **41.96** | +19.07 |
-| Epic verse (`epic_verse`) | 34.52 | **45.49** | +10.97 | 9.34 | **20.05** | +10.71 |
-| New Testament Koine (`koine_nt`) | 58.05 | **68.01** | +9.96 | 32.78 | **50.71** | +17.93 |
-| Philosophy and oratory (`philosophy_oratory`) | 42.40 | **49.11** | +6.71 | 13.70 | **22.69** | +8.98 |
-| History prose (`history_prose`) | 34.73 | **39.98** | +5.25 | 8.22 | **15.79** | +7.57 |
-| Drama (`drama`) | 40.28 | **44.82** | +4.54 | 9.77 | **15.89** | +6.11 |
+| Register | Stock `Q4_K_M` chrF++ / BLEU | `v1 Q5_K_M` chrF++ / BLEU | **`v2 Q5_K_M` chrF++ / BLEU** | `v2` vs. Stock | `v2` vs. `v1` |
+|---|---:|---:|---:|---:|---:|
+| Documentary (`documentary`, papyri and inscriptions) | 42.28 / 13.42 | 44.56 / 16.90 | **55.67 / 29.12** | +13.39 / +15.70 | +11.11 / +12.22 |
+| Drama (`drama`) | 36.38 / 6.58 | 37.98 / 8.80 | **39.66 / 11.03** | +3.28 / +4.45 | +1.68 / +2.23 |
+| Technical (`technical`, medical and scientific)* | 44.91 / 14.04 | 49.19 / 18.14 | **50.37 / 20.01** | +5.46 / +5.97 | +1.18 / +1.87 |
+| Patristic (`patristic`, Church Fathers) | 49.69 / 20.18 | 53.84 / 26.38 | **54.81 / 27.36** | +5.12 / +7.18 | +0.97 / +0.98 |
+| Epic verse (`epic_verse`) | 40.07 / 8.47 | **45.69** / 13.46 | 45.26 / **13.63** | +5.19 / +5.16 | -0.43 / +0.17 |
+| History prose (`history_prose`) | 32.33 / 7.44 | **37.41 / 13.54** | 37.06 / 12.82 | +4.73 / +5.38 | -0.35 / -0.72 |
+| Philosophy and oratory (`philosophy_oratory`) | 42.71 / 12.89 | **49.35 / 22.87** | 48.52 / 21.64 | +5.81 / +8.75 | -0.83 / -1.23 |
+| Septuagint Koine (`lxx_koine`) | 50.01 / 26.47 | **63.49 / 47.46** | 62.33 / 44.87 | +12.32 / +18.40 | -1.16 / -2.59 |
+| New Testament Koine (`koine_nt`) | 59.76 / 39.16 | **68.11 / 52.78** | 65.33 / 48.62 | +5.57 / +9.46 | -2.78 / -4.16 |
 
-- **Quantization tiers and hardware guidance:** four SHA-256-pinned GGUF files are hosted on
+*Disclosure on `technical`: 21 of the 40 technical passages (`tlg0627.tlg001`: 18, `tlg0627.tlg006`:
+3) were unseen by `v2` and stock Gemma 4, but appeared in legacy `v1` training (zero overlap on
+all other eight registers). `v2` still outperforms `v1` on `technical`.
+
+- **Style control, Study Notes, and empty-output guard:** on the 242 Modern-style locked-test
+  passages, grounded `v2 Q5_K_M` produces 0.8% archaic forms (2/242) while reaching 56.8% on the
+  118 Traditional-style passages. On the 27 unseen Study Notes passages (3 per register), `v2
+  Q5_K_M` formats 27/27 cleanly with zero raw UD-tag leaks and zero length truncations (vs. 6
+  truncations on stock Gemma 4). In raw greedy decoding without retries, `v2 Q4_K_M` and `v2
+  Q8_0` each emitted 4/360 empty grounded outputs while `v2 Q5_K_M` emitted 0/360; `translate_local()`
+  and `translate_local_stream()` now perform one automatic low-temperature (`0.15`) retry if any
+  quantized tier returns empty greedy text.
+- **Quantization tiers and hardware guidance:** four SHA-256-pinned `v2` GGUF files are hosted on
   Hugging Face (`aegean ai local-setup --download --quant <TIER>`): `Q4_K_M` (**6.90 GiB**,
-  8 GB VRAM or 16 GB RAM), `Q5_K_M` (**7.98 GiB**, recommended default, 12 GB VRAM or 16 GB
-  RAM), `Q6_K` (**9.14 GiB**, 16 GB VRAM or 24 GB RAM), and `Q8_0` (**11.83 GiB**, 16 to 24 GB
-  VRAM or 32 GB RAM).
+  8 GB VRAM or 16 GB RAM), `Q5_K_M` (**7.98 GiB**, recommended default, 10 to 12 GB VRAM or 16 GB
+  RAM), `Q6_K` (**9.14 GiB**, 12 to 16 GB VRAM or 24 GB RAM), and `Q8_0` (**11.83 GiB**, 16 to
+  24 GB VRAM or 32 GB RAM). Historical `v1` GGUF files and their 6-register `n = 270` qualification
+  record (`training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json`) remain
+  archived on the same repository for `v0.83.0` to `v0.84.1` reproducibility.
 - **Local runtimes:** connects over pure stdlib HTTP (`LocalClient`) to Ollama, LM Studio, or
   `llama-server` with zero extra Python packages, or runs in-process via optional
   `pip install "pyaegean[local-mt]"` (`llama-cpp-python`).

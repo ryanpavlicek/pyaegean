@@ -437,9 +437,9 @@ def translate_local_cmd(
         "history_prose, technical, patristic, classical, koine, documentary, or verse.",
     ),
     style: str | None = typer.Option(
-        None,
+        "modern",
         "--style",
-        help="English style: modern (Clear Modern English) or traditional (Traditional / Literary English).",
+        help="English style: modern (Clear Modern English, default) or traditional (Traditional / Literary English).",
     ),
     notes: bool = typer.Option(
         False,
@@ -515,8 +515,8 @@ def translate_local_cmd(
     """Translate Ancient Greek locally via Ollama / LM Studio / llama-server or [local-mt] GGUF.
 
     Uses zero extra dependencies for local HTTP servers and automatically feeds
-    cached grc-joint-v4 parses and lexicon glosses in the Option B specialist
-    prompt format. Long multi-paragraph passages are chunked automatically at
+    cached grc-joint-v4 parses and lexicon glosses in the v2 specialist prompt
+    format. Long multi-paragraph passages are chunked automatically at
     paragraph/sentence boundaries. Pass --notes for plain-English Study Notes.
     Output is always labeled exploratory.
     """

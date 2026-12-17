@@ -1,0 +1,1051 @@
+{
+  "format": "pyaegean-grc-local-mt-qualification/2",
+  "model_id": "ryanpavlicek/pyaegean-grc-gemma4-12b-gguf",
+  "release_version": "v2",
+  "base_model": "google/gemma-4-12B-it",
+  "base_license": "Apache-2.0",
+  "qualified_at_utc": "2026-12-17T15:12:34Z",
+  "locked_test_touched": true,
+  "exploratory": true,
+  "vocabulary": {
+    "base_vocab_size": 262144,
+    "added_polytonic_greek_tokens": 8192,
+    "extended_vocab_size": 270336,
+    "tied_embeddings": true,
+    "merge_parity": {
+      "verified": true,
+      "prompts": 4,
+      "top1_matches": 4,
+      "max_abs_logit_diffs": [
+        0.42188,
+        1.375,
+        0.875,
+        0.45312
+      ],
+      "worst_abs_diff": 1.375
+    }
+  },
+  "gguf_artifacts": [
+    {
+      "filename": "pyaegean-grc-gemma4-12b-v2-Q4_K_M.gguf",
+      "quant": "Q4_K_M",
+      "bytes": 7407588096,
+      "sha256": "ad4f058cddcea99d43c8f93460b890e2cb23f44ec0a419e160b0054e9c047705"
+    },
+    {
+      "filename": "pyaegean-grc-gemma4-12b-v2-Q5_K_M.gguf",
+      "quant": "Q5_K_M",
+      "bytes": 8573473536,
+      "sha256": "d2650766ce030098bf46b241e3d270e3f9d03bde952353e8791d11ec1ffe623c"
+    },
+    {
+      "filename": "pyaegean-grc-gemma4-12b-v2-Q6_K.gguf",
+      "quant": "Q6_K",
+      "bytes": 9812226816,
+      "sha256": "288b68496469c8c84ec1941eae0e2a8dce369bff271077d7e39efc799c09b1ec"
+    },
+    {
+      "filename": "pyaegean-grc-gemma4-12b-v2-Q8_0.gguf",
+      "quant": "Q8_0",
+      "bytes": 12703470336,
+      "sha256": "365ee16475992f32ff6fed53168de0f6d26301000c8cd79f6d4d6a15091037ea"
+    }
+  ],
+  "locked_test_slice": {
+    "source_file": "locked_test.jsonl",
+    "source_sha256": "3181a51dd72bf30b456e136c6151f596a1c197b169712fdf338204cbb1d8bf7b",
+    "raw_slice_sha256": "0f47f543890ef6b5334de1b9e980e4ee19602a6d480ab18a1dbd9c9938320c6b",
+    "grounded_slice_sha256": "29fa9194401871d133c270abb7871426e7ad9ac6d4343671d0f0057a1bc3efd2",
+    "n_passages": 360,
+    "per_register": 40,
+    "seed": 42,
+    "registers": {
+      "documentary": 40,
+      "drama": 40,
+      "epic_verse": 40,
+      "history_prose": 40,
+      "koine_nt": 40,
+      "lxx_koine": 40,
+      "patristic": 40,
+      "philosophy_oratory": 40,
+      "technical": 40
+    },
+    "styles": {
+      "modern": 242,
+      "traditional": 118
+    },
+    "unique_works": 60,
+    "v2_train_work_overlap": 0,
+    "v2_dev_work_overlap": 0,
+    "v2_train_dev_text_overlap": 0,
+    "legacy_v1_train_work_overlap_disclosure": {
+      "tlg0627.tlg001": 18,
+      "tlg0627.tlg006": 3
+    }
+  },
+  "protocol": {
+    "engine": "ggml-org/llama.cpp llama-server (--jinja -ngl 99 -c 16384 --parallel 4)",
+    "decoding": "greedy (temperature=0.0, top_p=1.0, top_k=1, max_tokens=640, enable_thinking=false)",
+    "grounding": "live grc-joint-v4 morphosyntactic parse + Autenrieth / Middle Liddell / Dodson lexica",
+    "hardware": "NVIDIA L4 (24 GB VRAM)",
+    "default_q5_k_m_zero_empty_outputs": true,
+    "zero_template_leaks_all_models": true,
+    "study_notes_check": "27 unseen locked_test passages (3 per register x 9 registers); checks Translation:/Study Notes: structure, zero raw UD-tag leaks, and zero truncations",
+    "disclosure": "21/40 technical rows (tlg0627.tlg001: 18, tlg0627.tlg006: 3) were unseen by v2 and stock Gemma 4, but appeared in legacy v1 training (0 overlap across all other 8 registers). v2 still outperforms v1 on technical."
+  },
+  "locked_test_results": {
+    "stock_gemma4_12b_q4_k_m": {
+      "gguf_file": "gemma4-12b-it-base-Q4_K_M.gguf",
+      "gguf_bytes": 7381391296,
+      "prompt_format": "v2",
+      "n_passages": 360,
+      "max_tokens": 640,
+      "raw": {
+        "overall": {
+          "n": 360,
+          "chrf_pp": 42.068,
+          "chrf": 44.061,
+          "bleu": 13.967
+        },
+        "per_register": {
+          "documentary": {
+            "n": 40,
+            "chrf_pp": 41.054,
+            "bleu": 11.221
+          },
+          "drama": {
+            "n": 40,
+            "chrf_pp": 36.114,
+            "bleu": 6.769
+          },
+          "epic_verse": {
+            "n": 40,
+            "chrf_pp": 39.399,
+            "bleu": 7.98
+          },
+          "history_prose": {
+            "n": 40,
+            "chrf_pp": 32.01,
+            "bleu": 7.525
+          },
+          "koine_nt": {
+            "n": 40,
+            "chrf_pp": 59.389,
+            "bleu": 39.883
+          },
+          "lxx_koine": {
+            "n": 40,
+            "chrf_pp": 50.983,
+            "bleu": 29.277
+          },
+          "patristic": {
+            "n": 40,
+            "chrf_pp": 50.294,
+            "bleu": 21.29
+          },
+          "philosophy_oratory": {
+            "n": 40,
+            "chrf_pp": 42.747,
+            "bleu": 13.02
+          },
+          "technical": {
+            "n": 40,
+            "chrf_pp": 44.711,
+            "bleu": 13.888
+          }
+        },
+        "probes_weighted_fidelity": 0.9341,
+        "probes_chrf_pp": 62.721,
+        "style_archaic_rates": {
+          "modern_count": 1,
+          "modern_total": 242,
+          "modern_rate": 0.0041,
+          "traditional_count": 49,
+          "traditional_total": 118,
+          "traditional_rate": 0.4153
+        },
+        "perf": {
+          "elapsed_s": 766.22,
+          "generated_tokens": 52243,
+          "tok_per_s": 68.18,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 2
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 360,
+          "chrf_pp": 42.276,
+          "chrf": 44.279,
+          "bleu": 13.867
+        },
+        "per_register": {
+          "documentary": {
+            "n": 40,
+            "chrf_pp": 42.278,
+            "bleu": 13.42
+          },
+          "drama": {
+            "n": 40,
+            "chrf_pp": 36.383,
+            "bleu": 6.575
+          },
+          "epic_verse": {
+            "n": 40,
+            "chrf_pp": 40.07,
+            "bleu": 8.468
+          },
+          "history_prose": {
+            "n": 40,
+            "chrf_pp": 32.333,
+            "bleu": 7.438
+          },
+          "koine_nt": {
+            "n": 40,
+            "chrf_pp": 59.757,
+            "bleu": 39.156
+          },
+          "lxx_koine": {
+            "n": 40,
+            "chrf_pp": 50.008,
+            "bleu": 26.469
+          },
+          "patristic": {
+            "n": 40,
+            "chrf_pp": 49.691,
+            "bleu": 20.181
+          },
+          "philosophy_oratory": {
+            "n": 40,
+            "chrf_pp": 42.707,
+            "bleu": 12.893
+          },
+          "technical": {
+            "n": 40,
+            "chrf_pp": 44.908,
+            "bleu": 14.037
+          }
+        },
+        "probes_weighted_fidelity": 0.8352,
+        "probes_chrf_pp": 62.142,
+        "style_archaic_rates": {
+          "modern_count": 1,
+          "modern_total": 242,
+          "modern_rate": 0.0041,
+          "traditional_count": 45,
+          "traditional_total": 118,
+          "traditional_rate": 0.3814
+        },
+        "perf": {
+          "elapsed_s": 924.98,
+          "generated_tokens": 51871,
+          "tok_per_s": 56.08,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 1
+        }
+      },
+      "study_notes": {
+        "total": 27,
+        "structured_ok": 27,
+        "ud_tag_leaks": 0,
+        "perf": {
+          "elapsed_s": 195.57,
+          "generated_tokens": 14374,
+          "tok_per_s": 73.5,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 6
+        }
+      }
+    },
+    "pyaegean_v1_q5_k_m": {
+      "gguf_file": "pyaegean-grc-gemma4-12b-Q5_K_M.gguf",
+      "gguf_bytes": 8573460160,
+      "prompt_format": "v1",
+      "n_passages": 360,
+      "max_tokens": 640,
+      "vocab_check": {
+        "iliad_1_1": {
+          "tokens": 18,
+          "tok_per_word": 3.6,
+          "max_token_id": 269297,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος."
+        },
+        "nt_john_1_1": {
+          "tokens": 14,
+          "tok_per_word": 1.167,
+          "max_token_id": 265274,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "ἐν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν."
+        },
+        "attic_ovs": {
+          "tokens": 12,
+          "tok_per_word": 1.5,
+          "max_token_id": 269325,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "τὸν βασιλέα ἀπέκτεινεν ὁ δοῦλος, οὐχ ὁ στρατηγός."
+        },
+        "english": {
+          "tokens": 10,
+          "tok_per_word": 1.25,
+          "max_token_id": 236764,
+          "uses_extended_vocab": false,
+          "exact_roundtrip": true,
+          "roundtrip": "The servant killed the king, not the general."
+        }
+      },
+      "raw": {
+        "overall": {
+          "n": 360,
+          "chrf_pp": 46.398,
+          "chrf": 47.891,
+          "bleu": 18.951
+        },
+        "per_register": {
+          "documentary": {
+            "n": 40,
+            "chrf_pp": 42.641,
+            "bleu": 14.733
+          },
+          "drama": {
+            "n": 40,
+            "chrf_pp": 37.718,
+            "bleu": 8.622
+          },
+          "epic_verse": {
+            "n": 40,
+            "chrf_pp": 45.053,
+            "bleu": 12.896
+          },
+          "history_prose": {
+            "n": 40,
+            "chrf_pp": 36.804,
+            "bleu": 12.708
+          },
+          "koine_nt": {
+            "n": 40,
+            "chrf_pp": 67.352,
+            "bleu": 52.27
+          },
+          "lxx_koine": {
+            "n": 40,
+            "chrf_pp": 63.963,
+            "bleu": 48.634
+          },
+          "patristic": {
+            "n": 40,
+            "chrf_pp": 53.753,
+            "bleu": 26.235
+          },
+          "philosophy_oratory": {
+            "n": 40,
+            "chrf_pp": 48.932,
+            "bleu": 22.542
+          },
+          "technical": {
+            "n": 40,
+            "chrf_pp": 48.93,
+            "bleu": 17.351
+          }
+        },
+        "probes_weighted_fidelity": 0.8901,
+        "probes_chrf_pp": 58.559,
+        "style_archaic_rates": {
+          "modern_count": 4,
+          "modern_total": 242,
+          "modern_rate": 0.0165,
+          "traditional_count": 63,
+          "traditional_total": 118,
+          "traditional_rate": 0.5339
+        },
+        "perf": {
+          "elapsed_s": 811.35,
+          "generated_tokens": 54511,
+          "tok_per_s": 67.19,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 5
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 360,
+          "chrf_pp": 46.88,
+          "chrf": 48.35,
+          "bleu": 19.362
+        },
+        "per_register": {
+          "documentary": {
+            "n": 40,
+            "chrf_pp": 44.559,
+            "bleu": 16.901
+          },
+          "drama": {
+            "n": 40,
+            "chrf_pp": 37.983,
+            "bleu": 8.796
+          },
+          "epic_verse": {
+            "n": 40,
+            "chrf_pp": 45.694,
+            "bleu": 13.458
+          },
+          "history_prose": {
+            "n": 40,
+            "chrf_pp": 37.405,
+            "bleu": 13.541
+          },
+          "koine_nt": {
+            "n": 40,
+            "chrf_pp": 68.111,
+            "bleu": 52.781
+          },
+          "lxx_koine": {
+            "n": 40,
+            "chrf_pp": 63.491,
+            "bleu": 47.456
+          },
+          "patristic": {
+            "n": 40,
+            "chrf_pp": 53.841,
+            "bleu": 26.376
+          },
+          "philosophy_oratory": {
+            "n": 40,
+            "chrf_pp": 49.352,
+            "bleu": 22.867
+          },
+          "technical": {
+            "n": 40,
+            "chrf_pp": 49.192,
+            "bleu": 18.135
+          }
+        },
+        "probes_weighted_fidelity": 0.9231,
+        "probes_chrf_pp": 61.017,
+        "style_archaic_rates": {
+          "modern_count": 4,
+          "modern_total": 242,
+          "modern_rate": 0.0165,
+          "traditional_count": 59,
+          "traditional_total": 118,
+          "traditional_rate": 0.5
+        },
+        "perf": {
+          "elapsed_s": 955.1,
+          "generated_tokens": 53966,
+          "tok_per_s": 56.5,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 4
+        }
+      }
+    },
+    "pyaegean_v2_q4_k_m": {
+      "gguf_file": "pyaegean-grc-gemma4-12b-v2-Q4_K_M.gguf",
+      "gguf_bytes": 7407588096,
+      "prompt_format": "v2",
+      "n_passages": 360,
+      "max_tokens": 640,
+      "vocab_check": {
+        "iliad_1_1": {
+          "tokens": 18,
+          "tok_per_word": 3.6,
+          "max_token_id": 269297,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος."
+        },
+        "nt_john_1_1": {
+          "tokens": 14,
+          "tok_per_word": 1.167,
+          "max_token_id": 265274,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "ἐν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν."
+        },
+        "attic_ovs": {
+          "tokens": 12,
+          "tok_per_word": 1.5,
+          "max_token_id": 269325,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "τὸν βασιλέα ἀπέκτεινεν ὁ δοῦλος, οὐχ ὁ στρατηγός."
+        },
+        "english": {
+          "tokens": 10,
+          "tok_per_word": 1.25,
+          "max_token_id": 236764,
+          "uses_extended_vocab": false,
+          "exact_roundtrip": true,
+          "roundtrip": "The servant killed the king, not the general."
+        }
+      },
+      "raw": {
+        "overall": {
+          "n": 360,
+          "chrf_pp": 46.826,
+          "chrf": 48.25,
+          "bleu": 19.88
+        },
+        "per_register": {
+          "documentary": {
+            "n": 40,
+            "chrf_pp": 53.287,
+            "bleu": 26.612
+          },
+          "drama": {
+            "n": 40,
+            "chrf_pp": 38.962,
+            "bleu": 10.652
+          },
+          "epic_verse": {
+            "n": 40,
+            "chrf_pp": 43.669,
+            "bleu": 11.71
+          },
+          "history_prose": {
+            "n": 40,
+            "chrf_pp": 36.094,
+            "bleu": 12.062
+          },
+          "koine_nt": {
+            "n": 40,
+            "chrf_pp": 63.849,
+            "bleu": 45.916
+          },
+          "lxx_koine": {
+            "n": 40,
+            "chrf_pp": 62.041,
+            "bleu": 43.984
+          },
+          "patristic": {
+            "n": 40,
+            "chrf_pp": 52.686,
+            "bleu": 26.602
+          },
+          "philosophy_oratory": {
+            "n": 40,
+            "chrf_pp": 47.716,
+            "bleu": 20.159
+          },
+          "technical": {
+            "n": 40,
+            "chrf_pp": 49.461,
+            "bleu": 18.812
+          }
+        },
+        "probes_weighted_fidelity": 0.967,
+        "probes_chrf_pp": 69.381,
+        "style_archaic_rates": {
+          "modern_count": 2,
+          "modern_total": 242,
+          "modern_rate": 0.0083,
+          "traditional_count": 72,
+          "traditional_total": 118,
+          "traditional_rate": 0.6102
+        },
+        "perf": {
+          "elapsed_s": 715.56,
+          "generated_tokens": 52346,
+          "tok_per_s": 73.15,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 1
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 360,
+          "chrf_pp": 46.446,
+          "chrf": 47.821,
+          "bleu": 19.91
+        },
+        "per_register": {
+          "documentary": {
+            "n": 40,
+            "chrf_pp": 52.408,
+            "bleu": 25.359
+          },
+          "drama": {
+            "n": 40,
+            "chrf_pp": 36.591,
+            "bleu": 10.038
+          },
+          "epic_verse": {
+            "n": 40,
+            "chrf_pp": 44.275,
+            "bleu": 11.896
+          },
+          "history_prose": {
+            "n": 40,
+            "chrf_pp": 36.689,
+            "bleu": 12.687
+          },
+          "koine_nt": {
+            "n": 40,
+            "chrf_pp": 64.492,
+            "bleu": 47.597
+          },
+          "lxx_koine": {
+            "n": 40,
+            "chrf_pp": 58.426,
+            "bleu": 41.891
+          },
+          "patristic": {
+            "n": 40,
+            "chrf_pp": 51.653,
+            "bleu": 25.294
+          },
+          "philosophy_oratory": {
+            "n": 40,
+            "chrf_pp": 48.225,
+            "bleu": 21.22
+          },
+          "technical": {
+            "n": 40,
+            "chrf_pp": 49.718,
+            "bleu": 18.924
+          }
+        },
+        "probes_weighted_fidelity": 0.967,
+        "probes_chrf_pp": 71.245,
+        "style_archaic_rates": {
+          "modern_count": 1,
+          "modern_total": 242,
+          "modern_rate": 0.0041,
+          "traditional_count": 65,
+          "traditional_total": 118,
+          "traditional_rate": 0.5508
+        },
+        "perf": {
+          "elapsed_s": 881.24,
+          "generated_tokens": 53126,
+          "tok_per_s": 60.29,
+          "empty_count": 4,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 5
+        }
+      },
+      "study_notes": {
+        "total": 27,
+        "structured_ok": 26,
+        "ud_tag_leaks": 0,
+        "perf": {
+          "elapsed_s": 132.28,
+          "generated_tokens": 8578,
+          "tok_per_s": 64.85,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 0
+        }
+      }
+    },
+    "pyaegean_v2_q5_k_m": {
+      "gguf_file": "pyaegean-grc-gemma4-12b-v2-Q5_K_M.gguf",
+      "gguf_bytes": 8573473536,
+      "prompt_format": "v2",
+      "n_passages": 360,
+      "max_tokens": 640,
+      "vocab_check": {
+        "iliad_1_1": {
+          "tokens": 18,
+          "tok_per_word": 3.6,
+          "max_token_id": 269297,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος."
+        },
+        "nt_john_1_1": {
+          "tokens": 14,
+          "tok_per_word": 1.167,
+          "max_token_id": 265274,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "ἐν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν."
+        },
+        "attic_ovs": {
+          "tokens": 12,
+          "tok_per_word": 1.5,
+          "max_token_id": 269325,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "τὸν βασιλέα ἀπέκτεινεν ὁ δοῦλος, οὐχ ὁ στρατηγός."
+        },
+        "english": {
+          "tokens": 10,
+          "tok_per_word": 1.25,
+          "max_token_id": 236764,
+          "uses_extended_vocab": false,
+          "exact_roundtrip": true,
+          "roundtrip": "The servant killed the king, not the general."
+        }
+      },
+      "raw": {
+        "overall": {
+          "n": 360,
+          "chrf_pp": 47.384,
+          "chrf": 48.824,
+          "bleu": 20.366
+        },
+        "per_register": {
+          "documentary": {
+            "n": 40,
+            "chrf_pp": 53.485,
+            "bleu": 26.668
+          },
+          "drama": {
+            "n": 40,
+            "chrf_pp": 38.769,
+            "bleu": 10.668
+          },
+          "epic_verse": {
+            "n": 40,
+            "chrf_pp": 44.134,
+            "bleu": 11.559
+          },
+          "history_prose": {
+            "n": 40,
+            "chrf_pp": 36.412,
+            "bleu": 12.035
+          },
+          "koine_nt": {
+            "n": 40,
+            "chrf_pp": 64.321,
+            "bleu": 46.77
+          },
+          "lxx_koine": {
+            "n": 40,
+            "chrf_pp": 60.476,
+            "bleu": 43.352
+          },
+          "patristic": {
+            "n": 40,
+            "chrf_pp": 54.498,
+            "bleu": 27.155
+          },
+          "philosophy_oratory": {
+            "n": 40,
+            "chrf_pp": 48.33,
+            "bleu": 21.773
+          },
+          "technical": {
+            "n": 40,
+            "chrf_pp": 50.357,
+            "bleu": 19.909
+          }
+        },
+        "probes_weighted_fidelity": 0.9341,
+        "probes_chrf_pp": 65.964,
+        "style_archaic_rates": {
+          "modern_count": 3,
+          "modern_total": 242,
+          "modern_rate": 0.0124,
+          "traditional_count": 76,
+          "traditional_total": 118,
+          "traditional_rate": 0.6441
+        },
+        "perf": {
+          "elapsed_s": 800.3,
+          "generated_tokens": 53194,
+          "tok_per_s": 66.47,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 3
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 360,
+          "chrf_pp": 48.133,
+          "chrf": 49.565,
+          "bleu": 21.297
+        },
+        "per_register": {
+          "documentary": {
+            "n": 40,
+            "chrf_pp": 55.666,
+            "bleu": 29.123
+          },
+          "drama": {
+            "n": 40,
+            "chrf_pp": 39.663,
+            "bleu": 11.027
+          },
+          "epic_verse": {
+            "n": 40,
+            "chrf_pp": 45.262,
+            "bleu": 13.63
+          },
+          "history_prose": {
+            "n": 40,
+            "chrf_pp": 37.056,
+            "bleu": 12.821
+          },
+          "koine_nt": {
+            "n": 40,
+            "chrf_pp": 65.329,
+            "bleu": 48.616
+          },
+          "lxx_koine": {
+            "n": 40,
+            "chrf_pp": 62.329,
+            "bleu": 44.869
+          },
+          "patristic": {
+            "n": 40,
+            "chrf_pp": 54.814,
+            "bleu": 27.364
+          },
+          "philosophy_oratory": {
+            "n": 40,
+            "chrf_pp": 48.522,
+            "bleu": 21.643
+          },
+          "technical": {
+            "n": 40,
+            "chrf_pp": 50.366,
+            "bleu": 20.009
+          }
+        },
+        "probes_weighted_fidelity": 0.967,
+        "probes_chrf_pp": 69.212,
+        "style_archaic_rates": {
+          "modern_count": 2,
+          "modern_total": 242,
+          "modern_rate": 0.0083,
+          "traditional_count": 67,
+          "traditional_total": 118,
+          "traditional_rate": 0.5678
+        },
+        "perf": {
+          "elapsed_s": 939.96,
+          "generated_tokens": 52055,
+          "tok_per_s": 55.38,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 1
+        }
+      },
+      "study_notes": {
+        "total": 27,
+        "structured_ok": 27,
+        "ud_tag_leaks": 0,
+        "perf": {
+          "elapsed_s": 159.92,
+          "generated_tokens": 8925,
+          "tok_per_s": 55.81,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 0
+        }
+      }
+    },
+    "pyaegean_v2_q8_0": {
+      "gguf_file": "pyaegean-grc-gemma4-12b-v2-Q8_0.gguf",
+      "gguf_bytes": 12703470336,
+      "prompt_format": "v2",
+      "n_passages": 360,
+      "max_tokens": 640,
+      "vocab_check": {
+        "iliad_1_1": {
+          "tokens": 18,
+          "tok_per_word": 3.6,
+          "max_token_id": 269297,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος."
+        },
+        "nt_john_1_1": {
+          "tokens": 14,
+          "tok_per_word": 1.167,
+          "max_token_id": 265274,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "ἐν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν."
+        },
+        "attic_ovs": {
+          "tokens": 12,
+          "tok_per_word": 1.5,
+          "max_token_id": 269325,
+          "uses_extended_vocab": true,
+          "exact_roundtrip": true,
+          "roundtrip": "τὸν βασιλέα ἀπέκτεινεν ὁ δοῦλος, οὐχ ὁ στρατηγός."
+        },
+        "english": {
+          "tokens": 10,
+          "tok_per_word": 1.25,
+          "max_token_id": 236764,
+          "uses_extended_vocab": false,
+          "exact_roundtrip": true,
+          "roundtrip": "The servant killed the king, not the general."
+        }
+      },
+      "raw": {
+        "overall": {
+          "n": 360,
+          "chrf_pp": 47.354,
+          "chrf": 48.86,
+          "bleu": 20.54
+        },
+        "per_register": {
+          "documentary": {
+            "n": 40,
+            "chrf_pp": 53.325,
+            "bleu": 26.899
+          },
+          "drama": {
+            "n": 40,
+            "chrf_pp": 38.824,
+            "bleu": 10.347
+          },
+          "epic_verse": {
+            "n": 40,
+            "chrf_pp": 43.789,
+            "bleu": 11.704
+          },
+          "history_prose": {
+            "n": 40,
+            "chrf_pp": 35.942,
+            "bleu": 11.94
+          },
+          "koine_nt": {
+            "n": 40,
+            "chrf_pp": 64.664,
+            "bleu": 48.127
+          },
+          "lxx_koine": {
+            "n": 40,
+            "chrf_pp": 60.727,
+            "bleu": 43.381
+          },
+          "patristic": {
+            "n": 40,
+            "chrf_pp": 54.756,
+            "bleu": 27.628
+          },
+          "philosophy_oratory": {
+            "n": 40,
+            "chrf_pp": 48.789,
+            "bleu": 22.124
+          },
+          "technical": {
+            "n": 40,
+            "chrf_pp": 50.231,
+            "bleu": 20.4
+          }
+        },
+        "probes_weighted_fidelity": 0.9011,
+        "probes_chrf_pp": 67.02,
+        "style_archaic_rates": {
+          "modern_count": 2,
+          "modern_total": 242,
+          "modern_rate": 0.0083,
+          "traditional_count": 70,
+          "traditional_total": 118,
+          "traditional_rate": 0.5932
+        },
+        "perf": {
+          "elapsed_s": 1042.82,
+          "generated_tokens": 53199,
+          "tok_per_s": 51.01,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 4
+        }
+      },
+      "grounded": {
+        "overall": {
+          "n": 360,
+          "chrf_pp": 47.745,
+          "chrf": 49.181,
+          "bleu": 21.464
+        },
+        "per_register": {
+          "documentary": {
+            "n": 40,
+            "chrf_pp": 55.093,
+            "bleu": 28.901
+          },
+          "drama": {
+            "n": 40,
+            "chrf_pp": 37.886,
+            "bleu": 10.949
+          },
+          "epic_verse": {
+            "n": 40,
+            "chrf_pp": 44.67,
+            "bleu": 12.864
+          },
+          "history_prose": {
+            "n": 40,
+            "chrf_pp": 36.643,
+            "bleu": 12.893
+          },
+          "koine_nt": {
+            "n": 40,
+            "chrf_pp": 66.463,
+            "bleu": 50.008
+          },
+          "lxx_koine": {
+            "n": 40,
+            "chrf_pp": 59.325,
+            "bleu": 41.928
+          },
+          "patristic": {
+            "n": 40,
+            "chrf_pp": 54.938,
+            "bleu": 27.675
+          },
+          "philosophy_oratory": {
+            "n": 40,
+            "chrf_pp": 49.005,
+            "bleu": 22.603
+          },
+          "technical": {
+            "n": 40,
+            "chrf_pp": 50.633,
+            "bleu": 20.475
+          }
+        },
+        "probes_weighted_fidelity": 0.967,
+        "probes_chrf_pp": 69.714,
+        "style_archaic_rates": {
+          "modern_count": 0,
+          "modern_total": 242,
+          "modern_rate": 0.0,
+          "traditional_count": 72,
+          "traditional_total": 118,
+          "traditional_rate": 0.6102
+        },
+        "perf": {
+          "elapsed_s": 1166.89,
+          "generated_tokens": 51870,
+          "tok_per_s": 44.45,
+          "empty_count": 4,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 2
+        }
+      },
+      "study_notes": {
+        "total": 27,
+        "structured_ok": 27,
+        "ud_tag_leaks": 0,
+        "perf": {
+          "elapsed_s": 210.73,
+          "generated_tokens": 9019,
+          "tok_per_s": 42.8,
+          "empty_count": 0,
+          "template_or_thinking_leak_count": 0,
+          "length_truncated_count": 0
+        }
+      }
+    }
+  }
+}

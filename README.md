@@ -9,7 +9,7 @@ small, zero-dependency-core library.
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](https://github.com/ryanpavlicek/pyaegean/blob/main/LICENSE)
 [![CI](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml/badge.svg)](https://github.com/ryanpavlicek/pyaegean/actions/workflows/ci.yml)
 
-> **Latest PyPI release: v0.84.1 (beta).** The API may still shift before 1.0.
+> **Latest PyPI release: v0.85.0 (beta).** The API may still shift before 1.0.
 > The bundled Linear A corpus is a normalized transcription without full epigraphic
 > apparatus; for edition-grade readings consult GORILA or SigLA.
 
@@ -123,7 +123,7 @@ All three models install via `pip install "pyaegean[neural]"`, download on deman
 | **`grc-restore-v1`** (~134 MB) | Exploratory exact-length (1 to 20 NFC characters) lacuna restoration for Greek inscriptions and papyri, including diplomatic uppercase (`greek.use_restorer()`, `aegean greek restore`; every output marked `exploratory=True`) | 5,725 document-disjoint spans: **55.0% CER**, **47.9% Top-5** (vs. **71.0%** lexical CER) |
 
 ### Optional local Ancient Greek translation model (GGUF)
-`pyaegean-grc-gemma4-12b` (`ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`, Apache-2.0) is an exploratory local Ancient Greek-to-English translator fine-tuned from `google/gemma-4-12B-it` with 8,192 added polytonic Greek BPE tokens and parse-grounded `grc-joint-v4` prompting. It ships in four SHA-256-verified GGUF sizes (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB), connects over pure stdlib HTTP to Ollama, LM Studio, or `llama-server` (or runs in-process via optional `pyaegean[local-mt]`), and integrates into `aegean.translate.translate_local()`, `aegean.translate.translate_local_stream()`, `aegean ai translate-local`, `aegean ai local-setup`, and the `aegean browse` Local AI Draft drawer (every output carries `exploratory=True`). Long passages split automatically along sentence boundaries (`chunk_chars=900`), token streaming delivers incremental drafts, and opt-in offline translation memory (`translation_memory=True`) retrieves cached parallel passages via `grc-embed-v1` and cached English translation bundles. On a balanced 270-passage locked test slice across 6 registers and 13 unseen works, `Q5_K_M` scores **46.7 chrF++** (**+6.4** over stock Gemma 4 12B) and **20.9 BLEU** (**+8.5** over stock).
+`pyaegean-grc-gemma4-12b` `v2` (`ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`, Apache-2.0) is an exploratory local Ancient Greek-to-English translator fine-tuned from `google/gemma-4-12B-it` with 8,192 added polytonic Greek BPE tokens and parse-grounded `grc-joint-v4` prompting across nine domains (documentary papyri and inscriptions, epic verse, drama, history, philosophy and oratory, technical and medical prose, patristics, Septuagint, and New Testament). It ships in four SHA-256-verified `v2` GGUF sizes (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB), supports Clear Modern (`style="modern"`) and Traditional / Literary (`style="traditional"`) styles plus plain-English Study Notes, connects over pure stdlib HTTP to Ollama, LM Studio, or `llama-server` (or runs in-process via optional `pyaegean[local-mt]`), and integrates into `aegean.translate.translate_local()`, `aegean.translate.translate_local_stream()`, `aegean ai translate-local`, `aegean ai local-setup`, and the `aegean browse` Local AI Draft drawer (every output carries `exploratory=True`). Long passages split automatically along sentence boundaries (`chunk_chars=900`), token streaming delivers incremental drafts, and opt-in offline translation memory (`translation_memory=True`) retrieves cached parallel passages via `grc-embed-v1` and cached English translation bundles. On a balanced 360-passage locked test slice across 9 registers and 60 unseen works, `v2 Q5_K_M` scores **48.1 chrF++** (**+5.9** over stock Gemma 4 12B), **21.3 BLEU** (**+7.4** over stock), and **96.7%** philological probe fidelity.
 
 Full evaluation tables, cross-tool comparisons, protocols, and caveats live in [docs/benchmarks.md](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/benchmarks.md) and [Choosing a Pipeline](https://github.com/ryanpavlicek/pyaegean/wiki/Choosing-a-Pipeline).
 
@@ -153,13 +153,6 @@ map, limitations, and discrepancy form.
 
 The [changelog](https://github.com/ryanpavlicek/pyaegean/blob/main/CHANGELOG.md) records released
 changes and completed work. Only open tracks remain below.
-
-### Current priorities
-
-- [ ] **Local philology and documentary translation expansion:** extend `pyaegean-grc-gemma4-12b`
-  with grammatical commentary and broader documentary, patristic, and technical Greek coverage.
-
-### Later tracks
 
 - [ ] **More Aegean syllabic data:** broader open Linear B and Cypro-Minoan corpora as
   open-licensed editions become available, alongside deeper cross-script structural analysis
@@ -192,7 +185,7 @@ If pyaegean helped with published work, please cite both layers:
   author  = {Pavlicek, Ryan},
   title   = {{pyaegean: a Python toolkit for Ancient Greek and the Aegean syllabic scripts}},
   year    = {2026},
-  version = {0.84.1},
+  version = {0.85.0},
   url     = {https://github.com/ryanpavlicek/pyaegean}
 }
 ```

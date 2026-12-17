@@ -228,22 +228,32 @@ digests are recorded in
 Hugging Face `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`) is an exploratory local Ancient
 Greek-to-English translation model fine-tuned from `google/gemma-4-12B-it` with an extended
 270,336-token polytonic Greek BPE vocabulary (+8,192 Greek tokens, tied embeddings, 4/4 top-1
-merge logit parity). At inference time it accepts either raw Ancient Greek or an offline
-morphosyntactic and lexical prompt assembled from cached `grc-joint-v4` parses and local
-lexica (Autenrieth, Middle Liddell, Dodson) across six registers. It runs locally through
-Ollama, LM Studio, or `llama-server` over Python's standard library HTTP client, or in
-process via optional `pyaegean[local-mt]` (`llama-cpp-python`).
+merge logit parity). Release `v2` (default in `v0.85.0`) spans nine Greek domains (documentary
+papyri and inscriptions, epic verse, drama, history prose, philosophy and oratory, medical and
+scientific technical prose, patristics, Septuagint Koine, and New Testament Koine), supports
+Clear Modern English (`style="modern"`) and Traditional / Literary English
+(`style="traditional"`), and pairs with offline `grc-joint-v4` morphosyntactic scaffolds,
+local lexica (Autenrieth, Middle Liddell, Dodson), opt-in `grc-embed-v1` translation memory,
+and plain-English Study Notes. It runs locally through Ollama, LM Studio, or `llama-server`
+over Python's standard library HTTP client, or in process via optional `pyaegean[local-mt]`
+(`llama-cpp-python`).
 
 ### Quantization, evaluation, and artifact identity
 
-Four SHA-256-pinned GGUF quantizations are published (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB
-recommended default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB). On the balanced 270-passage
-work-disjoint locked-test slice (45 passages x 6 registers across 13 unseen works, greedy
-decoding with `enable_thinking=false`), `Q5_K_M` scores `46.74` grounded chrF++ (`+6.43` vs.
-stock `google/gemma-4-12B-it` `Q4_K_M` `40.31`) and `20.86` grounded BLEU (`+8.50` vs.
-stock `12.36`), with zero empty outputs and zero template leaks. Complete locked-test
-metrics, per-register breakdowns, and artifact SHA-256 digests are recorded in
-[`grc-local-mt-v1-locked-test-qualification-2026-12-10.json`](../training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json),
+Four SHA-256-pinned `v2` GGUF quantizations are published (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB
+recommended default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB; historical `v1` files remain preserved
+on the same repository for prior releases). On the balanced 360-passage work-disjoint `v2`
+locked-test slice (40 passages x 9 registers across 60 unseen works, greedy decoding with
+`enable_thinking=false`), `v2 Q5_K_M` scores `48.13` grounded chrF++ (`+5.85` vs. stock
+`google/gemma-4-12B-it` `Q4_K_M` `42.28`; `+1.25` vs. legacy `v1 Q5_K_M` `46.88`), `21.30`
+grounded BLEU (`+7.43` vs. stock `13.87`; `+1.94` vs. `v1` `19.36`), `96.7%` weighted
+philological probe fidelity (`+13.2` points vs. stock `83.5%`), `27/27` cleanly formatted
+unseen Study Notes with zero raw UD-tag leaks or truncations, zero empty outputs, and zero
+template leaks. Complete locked-test metrics, nine-register breakdowns, disclosures, and
+artifact SHA-256 digests are recorded in
+[`grc-local-mt-v2-locked-test-qualification-2026-12-17.json`](../training/results/grc-local-mt-v2-locked-test-qualification-2026-12-17.json)
+(with historical `v1` preserved in
+[`grc-local-mt-v1-locked-test-qualification-2026-12-10.json`](../training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json)),
 [`docs/benchmarks.md`](../docs/benchmarks.md), and
 [`published-claims.json`](../training/results/published-claims.json).
 
@@ -252,9 +262,10 @@ metrics, per-register breakdowns, and artifact SHA-256 digests are recorded in
 - **Mandatory exploratory register:** every output carries `exploratory=True` and is a
   drafting aid for reading and comparison, never an authoritative translation or citable
   scholarly edition.
-- **Verify against primary texts:** check morphology, syntax, particles, proper names, and
-  technical terminology against critical editions and lexica, especially on fragmentary,
-  dense poetic, or specialized philosophical and theological passages.
+- **Verify translations and Study Notes against primary texts:** check morphology, syntax,
+  grammatical construction labels (which can occasionally over-call constructions such as
+  genitive absolutes in free-form notes), particles, proper names, and technical terminology
+  against critical editions and lexica.
 
 ## License and citation
 

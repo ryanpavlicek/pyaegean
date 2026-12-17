@@ -4,6 +4,18 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.85.0 (2026-12-17)
+
+### Added
+
+- **`pyaegean-grc-gemma4-12b` `v2` nine-domain local translator**: published four SHA-256-verified `v2` GGUF exports (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB) on `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf` while preserving all four `v1` files for prior releases. Expanded coverage across all nine Greek domains (documentary papyri and inscriptions, epic verse, drama, history prose, philosophy and oratory, medical and scientific technical prose, patristics, Septuagint Koine, and New Testament Koine), with one-shot locked-test qualification (`n = 360` passages across 60 unseen works, `training/results/grc-local-mt-v2-locked-test-qualification-2026-12-17.json`) scoring **48.13 chrF++** (+5.85 vs. stock Gemma 4 12B, +1.25 vs. `v1`), **21.30 BLEU** (+7.43 vs. stock, +1.94 vs. `v1`), **96.7%** weighted philological probe fidelity (+13.2 points vs. stock), **27/27** cleanly formatted plain-English Study Notes with zero raw UD-tag leaks or truncations, zero empty outputs, and zero template leaks on the default `Q5_K_M` tier.
+- **Automatic empty-completion retry guard**: `translate_local()` and `translate_local_stream()` now perform one automatic low-temperature (`0.15`, `top_p=0.95`, `top_k=20`) retry across both loopback HTTP servers and in-process `llama-cpp-python` if a quantized GGUF emits empty text under greedy `temperature=0.0` decoding.
+
+### Changed
+
+- **Local translation defaults and prompt alignment**: updated `LOCAL_MT_MODELS`, `LOCAL_MT_PROMPT_VERSION` (`"local-mt-v2"`), `LOCAL_MT_SYSTEM_PROMPT`, and generated Ollama `Modelfile` templates to `v2`, and defaulted `style="modern"` (`Clear Modern English`) on `translate_local()`, `translate_local_stream()`, and `aegean ai translate-local --style` (pass `style="traditional"` for `Traditional / Literary English` or `style=None` to omit the style directive).
+- **Benchmarks and review kit**: pinned `grc_local_mt_v2` in `training/results/published-claims.json` (retaining `grc_local_mt_v1` as historical provenance), refreshed `review/MODEL_CARD.md`, `review/review-manifest-v1.json`, `docs/benchmarks.md`, `wiki/Benchmarks.md`, `README.md`, and `wiki/Home.md`.
+
 ## 0.84.1 (2026-12-16)
 
 ### Fixed
