@@ -10,7 +10,7 @@ follow the steps below in order from a clean machine to your first result.
 > **Other ways to start without writing local Python first**
 >
 > - **In your browser.** The core pipeline runs client-side in
->   [the 6-card web demo](https://pyaegean.xyz/demo/) (Pyodide) with nothing installed.
+>   [the 12-card web demo](https://pyaegean.xyz/demo/) (Pyodide) with nothing installed.
 > - **In a notebook.** Start with the 5-minute 100% offline quickstart in
 >   [`notebooks/quickstart-offline.ipynb`](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb)
 >   ([open in Colab](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb)),

@@ -16,7 +16,7 @@ command or function that uses them.
 > **[Getting Started](Getting-Started)** for Python setup and virtual
 > environments, run the 5-minute offline
 > [quickstart notebook](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb),
-> or open [the 6-card web demo](https://pyaegean.xyz/demo/) to try the core pipeline
+> or open [the 12-card web demo](https://pyaegean.xyz/demo/) to try the core pipeline
 > without installing anything.
 
 ## Requirements

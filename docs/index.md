@@ -31,18 +31,7 @@ Structural and generative outputs on undeciphered scripts (Linear A, Cypro-Minoa
 pip install pyaegean
 ```
 
-Load a bundled corpus: 1,721 Linear A inscriptions, offline, no downloads:
-
-```python
-import aegean
-
-corpus = aegean.load("lineara")
-ht13 = corpus.get("HT13")
-[t.text for t in ht13.tokens][:6]
-# ['KA-U-DE-TA', 'VIN', '𐄁', 'TE', '𐄁', 'RE-ZA']
-```
-
-Analyze a Greek sentence, one call, per-token records:
+Analyze an Ancient Greek sentence in one call:
 
 ```python
 from aegean import greek
@@ -59,10 +48,23 @@ calibrated risk-ranked review queues, activate the opt-in neural pipeline with
 `greek.use_calibration_registry()` (and optionally
 `greek.use_oov_lemma_reranker(config="weighted")`).
 
+Scan Homeric hexameter and inspect syllabification and reconstructed pronunciation offline:
+
+```python
+sc = greek.scan_line("ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ")
+sc.pattern
+# '—⏑⏑|—⏑⏑|—⏑⏑|—⏑⏑|—⏑⏑|—×'
+
+greek.syllabify("ἄνθρωπος"), greek.to_ipa("ἄνθρωπος", "attic")
+# (['ἄν', 'θρω', 'πος'], 'antʰrɔːpos')
+```
+
 Read an inscription's editorial apparatus: the bundled Cypriot-syllabary corpus
 (*Inscriptiones Graecae* XV 1) carries a reading status on every word:
 
 ```python
+import aegean
+
 doc = aegean.load("cypriot").get("IG XV 1, 120")
 [(t.text, t.status.name) for t in doc.tokens]
 # [('a-ke-se-to-ro', 'CERTAIN'), ('to', 'CERTAIN'), ('pa-po', 'CERTAIN'),
@@ -72,7 +74,7 @@ doc = aegean.load("cypriot").get("IG XV 1, 120")
 Everything above runs offline with zero heavy dependencies. Prefer not to install anything?
 The [5-minute offline quickstart](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb)
 and [getting-started notebook](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb)
-run in Colab, and the 6-card [in-browser showcase](https://pyaegean.xyz/demo/) runs
+run in Colab, and the 12-card [in-browser showcase](https://pyaegean.xyz/demo/) runs
 the core pipeline client-side via Pyodide.
 
 Key capabilities across the toolkit:

@@ -7,144 +7,254 @@
 <style>
   :root {
     --bg: #fbf9f4; --card: #ffffff; --fg: #1e1c1a; --muted: #645e56;
-    --line: #e4ddd1; --accent: #8c3b2b; --accent-soft: #f5e9e6;
+    --line: #e4ddd1; --accent: #8c3b2b; --accent-hover: #732f21; --accent-soft: #f5e9e6;
     --ok-bg: #e7f2e4; --ok-fg: #265c29; --err-bg: #fbe4e4; --err-fg: #8c2626;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
   }
   * { box-sizing: border-box; }
   body {
     font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
     color: var(--fg); background: var(--bg); margin: 0; line-height: 1.55;
   }
-  main { max-width: 820px; margin: 0 auto; padding: 28px 20px 64px; }
-  h1 { margin: 0 0 4px; font-size: 1.75em; letter-spacing: -0.02em; }
-  .sub { color: var(--muted); margin: 0 0 20px; font-size: 0.96em; }
+  main { max-width: 1080px; margin: 0 auto; padding: 32px 22px 68px; }
+  header { border-bottom: 1px solid var(--line); padding-bottom: 18px; margin-bottom: 24px; }
+  h1 { margin: 0 0 6px; font-size: 1.85em; letter-spacing: -0.025em; }
+  .sub { color: var(--muted); margin: 0; font-size: 0.95em; max-width: 82ch; }
   .status {
-    display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.72em;
-    font-weight: 500; vertical-align: middle; margin-left: 6px;
+    display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.68em;
+    font-weight: 500; vertical-align: middle; margin-left: 8px;
     background: #ece7dc; color: var(--muted);
   }
   .status.ready { background: var(--ok-bg); color: var(--ok-fg); }
   .status.error { background: var(--err-bg); color: var(--err-fg); }
+  .section-head {
+    display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+    gap: 8px; margin: 28px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line);
+  }
+  .section-head h2 {
+    margin: 0; font-size: 0.84em; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--accent); font-weight: 600;
+  }
+  .section-head span { font-size: 0.84em; color: var(--muted); }
+  .grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    .grid { grid-template-columns: 1fr; }
+  }
   .card {
     background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-    padding: 16px 18px; margin: 14px 0;
+    padding: 16px 18px; display: flex; flex-direction: column; min-width: 0;
   }
-  .card h2 { font-size: 1.06em; margin: 0 0 6px; letter-spacing: -0.01em; }
-  label { display: block; font-size: 0.87em; color: var(--muted); margin-bottom: 6px; }
+  .card h3 { font-size: 1.03em; margin: 0 0 6px; letter-spacing: -0.01em; }
+  label { display: block; font-size: 0.86em; color: var(--muted); margin-bottom: 8px; }
   code {
     background: #f3eee4; padding: 1px 5px; border-radius: 4px;
-    font-size: 0.92em; color: var(--fg);
+    font-size: 0.9em; color: var(--fg);
   }
   input[type=text], textarea, select {
-    width: 100%; font: inherit; padding: 8px 10px;
+    width: 100%; font: inherit; font-size: 0.94em; padding: 8px 10px;
     border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--fg);
+    transition: border-color 140ms var(--ease);
   }
-  textarea { min-height: 54px; resize: vertical; }
+  input[type=text]:focus, textarea:focus, select:focus {
+    outline: none; border-color: var(--accent);
+  }
+  textarea { min-height: 60px; resize: vertical; }
+  textarea.code-input {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.82em; min-height: 76px;
+  }
   .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
   .row input[type=text] { flex: 1 1 0; min-width: 0; }
-  .row select { width: auto; flex: 0 0 auto; }
+  .row select { width: auto; flex: 0 0 auto; max-width: 60%; }
   button {
-    font: inherit; font-weight: 500; padding: 8px 15px; border: 0; border-radius: 6px;
-    cursor: pointer; background: var(--accent); color: #fff; white-space: nowrap;
+    font: inherit; font-size: 0.9em; font-weight: 500; padding: 8px 14px; border: 0;
+    border-radius: 6px; cursor: pointer; background: var(--accent); color: #fff;
+    white-space: nowrap; transition: background-color 140ms var(--ease);
   }
+  button:hover:not(:disabled) { background: var(--accent-hover); }
   button:disabled { background: #c5bdb2; cursor: not-allowed; }
   pre {
     background: #f6f2ea; border-radius: 6px; padding: 10px 12px; overflow-x: auto;
-    margin: 10px 0 0; font-size: 0.88em; white-space: pre-wrap; word-break: break-word;
+    margin: 10px 0 0; font-size: 0.85em; white-space: pre-wrap; word-break: break-word;
+    min-height: 0;
   }
-  .pat { font-family: ui-monospace, monospace; font-size: 1.25em; letter-spacing: 2px; color: var(--accent); }
+  pre:empty { display: none; }
+  .pat { font-family: ui-monospace, monospace; font-size: 1.2em; letter-spacing: 2px; color: var(--accent); }
   a { color: var(--accent); }
   footer {
-    color: var(--muted); font-size: 0.86em; margin-top: 28px;
+    color: var(--muted); font-size: 0.86em; margin-top: 34px;
     border-top: 1px solid var(--line); padding-top: 14px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; }
   }
 </style>
 </head>
 <body>
 <main>
-  <h1>pyaegean <span class="status" id="status">loading…</span></h1>
-  <p class="sub">Pure-Python core running client-side via <a href="https://pyodide.org/">Pyodide</a>
-    with zero install and zero server. For the full visual corpus browser, ONNX neural models
-    (<code>grc-joint-v4</code>, <code>grc-embed-v1</code>, <code>grc-restore-v1</code>), 8 hosted
-    dictionaries, Biblical Greek editions, and the local 12B Greek translator, install locally with
-    <code>pip install "pyaegean[cli,neural]"</code> and run <code>aegean browse</code>.</p>
+  <header>
+    <h1>pyaegean <span class="status" id="status">loading…</span></h1>
+    <p class="sub">Pure-Python core running client-side via <a href="https://pyodide.org/">Pyodide</a>
+      with zero install and zero server. Ten Ancient Greek showcases plus two Aegean syllabary tools
+      run directly on the bundled core; for the full visual Greek browser, ONNX neural models
+      (<code>grc-joint-v4</code>, <code>grc-embed-v1</code>, <code>grc-restore-v1</code>), 9 lexica,
+      Biblical Greek editions, and the local 12B translator, install locally with
+      <code>pip install "pyaegean[cli,neural]"</code> and run <code>aegean browse</code>.</p>
+  </header>
 
-  <div class="card">
-    <h2>1. Ancient Greek NLP pipeline</h2>
-    <label for="nlp">Tokenize, POS-tag, and lemmatize Ancient Greek with provenance evidence classes
-      (try <code>μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος.</code>)</label>
-    <textarea id="nlp">ἐν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν.</textarea>
-    <div class="row"><button data-tool="nlp" disabled>Analyze</button></div>
-    <pre id="nlp-out"></pre>
+  <div class="section-head">
+    <h2>Ancient Greek</h2>
+    <span>10 zero-dependency core showcases</span>
   </div>
 
-  <div class="card">
-    <h2>2. Metrical scansion (10 meters)</h2>
-    <label for="scan">Scan verse into long/short quantities (— heavy, ⏑ light, × anceps), feet,
-      and caesura (try <code>μῆνιν ἄειδε, θεά, Πηληϊάδεω Ἀχιλῆος</code>)</label>
-    <input type="text" id="scan" value="ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ">
-    <div class="row">
-      <select id="meter">
-        <option value="hexameter">hexameter</option>
-        <option value="pentameter">pentameter</option>
-        <option value="trimeter">trimeter</option>
-        <option value="sapphic_hendecasyllable">sapphic hendecasyllable</option>
-        <option value="glyconic">glyconic</option>
-        <option value="pherecratean">pherecratean</option>
-        <option value="adonean">adonean</option>
-        <option value="alcaic_hendecasyllable">alcaic hendecasyllable</option>
-        <option value="alcaic_enneasyllable">alcaic enneasyllable</option>
-        <option value="alcaic_decasyllable">alcaic decasyllable</option>
-      </select>
-      <button data-tool="scan" disabled>Scan</button>
+  <div class="grid">
+    <div class="card">
+      <h3>1. Ancient Greek NLP pipeline</h3>
+      <label for="nlp">Tokenize, POS-tag, and lemmatize with provenance evidence classes
+        (try <code>μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος.</code>)</label>
+      <textarea id="nlp">ἐν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν.</textarea>
+      <div class="row"><button data-tool="nlp" disabled>Analyze</button></div>
+      <pre id="nlp-out"></pre>
     </div>
-    <pre id="scan-out"></pre>
-  </div>
 
-  <div class="card">
-    <h2>3. Beta Code ↔ Polytonic Greek</h2>
-    <label for="bc">Convert ASCII Beta Code to polytonic Unicode Greek, or paste Unicode Greek to
-      convert back (try <code>a)/nqrwpos</code> or <code>λόγος</code>)</label>
-    <input type="text" id="bc" value="mh=nin a)/eide qea\ Phlhi+a/dew )Axilh=os">
-    <div class="row"><button data-tool="bc" disabled>Convert</button></div>
-    <pre id="bc-out"></pre>
-  </div>
-
-  <div class="card">
-    <h2>4. Linear A sign-pattern search</h2>
-    <label for="la">Search the bundled 1,721-tablet Linear A corpus with wildcard sign patterns
-      (try <code>KU-*-RO</code>, <code>JA-SA-*</code>, or <code>A-TA-*</code>)</label>
-    <div class="row">
-      <input type="text" id="la" value="KU-*-RO">
-      <button data-tool="la" disabled>Search</button>
+    <div class="card">
+      <h3>2. Word morphology, prosody &amp; IPA</h3>
+      <label for="word">Syllabify, classify accent, reconstruct Attic &amp; Koine IPA, and list parses
+        (try <code>λόγος</code>, <code>θεός</code>, <code>δῶρον</code>, or <code>λύομεν</code>)</label>
+      <div class="row">
+        <input type="text" id="word" value="ἄνθρωπος">
+        <button data-tool="word" disabled>Inspect</button>
+      </div>
+      <pre id="word-out"></pre>
     </div>
-    <pre id="la-out"></pre>
+
+    <div class="card">
+      <h3>3. Koine &amp; Biblical glossing</h3>
+      <label for="gloss">Word-by-word glossing offline via the bundled Dodson lexicon
+        (try <code>ἀγάπη</code>, <code>βασιλεία</code>, or <code>εἰρήνη</code>)</label>
+      <textarea id="gloss">ἐν ἀρχῇ ἦν ὁ λόγος, καὶ ὁ λόγος ἦν πρὸς τὸν θεόν.</textarea>
+      <div class="row"><button data-tool="gloss" disabled>Gloss</button></div>
+      <pre id="gloss-out"></pre>
+    </div>
+
+    <div class="card">
+      <h3>4. Metrical scansion (10 meters)</h3>
+      <label for="scan">Scan verse into heavy/light quantities (— heavy, ⏑ light, × anceps), feet,
+        and caesura (try <code>μῆνιν ἄειδε, θεά, Πηληϊάδεω Ἀχιλῆος</code>)</label>
+      <input type="text" id="scan" value="ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ">
+      <div class="row">
+        <select id="meter">
+          <option value="hexameter">hexameter</option>
+          <option value="pentameter">pentameter</option>
+          <option value="trimeter">trimeter</option>
+          <option value="sapphic_hendecasyllable">sapphic hendecasyllable</option>
+          <option value="glyconic">glyconic</option>
+          <option value="pherecratean">pherecratean</option>
+          <option value="adonean">adonean</option>
+          <option value="alcaic_hendecasyllable">alcaic hendecasyllable</option>
+          <option value="alcaic_enneasyllable">alcaic enneasyllable</option>
+          <option value="alcaic_decasyllable">alcaic decasyllable</option>
+        </select>
+        <button data-tool="scan" disabled>Scan</button>
+      </div>
+      <pre id="scan-out"></pre>
+    </div>
+
+    <div class="card">
+      <h3>5. Predictive Latin-to-Greek typing</h3>
+      <label for="tr">Type Latin letters for ranked polytonic Greek suggestions with glosses
+        (try <code>logos</code>, <code>basileus</code>, or <code>agape</code>)</label>
+      <div class="row">
+        <input type="text" id="tr" value="anthr">
+        <button data-tool="tr" disabled>Suggest</button>
+      </div>
+      <pre id="tr-out"></pre>
+    </div>
+
+    <div class="card">
+      <h3>6. Beta Code ↔ Polytonic Greek</h3>
+      <label for="bc">Convert ASCII Beta Code to Unicode Greek, or paste Unicode Greek to convert back
+        (try <code>a)/nqrwpos</code> or <code>λόγος</code>)</label>
+      <input type="text" id="bc" value="mh=nin a)/eide qea\ *phlhi+a/dew *)axilh=os">
+      <div class="row"><button data-tool="bc" disabled>Convert</button></div>
+      <pre id="bc-out"></pre>
+    </div>
+
+    <div class="card">
+      <h3>7. Crasis &amp; elision resolution</h3>
+      <label for="sandhi">Unpack contracted crasis and elided Greek forms into underlying words
+        (try <code>τοὐναντίον</code>, <code>κἄν</code>, or <code>δ’</code>)</label>
+      <div class="row">
+        <input type="text" id="sandhi" value="κἀγώ">
+        <button data-tool="sandhi" disabled>Resolve</button>
+      </div>
+      <pre id="sandhi-out"></pre>
+    </div>
+
+    <div class="card">
+      <h3>8. Manuscript Nomina Sacra</h3>
+      <label for="ns">Expand early 2nd–5th c. CE Greek Biblical manuscript abbreviations
+        (try <code>ιης χρς</code>, <code>κς</code>, or <code>πνα</code>)</label>
+      <textarea id="ns">εν αρχη ην ο λογος και ο λογος ην προς τον θν και θς ην ο λογος</textarea>
+      <div class="row"><button data-tool="ns" disabled>Expand</button></div>
+      <pre id="ns-out"></pre>
+    </div>
+
+    <div class="card">
+      <h3>9. Offline Greek work catalog (1,778 works)</h3>
+      <label for="cat">Search the bundled Perseus &amp; First1KGreek catalog by author, title, or TLG ID
+        (try <code>Sophocles</code>, <code>Iliad</code>, or <code>tlg0012.tlg001</code>)</label>
+      <div class="row">
+        <input type="text" id="cat" value="Homer">
+        <button data-tool="cat" disabled>Search</button>
+      </div>
+      <pre id="cat-out"></pre>
+    </div>
+
+    <div class="card">
+      <h3>10. EpiDoc TEI XML epigraphy reader</h3>
+      <label for="epi">Parse Greek EpiDoc inscriptions preserving editorial reading status on
+        <code>&lt;supplied&gt;</code> and <code>&lt;unclear&gt;</code> words</label>
+      <textarea id="epi" class="code-input"><TEI xmlns="http://www.tei-c.org/ns/1.0"><text><body><div type="edition"><ab><w>ἔδοξεν</w> <w>τῆι</w> <w>βουλῆι</w> <w>καὶ</w> <w>τῶι</w> <w><supplied reason="lost">δήμωι</supplied></w> <w><unclear>Ἀθηναίων</unclear></w></ab></div></body></text></TEI></textarea>
+      <div class="row"><button data-tool="epi" disabled>Parse TEI</button></div>
+      <pre id="epi-out"></pre>
+    </div>
   </div>
 
-  <div class="card">
-    <h2>5. Linear A accounting reconciliation</h2>
-    <label for="bal">Check exact fractional <code>KU-RO</code> totals on Haghia Triada accounting
-      tablets (try <code>HT9b</code>, <code>HT13</code>, or <code>HT88</code>)</label>
-    <div class="row">
-      <input type="text" id="bal" value="HT9b">
-      <button data-tool="bal" disabled>Reconcile</button>
-    </div>
-    <pre id="bal-out"></pre>
+  <div class="section-head">
+    <h2>Aegean Syllabic Scripts</h2>
+    <span>Linear A, Linear B &amp; Cypriot syllabary</span>
   </div>
 
-  <div class="card">
-    <h2>6. Deciphered-syllabary Greek bridge</h2>
-    <label for="br">Map deciphered Linear B or Cypriot syllabic spellings to Ancient Greek
-      (try <code>po-me</code>, <code>qa-si-re-u</code>, <code>pa-si-le-u-se</code>, or <code>ka-se</code>)</label>
-    <div class="row">
-      <select id="brs">
-        <option value="linearb">Linear B</option>
-        <option value="cypriot">Cypriot</option>
-      </select>
-      <input type="text" id="br" value="po-me">
-      <button data-tool="br" disabled>Bridge</button>
+  <div class="grid">
+    <div class="card">
+      <h3>11. Linear A sign-pattern search</h3>
+      <label for="la">Search the bundled 1,721-tablet Linear A corpus with wildcard sign patterns
+        (try <code>KU-*-RO</code>, <code>JA-SA-*</code>, or <code>A-TA-*</code>)</label>
+      <div class="row">
+        <input type="text" id="la" value="KU-*-RO">
+        <button data-tool="la" disabled>Search</button>
+      </div>
+      <pre id="la-out"></pre>
     </div>
-    <pre id="br-out"></pre>
+
+    <div class="card">
+      <h3>12. Deciphered-syllabary Greek bridge</h3>
+      <label for="br">Map deciphered Linear B or Cypriot syllabic spellings to Ancient Greek
+        (try <code>po-me</code>, <code>qa-si-re-u</code>, <code>pa-si-le-u-se</code>, or <code>ka-se</code>)</label>
+      <div class="row">
+        <select id="brs">
+          <option value="linearb">Linear B</option>
+          <option value="cypriot">Cypriot</option>
+        </select>
+        <input type="text" id="br" value="po-me">
+        <button data-tool="br" disabled>Bridge</button>
+      </div>
+      <pre id="br-out"></pre>
+    </div>
   </div>
 
   <footer>
@@ -174,7 +284,11 @@ async function init() {
     const version = pyodide.runPython("import aegean; aegean.__version__");
     const code = await (await fetch("demo.py")).text();
     pyodide.runPython(code);
-    for (const name of ["betacode", "greek_pipeline", "greek_scan", "lineara_search", "lineara_balance", "bridge"]) {
+    for (const name of [
+      "greek_pipeline", "greek_word", "koine_gloss", "greek_scan",
+      "greek_transliterate", "betacode", "greek_sandhi", "nomina_sacra",
+      "work_catalog", "epidoc_read", "lineara_search", "bridge"
+    ]) {
       tools[name] = pyodide.globals.get(name);
     }
     status.textContent = version ? `ready (v${version})` : "ready";
@@ -195,9 +309,36 @@ function call(name, ...args) {
 const handlers = {
   nlp: () => {
     const rows = call("greek_pipeline", val("nlp"));
-    show("nlp-out", Array.isArray(rows)
-      ? rows.map(r => `${r.text}\t${r.upos}\t${r.lemma}\t[${r.source}${r.review ? " · review" : ""}]`).join("\n")
-      : rows);
+    if (!Array.isArray(rows)) return show("nlp-out", rows);
+    const wText = Math.max(8, ...rows.map(r => r.text.length)) + 2;
+    const wLem = Math.max(8, ...rows.map(r => r.lemma.length)) + 2;
+    show("nlp-out", rows
+      .map(r => `${r.text.padEnd(wText)}${r.upos.padEnd(7)}${r.lemma.padEnd(wLem)}[${r.source}${r.review ? " · review" : ""}]`)
+      .join("\n"));
+  },
+  word: () => {
+    const r = call("greek_word", val("word"));
+    if (r.error) return show("word-out", r.error);
+    const lines = [
+      `Syllables: ${r.syllables.join(" · ")}`,
+      `Accent:    ${r.accent}${r.accent_type ? ` (${r.accent_type})` : ""}`,
+      `IPA:       Attic /${r.ipa_attic}/  ·  Koine /${r.ipa_koine}/`,
+    ];
+    if (r.analyses && r.analyses.length) {
+      lines.push("Parses:");
+      for (const a of r.analyses) {
+        lines.push(`  ${a.pos}  ${a.features || "—"}  →  ${a.lemma}`);
+      }
+    }
+    show("word-out", lines.join("\n"));
+  },
+  gloss: () => {
+    const r = call("koine_gloss", val("gloss"));
+    if (r.error) return show("gloss-out", r.error);
+    const wText = Math.max(8, ...r.words.map(w => w.text.length)) + 2;
+    const wLem = Math.max(8, ...r.words.map(w => w.lemma.length + 2)) + 2;
+    const lines = r.words.map(w => `${w.text.padEnd(wText)}${`(${w.lemma})`.padEnd(wLem)}${w.gloss || "—"}`);
+    show("gloss-out", lines.join("\n"));
   },
   scan: () => {
     const r = call("greek_scan", val("scan"), val("meter"));
@@ -216,10 +357,42 @@ const handlers = {
       el.textContent = r.reason || r.error || "Line did not scan in the selected meter.";
     }
   },
+  tr: () => {
+    const r = call("greek_transliterate", val("tr"));
+    if (r.error) return show("tr-out", r.error);
+    show("tr-out", r.suggestions
+      .map(s => `${s.greek}${s.exact ? " ★" : ""}${s.gloss ? `  —  ${s.gloss}` : ""}`)
+      .join("\n"));
+  },
   bc: () => {
     const r = call("betacode", val("bc"));
     if (r.error) return show("bc-out", r.error);
     show("bc-out", `Unicode:   ${r.unicode}\nBeta Code: ${r.betacode}`);
+  },
+  sandhi: () => {
+    const r = call("greek_sandhi", val("sandhi"));
+    if (r.error) return show("sandhi-out", r.error);
+    show("sandhi-out", `${r.surface}  →  ${r.words.join(" + ")}  [${r.kind}]\n${r.note}`);
+  },
+  ns: () => {
+    const r = call("nomina_sacra", val("ns"));
+    if (r.error) return show("ns-out", r.error);
+    show("ns-out", `${r.expanded}\n\nExpanded: ${r.expansions.join(", ")}`);
+  },
+  cat: () => {
+    const r = call("work_catalog", val("cat"));
+    if (r.error) return show("cat-out", r.error);
+    const head = `${r.total} work(s) matching "${r.query}" (showing ${r.works.length}):\n`;
+    const body = r.works
+      .map(w => `  ${w.id}  ·  ${w.author}, ${w.title}  [${w.source}]`)
+      .join("\n");
+    show("cat-out", head + body);
+  },
+  epi: () => {
+    const r = call("epidoc_read", val("epi"));
+    if (r.error) return show("epi-out", r.error);
+    const wText = Math.max(10, ...r.tokens.map(t => t.text.length)) + 2;
+    show("epi-out", r.tokens.map(t => `${t.text.padEnd(wText)}[${t.status}]`).join("\n"));
   },
   la: () => {
     const r = call("lineara_search", val("la"));
@@ -228,17 +401,6 @@ const handlers = {
       ? `${r.total_hits} occurrence(s) across ${r.matches.length} sequence(s) matching ${r.pattern}:\n\n` +
         r.matches.map(m => `  ${m.word}  (${m.count}×)`).join("\n")
       : `No Linear A sequences matched ${r.pattern}.`);
-  },
-  bal: () => {
-    const r = call("lineara_balance", val("bal"));
-    if (r.error) return show("bal-out", r.error);
-    const lines = [`${r.id}${r.site ? " · " + r.site : ""}`];
-    for (const c of r.checks) {
-      const exact = c.exact_balances === true ? "exact match"
-        : (c.exact_balances === false ? `diff ${c.exact_difference}` : (c.balances ? "balances" : "differs"));
-      lines.push(`  ${c.marker}: stated ${c.stated}, computed ${c.computed} (${exact})`);
-    }
-    show("bal-out", lines.join("\n"));
   },
   br: () => {
     const r = call("bridge", val("brs"), val("br"));

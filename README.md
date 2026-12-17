@@ -47,28 +47,35 @@ pip install pyaegean
 ```
 
 ```python
-import aegean
 from aegean import greek
+from aegean.scripts.linearb.lexicon import greek_reading
 
-ht13 = aegean.load("lineara").get("HT13")      # a tablet from the bundled 1,721-inscription corpus
-[t.text for t in ht13.tokens][:3]
-# ['KA-U-DE-TA', 'VIN', '𐄁']
-
+# Tokenize, POS-tag, and lemmatize Ancient Greek offline
 [(r.text, r.upos, r.lemma) for r in greek.pipeline("ἐν ἀρχῇ ἦν ὁ λόγος.")]
-# [('ἐν','ADP','ἐν'), ('ἀρχῇ','NOUN','ἀρχή'), ('ἦν','VERB','εἰμί'), …]
+# [('ἐν', 'ADP', 'ἐν'), ('ἀρχῇ', 'NOUN', 'ἀρχή'), ('ἦν', 'VERB', 'εἰμί'), ...]
 
-[(t.text, t.status.name) for t in aegean.load("cypriot").get("IG XV 1, 120").tokens]
-# [('a-ke-se-to-ro','CERTAIN'), …, ('e-mi','RESTORED')]   editorial apparatus on every word
+# Scan Homeric hexameter into quantities, feet, and caesura
+sc = greek.scan_line("ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ")
+sc.pattern
+# '—⏑⏑|—⏑⏑|—⏑⏑|—⏑⏑|—⏑⏑|—×'
+
+# Syllabify, classify accents, and reconstruct Attic or Koine IPA
+greek.syllabify("ἄνθρωπος"), greek.to_ipa("ἄνθρωπος", "attic")
+# (['ἄν', 'θρω', 'πος'], 'antʰrɔːpos')
+
+# Bridge deciphered Aegean syllabaries to Greek (Linear B and Cypriot)
+greek_reading("po-me")
+# ('ποιμήν', 'shepherd')
 ```
 
-The Greek snippet above runs the fast rule-based baseline, which is approximate
-and can mistag common words. For accurate tagging and parsing, install `[neural]`
-and enable `grc-joint-v4`. Corpora loaded from the library keep the annotations
-from their source editions.
+The `greek.pipeline()` call above runs the fast rule-based baseline, which is
+approximate and can mistag common words. For accurate tagging and parsing, install
+`[neural]` and enable `grc-joint-v4`. Corpora loaded from the library keep the
+annotations from their source editions.
 
 **Prefer to try it without writing local Python first?**
 
-- **Web demo (no install):** run the 6-card Pyodide showcase in your browser at **[pyaegean.xyz/demo](https://pyaegean.xyz/demo/)**.
+- **Web demo (no install):** run the 12-card Pyodide showcase in your browser at **[pyaegean.xyz/demo](https://pyaegean.xyz/demo/)**.
 - **Notebooks:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb) or try the 5-minute offline quickstart in [`notebooks/quickstart-offline.ipynb`](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb).
 - **Local visual workspaces:** run `aegean browse "Iliad 1.1-5"` or `aegean browse "John 1:1-18"` (or `aegean.browser.serve("John 1:1-18")` with zero extras) to open the local Greek reader, lexicon inspector, syntax diagrams, and Library Explorer in your browser, or `aegean workbench` to launch the Linear A Research Workbench.
 - **Guided walkthroughs:** follow **[Getting Started](https://github.com/ryanpavlicek/pyaegean/wiki/Getting-Started)** (no programming background assumed), **[Tutorial](https://github.com/ryanpavlicek/pyaegean/wiki/Tutorial)**, or the **[CLI Cheatsheet](https://github.com/ryanpavlicek/pyaegean/wiki/CLI-Cheatsheet)**.
@@ -89,12 +96,6 @@ from their source editions.
 
 ## What's included
 
-### Aegean syllabic scripts
-- **Linear A** ships with a bundled **1,721-inscription** Linear A corpus and 342-sign Unicode inventory (50 signs carry conventional sound values; the script remains undeciphered), plus on-demand SigLA support.
-- **Linear B** and **Cypro-Minoan** include Unicode sign inventories and small illustrative samples, with the full ~5,900-tablet DAMOS Linear B corpus available on demand.
-- **Cypriot syllabary** bundles a **178-inscription corpus** (*Inscriptiones Graecae* XV 1, CC BY 4.0) plus two illustrative samples, for **180 bundled documents** total.
-- Deciphered scripts transliterate and bridge into Greek (`po-me → ποιμήν`, `pa-si-le-u-se → βασιλεύς`), alongside `KU-RO` / `to-so` accounting checks, wildcard sign search (`KU-*-RO`), phonetic alignment, morphological word-family clusters, and collocation statistics. See [Linear A](https://github.com/ryanpavlicek/pyaegean/wiki/Linear-A), [Linear B](https://github.com/ryanpavlicek/pyaegean/wiki/Linear-B), [Cypriot](https://github.com/ryanpavlicek/pyaegean/wiki/Cypriot), [Cypro-Minoan](https://github.com/ryanpavlicek/pyaegean/wiki/Cypro-Minoan), and [Analysis](https://github.com/ryanpavlicek/pyaegean/wiki/Analysis).
-
 ### Ancient Greek, Biblical, and Epigraphic library
 - **Literary library:** offline catalog of 1,778 Perseus/First1KGreek works (`greek.catalog`), plus 8 open-licensed Greek collections spanning the 8th c. BCE to 1453 CE (3,844 works, 64.35M tokens, from Homer and Plato to John Chrysostom, Church Fathers, and Byzantine historians), searchable by English title, Greek title, or TLG ID (`"Iliad 1.1-5"`, `"Republic"`, `"tlg0012.tlg001"`).
 - **Biblical & Patristic suite (`aegean.greek.bible` / `aegean bible`):** 9 Greek New Testament editions with word-level collation, 13 early 2nd–5th c. CE manuscripts, Extended Strong's (11,142 entries + root trees), the complete 56-book Septuagint (LXX), and 112 Greek patristic commentary series.
@@ -105,6 +106,12 @@ from their source editions.
 - **Text, phonology & metre:** Beta Code ↔ Unicode, real-time predictive Latin-to-Greek transliteration (`logos → λόγος`, `anthr → ἄνθρωπος`) across search, lexica, syntax queries, CLI, and all 13 browser search/filter inputs, source-preserving tokenization and sentence policies, syllabification, accentuation, reconstructed Attic/Koine IPA, and quantitative metrical scansion (including hexameter with ambiguity reporting).
 - **Syntax, constructions & diagrams:** morpho-syntactic corpus search (including 6 opt-in pre-parsed SQLite syntax databases covering NT, LXX, Classical Greek, Apostolic Fathers/Pseudepigrapha, Early Patristic, and Hellenistic/Imperial Greek, totaling 5.10M tokens), cross-register verb valency profiling, 23 Smyth/BDF grammatical constructions, frame-based LSJ/Abbott-Smith sense narrowing, pure-Python interactive SVG dependency and clause-indentation diagrams, and exploratory cross-sentence pro-drop/anaphora tracking.
 - **Bring your own text, proof & export:** import plain text, folders, CSV, or EpiDoc (`aegean import`), review annotations in spreadsheets or `aegean browse` (with parallel English translations, category-aware automatic lexicon loading, and bounded-memory batched neural reading), save edits to SQLite or verified `.zip` research bundles (`aegean.bundle`), and export to JSON, SQLite, EpiDoc, lossless CoNLL-U, CSV, workbench JSON bundles, or zero-dependency **LaTeX, Markdown, Word (`.docx`), and BibTeX** handouts. See [Greek NLP](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-NLP) and [Greek Visual Browser](https://github.com/ryanpavlicek/pyaegean/wiki/Greek-Browser).
+
+### Aegean syllabic scripts
+- **Linear A** ships with a bundled **1,721-inscription** Linear A corpus and 342-sign Unicode inventory (50 signs carry conventional sound values; the script remains undeciphered), plus on-demand SigLA support.
+- **Linear B** and **Cypro-Minoan** include Unicode sign inventories and small illustrative samples, with the full ~5,900-tablet DAMOS Linear B corpus available on demand.
+- **Cypriot syllabary** bundles a **178-inscription corpus** (*Inscriptiones Graecae* XV 1, CC BY 4.0) plus two illustrative samples, for **180 bundled documents** total.
+- Deciphered scripts transliterate and bridge into Greek (`po-me → ποιμήν`, `pa-si-le-u-se → βασιλεύς`), alongside `KU-RO` / `to-so` accounting checks, wildcard sign search (`KU-*-RO`), phonetic alignment, morphological word-family clusters, and collocation statistics. See [Linear A](https://github.com/ryanpavlicek/pyaegean/wiki/Linear-A), [Linear B](https://github.com/ryanpavlicek/pyaegean/wiki/Linear-B), [Cypriot](https://github.com/ryanpavlicek/pyaegean/wiki/Cypriot), [Cypro-Minoan](https://github.com/ryanpavlicek/pyaegean/wiki/Cypro-Minoan), and [Analysis](https://github.com/ryanpavlicek/pyaegean/wiki/Analysis).
 
 ### Optional neural models (torch-free ONNX)
 All three models install via `pip install "pyaegean[neural]"`, download on demand into your local cache, and run on CPU (or GPU via ONNX Runtime) without PyTorch:

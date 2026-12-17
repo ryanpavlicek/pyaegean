@@ -14,7 +14,7 @@
     "needs-api-key": "requires a bring-your-own-AI provider key (a generative LLM call).",
     "heavy-dep": "requires a heavy optional dependency (matplotlib/plotly, geopandas, or an external NLP framework) that the surface does not carry.",
     "file-path-ux": "reads or writes filesystem paths, which the surface cannot offer (the MCP server accepts no paths by design; the browser has no filesystem).",
-    "not-applicable": "deliberately not surfaced here; the note says why (for example, outside the focused 6-card browser Pyodide showcase or folded into another capability on the surface).",
+    "not-applicable": "deliberately not surfaced here; the note says why (for example, outside the focused 12-card browser Pyodide showcase or folded into another capability on the surface).",
     "needs-sqlite3": "requires the sqlite3 stdlib module to be loaded explicitly in the browser runtime."
   },
   "site_nav": {
@@ -166,7 +166,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -188,9 +188,8 @@
       "summary": "The offline discovery catalogue of ~1,800 loadable Greek works.",
       "surfaces": {
         "demo": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "status": "covered",
+          "where": "work_catalog"
         },
         "mcp": {
           "status": "covered",
@@ -235,8 +234,9 @@
       "summary": "Accounting reconciliation with rational discrepancies and separate tolerance/exact intact-account eligibility.",
       "surfaces": {
         "demo": {
-          "status": "covered",
-          "where": "lineara_balance"
+          "status": "excluded",
+          "reason": "not-applicable",
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -260,7 +260,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -284,7 +284,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -308,7 +308,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -330,9 +330,8 @@
       "summary": "Koine (New Testament) glossing from the bundled Dodson lexicon.",
       "surfaces": {
         "demo": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "status": "covered",
+          "where": "koine_gloss"
         },
         "mcp": {
           "status": "covered",
@@ -378,9 +377,8 @@
       "summary": "Whole-word analysis: syllables, accent class, reconstructed IPA, and candidate morphology.",
       "surfaces": {
         "demo": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "status": "covered",
+          "where": "greek_word"
         },
         "mcp": {
           "status": "excluded",
@@ -405,7 +403,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -428,9 +426,8 @@
       "summary": "Resolves crasis, elision, and movable-nu from a curated lexicon (never guesses).",
       "surfaces": {
         "demo": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "status": "covered",
+          "where": "greek_sandhi"
         },
         "mcp": {
           "status": "excluded",
@@ -455,7 +452,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -481,7 +478,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -506,7 +503,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -531,7 +528,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -579,7 +576,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -604,7 +601,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -629,7 +626,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -652,9 +649,8 @@
       "summary": "Read an EpiDoc TEI edition into a Corpus (stdlib XML parser).",
       "surfaces": {
         "demo": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "status": "covered",
+          "where": "epidoc_read"
         },
         "mcp": {
           "status": "excluded",
@@ -679,7 +675,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -704,7 +700,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -754,7 +750,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -779,7 +775,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -804,7 +800,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -829,7 +825,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -854,7 +850,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -879,7 +875,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -904,7 +900,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1329,7 +1325,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1518,7 +1514,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1593,7 +1589,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1618,7 +1614,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1644,7 +1640,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1669,7 +1665,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1694,7 +1690,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "excluded",
@@ -1769,7 +1765,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -1793,7 +1789,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -1815,9 +1811,8 @@
       "summary": "Expansion of early Greek New Testament manuscript nomina sacra contractions (θς, ις, χς, κυ, πνα, etc.) and CNTR diplomatic MES markup.",
       "surfaces": {
         "demo": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "status": "covered",
+          "where": "nomina_sacra"
         },
         "mcp": {
           "status": "covered",
@@ -1865,7 +1860,7 @@
         "demo": {
           "status": "excluded",
           "reason": "not-applicable",
-          "note": "The Pyodide browser demo is a focused 6-card showcase; this capability runs in Python, CLI, and aegean browse."
+          "note": "The Pyodide browser demo is a focused 12-card showcase; this capability runs in Python, CLI, and aegean browse."
         },
         "mcp": {
           "status": "covered",
@@ -2275,9 +2270,8 @@
       "summary": "Pure-stdlib phonetic and Beta Code Latin-to-Greek transliteration (latin_to_greek, greek_phonetic_skeleton, suggest_greek, resolve_greek_query) with real-time predictive polytonic Greek autocomplete across aegean browse, CLI (aegean greek transliterate), lexica, search, syntax queries, and MCP.",
       "surfaces": {
         "demo": {
-          "status": "excluded",
-          "reason": "not-applicable",
-          "note": "Interactive real-time predictive Latin-to-Greek autocomplete runs in the local visual browser (aegean browse), CLI, Python API, and MCP server."
+          "status": "covered",
+          "where": "greek_transliterate"
         },
         "mcp": {
           "status": "covered",

@@ -45,14 +45,12 @@ _DEMO_DIR = Path(__file__).resolve().parents[1] / "docs" / "demo"
 # otherwise. The form rules below cover markup, call expressions, dotted identifiers, CLI
 # lines and bare notation; a code whose form is indistinguishable from a real input is
 # listed here with the reason it is prose.
-_NOT_AN_INPUT: dict[tuple[str, str], str] = {
-    ("bal", "KU-RO"): "names the accounting marker the card reconciles, not a tablet id",
-}
+_NOT_AN_INPUT: dict[tuple[str, str], str] = {}
 
 # Coverage the extraction must reach. A rule that stopped recognising suggestions would
 # otherwise leave the guard green with nothing left to check.
-_MIN_SUGGESTIONS = 10
-_MIN_CARDS_WITH_SUGGESTIONS = 5
+_MIN_SUGGESTIONS = 20
+_MIN_CARDS_WITH_SUGGESTIONS = 10
 
 _TEXTAREA = re.compile(r"(<textarea\b[^>]*>)(.*?)(</textarea>)", re.S)
 _HANDLER_KEY = re.compile(r"^\s*(\w+):\s*\(\)\s*=>", re.M)
@@ -358,13 +356,10 @@ def test_every_label_code_suggestion_is_real() -> None:
 
 
 def test_code_elements_skipped_as_prose_stay_accurate() -> None:
-    """The page-specific KU-RO prose skip still describes the accounting card."""
+    """Markup tag names in the EpiDoc card label are skipped as prose, not typed inputs."""
     skipped = {(c.tool, code): why for c in _cards() for code, why in c.prose}
-    assert ("bal", "KU-RO") in skipped, (
-        "the accounting card no longer names KU-RO in its label, so its _NOT_AN_INPUT "
-        "entry is stale"
-    )
-    assert skipped[("bal", "KU-RO")] == _NOT_AN_INPUT[("bal", "KU-RO")]
+    assert skipped.get(("epi", "<supplied>")) == "a markup tag name"
+    assert skipped.get(("epi", "<unclear>")) == "a markup tag name"
 
 
 # ----------------------------------------------------------- the wheel the page installs

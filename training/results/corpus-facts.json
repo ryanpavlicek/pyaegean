@@ -254,11 +254,6 @@
     {
       "fact": "corpora.lineara.documents",
       "file": "README.md",
-      "pattern": "bundled (\\d[\\d,]*)-inscription corpus"
-    },
-    {
-      "fact": "corpora.lineara.documents",
-      "file": "README.md",
       "pattern": "(\\d[\\d,]*)-inscription\\*\\* Linear A corpus"
     },
     {

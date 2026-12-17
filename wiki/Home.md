@@ -45,25 +45,27 @@ the New Testament, documentary papyri, and Byzantine epigrams. See
 ## Quick start
 
 ```python
-import aegean
-
-corpus = aegean.load("lineara")          # 1,721 inscriptions, bundled, offline
-print(len(corpus))                       # 1721
-
-ht = corpus.filter(site="Haghia Triada") # filter by metadata (site name)
-corpus.word_frequencies()[:5]            # most common words
-
-from aegean.analysis import balance_check, word_matches_sign_pattern
-checks = balance_check(corpus.get("HT13"))          # KU-RO accounting reconciliation
-hits = [w for w, _ in corpus.word_frequencies()
-        if word_matches_sign_pattern(w, "KU-*-RO")] # wildcard sign search
-```
-
-```python
 from aegean import greek
+
+[(r.text, r.upos, r.lemma) for r in greek.pipeline("ἐν ἀρχῇ ἦν ὁ λόγος.")]
+# [('ἐν', 'ADP', 'ἐν'), ('ἀρχῇ', 'NOUN', 'ἀρχή'), ('ἦν', 'VERB', 'εἰμί'), ...]
+
+greek.scan_line("ἄνδρα μοι ἔννεπε, Μοῦσα, πολύτροπον, ὃς μάλα πολλὰ").pattern
+# '—⏑⏑|—⏑⏑|—⏑⏑|—⏑⏑|—⏑⏑|—×'
+
 greek.betacode_to_unicode("mh=nin")          # 'μῆνιν'
 greek.syllabify("ἄνθρωπος")                  # ['ἄν', 'θρω', 'πος']
 greek.accentuation("λόγος").classification    # 'paroxytone'
+greek.to_ipa("ἄνθρωπος", "attic")            # 'antʰrɔːpos'
+```
+
+```python
+import aegean
+from aegean.scripts.linearb.lexicon import greek_reading
+
+greek_reading("po-me")                       # ('ποιμήν', 'shepherd')
+cyp = aegean.load("cypriot")                 # 180 bundled Cypriot inscriptions
+len(aegean.load("lineara"))                  # 1721 bundled Linear A inscriptions
 ```
 
 ## What's here
