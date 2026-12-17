@@ -429,8 +429,14 @@ class GreekEmbedder:
         except Exception as exc:
             raise EmbedderNotLoadedError(
                 f"could not load tokenizer.json at {tok_path} ({exc}); "
-                'upgrade tokenizers with `pip install "tokenizers>=0.20"`.'
+                'install a compatible tokenizers release with `pip install "tokenizers>=0.20,<1"`.'
             ) from exc
+        if not callable(getattr(self._tok, "encode_batch", None)):
+            raise EmbedderNotLoadedError(
+                "incompatible tokenizers version installed (tokenizers 1.0+ removed the "
+                "0.x Tokenizer.encode_batch API); install a compatible release with: "
+                'pip install "tokenizers>=0.20,<1"'
+            )
         self._pad_id: int = int(self._tok.token_to_id("<pad>") or self._tok.token_to_id("[PAD]") or 1)
         self._session_lock = threading.RLock()
 

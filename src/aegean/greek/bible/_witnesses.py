@@ -87,8 +87,9 @@ def _load_witnesses_bundle(*, allow_fetch: bool = True) -> dict[str, Any]:
         path = fetch("nt-witnesses")
     else:
         path = paths[0]
-    _WITNESSES_CACHE = load_gzip_json(path)
-    return _WITNESSES_CACHE
+    data: dict[str, Any] = load_gzip_json(path)
+    _WITNESSES_CACHE = data
+    return data
 
 
 def _verse_key_tuple(cv: str) -> tuple[int, int]:

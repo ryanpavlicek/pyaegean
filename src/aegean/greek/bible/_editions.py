@@ -119,9 +119,10 @@ def _load_editions_bundle(
             )
         path = fetch("nt-editions")
         key = _editions_file_key(path)
-        _EDITIONS_CACHE = load_gzip_json(path)
+        fetched: dict[str, Any] = load_gzip_json(path)
+        _EDITIONS_CACHE = fetched
         _EDITIONS_CACHE_KEY = key
-        return _EDITIONS_CACHE
+        return fetched
 
     path = paths[0]
     key = _editions_file_key(path)
@@ -132,7 +133,7 @@ def _load_editions_bundle(
     ):
         return _EDITIONS_CACHE
 
-    bundle = load_gzip_json(path)
+    bundle: dict[str, Any] = load_gzip_json(path)
     if required_edition is not None and required_edition not in bundle.get("editions", {}):
         if not allow_fetch:
             raise DataNotAvailableError(
@@ -144,7 +145,7 @@ def _load_editions_bundle(
         bundle = load_gzip_json(path)
     _EDITIONS_CACHE = bundle
     _EDITIONS_CACHE_KEY = key
-    return _EDITIONS_CACHE
+    return bundle
 
 
 def _verse_key_tuple(cv: str) -> tuple[int, int]:

@@ -80,7 +80,7 @@ Complete extras matrix:
 | Extra | Pulls in | What it adds |
 | --- | --- | --- |
 | `pyaegean[data]` | `pandas>=2.2.2` | DataFrame interop (`corpus.to_dataframe()`) |
-| `pyaegean[neural]` | `onnxruntime>=1.23`, `tokenizers>=0.20`, `numpy>=1.24` | joint neural Greek pipeline (`greek.use_neural_pipeline()`), dense semantic encoder (`greek.use_embedder()`), and exploratory lacuna restorer (`greek.use_restorer()`), without PyTorch |
+| `pyaegean[neural]` | `onnxruntime>=1.23`, `tokenizers>=0.20,<1`, `numpy>=1.24` | joint neural Greek pipeline (`greek.use_neural_pipeline()`), dense semantic encoder (`greek.use_embedder()`), and exploratory lacuna restorer (`greek.use_restorer()`), without PyTorch |
 | `pyaegean[anthropic]` | `anthropic>=0.40` | Anthropic (default) AI provider |
 | `pyaegean[openai]` | `openai>=1.55.3` | OpenAI provider |
 | `pyaegean[grok]` | `openai>=1.55.3` | xAI Grok (OpenAI-API-compatible) |

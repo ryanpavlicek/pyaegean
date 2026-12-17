@@ -153,9 +153,10 @@ def _load_lxx_bundle(
     key = _lxx_file_key(path)
     if _LXX_CACHE is not None and _LXX_CACHE_KEY == key and not force:
         return _LXX_CACHE
-    _LXX_CACHE = load_gzip_json(path)
+    data: dict[str, Any] = load_gzip_json(path)
+    _LXX_CACHE = data
     _LXX_CACHE_KEY = key
-    return _LXX_CACHE
+    return data
 
 
 def _ensure_lxx_book(

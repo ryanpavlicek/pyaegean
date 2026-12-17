@@ -328,8 +328,14 @@ class _JointModel:
             # bare Rust serde error that names nothing actionable; say what fixes it.
             raise NeuralPipelineNotLoadedError(
                 "could not load the model's tokenizer.json — usually an outdated "
-                "tokenizers package: pip install 'tokenizers>=0.20'"
+                "tokenizers package: pip install 'tokenizers>=0.20,<1'"
             ) from e
+        if not callable(getattr(self._tok, "encode", None)):
+            raise NeuralPipelineNotLoadedError(
+                "incompatible tokenizers version installed (tokenizers 1.0+ removed the "
+                "0.x Tokenizer.encode/word_ids API); install a compatible release with: "
+                "pip install 'tokenizers>=0.20,<1'"
+            )
         spec = validated_sidecars.get("labels") or json.loads(
             (model_dir / "labels.json").read_text(encoding="utf-8")
         )

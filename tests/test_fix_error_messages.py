@@ -723,3 +723,109 @@ def test_epidoc_dir_partial_import_still_succeeds(tmp_path) -> None:  # type: ig
     (d / "b_notepidoc.xml").write_text(_EPIDOC_NOT, encoding="utf-8")
     corpus = from_epidoc(d, script_id="greek")
     assert len(corpus) == 1  # the one real edition loads; the non-EpiDoc file is skipped
+
+
+def test_neural_extra_caps_tokenizers_below_1() -> None:
+    """tokenizers 1.0.0 removed Tokenizer.encode/encode_batch/word_ids; [neural] must cap <1."""
+    import pathlib
+    import re
+
+    pyproject = pathlib.Path(__file__).resolve().parents[1] / "pyproject.toml"
+    text = pyproject.read_text(encoding="utf-8")
+    m = re.search(r'^neural\s*=\s*\[([^\]]+)\]', text, flags=re.MULTILINE)
+    assert m is not None, "missing [project.optional-dependencies].neural in pyproject.toml"
+    assert '"tokenizers>=0.20,<1"' in m.group(1)
+
+
+def test_tokenizers_v1_rejected_early_across_neural_loaders(
+    tmp_path, monkeypatch
+) -> None:  # type: ignore[no-untyped-def]
+    """A tokenizers 1.0+ Tokenizer (lacking encode/encode_batch) fails fast with a clear pin hint."""
+    from types import ModuleType, SimpleNamespace
+
+    from aegean.greek import embed, joint, restore
+
+    class _V1Tokenizer:
+        """Minimal stand-in for tokenizers 1.0.0 Tokenizer (no encode/encode_batch/token_to_id)."""
+
+        def compile(self) -> object:
+            return object()
+
+    fake_tok_mod = ModuleType("tokenizers")
+    fake_tok_mod.Tokenizer = SimpleNamespace(from_file=lambda _p: _V1Tokenizer())  # type: ignore[attr-defined]
+
+    class _FakeSession:
+        def __init__(self, _path: str, _opts: object = None, providers: object = None) -> None:
+            self._outputs = [SimpleNamespace(name=n) for n in ("upos", "arc", "rel", "lemma")]
+            self._inputs = [SimpleNamespace(name="input_ids"), SimpleNamespace(name="attention_mask")]
+
+        def get_outputs(self) -> list[SimpleNamespace]:
+            return self._outputs
+
+        def get_inputs(self) -> list[SimpleNamespace]:
+            return self._inputs
+
+        def get_providers(self) -> list[str]:
+            return ["CPUExecutionProvider"]
+
+    fake_ort = ModuleType("onnxruntime")
+    fake_ort.SessionOptions = lambda: SimpleNamespace(  # type: ignore[attr-defined]
+        graph_optimization_level=None,
+        intra_op_num_threads=0,
+        inter_op_num_threads=0,
+    )
+    fake_ort.GraphOptimizationLevel = SimpleNamespace(ORT_ENABLE_ALL=99)  # type: ignore[attr-defined]
+    fake_ort.InferenceSession = _FakeSession  # type: ignore[attr-defined]
+    fake_ort.get_available_providers = lambda: ["CPUExecutionProvider"]  # type: ignore[attr-defined]
+
+    monkeypatch.setitem(sys.modules, "tokenizers", fake_tok_mod)
+    monkeypatch.setitem(sys.modules, "onnxruntime", fake_ort)
+
+    # 1. Joint loader
+    monkeypatch.setattr(
+        joint.ModelBundleManifest,
+        "load",
+        lambda *_a, **_k: SimpleNamespace(
+            output_heads=("upos", "arc", "rel", "lemma"),
+            preprocessing_version="grc-joint-v3",
+            validate_bundle=lambda _d: {},
+        ),
+    )
+    with pytest.raises(joint.NeuralPipelineNotLoadedError) as exc_j:
+        joint._JointModel(tmp_path)
+    assert "tokenizers>=0.20,<1" in str(exc_j.value)
+
+    # 2. Embed loader
+    monkeypatch.setattr(
+        embed.EmbedManifest,
+        "load",
+        lambda *_a, **_k: SimpleNamespace(
+            model_id="grc-embed-v1",
+            quant_mode="fp32",
+            max_length=512,
+            embedding_dim=768,
+        ),
+    )
+    with pytest.raises(embed.EmbedderNotLoadedError) as exc_e:
+        embed.GreekEmbedder(tmp_path)
+    assert "tokenizers>=0.20,<1" in str(exc_e.value)
+
+    # 3. Restore loader
+    monkeypatch.setattr(
+        restore.RestoreManifest,
+        "load",
+        lambda *_a, **_k: SimpleNamespace(
+            model_id="grc-restore-v1",
+            char_vocab_size=4,
+            bpe_mask_token="<extra_id_0>",
+        ),
+    )
+    monkeypatch.setattr(
+        restore.GreekRestoreVocab,
+        "load",
+        lambda *_a, **_k: SimpleNamespace(size=4),
+    )
+    with pytest.raises(restore.RestorerNotLoadedError) as exc_r:
+        restore.GreekRestorer(tmp_path)
+    assert "tokenizers>=0.20,<1" in str(exc_r.value)
+

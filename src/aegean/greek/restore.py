@@ -658,8 +658,14 @@ class GreekRestorer:
         except Exception as exc:
             raise RestorerNotLoadedError(
                 f"could not load tokenizer.json at {tok_path} ({exc}); "
-                'upgrade tokenizers with `pip install "tokenizers>=0.20"`.'
+                'install a compatible tokenizers release with `pip install "tokenizers>=0.20,<1"`.'
             ) from exc
+        if not callable(getattr(self._tok, "encode", None)):
+            raise RestorerNotLoadedError(
+                "incompatible tokenizers version installed (tokenizers 1.0+ removed the "
+                "0.x Tokenizer.encode API); install a compatible release with: "
+                'pip install "tokenizers>=0.20,<1"'
+            )
 
         bos_id = self._tok.token_to_id("<s>")
         eos_id = self._tok.token_to_id("</s>")

@@ -25,6 +25,6 @@ browser). Optional extras install from `conda-forge` alongside `pyaegean`:
 | Feature | conda-forge packages |
 |---|---|
 | CLI (`aegean`) | `typer >=0.16` `rich >=13` `prompt_toolkit >=3.0` |
-| Neural Greek NLP (`[neural]`) | `onnxruntime >=1.23` `tokenizers >=0.20` `numpy >=1.24` |
+| Neural Greek NLP (`[neural]`) | `onnxruntime >=1.23` `tokenizers >=0.20,<1` `numpy >=1.24` |
 | DataFrames (`[data]`) | `pandas >=2.2.2` |
 | EpiDoc XML (`[epidoc]`) | `lxml >=5.0` |
