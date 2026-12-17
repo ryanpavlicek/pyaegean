@@ -4,6 +4,23 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.84.1 (2026-12-16)
+
+### Fixed
+
+- **Neural `[neural]` extra compatibility with `tokenizers` 1.0+**: capped the optional dependency to `tokenizers>=0.20,<1` in `pyproject.toml`, `wiki/Installation.md`, and `packaging/conda-forge/README.md` because `tokenizers 1.0.0` removed the 0.x `Tokenizer.encode`, `encode_batch`, `is_pretokenized`, `Encoding.word_ids`, and truncation-control APIs used by `grc-joint-v4`, `grc-embed-v1`, and `grc-restore-v1`. Added fail-fast version checks with a direct install hint in `_JointModel`, `GreekEmbedder`, and `GreekRestorer`.
+- **Type-checker compatibility with `mypy 2.5.0`**: added explicit local `dict[str, Any]` annotations for cached JSON payloads in `aegean.greek.bible` (`_editions.py`, `_lxx.py`, `_witnesses.py`).
+
+### Added
+
+- **Guided local translator setup, style presets, and offline Study Notes**:
+  - Added translation style presets (`modern`, `literal`, `traditional`) and optional `study_notes=True` output to `translate_local()`, `translate_local_stream()`, `aegean ai translate-local` (`--style`, `--study-notes`), and the `aegean browse` Local AI Draft drawer.
+  - Added guided local-runtime readiness inspection (`local_mt_preflight()`), one-click setup guidance in `aegean browse`, and offline grammatical Study Notes grounded in `grc-joint-v4` parses and bundled/cached lexica.
+
+### Changed
+
+- **12-card Ancient Greek-first browser demo and docs**: expanded the client-side Pyodide showcase at `pyaegean.xyz/demo/` from 6 cards to 12 cards (10 Ancient Greek capabilities plus 2 focused Aegean syllabary cards) and updated `README.md`, `docs/index.md`, and `wiki/Home.md` to lead with Ancient Greek examples.
+
 ## 0.84.0 (2026-12-15)
 
 ### Added
