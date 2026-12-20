@@ -4,6 +4,17 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.85.1 (2026-12-20)
+
+### Fixed
+
+- **Offline lexical scaffolding for local Greek translation (`aegean.translate`)**: unified `_lookup_gloss_offline()` and `_load_cached_lexica_offline()` with Study Notes so `build_local_mt_prompt()` and `translate_local()` use all six cached offline lexica (`cunliffe`, `autenrieth`, `middle-liddell`, `lsj`, `abbott-smith`, and `dodson`) in register-specific order instead of naive semicolon-splitting on raw entries.
+- **Dictionary gloss cleaning and 1-hop cross-reference resolution (`aegean.browser._service`, `aegean.translate._local`)**: added 1-hop cross-reference following for `= <lemma>` and `see <lemma>` entries (such as `ἑλώριον -> ἕλωρ` and `μολεῖν -> βλώσκω`), stripped Autenrieth morphological colons and bracketed etymology headers cleanly while preserving full Middle Liddell definitions, filtered Cunliffe/Middle Liddell/LSJ prosodic, tense-form, and bare-citation preambles, skipped single-word ellipsis-truncated snippets, and trimmed concise glosses on word boundaries without dangling tail words.
+
+### Added
+
+- **Optional sliding passage context on `build_local_mt_prompt()`**: added optional, backward-compatible `context_before` and `context_after` parameters so verse and short-passage callers can supply read-only neighboring lines for subject, pronoun, and narrative disambiguation.
+
 ## 0.85.0 (2026-12-17)
 
 ### Added

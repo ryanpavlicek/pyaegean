@@ -950,11 +950,11 @@ _GREEK_WORD_RE = re.compile(r"[\u0370-\u03ff\u1f00-\u1fff]+")
 _LATIN_WORD_RE = re.compile(r"\b[A-Za-z]{2,}\b")
 _GLOSS_JUNK_ONLY_RE = re.compile(
     r"^(?:I|II|III|IV|V|VI|VII|VIII|IX|X|trans|intrans|intr|mid|med|subst|adj|adv|"
-    r"prep|conj|pple|part|fut|aor|aor2|pf|perf|plpf|plup|impf|ipf|pres|imp|inf|infin|opt|subj|ind|"
-    r"iter|nom|gen|dat|acc|voc|abl|ablative|instrumental|locative|sg|sing|pl|plur|du|dual|"
+    r"prep|conj|pple|fut|aor|aor2|pf|perf|plpf|plup|impf|ipf|pres|imp|inf|infin|opt|subj|ind|"
+    r"iter|nom|gen|dat|acc|voc|abl|ablative|instrumental|locative|sg|pl|plur|du|dual|"
     r"masc|fem|neut|poet|ep|ion|att|dor|aeol|hom|cf|vid|al|etc|freq|esp|met|metaph|lit|fig|"
     r"prop|opp|absol|abs|comp|sup|superl|dim|contr|redup|fr|of|in|on|to|the|and|or|later|"
-    r"used|as|with|for|by|from|also|see|hence|orig|only|"
+    r"used|as|with|for|by|from|also|see|hence|orig|"
     r"il|od|hes|hdt|thuc|xen|ar|"
     r"soph|eur|aesch|dem|arist|pind|ap|ael|them|jul|ig|lat|gr|sc|ie|eg|ss|ll|bk|"
     r"ch|st|nt|lxx|mt|hb|cat|cod|astr|vett|val|paul|luc|plu|ph|galb|ant)$",

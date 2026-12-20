@@ -150,6 +150,7 @@ _CONSTRUCTION_PLAIN: dict[str, str] = {
 _JUNK_STUDY_GLOSS_RE = re.compile(
     r"^(?:doric|ionic|attic|aeolic|epic|poet\.?|subj\.?|opt\.?|impf\.?|aor\.?|pf\.?|plupf\.?|fut\.?|pass\.?|mid\.?|"
     r"genit\.?|dativ\.?|accus\.?|nomin\.?|vocat\.?|voc\.?|abl\.?|ablat\.?|iterat\.?|iterative\b|indecl\.?|"
+    r"(?:nom|gen|dat|acc)\.\s*(?:sing|sg|pl|du|masc|fem|neut)\b|"
     r"pa\.?\s+(?:iterative|aor|impf|pf|fut|pres)\b|"
     r"root\b|is\s+the\s+root\b|(?:is\s+)?(?:syncopated|redupl\.?)\b|c\.\s+|for\s+the\b|for\s+words\s+compounded\s+with\b|"
     r"cf\.?|see\b|v\.|=\s*|dim\.\s+of|fem\.\s+of|masc\.\s+of|neut\.\s+of|contr\.\s+for|late\s+form|"
