@@ -149,20 +149,42 @@ _CONSTRUCTION_PLAIN: dict[str, str] = {
 }
 _JUNK_STUDY_GLOSS_RE = re.compile(
     r"^(?:doric|ionic|attic|aeolic|epic|poet\.?|subj\.?|opt\.?|impf\.?|aor\.?|pf\.?|fut\.?|pass\.?|mid\.?|"
-    r"root\b|is\s+syncopated|c\.\s+|for\s+the\b|cf\.?|see\b|v\.|=\s*|dim\.\s+of|fem\.\s+of|masc\.\s+of|"
-    r"neut\.\s+of|contr\.\s+for|late\s+form|form\s+of|also\s+written|syncopated|redupl\.)",
+    r"root\b|is\s+the\s+root\b|is\s+syncopated|c\.\s+|for\s+the\b|cf\.?|see\b|v\.|=\s*|dim\.\s+of|fem\.\s+of|"
+    r"masc\.\s+of|neut\.\s+of|contr\.\s+for|late\s+form|form\s+of|also\s+written|syncopated|redupl\.|"
+    r"sing\.?\s+pa\.?|pl\.?\s+pa\.?|so\s+in\s+mid|of\s+persons\b|a_copul\b|deriv\.?\s+uncertain)",
+    re.IGNORECASE,
+)
+_XREF_GREEK_RE = re.compile(
+    r"(?:^|[:\s])(?:=|see\b)\s*([\u0370-\u03ff\u1f00-\u1fff]{2,})",
     re.IGNORECASE,
 )
 _STUDY_ML_PREAMBLE_RE = re.compile(
     r"^(?:(?:orig\.|radical|lit\.|strictly|prop\.)\s*(?:sense\s*)?[,:\-]\s*|"
     r"Lat\.\s+[a-zA-Z\-]+[,;:\s]+|"
-    r"Root\s+[^!.;:,]+[!.;:,]\s*)+",
+    r"Root\s+[^!.;:,]+[!.;:,]\s*|"
+    r"\d+\)[,.;:\s]+)+",
     re.IGNORECASE,
 )
 _STUDY_TRAILING_CITE_RE = re.compile(
-    r",?\s*\b(?:Hom|Il|Od|Hes|Hdt|Thuc|Plat|Xen|Soph|Eur|Aesch|Ar|Dem|Arist|Plut|Pind|Polyb|NT|LXX)\.?\s*$",
+    r",?\s*\b(?:Hom|Il|Od|Hes|Hdt|Thuc|Plat|Xen|Soph|Eur|Aesch|Ar|Dem|Arist|Plut|Pind|Polyb|NT|LXX|opp|cf)\.?\s*$",
     re.IGNORECASE,
 )
+
+
+def _trim_gloss_word_boundary(text: str, max_len: int = 48) -> str:
+    """Trim a concise English gloss to <= max_len on a clause or word boundary."""
+    s = text.strip(" ,;:")
+    if len(s) <= max_len:
+        return s
+    cut = s[:max_len]
+    for sep in ("; ", ", "):
+        idx = cut.rfind(sep)
+        if idx >= 14:
+            return cut[:idx].rstrip(" ,;:")
+    sp = cut.rfind(" ")
+    if sp >= 12:
+        return cut[:sp].rstrip(" ,;:")
+    return cut.rstrip(" ,;:")
 
 _SHORT_FEATS: dict[str, dict[str, str]] = {
     "Case": {"Nom": "Nom", "Gen": "Gen", "Dat": "Dat", "Acc": "Acc", "Voc": "Voc"},
@@ -678,40 +700,8 @@ def _clean_gloss(raw: str, max_len: int = 44) -> str:
 
 
 def _load_cached_lexica_offline() -> dict[str, Any]:
-    """Load already-active or already-cached Autenrieth / Middle Liddell / Dodson without network I/O."""
-    from ..greek import koine, lexicons
-
-    loaded: dict[str, Any] = {}
-    active_map = lexicons._active_map()
-    for lid in ("autenrieth", "middle-liddell", "dodson"):
-        if lid in active_map:
-            loaded[lid] = active_map[lid]
-
-    # Always make bundled Dodson available locally without mutating global active state
-    if "dodson" not in loaded:
-        try:
-            loaded["dodson"] = lexicons._DodsonAdapter(koine.DodsonLexicon.load())
-        except Exception:
-            pass
-
-    # Load cached Autenrieth / Middle Liddell directly from cache without touching network or globals
-    for lid, asset_id in (("autenrieth", "autenrieth-index"), ("middle-liddell", "middle-liddell-index")):
-        if lid in loaded:
-            continue
-        spec = _REMOTE.get(asset_id)
-        if spec is None:
-            continue
-        paths = present_paths(spec, cache_dir())
-        if not paths:
-            continue
-        try:
-            from ..greek.lexindex import IndexLexicon, load_index
-
-            lex_spec = lexicons._SPECS[lid]
-            loaded[lid] = IndexLexicon(lex_spec.info, load_index(paths[0]))
-        except Exception:
-            continue
-    return loaded
+    """Load already-active or already-cached open lexica strictly offline without network I/O."""
+    return _load_study_lexica_offline()
 
 
 def _is_grc_joint_cached_offline() -> bool:
@@ -742,33 +732,13 @@ def _lookup_gloss_offline(
     lemma: str,
     lex_map: dict[str, Any],
     *,
-    is_epic: bool,
-    is_koine: bool,
+    is_epic: bool = False,
+    is_koine: bool = False,
+    register: str | None = None,
 ) -> str:
-    from ..greek import lexicons
-
-    if not lemma or not lex_map:
-        return ""
-    if is_koine:
-        order = ("dodson", "middle-liddell", "autenrieth")
-    elif is_epic:
-        order = ("autenrieth", "middle-liddell", "dodson")
-    else:
-        order = ("middle-liddell", "autenrieth", "dodson")
-
-    for lid in order:
-        lex = lex_map.get(lid)
-        if lex is None:
-            continue
-        try:
-            entry = lexicons._direct_lookup(lex, lemma)
-        except Exception:
-            entry = None
-        if entry is not None and entry.gloss:
-            cleaned = _clean_gloss(entry.gloss)
-            if cleaned:
-                return cleaned
-    return ""
+    """Return a clean concise English gloss for prompt scaffolding (exact parity with Study Notes)."""
+    eff_reg = register or ("epic_verse" if is_epic else ("koine" if is_koine else "classical"))
+    return _lookup_study_gloss_offline(lemma, lex_map, register=eff_reg)
 
 
 def _split_for_scaffold(
@@ -917,7 +887,7 @@ def _build_offline_scaffold(
                 head_str = "ROOT" if h_idx == 0 else (forms[h_idx - 1] if 1 <= h_idx <= n else str(h_idx))
                 g = ""
                 if upos in ("VERB", "AUX", "NOUN", "ADJ", "ADV", "PROPN"):
-                    g = _lookup_gloss_offline(lemma, lex_map, is_epic=is_epic, is_koine=is_koine)
+                    g = _lookup_gloss_offline(lemma, lex_map, is_epic=is_epic, is_koine=is_koine, register=register)
                 tag = f"{upos}:{mf}" if mf else upos
                 line = (
                     f"{form} [{lemma} | {tag} | {deprel}->{head_str} | '{g}']"
@@ -940,7 +910,7 @@ def _build_offline_scaffold(
             upos = pos_tag(form) or "X"
             g = ""
             if upos in ("VERB", "AUX", "NOUN", "ADJ", "ADV", "PROPN"):
-                g = _lookup_gloss_offline(lemma, lex_map, is_epic=is_epic, is_koine=is_koine)
+                g = _lookup_gloss_offline(lemma, lex_map, is_epic=is_epic, is_koine=is_koine, register=register)
             line = f"{form} [{lemma} | {upos} | '{g}']" if g else f"{form} [{lemma} | {upos}]"
             items.append(line)
 
@@ -1000,7 +970,7 @@ _STUDY_LEXICA_CACHE: dict[str, dict[str, Any]] = {}
 
 
 def _load_study_lexica_offline() -> dict[str, Any]:
-    """Load cached offline lexica for plain-English Study Notes without network I/O."""
+    """Load cached offline lexica for prompts and plain-English Study Notes without network I/O."""
     from ..greek import koine, lexicons
 
     cdir = cache_dir()
@@ -1010,7 +980,7 @@ def _load_study_lexica_offline() -> dict[str, Any]:
         loaded: dict[str, Any] = dict(cached) if cached is not None else {}
 
     active_map = lexicons._active_map()
-    for lid in ("dodson", "abbott-smith", "cunliffe", "autenrieth", "middle-liddell"):
+    for lid in ("dodson", "abbott-smith", "cunliffe", "autenrieth", "middle-liddell", "lsj"):
         if lid in active_map:
             loaded[lid] = active_map[lid]
     if "dodson" not in loaded:
@@ -1039,12 +1009,28 @@ def _load_study_lexica_offline() -> dict[str, Any]:
             loaded[lid] = IndexLexicon(lex_spec.info, load_index(paths[0]))
         except Exception:
             continue
+    if "lsj" not in loaded:
+        lsj_spec = _REMOTE.get("lsj-index")
+        lsj_paths = present_paths(lsj_spec, cdir) if lsj_spec is not None else []
+        if lsj_paths:
+            try:
+                from ..greek import lexicon as _grc_lexicon
+
+                loaded["lsj"] = lexicons._LSJAdapter(_grc_lexicon.LSJLexicon.load(lsj_paths[0]))
+            except Exception:
+                pass
     with _STUDY_LEXICA_LOCK:
         _STUDY_LEXICA_CACHE[cache_key] = dict(loaded)
     return loaded
 
 
-def _lookup_study_gloss_offline(lemma: str, lex_map: dict[str, Any], *, register: str) -> str:
+def _lookup_study_gloss_offline(
+    lemma: str,
+    lex_map: dict[str, Any],
+    *,
+    register: str,
+    _depth: int = 0,
+) -> str:
     from ..greek import lexicons
 
     if not lemma or not lex_map:
@@ -1059,11 +1045,11 @@ def _lookup_study_gloss_offline(lemma: str, lex_map: dict[str, Any], *, register
 
     order: tuple[str, ...]
     if register in _EPIC_REGISTERS:
-        order = ("cunliffe", "autenrieth", "dodson", "middle-liddell")
+        order = ("cunliffe", "autenrieth", "middle-liddell", "lsj", "dodson")
     elif register in _KOINE_REGISTERS:
-        order = ("abbott-smith", "dodson", "middle-liddell")
+        order = ("abbott-smith", "dodson", "middle-liddell", "lsj", "autenrieth")
     else:
-        order = ("dodson", "abbott-smith", "middle-liddell", "cunliffe")
+        order = ("dodson", "abbott-smith", "middle-liddell", "lsj", "cunliffe", "autenrieth")
 
     lemma_cands = [lemma]
     if lemma.endswith("ω") and len(lemma) > 2:
@@ -1071,6 +1057,7 @@ def _lookup_study_gloss_offline(lemma: str, lex_map: dict[str, Any], *, register
     elif lemma.endswith("ομαι") and len(lemma) > 5:
         lemma_cands.append(lemma[:-4] + "ω")
 
+    xref_targets: list[str] = []
     for lid in order:
         lex = lex_map.get(lid)
         if lex is None:
@@ -1086,6 +1073,12 @@ def _lookup_study_gloss_offline(lemma: str, lex_map: dict[str, Any], *, register
         if entry is None or not entry.gloss:
             continue
         raw = str(entry.gloss)
+        if _depth == 0:
+            m_xr = _XREF_GREEK_RE.search(raw[:90])
+            if m_xr:
+                xr_lem = m_xr.group(1).strip()
+                if xr_lem and xr_lem != lemma and xr_lem not in xref_targets:
+                    xref_targets.append(xr_lem)
         cleaned = (
             (clean_gloss_fn(raw) or "")
             if clean_gloss_fn is not None
@@ -1117,9 +1110,16 @@ def _lookup_study_gloss_offline(lemma: str, lex_map: dict[str, Any], *, register
         else:
             concise = parts[0]
         if len(concise) > 48:
-            concise = parts[0][:48].rstrip(" ,;:")
+            concise = _trim_gloss_word_boundary(parts[0], max_len=48)
         if concise and not _JUNK_STUDY_GLOSS_RE.match(concise):
             return concise
+
+    # 1-hop fallback for pure cross-reference entries (e.g. ἑλώριον -> '= ἕλωρ' -> 'spoil, prey')
+    if _depth == 0:
+        for xr_lem in xref_targets:
+            resolved = _lookup_study_gloss_offline(xr_lem, lex_map, register=register, _depth=1)
+            if resolved:
+                return resolved
     return ""
 
 
@@ -1568,6 +1568,8 @@ def build_local_mt_prompt(
     grounded: bool = True,
     translation_memory: bool = False,
     tm_limit: int = 2,
+    context_before: str = "",
+    context_after: str = "",
 ) -> tuple[str, dict[str, Any], tuple[GroundingItem, ...]]:
     """Build the local specialist user prompt, runtime metadata, and grounding items."""
     clean_text = unicodedata.normalize("NFC", text.strip())
@@ -1580,6 +1582,21 @@ def build_local_mt_prompt(
     reg_label = LOCAL_MT_REGISTERS[reg]
     norm_style = _normalize_style(style)
     style_line = f"Style: {LOCAL_MT_STYLES[norm_style]}\n" if norm_style else ""
+
+    ctx_before = unicodedata.normalize("NFC", context_before.strip()) if context_before else ""
+    ctx_after = unicodedata.normalize("NFC", context_after.strip()) if context_after else ""
+    ctx_block = ""
+    if ctx_before or ctx_after:
+        ctx_parts = [
+            "Surrounding Context (for disambiguating subjects, pronouns, and narrative only; "
+            "do NOT translate this context):"
+        ]
+        if ctx_before:
+            ctx_parts.append(f"Preceding: {ctx_before}")
+        if ctx_after:
+            ctx_parts.append(f"Following: {ctx_after}")
+        ctx_block = "\n".join(ctx_parts) + "\n\n"
+    target_hdr = "Ancient Greek (translate ONLY this target passage):" if ctx_block else "Ancient Greek:"
 
     tm_matches: list[TranslationMemoryMatch] = []
     tm_block = ""
@@ -1616,7 +1633,7 @@ def build_local_mt_prompt(
             "lexica": [],
             "translation_memory": [m.to_dict() for m in tm_matches],
         }
-        prompt = f"Register: {reg_label}\n{style_line}Ancient Greek:\n{clean_text}\n\n{tm_block}Translate into English:"
+        prompt = f"Register: {reg_label}\n{style_line}{ctx_block}{target_hdr}\n{clean_text}\n\n{tm_block}Translate into English:"
         return prompt, runtime_raw, tuple(tm_items)
 
     scaffold, runtime, items = _build_offline_scaffold(clean_text, register=reg)
@@ -1625,18 +1642,27 @@ def build_local_mt_prompt(
     runtime["translation_memory"] = [m.to_dict() for m in tm_matches]
     all_items = (*items, *tm_items)
     if not scaffold:
-        prompt = f"Register: {reg_label}\n{style_line}Ancient Greek:\n{clean_text}\n\n{tm_block}Translate into English:"
+        prompt = f"Register: {reg_label}\n{style_line}{ctx_block}{target_hdr}\n{clean_text}\n\n{tm_block}Translate into English:"
         return prompt, runtime, all_items
 
     header_src = runtime.get("backend", "grc-joint-v4")
+    translate_instr = (
+        "Using the grammatical analysis and surrounding context above to disambiguate morphology, syntax, "
+        "subjects, and rare vocabulary, translate ONLY the target passage into accurate, natural English:"
+        if ctx_block
+        else (
+            "Using the grammatical analysis above to disambiguate morphology, syntax, and rare vocabulary, "
+            "translate the passage into accurate, natural English:"
+        )
+    )
     prompt = (
         f"Register: {reg_label}\n"
         f"{style_line}"
-        f"Ancient Greek:\n{clean_text}\n\n"
+        f"{ctx_block}"
+        f"{target_hdr}\n{clean_text}\n\n"
         f"Key Morphosyntactic & Lexical Analysis ({header_src}):\n{scaffold}\n\n"
         f"{tm_block}"
-        "Using the grammatical analysis above to disambiguate morphology, syntax, and rare vocabulary, "
-        "translate the passage into accurate, natural English:"
+        f"{translate_instr}"
     )
     return prompt, runtime, all_items
 

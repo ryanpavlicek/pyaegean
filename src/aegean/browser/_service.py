@@ -950,14 +950,14 @@ _GREEK_WORD_RE = re.compile(r"[\u0370-\u03ff\u1f00-\u1fff]+")
 _LATIN_WORD_RE = re.compile(r"\b[A-Za-z]{2,}\b")
 _GLOSS_JUNK_ONLY_RE = re.compile(
     r"^(?:I|II|III|IV|V|VI|VII|VIII|IX|X|trans|intrans|intr|mid|med|subst|adj|adv|"
-    r"prep|conj|pple|fut|aor|aor2|pf|perf|plpf|impf|ipf|pres|imp|inf|opt|subj|ind|"
-    r"nom|gen|dat|acc|voc|sg|pl|du|masc|fem|neut|poet|ep|ion|att|dor|"
-    r"aeol|hom|cf|vid|al|etc|freq|esp|met|lit|fig|prop|opp|absol|abs|"
-    r"comp|superl|dim|contr|redup|fr|of|in|on|to|the|and|or|later|"
-    r"used|as|with|for|by|from|also|see|hence|orig|"
+    r"prep|conj|pple|part|fut|aor|aor2|pf|perf|plpf|plup|impf|ipf|pres|imp|inf|infin|opt|subj|ind|"
+    r"iter|nom|gen|dat|acc|voc|abl|ablative|instrumental|locative|sg|sing|pl|plur|du|dual|"
+    r"masc|fem|neut|poet|ep|ion|att|dor|aeol|hom|cf|vid|al|etc|freq|esp|met|metaph|lit|fig|"
+    r"prop|opp|absol|abs|comp|sup|superl|dim|contr|redup|fr|of|in|on|to|the|and|or|later|"
+    r"used|as|with|for|by|from|also|see|hence|orig|only|"
     r"il|od|hes|hdt|thuc|xen|ar|"
     r"soph|eur|aesch|dem|arist|pind|ap|ael|them|jul|ig|lat|gr|sc|ie|eg|ss|ll|bk|"
-    r"ch|st|nt|lxx|mt|hb|cat|cod|astr|vett|val|paul)$",
+    r"ch|st|nt|lxx|mt|hb|cat|cod|astr|vett|val|paul|luc|plu|ph|galb|ant)$",
     re.I,
 )
 _CITE_CUT_RE = re.compile(
@@ -1226,17 +1226,35 @@ def _clean_concise_gloss(raw: str, headword: str = "", lex_id: str = "") -> str:
         s = s[m_cun.end() :].strip()
 
     # 2. Strip Autenrieth / LSJ headword-colon prefix ("ἀείδω (...), fut. ...: sing—I. trans.")
+    #    ONLY when the prefix before ':' contains no ';' and does not already contain a real
+    #    multi-word English definition (otherwise Middle Liddell entries like
+    #    "τροφεύς ... one who rears or brings up ... Aesch.:—metaph. ..." lose their primary sense).
     if ":" in s:
         m_hc = _LEADING_HEAD_COLON_RE.match(s)
         if m_hc and len(s) > m_hc.end():
+            prefix = s[: m_hc.end() - 1]
             after = s[m_hc.end() :].strip()
-            if after and _LATIN_WORD_RE.search(after):
+            prefix_en = [
+                w for w in _LATIN_WORD_RE.findall(prefix) if not _GLOSS_JUNK_ONLY_RE.fullmatch(w)
+            ]
+            if (
+                ";" not in prefix
+                and len(prefix_en) == 0
+                and after
+                and _LATIN_WORD_RE.search(after)
+            ):
                 s = after
 
     # 3. Strip Middle Liddell / LSJ etymology, Greek headwords, and bare voice/transitivity tags
+    s = re.sub(r"^(?:a_copul(?:\s+or\s+a_euphon)?|deriv\.?\s+uncertain)[,.;:\s]+", "", s, flags=re.I).strip()
     s = _strip_leading_ml_prefixes(s).strip()
-    s = re.sub(r"^(?:[A-Z]|[IVX]+|\d+)\)\s+", "", s).strip()
+    s = re.sub(r"^(?:[A-Z]|[IVX]+|\d+)\)[,.;:\s]+", "", s).strip()
     s = re.sub(r"^(?:i\.\s*e\.|e\.\s*g\.|lit\.|prop\.)\s+", "", s, flags=re.I).strip()
+    s = _strip_leading_ml_prefixes(s).strip()
+
+    # Reject pure etymology/morphological-root preambles that carry no English gloss ("* !ὄρω is the Root...")
+    if re.match(r"^(?:\*\s*!?\S+\s+)?is\s+the\s+root\b", s, flags=re.I):
+        return ""
 
     # Remove inline bracketed etymology at start ("[metrical variant ...]")
     while s.startswith("[") and "]" in s:
@@ -1260,8 +1278,9 @@ def _clean_concise_gloss(raw: str, headword: str = "", lex_id: str = "") -> str:
         if _LATIN_WORD_RE.search(before_gr):
             s = before_gr
 
-    # Clean dangling punctuation and normalize quotes
+    # Clean dangling punctuation, trailing ', opp' / ', cf' fragments, and normalize quotes
     s = re.sub(r",?\s*i\.\s*e\.?,?\s*", ", ", s, flags=re.I)
+    s = re.sub(r"[,;\s]+\b(?:opp|cf|esp|freq|lit|metaph|prop)\.?(?:\s+to)?\s*$", "", s, flags=re.I)
     s = s.replace("‘", "").replace("’", "'").replace("“", "").replace("”", "")
     s = re.sub(r",\s*,+", ", ", s)
     s = re.sub(r"\s+", " ", s).strip(" ,;:—–-.'\"`()")

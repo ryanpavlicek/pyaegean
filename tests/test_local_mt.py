@@ -1530,3 +1530,99 @@ def test_translate_local_empty_retry_llama_cpp(
     finally:
         local_mod._LLAMA_CACHE.clear()
 
+
+def test_lookup_gloss_offline_clean_english_and_xref_resolution() -> None:
+    """Regression: prompt glosses must never emit bare Greek headwords, citation scraps, or raw xrefs."""
+    from aegean.greek.lexicons import LexEntry
+
+    class _StubLex:
+        def __init__(self, entries: dict[str, str], name: str) -> None:
+            self._entries = entries
+            self.info = types.SimpleNamespace(id=name)
+
+        def _probe(self, word: str) -> dict[str, str] | None:
+            raw = self._entries.get(word)
+            if raw is None:
+                return None
+            return {"hw": word, "def": raw}
+
+        def lookup(self, word: str) -> LexEntry | None:
+            raw = self._entries.get(word)
+            if raw is None:
+                return None
+            return LexEntry(headword=word, gloss=raw, body=raw, lexicon=self.info.id)
+
+    lex_map = {
+        "cunliffe": _StubLex(
+            {
+                "ἀρητήρ": "ἀρητήρ -ῆρος, ὁ [ἀράομαι.] A priest Il. 1.11, 94.",
+                "στρατός": "στρατός -οῦ, ὁ. Ablative στρατόφι Il. 10.347.",
+                "ἑλώριον": "ἑλώριον = ἕλωρ, pl., Il. 1.4.",
+                "ἕλωρ": "ἕλωρ τό. Prey, spoil, booty Il. 5.488.",
+            },
+            "cunliffe",
+        ),
+        "autenrieth": _StubLex(
+            {
+                "ἀρητήρ": "ἀρητήρ, ῆρος (ἀράομαι): one who prays, priest.",
+                "στρατός": "στρατός (στρώννυμι), gen. στρατόφιν: army, host, Od. 2.30.",
+                "Χρύση": "Χρύση: Chryse, a port in the Troad, with a temple of Apollo, Il. 1.37.",
+            },
+            "autenrieth",
+        ),
+        "middle-liddell": _StubLex(
+            {
+                "τροφεύς": (
+                    "τροφεύς, έως, ὁ, τροφή one who rears or brings up, a foster-father, "
+                    "Soph., Eur.; of a woman, a nurse, Aesch.:—metaph. of the plains of Troy."
+                ),
+                "αἰδήμων": "αἰδέομαι bashful, modest, Xen.: Sup. αἰδημονέστατος, Xen.",
+                "γεννάω": "11), of the father, to beget, engender, Aesch., Soph.",
+                "ὄρνυμι": "* !ὄρω is the Root from which most tenses are formed",
+                "κακός": "κακός, comp. κακώτερος, sup. κάκιστος: bad, opp. ἀγαθός.",
+            },
+            "middle-liddell",
+        ),
+        "lsj": _StubLex(
+            {
+                "ὄρνυμι": "of bodily movement, urge on, incite, Il. 5.629.",
+            },
+            "lsj",
+        ),
+    }
+
+    assert local_mod._lookup_gloss_offline("ἀρητήρ", lex_map, register="epic_verse") == "A priest"
+    assert "army" in local_mod._lookup_gloss_offline("στρατός", lex_map, register="epic_verse").lower()
+    assert "prey" in local_mod._lookup_gloss_offline("ἑλώριον", lex_map, register="epic_verse").lower()
+    assert "foster-father" in local_mod._lookup_gloss_offline("τροφεύς", lex_map, register="classical").lower()
+    assert "bashful" in local_mod._lookup_gloss_offline("αἰδήμων", lex_map, register="classical").lower()
+    assert "beget" in local_mod._lookup_gloss_offline("γεννάω", lex_map, register="classical").lower()
+    assert "urge on" in local_mod._lookup_gloss_offline("ὄρνυμι", lex_map, register="epic_verse").lower()
+    assert local_mod._lookup_gloss_offline("κακός", lex_map, register="classical") == "bad"
+
+    chryse = local_mod._lookup_gloss_offline("Χρύση", lex_map, register="epic_verse")
+    assert chryse and not chryse.endswith("Ap"), f"Mid-word truncation in {chryse!r}"
+
+
+def test_build_local_mt_prompt_optional_sliding_context() -> None:
+    """Sliding context is omitted by default and rendered as read-only background when supplied."""
+    p_plain, _, _ = tr.build_local_mt_prompt(
+        "οὕνεκα τὸν Χρύσην ἠτίμασεν ἀρητῆρα",
+        register="epic_verse",
+        grounded=False,
+    )
+    assert "Surrounding Context" not in p_plain
+    assert "Ancient Greek:\nοὕνεκα" in p_plain
+
+    p_ctx, _, _ = tr.build_local_mt_prompt(
+        "οὕνεκα τὸν Χρύσην ἠτίμασεν ἀρητῆρα",
+        register="epic_verse",
+        grounded=False,
+        context_before="νοῦσον ἀνὰ στρατὸν ὄρσε κακήν",
+        context_after="Ἀτρεΐδης · ὃ γὰρ ἦλθε",
+    )
+    assert "Surrounding Context" in p_ctx
+    assert "do NOT translate this context" in p_ctx
+    assert "Preceding: νοῦσον ἀνὰ στρατὸν ὄρσε κακήν" in p_ctx
+    assert "Following: Ἀτρεΐδης · ὃ γὰρ ἦλθε" in p_ctx
+    assert "Ancient Greek (translate ONLY this target passage):" in p_ctx
