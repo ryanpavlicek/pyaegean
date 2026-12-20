@@ -993,7 +993,10 @@ _LEADING_ML_PREFIX_STEPS: tuple[re.Pattern[str], ...] = (
         re.I,
     ),
     re.compile(
-        r"^[†*.\s]*[\u0370-\u03ff\u1f00-\u1fff][\u0370-\u03ff\u1f00-\u1fff,\s.*()\[\]\-–—0-9]*",
+        r"^\[[^\]]{1,160}\][,.;:\s]*",
+    ),
+    re.compile(
+        r"^[†*.\s]*[\u0370-\u03ff\u1f00-\u1fff][\u0370-\u03ff\u1f00-\u1fff,\s.*()\-–—0-9]*",
         re.I,
     ),
     re.compile(

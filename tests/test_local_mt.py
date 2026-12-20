@@ -1563,6 +1563,8 @@ def test_lookup_gloss_offline_clean_english_and_xref_resolution() -> None:
                 "χείρ": "χείρ -ός, ἡ. Dat. sing. χερί Il. 8.289.",
                 "οὐ": "οὐ Before a vowel οὐκ (οὐχ). Also οὐκί Od. 238.",
                 "πᾶς": "πᾶς πᾶσα, πᾶν. Genit. παντός, πάσης, παντός.",
+                "ἀτιμάζω": "ἀτιμάζω [ἀτιμάω.] 3 sing. pa. iterative ἀτιμάζεσκε Il. 9.450.",
+                "θυγάτηρ": "θυγάτηρ ἡ [cognate with Eng. daughter, German tochter.] Genit. θυγατέρος.",
             },
             "cunliffe",
         ),
@@ -1577,6 +1579,10 @@ def test_lookup_gloss_offline_clean_english_and_xref_resolution() -> None:
                 "πᾶς": "πᾶς, πᾶσα, πᾶν, pl. gen. fem. πασέων: sing., every (one), Il. 16.265.",
                 "μολεῖν": "μολεῖν: see βλώσκω.",
                 "βλώσκω": "βλώσκω (root μολ), aor. 2 ἔμολον; perf. μέμβλωκα: go, come.",
+                "ἀτιμάζω": "ἀ-τιμάζω (τιμή), aor. ἠτίμασα: treat with disrespect, dishonor, maltreat.",
+                "θυγάτηρ": "θυγάτηρ, gen. θυγατέρος and θυγατρός: daughter.",
+                "δίδωμι": "δίδωμι, διδόω, besides reg. forms also διδοῖς, inf. διδόμεν.",
+                "αἰδέομαι": "αἰδέομαι, aor. mid. ᾐδεσάμην: feel\u2026",
             },
             "autenrieth",
         ),
@@ -1593,6 +1599,10 @@ def test_lookup_gloss_offline_clean_english_and_xref_resolution() -> None:
                 "πολύς": "the Ionic declension πολλός, ή, όν is retained by the Attic in all cases.",
                 "Ζεύς": "the obl. cases formed from Δίς, gen. Διός.",
                 "ἥρως": "a hero, in Hom. used of the Greeks before Troy.",
+                "δίδωμι": "Redupl. from Root !δο, Lat. do, dare. Orig. sense, to give, Hom.",
+                "ἀφίημι": "ι short in Epic, except in augm. tenses: ῑ Attic to send forth.",
+                "γιγνώσκω": "γιγνώσκω is redupl. from root γνω, cf. γνῶναι.",
+                "αἰδέομαι": "to be ashamed to do a thing, c. inf., Hom.",
             },
             "middle-liddell",
         ),
@@ -1603,12 +1613,15 @@ def test_lookup_gloss_offline_clean_english_and_xref_resolution() -> None:
                 "Ζεύς": "of other deities, Ζ. καταχθόνιος, Il. 9.457.",
                 "βλώσκω": "μολοῦμαι A. Pr. 689 (lyr.), S. OC 1742 (lyr.)",
                 "ὄντα": "(sum), the things which actually exist, E. Hel. 14.",
+                "ἀφίημι": "let fall from one's grasp, Il. 12.221.",
+                "γιγνώσκω": "perceive, know, Il. 5.128.",
             },
             "lsj",
         ),
         "dodson": _StubLex(
             {
                 "Ζεύς": "Zeus",
+                "δίδωμι": "I offer, give",
             },
             "dodson",
         ),
@@ -1631,6 +1644,12 @@ def test_lookup_gloss_offline_clean_english_and_xref_resolution() -> None:
     assert local_mod._lookup_gloss_offline("μολεῖν", lex_map, register="epic_verse") == "go, come"
     assert local_mod._lookup_gloss_offline("ἥρως", lex_map, register="classical") == "a hero"
     assert "actually exist" in local_mod._lookup_gloss_offline("ὄντα", lex_map, register="classical").lower()
+    assert "dishonor" in local_mod._lookup_gloss_offline("ἀτιμάζω", lex_map, register="epic_verse").lower()
+    assert local_mod._lookup_gloss_offline("θυγάτηρ", lex_map, register="epic_verse") == "daughter"
+    assert "give" in local_mod._lookup_gloss_offline("δίδωμι", lex_map, register="epic_verse").lower()
+    assert "let fall" in local_mod._lookup_gloss_offline("ἀφίημι", lex_map, register="epic_verse").lower()
+    assert "perceive" in local_mod._lookup_gloss_offline("γιγνώσκω", lex_map, register="classical").lower()
+    assert "ashamed" in local_mod._lookup_gloss_offline("αἰδέομαι", lex_map, register="epic_verse").lower()
 
     chryse = local_mod._lookup_gloss_offline("Χρύση", lex_map, register="epic_verse")
     assert chryse and not chryse.endswith("Ap"), f"Mid-word truncation in {chryse!r}"

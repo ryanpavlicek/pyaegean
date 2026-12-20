@@ -149,19 +149,20 @@ _CONSTRUCTION_PLAIN: dict[str, str] = {
 }
 _JUNK_STUDY_GLOSS_RE = re.compile(
     r"^(?:doric|ionic|attic|aeolic|epic|poet\.?|subj\.?|opt\.?|impf\.?|aor\.?|pf\.?|plupf\.?|fut\.?|pass\.?|mid\.?|"
-    r"genit\.?|dativ\.?|accus\.?|nomin\.?|vocat\.?|voc\.?|abl\.?|ablat\.?|iterat\.?|indecl\.?|"
-    r"root\b|is\s+the\s+root\b|is\s+syncopated|c\.\s+|for\s+the\b|for\s+words\s+compounded\s+with\b|"
+    r"genit\.?|dativ\.?|accus\.?|nomin\.?|vocat\.?|voc\.?|abl\.?|ablat\.?|iterat\.?|iterative\b|indecl\.?|"
+    r"pa\.?\s+(?:iterative|aor|impf|pf|fut|pres)\b|"
+    r"root\b|is\s+the\s+root\b|(?:is\s+)?(?:syncopated|redupl\.?)\b|c\.\s+|for\s+the\b|for\s+words\s+compounded\s+with\b|"
     r"cf\.?|see\b|v\.|=\s*|dim\.\s+of|fem\.\s+of|masc\.\s+of|neut\.\s+of|contr\.\s+for|late\s+form|"
-    r"form\s+of|also\s+written|syncopated|redupl\.|apocop\.?\s+for\b|cret\.?\s+for\b|"
+    r"form\s+of|also\s+written|apocop\.?\s+for\b|cret\.?\s+for\b|cognate\s+with\b|folld\.?\s+by\b|"
     r"an\s+abbreviated\s+form\b|properly\s+(?:imperat|a\s+part)\b|"
-    r"sing\.?\s+(?:pa|aor|pf|plupf|impf|fut|pres)\.?|pl\.?\s+(?:pa|aor|pf|plupf|impf|fut|pres)\.?|"
+    r"(?:[123]\s+)?(?:sing|pl|du)\.?\s+(?:pa|aor|pf|plupf|impf|fut|pres|opt|subj|ind|imp|mid|pass|act|iterat)\.?|"
     r"so\s+in\s+mid|of\s+(?:persons|(?:other\s+)?(?:deities|gods|things|places))\b|a_copul\b|deriv\.?\s+uncertain|"
     r"the\s+(?:first|second|last|final|penult\.?)\s+(?:syllable|fem|masc|neut|is)\b|"
     r"the\s+(?:ionic|attic|doric|aeolic|epic)\s+(?:declension|form)\b|"
     r"the\s+(?:obl\.?|oblique)\s+cases?\b|the\s+(?:orig\.?\s+form|root\s+is|latter)\b|"
     r"before\s+(?:a\s+)?vowels?\b|crasis\s+with\b|"
-    r"metrical\s+variant\b|metathesis\s+of\b|peculiar\s+forms?\b|besides\s+the\s+usual\s+forms?\b|"
-    r"(?:short|long)(?:\s+in\s+epic)?$|old\s+(?:acc|gen|dat|nom|form)\b|and\s+(?:pass|mid|act)\.?$|"
+    r"metrical\s+variant\b|metathesis\s+of\b|peculiar\s+forms?\b|besides\s+(?:the\s+usual|reg\.?|regular)\s+forms?\b|"
+    r"(?:short|long)\s+in\s+epic\b|(?:short|long)$|old\s+(?:acc|gen|dat|nom|form)\b|and\s+(?:pass|mid|act)\.?$|"
     r"a\s+(?:genit|dativ|accus|nomin|vocat|part|form)\b|"
     r"in\s+(?:late\s+poets|form\s+comp|(?:nom|gen|dat|acc)\.\s*(?:sg|pl))\b|"
     r"enclit(?:ic)?\.?\s*(?:genit|particle)?$|pronoun\.?\s*see\b|anaphoric\s+pronoun\b|"
@@ -176,9 +177,10 @@ _XREF_GREEK_RE = re.compile(
 )
 _STUDY_ML_PREAMBLE_RE = re.compile(
     r"^(?:(?:orig\.|radical|lit\.|strictly|prop\.)\s*(?:sense\s*)?[,:\-]\s*|"
+    r"Dep\.?\s+|"
     r"Lat\.\s+[a-zA-Z\-]+[,;:\s]+|"
     r"Root\s+[^!.;:,]+[!.;:,]\s*|"
-    r"(?:sing|pl|plur)\.?,?\s+|"
+    r"(?:sing|pl|plur)\.,\s+|"
     r"only\s+in\s+(?:(?:nom|gen|dat|acc|sg|pl|and)\.?\s*)+|"
     r"of\s+Number,\s+|"
     r"[^()]{1,28}\)[,.;:\s]+|"
@@ -1153,6 +1155,8 @@ def _lookup_study_gloss_offline(
         cleaned = _STUDY_ML_PREAMBLE_RE.sub("", cleaned).strip(" .,:;!")
         cleaned = _STUDY_TRAILING_CITE_RE.sub("", cleaned).strip(" .,:;!")
         if not cleaned or len(cleaned) < 3 or _JUNK_STUDY_GLOSS_RE.match(cleaned):
+            continue
+        if cleaned.endswith("\u2026") and len(cleaned.split()) < 2:
             continue
         alphas = [ch for ch in cleaned if ch.isalpha()]
         if not alphas:
