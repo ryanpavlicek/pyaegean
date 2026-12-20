@@ -1226,9 +1226,10 @@ def _clean_concise_gloss(raw: str, headword: str = "", lex_id: str = "") -> str:
         s = s[m_cun.end() :].strip()
 
     # 2. Strip Autenrieth / LSJ headword-colon prefix ("ἀείδω (...), fut. ...: sing—I. trans.")
-    #    ONLY when the prefix before ':' contains no ';' and does not already contain a real
-    #    multi-word English definition (otherwise Middle Liddell entries like
-    #    "τροφεύς ... one who rears or brings up ... Aesch.:—metaph. ..." lose their primary sense).
+    #    For Autenrieth, 97%+ of entries place morphological notes before the first ':' and the
+    #    English gloss immediately after it. For other lexica (e.g. Middle Liddell entries like
+    #    "τροφεύς ... one who rears or brings up ... Aesch.:—metaph. ..."), require zero non-junk
+    #    English words before ':' so primary senses are never lost.
     if ":" in s:
         m_hc = _LEADING_HEAD_COLON_RE.match(s)
         if m_hc and len(s) > m_hc.end():
@@ -1238,8 +1239,7 @@ def _clean_concise_gloss(raw: str, headword: str = "", lex_id: str = "") -> str:
                 w for w in _LATIN_WORD_RE.findall(prefix) if not _GLOSS_JUNK_ONLY_RE.fullmatch(w)
             ]
             if (
-                ";" not in prefix
-                and len(prefix_en) == 0
+                (lex_id == "autenrieth" or (";" not in prefix and len(prefix_en) == 0))
                 and after
                 and _LATIN_WORD_RE.search(after)
             ):

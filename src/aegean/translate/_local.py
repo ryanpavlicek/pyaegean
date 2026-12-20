@@ -149,15 +149,24 @@ _CONSTRUCTION_PLAIN: dict[str, str] = {
 }
 _JUNK_STUDY_GLOSS_RE = re.compile(
     r"^(?:doric|ionic|attic|aeolic|epic|poet\.?|subj\.?|opt\.?|impf\.?|aor\.?|pf\.?|plupf\.?|fut\.?|pass\.?|mid\.?|"
-    r"genit\.?|dativ\.?|accus\.?|nomin\.?|vocat\.?|voc\.?|abl\.?|ablat\.?|iterat\.?|"
-    r"root\b|is\s+the\s+root\b|is\s+syncopated|c\.\s+|for\s+the\b|cf\.?|see\b|v\.|=\s*|dim\.\s+of|fem\.\s+of|"
-    r"masc\.\s+of|neut\.\s+of|contr\.\s+for|late\s+form|form\s+of|also\s+written|syncopated|redupl\.|"
+    r"genit\.?|dativ\.?|accus\.?|nomin\.?|vocat\.?|voc\.?|abl\.?|ablat\.?|iterat\.?|indecl\.?|"
+    r"root\b|is\s+the\s+root\b|is\s+syncopated|c\.\s+|for\s+the\b|for\s+words\s+compounded\s+with\b|"
+    r"cf\.?|see\b|v\.|=\s*|dim\.\s+of|fem\.\s+of|masc\.\s+of|neut\.\s+of|contr\.\s+for|late\s+form|"
+    r"form\s+of|also\s+written|syncopated|redupl\.|apocop\.?\s+for\b|cret\.?\s+for\b|"
+    r"an\s+abbreviated\s+form\b|properly\s+(?:imperat|a\s+part)\b|"
     r"sing\.?\s+(?:pa|aor|pf|plupf|impf|fut|pres)\.?|pl\.?\s+(?:pa|aor|pf|plupf|impf|fut|pres)\.?|"
-    r"so\s+in\s+mid|of\s+persons\b|a_copul\b|deriv\.?\s+uncertain|"
-    r"the\s+(?:first|second|last|final|penult)\s+syllable\b|before\s+a\s+vowel\b|crasis\s+with\b|"
+    r"so\s+in\s+mid|of\s+(?:persons|(?:other\s+)?(?:deities|gods|things|places))\b|a_copul\b|deriv\.?\s+uncertain|"
+    r"the\s+(?:first|second|last|final|penult\.?)\s+(?:syllable|fem|masc|neut|is)\b|"
+    r"the\s+(?:ionic|attic|doric|aeolic|epic)\s+(?:declension|form)\b|"
+    r"the\s+(?:obl\.?|oblique)\s+cases?\b|the\s+(?:orig\.?\s+form|root\s+is|latter)\b|"
+    r"before\s+(?:a\s+)?vowels?\b|crasis\s+with\b|"
     r"metrical\s+variant\b|metathesis\s+of\b|peculiar\s+forms?\b|besides\s+the\s+usual\s+forms?\b|"
-    r"short\s+in\s+epic\b|long\s+in\s+epic\b|old\s+(?:acc|gen|dat|nom|form)\b|and\s+(?:pass|mid|act)\.?$|"
-    r"this\s+and\b|with\s+adjectives\b|in\s+reference\s+to\b|"
+    r"(?:short|long)(?:\s+in\s+epic)?$|old\s+(?:acc|gen|dat|nom|form)\b|and\s+(?:pass|mid|act)\.?$|"
+    r"a\s+(?:genit|dativ|accus|nomin|vocat|part|form)\b|"
+    r"in\s+(?:late\s+poets|form\s+comp|(?:nom|gen|dat|acc)\.\s*(?:sg|pl))\b|"
+    r"enclit(?:ic)?\.?\s*(?:genit|particle)?$|pronoun\.?\s*see\b|anaphoric\s+pronoun\b|"
+    r"this\s+and\b|with\s+adjectives\b|in\s+reference\s+to\b|b\.\s*\d+\b|"
+    r"[A-Z]\.\s+[A-Z][A-Za-z]*\.?\s*\d|"
     r"(?:il|od|hes|hdt|thuc|xen|plat|soph|eur|aesch)\.\s*\d)",
     re.IGNORECASE,
 )
@@ -169,6 +178,10 @@ _STUDY_ML_PREAMBLE_RE = re.compile(
     r"^(?:(?:orig\.|radical|lit\.|strictly|prop\.)\s*(?:sense\s*)?[,:\-]\s*|"
     r"Lat\.\s+[a-zA-Z\-]+[,;:\s]+|"
     r"Root\s+[^!.;:,]+[!.;:,]\s*|"
+    r"(?:sing|pl|plur)\.?,?\s+|"
+    r"only\s+in\s+(?:(?:nom|gen|dat|acc|sg|pl|and)\.?\s*)+|"
+    r"of\s+Number,\s+|"
+    r"[^()]{1,28}\)[,.;:\s]+|"
     r"\d+\)[,.;:\s]+)+",
     re.IGNORECASE,
 )
@@ -176,25 +189,67 @@ _STUDY_TRAILING_CITE_RE = re.compile(
     r",?\s*\b(?:Hom|Il|Od|Hes|Hdt|Thuc|Plat|Xen|Soph|Eur|Aesch|Ar|Dem|Arist|Plut|Pind|Polyb|NT|LXX|opp|cf)\.?\s*$",
     re.IGNORECASE,
 )
+_DANGLING_TAIL_WORDS: frozenset[str] = frozenset(
+    {
+        "and",
+        "or",
+        "of",
+        "in",
+        "to",
+        "for",
+        "with",
+        "from",
+        "by",
+        "as",
+        "the",
+        "a",
+        "an",
+        "at",
+        "on",
+        "into",
+        "that",
+        "which",
+        "who",
+        "whom",
+        "than",
+        "between",
+        "generally",
+        "mostly",
+        "specially",
+        "joined",
+        "serving",
+        "answering",
+        "see",
+    }
+)
 
 
 def _trim_gloss_word_boundary(text: str, max_len: int = 48) -> str:
     """Trim a concise English gloss to <= max_len on a clause or word boundary."""
-    s = text.strip(" ,;:")
+    s = re.sub(r"\.\s+[a-d]$", "", text.strip(" ,;:…")).strip(" ,;:…")
     if len(s) > max_len:
         cut = s[:max_len]
         for sep in ("; ", ", "):
             idx = cut.rfind(sep)
             if idx >= 14:
-                s = cut[:idx].rstrip(" ,;:")
+                s = cut[:idx].rstrip(" ,;:…")
                 break
         else:
             sp = cut.rfind(" ")
-            s = cut[:sp].rstrip(" ,;:") if sp >= 12 else cut.rstrip(" ,;:")
+            s = cut[:sp].rstrip(" ,;:…") if sp >= 12 else cut.rstrip(" ,;:…")
     if "(" in s and s.count("(") > s.count(")"):
-        before_p = s[: s.rfind("(")].rstrip(" ,;:-")
+        before_p = s[: s.rfind("(")].rstrip(" ,;:-…")
         if len(before_p) >= 3:
             s = before_p
+    for _ in range(4):
+        parts = s.split()
+        if len(parts) < 2:
+            break
+        tail = parts[-1].rstrip(".,;:—–-…").lower()
+        if tail in _DANGLING_TAIL_WORDS:
+            s = " ".join(parts[:-1]).rstrip(" ,;:—–-…")
+        else:
+            break
     return s
 
 _SHORT_FEATS: dict[str, dict[str, str]] = {
@@ -1046,7 +1101,7 @@ def _lookup_study_gloss_offline(
 
     if not lemma or not lex_map:
         return ""
-    clean_gloss_fn: Callable[[str], str | None] | None
+    clean_gloss_fn: Callable[..., str | None] | None
     try:
         from ..browser._service import _clean_concise_gloss
 
@@ -1091,7 +1146,7 @@ def _lookup_study_gloss_offline(
                 if xr_lem and xr_lem != lemma and xr_lem not in xref_targets:
                     xref_targets.append(xr_lem)
         cleaned = (
-            (clean_gloss_fn(raw) or "")
+            (clean_gloss_fn(raw, lex_id=lid) or "")
             if clean_gloss_fn is not None
             else _clean_gloss(raw, max_len=64)
         ).strip(" .,:;")

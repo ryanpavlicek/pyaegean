@@ -1559,6 +1559,10 @@ def test_lookup_gloss_offline_clean_english_and_xref_resolution() -> None:
                 "στρατός": "στρατός -οῦ, ὁ. Ablative στρατόφι Il. 10.347.",
                 "ἑλώριον": "ἑλώριον = ἕλωρ, pl., Il. 1.4.",
                 "ἕλωρ": "ἕλωρ τό. Prey, spoil, booty Il. 5.488.",
+                "φίλος": "φίλος -η, -ον. The first syllable lengthened Il. 4.155.",
+                "χείρ": "χείρ -ός, ἡ. Dat. sing. χερί Il. 8.289.",
+                "οὐ": "οὐ Before a vowel οὐκ (οὐχ). Also οὐκί Od. 238.",
+                "πᾶς": "πᾶς πᾶσα, πᾶν. Genit. παντός, πάσης, παντός.",
             },
             "cunliffe",
         ),
@@ -1567,6 +1571,12 @@ def test_lookup_gloss_offline_clean_english_and_xref_resolution() -> None:
                 "ἀρητήρ": "ἀρητήρ, ῆρος (ἀράομαι): one who prays, priest.",
                 "στρατός": "στρατός (στρώννυμι), gen. στρατόφιν: army, host, Od. 2.30.",
                 "Χρύση": "Χρύση: Chryse, a port in the Troad, with a temple of Apollo, Il. 1.37.",
+                "φίλος": "φίλος, comp. φιλίων, voc. at the beginning of the verse φῖλε: own, dear.",
+                "χείρ": "χείρ, χειρός, besides the usual forms also dat. χερί: hand, as flat hand or fist, Od.",
+                "οὐ": "οὐ, οὐχί (q. v.), before vowels οὐκ: not, no, the adv. of objective negation, see μή.",
+                "πᾶς": "πᾶς, πᾶσα, πᾶν, pl. gen. fem. πασέων: sing., every (one), Il. 16.265.",
+                "μολεῖν": "μολεῖν: see βλώσκω.",
+                "βλώσκω": "βλώσκω (root μολ), aor. 2 ἔμολον; perf. μέμβλωκα: go, come.",
             },
             "autenrieth",
         ),
@@ -1580,14 +1590,27 @@ def test_lookup_gloss_offline_clean_english_and_xref_resolution() -> None:
                 "γεννάω": "11), of the father, to beget, engender, Aesch., Soph.",
                 "ὄρνυμι": "* !ὄρω is the Root from which most tenses are formed",
                 "κακός": "κακός, comp. κακώτερος, sup. κάκιστος: bad, opp. ἀγαθός.",
+                "πολύς": "the Ionic declension πολλός, ή, όν is retained by the Attic in all cases.",
+                "Ζεύς": "the obl. cases formed from Δίς, gen. Διός.",
+                "ἥρως": "a hero, in Hom. used of the Greeks before Troy.",
             },
             "middle-liddell",
         ),
         "lsj": _StubLex(
             {
                 "ὄρνυμι": "of bodily movement, urge on, incite, Il. 5.629.",
+                "πολύς": "of Number, many, Il. 2.417, etc.",
+                "Ζεύς": "of other deities, Ζ. καταχθόνιος, Il. 9.457.",
+                "βλώσκω": "μολοῦμαι A. Pr. 689 (lyr.), S. OC 1742 (lyr.)",
+                "ὄντα": "(sum), the things which actually exist, E. Hel. 14.",
             },
             "lsj",
+        ),
+        "dodson": _StubLex(
+            {
+                "Ζεύς": "Zeus",
+            },
+            "dodson",
         ),
     }
 
@@ -1599,6 +1622,15 @@ def test_lookup_gloss_offline_clean_english_and_xref_resolution() -> None:
     assert "beget" in local_mod._lookup_gloss_offline("γεννάω", lex_map, register="classical").lower()
     assert "urge on" in local_mod._lookup_gloss_offline("ὄρνυμι", lex_map, register="epic_verse").lower()
     assert local_mod._lookup_gloss_offline("κακός", lex_map, register="classical") == "bad"
+    assert local_mod._lookup_gloss_offline("πολύς", lex_map, register="epic_verse") == "many"
+    assert "dear" in local_mod._lookup_gloss_offline("φίλος", lex_map, register="epic_verse").lower()
+    assert "hand" in local_mod._lookup_gloss_offline("χείρ", lex_map, register="epic_verse").lower()
+    assert "not" in local_mod._lookup_gloss_offline("οὐ", lex_map, register="epic_verse").lower()
+    assert local_mod._lookup_gloss_offline("πᾶς", lex_map, register="epic_verse") == "every"
+    assert local_mod._lookup_gloss_offline("Ζεύς", lex_map, register="epic_verse") == "Zeus"
+    assert local_mod._lookup_gloss_offline("μολεῖν", lex_map, register="epic_verse") == "go, come"
+    assert local_mod._lookup_gloss_offline("ἥρως", lex_map, register="classical") == "a hero"
+    assert "actually exist" in local_mod._lookup_gloss_offline("ὄντα", lex_map, register="classical").lower()
 
     chryse = local_mod._lookup_gloss_offline("Χρύση", lex_map, register="epic_verse")
     assert chryse and not chryse.endswith("Ap"), f"Mid-word truncation in {chryse!r}"
