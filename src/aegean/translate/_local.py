@@ -148,10 +148,17 @@ _CONSTRUCTION_PLAIN: dict[str, str] = {
     "dative_of_means_or_manner": "shows the means or way something is done ('by / with…')",
 }
 _JUNK_STUDY_GLOSS_RE = re.compile(
-    r"^(?:doric|ionic|attic|aeolic|epic|poet\.?|subj\.?|opt\.?|impf\.?|aor\.?|pf\.?|fut\.?|pass\.?|mid\.?|"
+    r"^(?:doric|ionic|attic|aeolic|epic|poet\.?|subj\.?|opt\.?|impf\.?|aor\.?|pf\.?|plupf\.?|fut\.?|pass\.?|mid\.?|"
+    r"genit\.?|dativ\.?|accus\.?|nomin\.?|vocat\.?|voc\.?|abl\.?|ablat\.?|iterat\.?|"
     r"root\b|is\s+the\s+root\b|is\s+syncopated|c\.\s+|for\s+the\b|cf\.?|see\b|v\.|=\s*|dim\.\s+of|fem\.\s+of|"
     r"masc\.\s+of|neut\.\s+of|contr\.\s+for|late\s+form|form\s+of|also\s+written|syncopated|redupl\.|"
-    r"sing\.?\s+pa\.?|pl\.?\s+pa\.?|so\s+in\s+mid|of\s+persons\b|a_copul\b|deriv\.?\s+uncertain)",
+    r"sing\.?\s+(?:pa|aor|pf|plupf|impf|fut|pres)\.?|pl\.?\s+(?:pa|aor|pf|plupf|impf|fut|pres)\.?|"
+    r"so\s+in\s+mid|of\s+persons\b|a_copul\b|deriv\.?\s+uncertain|"
+    r"the\s+(?:first|second|last|final|penult)\s+syllable\b|before\s+a\s+vowel\b|crasis\s+with\b|"
+    r"metrical\s+variant\b|metathesis\s+of\b|peculiar\s+forms?\b|besides\s+the\s+usual\s+forms?\b|"
+    r"short\s+in\s+epic\b|long\s+in\s+epic\b|old\s+(?:acc|gen|dat|nom|form)\b|and\s+(?:pass|mid|act)\.?$|"
+    r"this\s+and\b|with\s+adjectives\b|in\s+reference\s+to\b|"
+    r"(?:il|od|hes|hdt|thuc|xen|plat|soph|eur|aesch)\.\s*\d)",
     re.IGNORECASE,
 )
 _XREF_GREEK_RE = re.compile(
@@ -174,17 +181,21 @@ _STUDY_TRAILING_CITE_RE = re.compile(
 def _trim_gloss_word_boundary(text: str, max_len: int = 48) -> str:
     """Trim a concise English gloss to <= max_len on a clause or word boundary."""
     s = text.strip(" ,;:")
-    if len(s) <= max_len:
-        return s
-    cut = s[:max_len]
-    for sep in ("; ", ", "):
-        idx = cut.rfind(sep)
-        if idx >= 14:
-            return cut[:idx].rstrip(" ,;:")
-    sp = cut.rfind(" ")
-    if sp >= 12:
-        return cut[:sp].rstrip(" ,;:")
-    return cut.rstrip(" ,;:")
+    if len(s) > max_len:
+        cut = s[:max_len]
+        for sep in ("; ", ", "):
+            idx = cut.rfind(sep)
+            if idx >= 14:
+                s = cut[:idx].rstrip(" ,;:")
+                break
+        else:
+            sp = cut.rfind(" ")
+            s = cut[:sp].rstrip(" ,;:") if sp >= 12 else cut.rstrip(" ,;:")
+    if "(" in s and s.count("(") > s.count(")"):
+        before_p = s[: s.rfind("(")].rstrip(" ,;:-")
+        if len(before_p) >= 3:
+            s = before_p
+    return s
 
 _SHORT_FEATS: dict[str, dict[str, str]] = {
     "Case": {"Nom": "Nom", "Gen": "Gen", "Dat": "Dat", "Acc": "Acc", "Voc": "Voc"},
@@ -1109,8 +1120,10 @@ def _lookup_study_gloss_offline(
                 concise = f"{parts[0]}; {parts[1]}"
         else:
             concise = parts[0]
-        if len(concise) > 48:
-            concise = _trim_gloss_word_boundary(parts[0], max_len=48)
+        concise = _trim_gloss_word_boundary(
+            parts[0] if len(concise) > 48 else concise,
+            max_len=48,
+        )
         if concise and not _JUNK_STUDY_GLOSS_RE.match(concise):
             return concise
 
