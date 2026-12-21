@@ -1,0 +1,2385 @@
+{
+  "schema_version": 1,
+  "description": "Curated Archaic & Epic Greek onomasticon (names, patronymics, epithets, peoples, places) with canonical English names and grammatical gender/role tags for parse-grounded translation and discourse tracking.",
+  "entries": [
+    {
+      "canonical": "Zeus",
+      "gender": "M",
+      "role": "king of the gods, son of Cronus",
+      "forms": [
+        "Ζεύς",
+        "Διός",
+        "Διί",
+        "Δία",
+        "Ζῆνα",
+        "Ζηνός",
+        "Ζηνί",
+        "Κρονίων",
+        "Κρονίδης",
+        "Κρονίδαο",
+        "Κρονίδεω",
+        "ἀστεροπητής",
+        "νεφεληγερέτα",
+        "αἰγίοχος",
+        "τερπικέραυνος",
+        "μητίετα",
+        "ὑψιβρεμέτης",
+        "ἐρίγδουπος",
+        "ἐριβρεμέτης",
+        "κελαινεφής",
+        "ὀλύμπιος",
+        "Ὀλύμπιος",
+        "εὐρύοπα",
+        "ὑπερμενής",
+        "πατὴρ ἀνδρῶν τε θεῶν τε"
+      ]
+    },
+    {
+      "canonical": "Hera",
+      "gender": "F",
+      "role": "queen of the gods, wife of Zeus",
+      "forms": [
+        "Ἥρη",
+        "Ἥρα",
+        "Ἥρης",
+        "Ἥρῃ",
+        "Ἥρην",
+        "βοῶπις",
+        "λευκώλενος",
+        "χρυσόθρονος",
+        "Ἀργείη"
+      ]
+    },
+    {
+      "canonical": "Athena",
+      "gender": "F",
+      "role": "goddess of wisdom and war, daughter of Zeus",
+      "forms": [
+        "Ἀθήνη",
+        "Ἀθηναίη",
+        "Ἀθηνᾶ",
+        "Ἀθήνης",
+        "Ἀθήνῃ",
+        "Ἀθήνην",
+        "Παλλάς",
+        "γλαυκῶπις",
+        "Τριτογένεια",
+        "Ἀτρυτώνη",
+        "ἀγελεία",
+        "ληῖτις",
+        "λαοσσόος"
+      ]
+    },
+    {
+      "canonical": "Apollo",
+      "gender": "M",
+      "role": "god of archery, prophecy, and plague, son of Zeus and Leto",
+      "forms": [
+        "Ἀπόλλων",
+        "Ἀπόλλωνος",
+        "Ἀπόλλωνι",
+        "Ἀπόλλωνα",
+        "Φοῖβος",
+        "Σμινθεύς",
+        "ἑκηβόλος",
+        "ἑκάεργος",
+        "ἑκατηβόλος",
+        "ἀργυρότοξος",
+        "Λητοΐδης",
+        "κλυτότοξος",
+        "χρυσάορος",
+        "Λυκηγενής",
+        "Δήλιος"
+      ]
+    },
+    {
+      "canonical": "Artemis",
+      "gender": "F",
+      "role": "goddess of the hunt, sister of Apollo",
+      "forms": [
+        "Ἄρτεμις",
+        "Ἀρτέμιδος",
+        "ἰοχέαιρα",
+        "κελαδεινή",
+        "ἀγροτέρη",
+        "χρυσηλάκατος"
+      ]
+    },
+    {
+      "canonical": "Poseidon",
+      "gender": "M",
+      "role": "god of the sea, brother of Zeus",
+      "forms": [
+        "Ποσειδάων",
+        "Ποσειδῶν",
+        "Ποσειδάωνος",
+        "Ποσειδάωνι",
+        "ἐννοσίγαιος",
+        "ἐνοσίχθων",
+        "γαιήοχος",
+        "κυανοχαίτης",
+        "εὐρυσθενής"
+      ]
+    },
+    {
+      "canonical": "Thetis",
+      "gender": "F",
+      "role": "sea-goddess (Nereid), mother of Achilles",
+      "forms": [
+        "Θέτις",
+        "Θέτιδος",
+        "Θέτι",
+        "Θέτιν",
+        "ἀργυρόπεζα",
+        "ἁλοσύδνη",
+        "Νηρηΐς"
+      ]
+    },
+    {
+      "canonical": "Hephaestus",
+      "gender": "M",
+      "role": "god of fire and smithcraft, son of Hera",
+      "forms": [
+        "Ἥφαιστος",
+        "Ἡφαίστοιο",
+        "Ἡφαίστου",
+        "ἀμφιγυήεις",
+        "κλυτοτέχνης",
+        "κυλλοποδίων",
+        "κλυτοεργός"
+      ]
+    },
+    {
+      "canonical": "Hermes",
+      "gender": "M",
+      "role": "messenger god, son of Zeus and Maia",
+      "forms": [
+        "Ἑρμείας",
+        "Ἑρμῆς",
+        "Ἑρμείαο",
+        "Ἑρμείᾳ",
+        "Ἀργεϊφόντης",
+        "διάκτορος",
+        "ἐριούνιος",
+        "σῶκος",
+        "χρυσόρραπις"
+      ]
+    },
+    {
+      "canonical": "Aphrodite",
+      "gender": "F",
+      "role": "goddess of love and beauty",
+      "forms": [
+        "Ἀφροδίτη",
+        "Ἀφροδίτης",
+        "Κύπρις",
+        "Κυθέρεια",
+        "φιλομμειδής",
+        "Διὸς θυγάτηρ"
+      ]
+    },
+    {
+      "canonical": "Ares",
+      "gender": "M",
+      "role": "god of war",
+      "forms": [
+        "Ἄρης",
+        "Ἄρηος",
+        "Ἄρεος",
+        "Ἄρεϊ",
+        "Ἄρηα",
+        "βροτολοιγός",
+        "μιαιφόνος",
+        "τειχεσιπλήτης",
+        "Ἐνυάλιος"
+      ]
+    },
+    {
+      "canonical": "Hades",
+      "gender": "M",
+      "role": "god of the underworld",
+      "forms": [
+        "Ἅιδης",
+        "Ἀΐδης",
+        "Ἄϊδος",
+        "Ἄϊδι",
+        "Ἀϊδωνεύς",
+        "Ζεὺς καταχθόνιος"
+      ]
+    },
+    {
+      "canonical": "Demeter",
+      "gender": "F",
+      "role": "goddess of grain and harvest",
+      "forms": [
+        "Δημήτηρ",
+        "Δήμητρος",
+        "Δηώ",
+        "ξανθὴ Δημήτηρ"
+      ]
+    },
+    {
+      "canonical": "Persephone",
+      "gender": "F",
+      "role": "queen of the underworld, daughter of Demeter",
+      "forms": [
+        "Περσεφόνεια",
+        "Περσεφόνη",
+        "ἐπαινὴ Περσεφόνεια"
+      ]
+    },
+    {
+      "canonical": "Leto",
+      "gender": "F",
+      "role": "Titaness, mother of Apollo and Artemis",
+      "forms": [
+        "Λητώ",
+        "Λητοῦς",
+        "Λητοῖ",
+        "ἠΰκομος Λητώ"
+      ]
+    },
+    {
+      "canonical": "Dionysus",
+      "gender": "M",
+      "role": "god of wine",
+      "forms": [
+        "Διώνυσος",
+        "Διόνυσος",
+        "Διωνύσοιο",
+        "Βάκχος"
+      ]
+    },
+    {
+      "canonical": "Iris",
+      "gender": "F",
+      "role": "winged messenger goddess of the gods",
+      "forms": [
+        "Ἶρις",
+        "Ἴριδος",
+        "Ἴριδι",
+        "Ἶριν",
+        "ἀελλόπος",
+        "ποδήνεμος",
+        "χρυσόπτερος"
+      ]
+    },
+    {
+      "canonical": "Eos",
+      "gender": "F",
+      "role": "goddess of the dawn",
+      "forms": [
+        "Ἠώς",
+        "Ἠοῦς",
+        "Ἠοῖ",
+        "Ἠῶ",
+        "ῥοδοδάκτυλος",
+        "κροκόπεπλος",
+        "ἠριγένεια"
+      ]
+    },
+    {
+      "canonical": "Helios",
+      "gender": "M",
+      "role": "god of the sun",
+      "forms": [
+        "Ἠέλιος",
+        "Ἥλιος",
+        "Ἠελίοιο",
+        "Ὑπερίων",
+        "Ὑπεριονίδης"
+      ]
+    },
+    {
+      "canonical": "Selene",
+      "gender": "F",
+      "role": "goddess of the moon",
+      "forms": [
+        "Σελήνη",
+        "Μήνη"
+      ]
+    },
+    {
+      "canonical": "Muse",
+      "gender": "F",
+      "role": "goddess of song and epic inspiration",
+      "forms": [
+        "Μοῦσα",
+        "Μοῦσαι",
+        "Μουσάων",
+        "Καλλιόπη",
+        "Κλειώ",
+        "Θάλεια"
+      ]
+    },
+    {
+      "canonical": "Hebe",
+      "gender": "F",
+      "role": "goddess of youth, cupbearer of the gods",
+      "forms": [
+        "Ἥβη",
+        "Ἥβης"
+      ]
+    },
+    {
+      "canonical": "Themis",
+      "gender": "F",
+      "role": "goddess of divine law and assembly",
+      "forms": [
+        "Θέμις",
+        "Θέμιστος",
+        "Θέμιστι"
+      ]
+    },
+    {
+      "canonical": "Eris",
+      "gender": "F",
+      "role": "goddess of strife and discord",
+      "forms": [
+        "Ἔρις",
+        "Ἔριδος"
+      ]
+    },
+    {
+      "canonical": "Enyo",
+      "gender": "F",
+      "role": "goddess of battle-havoc",
+      "forms": [
+        "Ἐνυώ"
+      ]
+    },
+    {
+      "canonical": "Dione",
+      "gender": "F",
+      "role": "goddess, mother of Aphrodite in the Iliad",
+      "forms": [
+        "Διώνη",
+        "Διώνης"
+      ]
+    },
+    {
+      "canonical": "Paeëon",
+      "gender": "M",
+      "role": "physician of the Olympian gods",
+      "forms": [
+        "Παιήων",
+        "Παιήονος"
+      ]
+    },
+    {
+      "canonical": "Eileithyia",
+      "gender": "F",
+      "role": "goddess of childbirth",
+      "forms": [
+        "Εἰλείθυια",
+        "Εἰλείθυιαι"
+      ]
+    },
+    {
+      "canonical": "Charis",
+      "gender": "F",
+      "role": "Grace, wife of Hephaestus in the Iliad",
+      "forms": [
+        "Χάρις",
+        "Χάριτες",
+        "Ἀγλαΐη",
+        "Πασιθέη"
+      ]
+    },
+    {
+      "canonical": "Sleep",
+      "gender": "M",
+      "role": "personified god of sleep (Hypnos)",
+      "forms": [
+        "Ὕπνος",
+        "Ὕπνοιο"
+      ]
+    },
+    {
+      "canonical": "Death",
+      "gender": "M",
+      "role": "personified god of death (Thanatos)",
+      "forms": [
+        "Θάνατος",
+        "Θανάτοιο"
+      ]
+    },
+    {
+      "canonical": "Night",
+      "gender": "F",
+      "role": "primordial goddess of night (Nyx)",
+      "forms": [
+        "Νύξ",
+        "Νυκτός"
+      ]
+    },
+    {
+      "canonical": "Cronus",
+      "gender": "M",
+      "role": "Titan king, father of Zeus, Poseidon, Hades, and Hera",
+      "forms": [
+        "Κρόνος",
+        "Κρόνοιο",
+        "Κρόνου",
+        "ἀγκυλομήτης"
+      ]
+    },
+    {
+      "canonical": "Rhea",
+      "gender": "F",
+      "role": "Titaness, mother of Zeus",
+      "forms": [
+        "Ῥεία",
+        "Ῥέα",
+        "Ῥείης"
+      ]
+    },
+    {
+      "canonical": "Uranus",
+      "gender": "M",
+      "role": "primordial sky god (Ouranos)",
+      "forms": [
+        "Οὐρανός",
+        "Οὐρανοῖο"
+      ]
+    },
+    {
+      "canonical": "Gaia",
+      "gender": "F",
+      "role": "primordial earth goddess",
+      "forms": [
+        "Γαῖα",
+        "Γαίης"
+      ]
+    },
+    {
+      "canonical": "Oceanus",
+      "gender": "M",
+      "role": "river-god encircling the earth",
+      "forms": [
+        "Ὠκεανός",
+        "Ὠκεανοῖο",
+        "Ὠκεανοῦ"
+      ]
+    },
+    {
+      "canonical": "Tethys",
+      "gender": "F",
+      "role": "Titaness, wife of Oceanus",
+      "forms": [
+        "Τηθύς",
+        "Τηθύος"
+      ]
+    },
+    {
+      "canonical": "Briareus / Aegaeon",
+      "gender": "M",
+      "role": "hundred-handed giant summoned by Thetis to aid Zeus",
+      "forms": [
+        "Βριάρεως",
+        "Βριάρεων",
+        "Αἰγαίων",
+        "Αἰγαίωνα",
+        "ἑκατόγχειρος"
+      ]
+    },
+    {
+      "canonical": "Prometheus",
+      "gender": "M",
+      "role": "Titan son of Iapetus, benefactor of humanity",
+      "forms": [
+        "Προμηθεύς",
+        "Προμηθῆος",
+        "Ἰαπετιονίδης"
+      ]
+    },
+    {
+      "canonical": "Epimetheus",
+      "gender": "M",
+      "role": "Titan brother of Prometheus",
+      "forms": [
+        "Ἐπιμηθεύς"
+      ]
+    },
+    {
+      "canonical": "Atlas",
+      "gender": "M",
+      "role": "Titan who holds up the heavens",
+      "forms": [
+        "Ἄτλας",
+        "Ἄτλαντος"
+      ]
+    },
+    {
+      "canonical": "Iapetus",
+      "gender": "M",
+      "role": "Titan father of Prometheus and Atlas",
+      "forms": [
+        "Ἰαπετός"
+      ]
+    },
+    {
+      "canonical": "Typhoeus",
+      "gender": "M",
+      "role": "monstrous storm-giant adversary of Zeus",
+      "forms": [
+        "Τυφωεύς",
+        "Τυφωέος",
+        "Τυφάων"
+      ]
+    },
+    {
+      "canonical": "Nereus",
+      "gender": "M",
+      "role": "Old Man of the Sea, father of Thetis",
+      "forms": [
+        "Νηρεύς",
+        "Νηρῆος",
+        "ἅλιος γέρων"
+      ]
+    },
+    {
+      "canonical": "Proteus",
+      "gender": "M",
+      "role": "shape-shifting sea-god of Egypt",
+      "forms": [
+        "Πρωτεύς",
+        "Πρωτῆος"
+      ]
+    },
+    {
+      "canonical": "Aeolus",
+      "gender": "M",
+      "role": "keeper of the winds",
+      "forms": [
+        "Αἴολος",
+        "Αἰόλοιο",
+        "Ἱπποτάδης"
+      ]
+    },
+    {
+      "canonical": "Boreas",
+      "gender": "M",
+      "role": "the North Wind",
+      "forms": [
+        "Βορέης",
+        "Βορέας",
+        "Βορέαο"
+      ]
+    },
+    {
+      "canonical": "Zephyrus",
+      "gender": "M",
+      "role": "the West Wind",
+      "forms": [
+        "Ζέφυρος",
+        "Ζεφύροιο"
+      ]
+    },
+    {
+      "canonical": "Notus",
+      "gender": "M",
+      "role": "the South Wind",
+      "forms": [
+        "Νότος",
+        "Νότοιο"
+      ]
+    },
+    {
+      "canonical": "Eurus",
+      "gender": "M",
+      "role": "the East Wind",
+      "forms": [
+        "Εὖρος",
+        "Εὔροιο"
+      ]
+    },
+    {
+      "canonical": "Hecate",
+      "gender": "F",
+      "role": "goddess of crossroads and magic",
+      "forms": [
+        "Ἑκάτη",
+        "Ἑκάτης"
+      ]
+    },
+    {
+      "canonical": "Maia",
+      "gender": "F",
+      "role": "nymph, mother of Hermes",
+      "forms": [
+        "Μαῖα",
+        "Μαιάς",
+        "Μαιάδος"
+      ]
+    },
+    {
+      "canonical": "Mnemosyne",
+      "gender": "F",
+      "role": "Titaness of memory, mother of the Muses",
+      "forms": [
+        "Μνημοσύνη"
+      ]
+    },
+    {
+      "canonical": "Styx",
+      "gender": "F",
+      "role": "underworld river goddess of oaths",
+      "forms": [
+        "Στύξ",
+        "Στυγός"
+      ]
+    },
+    {
+      "canonical": "Achilles",
+      "gender": "M",
+      "role": "hero of the Myrmidons, son of Peleus and Thetis",
+      "forms": [
+        "Ἀχιλλεύς",
+        "Ἀχιλεύς",
+        "Ἀχιλῆος",
+        "Ἀχιλλῆος",
+        "Ἀχιλῆϊ",
+        "Ἀχιλῆα",
+        "Πηλεΐδης",
+        "Πηληϊάδης",
+        "Πηληϊάδεω",
+        "Πηλεΐδαο",
+        "Πηλεΐων",
+        "Πηλεΐωνος",
+        "Αἰακίδης",
+        "ποδάρκης",
+        "πόδας ὠκύς",
+        "ποδώκης"
+      ]
+    },
+    {
+      "canonical": "Patroclus",
+      "gender": "M",
+      "role": "son of Menoetius, dearest companion of Achilles",
+      "forms": [
+        "Πάτροκλος",
+        "Πατροκλῆς",
+        "Πατρόκλοιο",
+        "Πατρόκλου",
+        "Πατροκλῆος",
+        "Πατροκλῆα",
+        "Μενοιτιάδης",
+        "Μενοιτιάδαο",
+        "Μενοιτιάδῃ",
+        "Μενοιτιάδην"
+      ]
+    },
+    {
+      "canonical": "Agamemnon",
+      "gender": "M",
+      "role": "king of Mycenae, leader of the Achaeans, son of Atreus",
+      "forms": [
+        "Ἀγαμέμνων",
+        "Ἀγαμέμνονος",
+        "Ἀγαμέμνονι",
+        "Ἀγαμέμνονα",
+        "Ἀτρεΐδης",
+        "Ἀτρεΐδαο",
+        "Ἀτρεΐδεω",
+        "Ἀτρείων",
+        "εὐρὺ κρείων",
+        "ἄναξ ἀνδρῶν"
+      ]
+    },
+    {
+      "canonical": "Menelaus",
+      "gender": "M",
+      "role": "king of Sparta, husband of Helen, brother of Agamemnon",
+      "forms": [
+        "Μενέλαος",
+        "Μενελάου",
+        "Μενελάοιο",
+        "Μενέλαε",
+        "ξανθὸς Μενέλαος",
+        "βοὴν ἀγαθός"
+      ]
+    },
+    {
+      "canonical": "Odysseus",
+      "gender": "M",
+      "role": "king of Ithaca, son of Laertes",
+      "forms": [
+        "Ὀδυσσεύς",
+        "Ὀδυσεύς",
+        "Ὀδυσῆος",
+        "Ὀδυσσῆος",
+        "Ὀδυσῆϊ",
+        "Ὀδυσῆα",
+        "Λαερτιάδης",
+        "πολύμητις",
+        "πολύτλας",
+        "πολύτροπος",
+        "πτολίπορθος"
+      ]
+    },
+    {
+      "canonical": "Nestor",
+      "gender": "M",
+      "role": "aged king of Pylos, son of Neleus",
+      "forms": [
+        "Νέστωρ",
+        "Νέστορος",
+        "Νέστορι",
+        "Νέστορα",
+        "Νηληϊάδης",
+        "Γερήνιος",
+        "ἱππότα Νέστωρ",
+        "ἡδυεπής"
+      ]
+    },
+    {
+      "canonical": "Diomedes",
+      "gender": "M",
+      "role": "king of Argos, son of Tydeus",
+      "forms": [
+        "Διομήδης",
+        "Διομήδεος",
+        "Διομήδῃ",
+        "Διομήδεα",
+        "Τυδεΐδης",
+        "Τυδεΐδαο",
+        "Τυδεΐδεω",
+        "κρατερὸς Διομήδης"
+      ]
+    },
+    {
+      "canonical": "Ajax (son of Telamon)",
+      "gender": "M",
+      "role": "mighty Achaean warrior from Salamis, son of Telamon",
+      "forms": [
+        "Αἴας",
+        "Αἴαντος",
+        "Αἴαντι",
+        "Αἴαντα",
+        "Αἶαν",
+        "Τελαμωνιάδης",
+        "Τελαμώνιος",
+        "ἕρκος Ἀχαιῶν"
+      ]
+    },
+    {
+      "canonical": "Ajax (son of Oileus)",
+      "gender": "M",
+      "role": "swift Locrian warrior, son of Oileus",
+      "forms": [
+        "Ὀϊλιάδης",
+        "Ὀϊλῆος ταχὺς Αἴας"
+      ]
+    },
+    {
+      "canonical": "Teucer",
+      "gender": "M",
+      "role": "Achaean archer, half-brother of Telamonian Ajax",
+      "forms": [
+        "Τεῦκρος",
+        "Τεύκροιο",
+        "Τεύκρου"
+      ]
+    },
+    {
+      "canonical": "Idomeneus",
+      "gender": "M",
+      "role": "king of Crete, Achaean leader",
+      "forms": [
+        "Ἰδομενεύς",
+        "Ἰδομενῆος",
+        "Ἰδομενῆϊ",
+        "Ἰδομενῆα"
+      ]
+    },
+    {
+      "canonical": "Meriones",
+      "gender": "M",
+      "role": "Cretan warrior, companion of Idomeneus",
+      "forms": [
+        "Μηριόνης",
+        "Μηριόναο",
+        "Μηριόνῃ"
+      ]
+    },
+    {
+      "canonical": "Phoenix",
+      "gender": "M",
+      "role": "aged tutor of Achilles, son of Amyntor",
+      "forms": [
+        "Φοῖνιξ",
+        "Φοίνικος",
+        "Φοίνικι",
+        "Ἀμυντορίδης"
+      ]
+    },
+    {
+      "canonical": "Calchas",
+      "gender": "M",
+      "role": "chief seer of the Achaeans, son of Thestor",
+      "forms": [
+        "Κάλχας",
+        "Κάλχαντος",
+        "Κάλχαντι",
+        "Κάλχαντα",
+        "Θεστορίδης"
+      ]
+    },
+    {
+      "canonical": "Chryses",
+      "gender": "M",
+      "role": "priest of Apollo at Chryse, father of Chryseis",
+      "forms": [
+        "Χρύσης",
+        "Χρύσεω",
+        "Χρύσαο",
+        "Χρύσῃ",
+        "Χρύσην"
+      ]
+    },
+    {
+      "canonical": "Chryseis",
+      "gender": "F",
+      "role": "daughter of Chryses, captive of Agamemnon",
+      "forms": [
+        "Χρυσηΐς",
+        "Χρυσηΐδος",
+        "Χρυσηΐδα"
+      ]
+    },
+    {
+      "canonical": "Briseis",
+      "gender": "F",
+      "role": "daughter of Briseus, captive prize of Achilles",
+      "forms": [
+        "Βρισηΐς",
+        "Βρισηΐδος",
+        "Βρισηΐδα"
+      ]
+    },
+    {
+      "canonical": "Clytemnestra",
+      "gender": "F",
+      "role": "wife of Agamemnon, queen of Mycenae",
+      "forms": [
+        "Κλυταιμνήστρη",
+        "Κλυταιμνήστρης",
+        "Κλυταιμήστρη"
+      ]
+    },
+    {
+      "canonical": "Thersites",
+      "gender": "M",
+      "role": "outspoken Achaean soldier rebuked by Odysseus",
+      "forms": [
+        "Θερσίτης",
+        "Θερσίταο",
+        "Θερσῖτα"
+      ]
+    },
+    {
+      "canonical": "Talthybius",
+      "gender": "M",
+      "role": "herald of Agamemnon",
+      "forms": [
+        "Ταλθύβιος",
+        "Ταλθύβιον"
+      ]
+    },
+    {
+      "canonical": "Eurybates",
+      "gender": "M",
+      "role": "herald of Agamemnon and Odysseus",
+      "forms": [
+        "Εὐρυβάτης",
+        "Εὐρυβάτην"
+      ]
+    },
+    {
+      "canonical": "Machaon",
+      "gender": "M",
+      "role": "Achaean healer, son of Asclepius",
+      "forms": [
+        "Μαχάων",
+        "Μαχάονος",
+        "Ἀσκληπιάδης"
+      ]
+    },
+    {
+      "canonical": "Podalirius",
+      "gender": "M",
+      "role": "Achaean healer, brother of Machaon",
+      "forms": [
+        "Ποδαλείριος"
+      ]
+    },
+    {
+      "canonical": "Antilochus",
+      "gender": "M",
+      "role": "son of Nestor, friend of Achilles",
+      "forms": [
+        "Ἀντίλοχος",
+        "Ἀντιλόχοιο",
+        "Ἀντίλοχε"
+      ]
+    },
+    {
+      "canonical": "Sthenelus",
+      "gender": "M",
+      "role": "charioteer of Diomedes, son of Capaneus",
+      "forms": [
+        "Σθένελος",
+        "Καπανηϊάδης"
+      ]
+    },
+    {
+      "canonical": "Automedon",
+      "gender": "M",
+      "role": "charioteer of Achilles",
+      "forms": [
+        "Αὐτομέδων",
+        "Αὐτομέδοντος"
+      ]
+    },
+    {
+      "canonical": "Eurypylus",
+      "gender": "M",
+      "role": "Achaean leader from Thessaly, son of Euaemon",
+      "forms": [
+        "Εὐρύπυλος",
+        "Εὐαιμονίδης"
+      ]
+    },
+    {
+      "canonical": "Protesilaus",
+      "gender": "M",
+      "role": "first Achaean slain at Troy",
+      "forms": [
+        "Πρωτεσίλαος",
+        "Πρωτεσιλάου"
+      ]
+    },
+    {
+      "canonical": "Philoctetes",
+      "gender": "M",
+      "role": "archer abandoned on Lemnos, son of Poeas",
+      "forms": [
+        "Φιλοκτήτης",
+        "Ποιάντιος"
+      ]
+    },
+    {
+      "canonical": "Peleus",
+      "gender": "M",
+      "role": "king of the Myrmidons, father of Achilles",
+      "forms": [
+        "Πηλεύς",
+        "Πηλῆος",
+        "Πηλέος",
+        "Πηλῆϊ"
+      ]
+    },
+    {
+      "canonical": "Menoetius",
+      "gender": "M",
+      "role": "father of Patroclus",
+      "forms": [
+        "Μενοίτιος",
+        "Μενοιτίου"
+      ]
+    },
+    {
+      "canonical": "Atreus",
+      "gender": "M",
+      "role": "king of Mycenae, father of Agamemnon and Menelaus",
+      "forms": [
+        "Ἀτρεύς",
+        "Ἀτρέος"
+      ]
+    },
+    {
+      "canonical": "Tydeus",
+      "gender": "M",
+      "role": "hero of the Seven against Thebes, father of Diomedes",
+      "forms": [
+        "Τυδεύς",
+        "Τυδῆος",
+        "Τυδέος"
+      ]
+    },
+    {
+      "canonical": "Telamon",
+      "gender": "M",
+      "role": "king of Salamis, father of Ajax and Teucer",
+      "forms": [
+        "Τελαμών",
+        "Τελαμῶνος"
+      ]
+    },
+    {
+      "canonical": "Neleus",
+      "gender": "M",
+      "role": "king of Pylos, father of Nestor",
+      "forms": [
+        "Νηλεύς",
+        "Νηλῆος"
+      ]
+    },
+    {
+      "canonical": "Neoptolemus",
+      "gender": "M",
+      "role": "son of Achilles (also called Pyrrhus)",
+      "forms": [
+        "Νεοπτόλεμος",
+        "Πύρρος"
+      ]
+    },
+    {
+      "canonical": "Epeius",
+      "gender": "M",
+      "role": "builder of the Trojan Horse",
+      "forms": [
+        "Ἐπειός"
+      ]
+    },
+    {
+      "canonical": "Thoas",
+      "gender": "M",
+      "role": "Aetolian leader in the Iliad",
+      "forms": [
+        "Θόας",
+        "Θόαντος"
+      ]
+    },
+    {
+      "canonical": "Meges",
+      "gender": "M",
+      "role": "Achaean leader from Dulichium, son of Phyleus",
+      "forms": [
+        "Μέγης",
+        "Φυλεΐδης"
+      ]
+    },
+    {
+      "canonical": "Menestheus",
+      "gender": "M",
+      "role": "Athenian commander in the Iliad",
+      "forms": [
+        "Μενεσθεύς",
+        "Μενεσθῆος"
+      ]
+    },
+    {
+      "canonical": "Iphigenia",
+      "gender": "F",
+      "role": "daughter of Agamemnon",
+      "forms": [
+        "Ἰφιγένεια",
+        "Ἰφιάνασσα"
+      ]
+    },
+    {
+      "canonical": "Hector",
+      "gender": "M",
+      "role": "chief Trojan warrior, son of Priam",
+      "forms": [
+        "Ἕκτωρ",
+        "Ἕκτορος",
+        "Ἕκτορι",
+        "Ἕκτορα",
+        "κορυθαίολος",
+        "ἀνδροφόνος",
+        "Πριαμίδης"
+      ]
+    },
+    {
+      "canonical": "Priam",
+      "gender": "M",
+      "role": "aged king of Troy, father of Hector and Paris",
+      "forms": [
+        "Πρίαμος",
+        "Πριάμοιο",
+        "Πριάμου",
+        "Πριάμῳ",
+        "Δαρδανίδης"
+      ]
+    },
+    {
+      "canonical": "Hecuba",
+      "gender": "F",
+      "role": "queen of Troy, wife of Priam",
+      "forms": [
+        "Ἑκάβη",
+        "Ἑκάβης",
+        "Ἑκάβῃ"
+      ]
+    },
+    {
+      "canonical": "Andromache",
+      "gender": "F",
+      "role": "wife of Hector, daughter of Eetion",
+      "forms": [
+        "Ἀνδρομάχη",
+        "Ἀνδρομάχης",
+        "Ἀνδρομάχῃ"
+      ]
+    },
+    {
+      "canonical": "Astyanax",
+      "gender": "M",
+      "role": "infant son of Hector and Andromache (Scamandrius)",
+      "forms": [
+        "Ἀστυάναξ",
+        "Ἀστυάνακτος",
+        "Σκαμάνδριος"
+      ]
+    },
+    {
+      "canonical": "Helen",
+      "gender": "F",
+      "role": "wife of Menelaus abducted by Paris, daughter of Zeus",
+      "forms": [
+        "Ἑλένη",
+        "Ἑλένης",
+        "Ἑλένῃ",
+        "Ἑλένην",
+        "Ἀργείη Ἑλένη"
+      ]
+    },
+    {
+      "canonical": "Paris / Alexander",
+      "gender": "M",
+      "role": "Trojan prince, son of Priam, abductor of Helen",
+      "forms": [
+        "Πάρις",
+        "Πάριος",
+        "Ἀλέξανδρος",
+        "Ἀλεξάνδροιο",
+        "Ἀλεξάνδρου"
+      ]
+    },
+    {
+      "canonical": "Aeneas",
+      "gender": "M",
+      "role": "Trojan prince, son of Anchises and Aphrodite",
+      "forms": [
+        "Αἰνείας",
+        "Αἰνείαο",
+        "Αἰνείεω",
+        "Αἰνείᾳ",
+        "Αἰνείαν",
+        "Ἀγχισιάδης"
+      ]
+    },
+    {
+      "canonical": "Anchises",
+      "gender": "M",
+      "role": "Dardanian prince, father of Aeneas",
+      "forms": [
+        "Ἀγχίσης",
+        "Ἀγχίσαο",
+        "Ἀγχίσεω"
+      ]
+    },
+    {
+      "canonical": "Sarpedon",
+      "gender": "M",
+      "role": "Lycian king and Trojan ally, son of Zeus",
+      "forms": [
+        "Σαρπηδών",
+        "Σαρπηδόνος",
+        "Σαρπηδόνι",
+        "Σαρπηδόνα"
+      ]
+    },
+    {
+      "canonical": "Glaucus",
+      "gender": "M",
+      "role": "Lycian prince, companion of Sarpedon",
+      "forms": [
+        "Γλαῦκος",
+        "Γλαύκοιο",
+        "Γλαύκου",
+        "Ἱππολόχοιο πάϊς"
+      ]
+    },
+    {
+      "canonical": "Pandarus",
+      "gender": "M",
+      "role": "Lycian archer who breaks the truce in Iliad 4",
+      "forms": [
+        "Πάνδαρος",
+        "Πανδάροιο",
+        "Λυκάονος υἱός"
+      ]
+    },
+    {
+      "canonical": "Polydamas",
+      "gender": "M",
+      "role": "Trojan counselor, son of Panthous",
+      "forms": [
+        "Πουλυδάμας",
+        "Πολυδάμας",
+        "Πουλυδάμαντος",
+        "Πανθοΐδης"
+      ]
+    },
+    {
+      "canonical": "Antenor",
+      "gender": "M",
+      "role": "wise Trojan elder",
+      "forms": [
+        "Ἀντήνωρ",
+        "Ἀντήνορος",
+        "Ἀντηνορίδης"
+      ]
+    },
+    {
+      "canonical": "Agenor",
+      "gender": "M",
+      "role": "Trojan warrior, son of Antenor",
+      "forms": [
+        "Ἀγήνωρ",
+        "Ἀγήνορος"
+      ]
+    },
+    {
+      "canonical": "Deiphobus",
+      "gender": "M",
+      "role": "Trojan prince, son of Priam",
+      "forms": [
+        "Δηΐφοβος",
+        "Δηϊφόβοιο"
+      ]
+    },
+    {
+      "canonical": "Helenus",
+      "gender": "M",
+      "role": "Trojan seer, son of Priam",
+      "forms": [
+        "Ἕλενος",
+        "Ἑλένοιο"
+      ]
+    },
+    {
+      "canonical": "Cassandra",
+      "gender": "F",
+      "role": "Trojan princess and prophetess, daughter of Priam",
+      "forms": [
+        "Κασσάνδρη",
+        "Κασσάνδρα"
+      ]
+    },
+    {
+      "canonical": "Polydorus",
+      "gender": "M",
+      "role": "youngest son of Priam, slain by Achilles",
+      "forms": [
+        "Πολύδωρος",
+        "Πολυδώροιο"
+      ]
+    },
+    {
+      "canonical": "Lycaon",
+      "gender": "M",
+      "role": "son of Priam slain by Achilles in the Scamander",
+      "forms": [
+        "Λυκάων",
+        "Λυκάονος"
+      ]
+    },
+    {
+      "canonical": "Dolon",
+      "gender": "M",
+      "role": "Trojan scout captured by Odysseus and Diomedes",
+      "forms": [
+        "Δόλων",
+        "Δόλωνος"
+      ]
+    },
+    {
+      "canonical": "Rhesus",
+      "gender": "M",
+      "role": "Thracian king and Trojan ally",
+      "forms": [
+        "Ῥῆσος",
+        "Ῥήσοιο"
+      ]
+    },
+    {
+      "canonical": "Euphorbus",
+      "gender": "M",
+      "role": "Trojan warrior who first wounds Patroclus",
+      "forms": [
+        "Εὔφορβος",
+        "Εὐφόρβοιο"
+      ]
+    },
+    {
+      "canonical": "Cebriones",
+      "gender": "M",
+      "role": "charioteer and half-brother of Hector",
+      "forms": [
+        "Κεβριόνης",
+        "Κεβριόναο"
+      ]
+    },
+    {
+      "canonical": "Asius",
+      "gender": "M",
+      "role": "Trojan ally, son of Hyrtacus",
+      "forms": [
+        "Ἄσιος",
+        "Ὑρτακίδης"
+      ]
+    },
+    {
+      "canonical": "Memnon",
+      "gender": "M",
+      "role": "Ethiopian king, son of Eos, Trojan ally",
+      "forms": [
+        "Μέμνων",
+        "Μέμνονος"
+      ]
+    },
+    {
+      "canonical": "Penthesilea",
+      "gender": "F",
+      "role": "Amazon queen and Trojan ally",
+      "forms": [
+        "Πενθεσίλεια",
+        "Πενθεσιλείης"
+      ]
+    },
+    {
+      "canonical": "Bellerophon",
+      "gender": "M",
+      "role": "Corinthian hero, grandfather of Glaucus",
+      "forms": [
+        "Βελλεροφόντης",
+        "Βελλεροφόνταο"
+      ]
+    },
+    {
+      "canonical": "Idaeus",
+      "gender": "M",
+      "role": "Trojan herald",
+      "forms": [
+        "Ἰδαῖος"
+      ]
+    },
+    {
+      "canonical": "Laomedon",
+      "gender": "M",
+      "role": "former king of Troy, father of Priam",
+      "forms": [
+        "Λαομέδων",
+        "Λαομέδοντος"
+      ]
+    },
+    {
+      "canonical": "Dardanus",
+      "gender": "M",
+      "role": "founder of the Trojan royal line, son of Zeus",
+      "forms": [
+        "Δάρδανος",
+        "Δαρδάνοιο"
+      ]
+    },
+    {
+      "canonical": "Ganymede",
+      "gender": "M",
+      "role": "Trojan prince taken to Olympus as cupbearer of Zeus",
+      "forms": [
+        "Γανυμήδης"
+      ]
+    },
+    {
+      "canonical": "Telemachus",
+      "gender": "M",
+      "role": "son of Odysseus and Penelope",
+      "forms": [
+        "Τηλέμαχος",
+        "Τηλεμάχοιο",
+        "Τηλεμάχου",
+        "Τηλέμαχε"
+      ]
+    },
+    {
+      "canonical": "Penelope",
+      "gender": "F",
+      "role": "wife of Odysseus, queen of Ithaca",
+      "forms": [
+        "Πηνελόπεια",
+        "Πηνελόπη",
+        "Πηνελοπείης",
+        "περίφρων Πηνελόπεια",
+        "Ἰκαρίοιο κούρη"
+      ]
+    },
+    {
+      "canonical": "Laertes",
+      "gender": "M",
+      "role": "aged father of Odysseus",
+      "forms": [
+        "Λαέρτης",
+        "Λαέρταο",
+        "Λαέρτεω"
+      ]
+    },
+    {
+      "canonical": "Eumaeus",
+      "gender": "M",
+      "role": "faithful swineherd of Odysseus",
+      "forms": [
+        "Εὔμαιος",
+        "Εὐμαίοιο",
+        "συβώτης"
+      ]
+    },
+    {
+      "canonical": "Eurycleia",
+      "gender": "F",
+      "role": "aged nurse of Odysseus and Telemachus",
+      "forms": [
+        "Εὐρύκλεια",
+        "Εὐρυκλείης"
+      ]
+    },
+    {
+      "canonical": "Philoetius",
+      "gender": "M",
+      "role": "faithful cowherd of Odysseus",
+      "forms": [
+        "Φιλοίτιος"
+      ]
+    },
+    {
+      "canonical": "Mentor",
+      "gender": "M",
+      "role": "aged friend of Odysseus on Ithaca",
+      "forms": [
+        "Μέντωρ",
+        "Μέντορος"
+      ]
+    },
+    {
+      "canonical": "Mentes",
+      "gender": "M",
+      "role": "Taphian chieftain whose guise Athena takes",
+      "forms": [
+        "Μέντης"
+      ]
+    },
+    {
+      "canonical": "Antinous",
+      "gender": "M",
+      "role": "chief suitor of Penelope, son of Eupeithes",
+      "forms": [
+        "Ἀντίνοος",
+        "Ἀντινόοιο",
+        "Ἀντινόου"
+      ]
+    },
+    {
+      "canonical": "Eurymachus",
+      "gender": "M",
+      "role": "suitor of Penelope, son of Polybus",
+      "forms": [
+        "Εὐρύμαχος",
+        "Εὐρυμάχοιο"
+      ]
+    },
+    {
+      "canonical": "Amphinomus",
+      "gender": "M",
+      "role": "moderate suitor of Penelope",
+      "forms": [
+        "Ἀμφίνομος"
+      ]
+    },
+    {
+      "canonical": "Melanthius",
+      "gender": "M",
+      "role": "disloyal goatherd of Odysseus",
+      "forms": [
+        "Μελάνθιος",
+        "Μελανθεύς"
+      ]
+    },
+    {
+      "canonical": "Melantho",
+      "gender": "F",
+      "role": "disloyal maidservant in Odysseus's palace",
+      "forms": [
+        "Μελανθώ"
+      ]
+    },
+    {
+      "canonical": "Alcinous",
+      "gender": "M",
+      "role": "king of the Phaeacians",
+      "forms": [
+        "Ἀλκίνοος",
+        "Ἀλκινόοιο",
+        "Ἀλκινόου"
+      ]
+    },
+    {
+      "canonical": "Arete",
+      "gender": "F",
+      "role": "queen of the Phaeacians, wife of Alcinous",
+      "forms": [
+        "Ἀρήτη",
+        "Ἀρήτης"
+      ]
+    },
+    {
+      "canonical": "Nausicaa",
+      "gender": "F",
+      "role": "Phaeacian princess, daughter of Alcinous",
+      "forms": [
+        "Ναυσικάα",
+        "Ναυσικάας"
+      ]
+    },
+    {
+      "canonical": "Demodocus",
+      "gender": "M",
+      "role": "blind Phaeacian bard",
+      "forms": [
+        "Δημόδοκος"
+      ]
+    },
+    {
+      "canonical": "Phemius",
+      "gender": "M",
+      "role": "Ithacan bard in Odysseus's hall",
+      "forms": [
+        "Φήμιος",
+        "Τερπιάδης"
+      ]
+    },
+    {
+      "canonical": "Circe",
+      "gender": "F",
+      "role": "goddess-sorceress of Aeaea",
+      "forms": [
+        "Κίρκη",
+        "Κίρκης",
+        "Κίρκῃ"
+      ]
+    },
+    {
+      "canonical": "Calypso",
+      "gender": "F",
+      "role": "nymph of Ogygia who detains Odysseus",
+      "forms": [
+        "Καλυψώ",
+        "Καλυψοῦς",
+        "Ἀτλαντίς"
+      ]
+    },
+    {
+      "canonical": "Polyphemus",
+      "gender": "M",
+      "role": "Cyclops blinded by Odysseus, son of Poseidon",
+      "forms": [
+        "Πολύφημος",
+        "Κύκλωψ",
+        "Κύκλωπος"
+      ]
+    },
+    {
+      "canonical": "Tiresias",
+      "gender": "M",
+      "role": "blind Theban prophet in the underworld",
+      "forms": [
+        "Τειρεσίας",
+        "Τειρεσίαο",
+        "Τειρεσίεω"
+      ]
+    },
+    {
+      "canonical": "Anticleia",
+      "gender": "F",
+      "role": "mother of Odysseus",
+      "forms": [
+        "Ἀντίκλεια"
+      ]
+    },
+    {
+      "canonical": "Elpenor",
+      "gender": "M",
+      "role": "young companion of Odysseus who dies at Circe's house",
+      "forms": [
+        "Ἐλπήνωρ",
+        "Ἐλπήνορος"
+      ]
+    },
+    {
+      "canonical": "Eurylochus",
+      "gender": "M",
+      "role": "second-in-command of Odysseus's crew",
+      "forms": [
+        "Εὐρύλοχος"
+      ]
+    },
+    {
+      "canonical": "Scylla",
+      "gender": "F",
+      "role": "six-headed sea monster",
+      "forms": [
+        "Σκύλλη",
+        "Σκύλλα"
+      ]
+    },
+    {
+      "canonical": "Charybdis",
+      "gender": "F",
+      "role": "whirlpool sea monster",
+      "forms": [
+        "Χάρυβδις"
+      ]
+    },
+    {
+      "canonical": "Sirens",
+      "gender": "Pl",
+      "role": "enchanting sea-singers",
+      "forms": [
+        "Σειρῆνες",
+        "Σειρήνων",
+        "Σειρήνοιϊν"
+      ]
+    },
+    {
+      "canonical": "Irus",
+      "gender": "M",
+      "role": "Ithacan beggar (Arnaeus)",
+      "forms": [
+        "Ἶρος",
+        "Ἀρναῖος"
+      ]
+    },
+    {
+      "canonical": "Aegisthus",
+      "gender": "M",
+      "role": "lover of Clytemnestra who murdered Agamemnon",
+      "forms": [
+        "Αἴγισθος",
+        "Αἰγίσθοιο"
+      ]
+    },
+    {
+      "canonical": "Orestes",
+      "gender": "M",
+      "role": "son of Agamemnon who avenged his father",
+      "forms": [
+        "Ὀρέστης",
+        "Ὀρέσταο"
+      ]
+    },
+    {
+      "canonical": "Pisistratus",
+      "gender": "M",
+      "role": "youngest son of Nestor, companion of Telemachus",
+      "forms": [
+        "Πεισίστρατος"
+      ]
+    },
+    {
+      "canonical": "Jason",
+      "gender": "M",
+      "role": "leader of the Argonauts, son of Aeson",
+      "forms": [
+        "Ἰήσων",
+        "Ἰάσων",
+        "Ἰήσονος",
+        "Ἰάσονος",
+        "Αἰσονίδης"
+      ]
+    },
+    {
+      "canonical": "Medea",
+      "gender": "F",
+      "role": "Colchian princess and sorceress, daughter of Aeetes",
+      "forms": [
+        "Μήδεια",
+        "Μηδείης",
+        "Μηδείᾳ",
+        "Αἰητίνη"
+      ]
+    },
+    {
+      "canonical": "Aeetes",
+      "gender": "M",
+      "role": "king of Colchis, father of Medea",
+      "forms": [
+        "Αἰήτης",
+        "Αἰήταο",
+        "Αἰήτεω"
+      ]
+    },
+    {
+      "canonical": "Apsyrtus",
+      "gender": "M",
+      "role": "Colchian prince, brother of Medea",
+      "forms": [
+        "Ἄψυρτος",
+        "Ἀψύρτοιο"
+      ]
+    },
+    {
+      "canonical": "Chalciope",
+      "gender": "F",
+      "role": "sister of Medea, wife of Phrixus",
+      "forms": [
+        "Χαλκιόπη"
+      ]
+    },
+    {
+      "canonical": "Pelias",
+      "gender": "M",
+      "role": "usurping king of Iolcus",
+      "forms": [
+        "Πελίης",
+        "Πελίας",
+        "Πελίαο"
+      ]
+    },
+    {
+      "canonical": "Heracles",
+      "gender": "M",
+      "role": "hero, son of Zeus and Alcmene",
+      "forms": [
+        "Ἡρακλέης",
+        "Ἡρακλῆς",
+        "Ἡρακλῆος",
+        "Ἡρακλῆα",
+        "Ἀμφιτρυωνιάδης",
+        "Ἀλκείδης",
+        "βίη Ἡρακληείη"
+      ]
+    },
+    {
+      "canonical": "Alcmene",
+      "gender": "F",
+      "role": "mother of Heracles",
+      "forms": [
+        "Ἀλκμήνη",
+        "Ἀλκμήνης"
+      ]
+    },
+    {
+      "canonical": "Hylas",
+      "gender": "M",
+      "role": "young companion of Heracles on the Argo",
+      "forms": [
+        "Ὕλας",
+        "Ὕλαο"
+      ]
+    },
+    {
+      "canonical": "Orpheus",
+      "gender": "M",
+      "role": "Thracian bard and Argonaut",
+      "forms": [
+        "Ὀρφεύς",
+        "Ὀρφῆος"
+      ]
+    },
+    {
+      "canonical": "Castor",
+      "gender": "M",
+      "role": "mortal twin of the Dioscuri",
+      "forms": [
+        "Κάστωρ",
+        "Κάστορος"
+      ]
+    },
+    {
+      "canonical": "Polydeuces",
+      "gender": "M",
+      "role": "immortal twin of the Dioscuri (Pollux)",
+      "forms": [
+        "Πολυδεύκης",
+        "Πολυδεύκεος"
+      ]
+    },
+    {
+      "canonical": "Dioscuri",
+      "gender": "Pl",
+      "role": "Castor and Polydeuces, sons of Zeus/Tyndareus",
+      "forms": [
+        "Διόσκουροι",
+        "Τυνδαρίδαι"
+      ]
+    },
+    {
+      "canonical": "Tiphys",
+      "gender": "M",
+      "role": "helmsman of the Argo",
+      "forms": [
+        "Τῖφυς",
+        "Τίφυος"
+      ]
+    },
+    {
+      "canonical": "Phineus",
+      "gender": "M",
+      "role": "blind Thracian prophet rescued from the Harpies",
+      "forms": [
+        "Φινεύς",
+        "Φινῆος"
+      ]
+    },
+    {
+      "canonical": "Argus",
+      "gender": "M",
+      "role": "builder of the Argo (or the hundred-eyed watchman)",
+      "forms": [
+        "Ἄργος",
+        "Ἄργοιο"
+      ]
+    },
+    {
+      "canonical": "Hypsipyle",
+      "gender": "F",
+      "role": "queen of Lemnos",
+      "forms": [
+        "Ὑψιπύλη"
+      ]
+    },
+    {
+      "canonical": "Phrixus",
+      "gender": "M",
+      "role": "hero who flew to Colchis on the golden-fleeced ram",
+      "forms": [
+        "Φρίξος",
+        "Φρίξοιο"
+      ]
+    },
+    {
+      "canonical": "Pandora",
+      "gender": "F",
+      "role": "first mortal woman fashioned by Hephaestus",
+      "forms": [
+        "Πανδώρη",
+        "Πανδώρα"
+      ]
+    },
+    {
+      "canonical": "Perses",
+      "gender": "M",
+      "role": "brother of Hesiod addressed in Works and Days",
+      "forms": [
+        "Πέρσης",
+        "Πέρση"
+      ]
+    },
+    {
+      "canonical": "Cycnus",
+      "gender": "M",
+      "role": "son of Ares slain by Heracles in the Shield",
+      "forms": [
+        "Κύκνος",
+        "Κύκνοιο"
+      ]
+    },
+    {
+      "canonical": "Iolaus",
+      "gender": "M",
+      "role": "charioteer and nephew of Heracles",
+      "forms": [
+        "Ἰόλαος",
+        "Ἰολάοιο"
+      ]
+    },
+    {
+      "canonical": "Metaneira",
+      "gender": "F",
+      "role": "queen of Eleusis in the Homeric Hymn to Demeter",
+      "forms": [
+        "Μετάνειρα"
+      ]
+    },
+    {
+      "canonical": "Celeus",
+      "gender": "M",
+      "role": "king of Eleusis",
+      "forms": [
+        "Κελεός"
+      ]
+    },
+    {
+      "canonical": "Demophon",
+      "gender": "M",
+      "role": "infant prince of Eleusis nursed by Demeter",
+      "forms": [
+        "Δημοφόων"
+      ]
+    },
+    {
+      "canonical": "Triptolemus",
+      "gender": "M",
+      "role": "Eleusinian prince taught agriculture by Demeter",
+      "forms": [
+        "Τριπτόλεμος"
+      ]
+    },
+    {
+      "canonical": "Pirithous",
+      "gender": "M",
+      "role": "king of the Lapiths, friend of Theseus",
+      "forms": [
+        "Πειρίθοος",
+        "Πειριθόοιο"
+      ]
+    },
+    {
+      "canonical": "Theseus",
+      "gender": "M",
+      "role": "Athenian hero, son of Aegeus",
+      "forms": [
+        "Θησεύς",
+        "Θησῆος",
+        "Αἰγεΐδης"
+      ]
+    },
+    {
+      "canonical": "Caeneus",
+      "gender": "M",
+      "role": "invulnerable Lapith warrior",
+      "forms": [
+        "Καινεύς"
+      ]
+    },
+    {
+      "canonical": "Dryas",
+      "gender": "M",
+      "role": "Lapith chieftain",
+      "forms": [
+        "Δρύας"
+      ]
+    },
+    {
+      "canonical": "Exadius",
+      "gender": "M",
+      "role": "Lapith chieftain in Iliad 1.264",
+      "forms": [
+        "Ἐξάδιος"
+      ]
+    },
+    {
+      "canonical": "Achaeans",
+      "gender": "Pl",
+      "role": "the Greeks at Troy",
+      "forms": [
+        "Ἀχαιοί",
+        "Ἀχαιός",
+        "Ἀχαιῶν",
+        "Ἀχαιοῖς",
+        "Ἀχαιοῖσι",
+        "Ἀχαιούς",
+        "Παναχαιοί",
+        "Ἀχαιΐδες"
+      ]
+    },
+    {
+      "canonical": "Danaans",
+      "gender": "Pl",
+      "role": "the Greeks at Troy",
+      "forms": [
+        "Δαναοί",
+        "Δαναός",
+        "Δαναῶν",
+        "Δαναοῖσι",
+        "Δαναούς"
+      ]
+    },
+    {
+      "canonical": "Argives",
+      "gender": "Pl",
+      "role": "the Greeks at Troy (from Argos)",
+      "forms": [
+        "Ἀργεῖοι",
+        "Ἀργεῖος",
+        "Ἀργείων",
+        "Ἀργείοισι",
+        "Ἀργείους"
+      ]
+    },
+    {
+      "canonical": "Myrmidons",
+      "gender": "Pl",
+      "role": "Thessalian warriors led by Achilles",
+      "forms": [
+        "Μυρμιδόνες",
+        "Μυρμιδών",
+        "Μυρμιδόνων",
+        "Μυρμιδόνεσσι",
+        "Μυρμιδόνας"
+      ]
+    },
+    {
+      "canonical": "Trojans",
+      "gender": "Pl",
+      "role": "people and defenders of Troy",
+      "forms": [
+        "Τρῶες",
+        "Τρώς",
+        "Τρώων",
+        "Τρωσί",
+        "Τρώεσσι",
+        "Τρῶας",
+        "Τρῳαί"
+      ]
+    },
+    {
+      "canonical": "Dardanians",
+      "gender": "Pl",
+      "role": "Trojans / people of Dardania led by Aeneas",
+      "forms": [
+        "Δάρδανοι",
+        "Δαρδάνων",
+        "Δαρδανίωνες"
+      ]
+    },
+    {
+      "canonical": "Lycians",
+      "gender": "Pl",
+      "role": "Trojan allies from Lycia led by Sarpedon and Glaucus",
+      "forms": [
+        "Λύκιοι",
+        "Λυκίων"
+      ]
+    },
+    {
+      "canonical": "Thracians",
+      "gender": "Pl",
+      "role": "allies from Thrace",
+      "forms": [
+        "Θρῇκες",
+        "Θρῆκες",
+        "Θρῃκῶν"
+      ]
+    },
+    {
+      "canonical": "Ethiopians",
+      "gender": "Pl",
+      "role": "blameless distant people visited by the gods",
+      "forms": [
+        "Αἰθίοπες",
+        "Αἰθιοπεύς",
+        "Αἰθιόπων",
+        "Αἰθιοπῆας"
+      ]
+    },
+    {
+      "canonical": "Phaeacians",
+      "gender": "Pl",
+      "role": "seafaring people of Scheria",
+      "forms": [
+        "Φαίηκες",
+        "Φαιήκων",
+        "Φαίηξ"
+      ]
+    },
+    {
+      "canonical": "Titans",
+      "gender": "Pl",
+      "role": "older generation of gods imprisoned in Tartarus",
+      "forms": [
+        "Τιτῆνες",
+        "Τιτᾶνες",
+        "Τιτήνων"
+      ]
+    },
+    {
+      "canonical": "Centaurs",
+      "gender": "Pl",
+      "role": "wild mountain-beasts of Thessaly (Pheres)",
+      "forms": [
+        "Κένταυροι",
+        "Φῆρες"
+      ]
+    },
+    {
+      "canonical": "Minyans",
+      "gender": "Pl",
+      "role": "the Argonauts",
+      "forms": [
+        "Μινύαι",
+        "Μινυάων"
+      ]
+    },
+    {
+      "canonical": "Colchians",
+      "gender": "Pl",
+      "role": "people of Colchis ruled by Aeetes",
+      "forms": [
+        "Κόλχοι",
+        "Κόλχων"
+      ]
+    },
+    {
+      "canonical": "Amazons",
+      "gender": "Pl",
+      "role": "warrior women",
+      "forms": [
+        "Ἀμαζόνες",
+        "Ἀμαζόνων"
+      ]
+    },
+    {
+      "canonical": "Olympians",
+      "gender": "Pl",
+      "role": "the gods dwelling on Mount Olympus",
+      "forms": [
+        "Ὀλύμπιοι",
+        "Ὀλυμπίων",
+        "Οὐρανίωνες"
+      ]
+    },
+    {
+      "canonical": "Troy / Ilium",
+      "gender": "Place",
+      "role": "citadel of Priam in the Troad",
+      "forms": [
+        "Τροίη",
+        "Τροία",
+        "Τροίης",
+        "Ἴλιος",
+        "Ἴλιον",
+        "Ἰλίου",
+        "Πέργαμος"
+      ]
+    },
+    {
+      "canonical": "Olympus",
+      "gender": "Place",
+      "role": "mountain home of the gods",
+      "forms": [
+        "Ὄλυμπος",
+        "Οὔλυμπος",
+        "Ὀλύμποιο",
+        "Οὐλύμποιο",
+        "Ὀλύμπου"
+      ]
+    },
+    {
+      "canonical": "Phthia",
+      "gender": "Place",
+      "role": "homeland of Achilles in Thessaly",
+      "forms": [
+        "Φθίη",
+        "Φθίης",
+        "Φθίῃ",
+        "Φθίην"
+      ]
+    },
+    {
+      "canonical": "Pylos",
+      "gender": "Place",
+      "role": "kingdom of Nestor in the Peloponnese",
+      "forms": [
+        "Πύλος",
+        "Πύλοιο",
+        "Πύλου"
+      ]
+    },
+    {
+      "canonical": "Sparta / Lacedaemon",
+      "gender": "Place",
+      "role": "kingdom of Menelaus",
+      "forms": [
+        "Σπάρτη",
+        "Λακεδαίμων"
+      ]
+    },
+    {
+      "canonical": "Mycenae",
+      "gender": "Place",
+      "role": "kingdom of Agamemnon",
+      "forms": [
+        "Μυκήνη",
+        "Μυκῆναι",
+        "Μυκηνάων"
+      ]
+    },
+    {
+      "canonical": "Argos",
+      "gender": "Place",
+      "role": "city and region in the Peloponnese (or Greece broadly)",
+      "forms": [
+        "Ἄργος",
+        "Ἄργεος",
+        "Ἄργεϊ"
+      ]
+    },
+    {
+      "canonical": "Ithaca",
+      "gender": "Place",
+      "role": "island kingdom of Odysseus",
+      "forms": [
+        "Ἰθάκη",
+        "Ἰθάκης"
+      ]
+    },
+    {
+      "canonical": "Chryse",
+      "gender": "Place",
+      "role": "town in the Troad sacred to Apollo",
+      "forms": [
+        "Χρύση",
+        "Χρύσης",
+        "Χρύσην"
+      ]
+    },
+    {
+      "canonical": "Cilla",
+      "gender": "Place",
+      "role": "town in the Troad sacred to Apollo",
+      "forms": [
+        "Κίλλα",
+        "Κίλλαν"
+      ]
+    },
+    {
+      "canonical": "Tenedos",
+      "gender": "Place",
+      "role": "island off the Troad sacred to Apollo",
+      "forms": [
+        "Τένεδος",
+        "Τενέδοιο"
+      ]
+    },
+    {
+      "canonical": "Lemnos",
+      "gender": "Place",
+      "role": "Aegean island sacred to Hephaestus",
+      "forms": [
+        "Λῆμνος",
+        "Λήμνῳ"
+      ]
+    },
+    {
+      "canonical": "Scyros",
+      "gender": "Place",
+      "role": "Aegean island where Neoptolemus was raised",
+      "forms": [
+        "Σκῦρος"
+      ]
+    },
+    {
+      "canonical": "Thebe (Hypoplacian)",
+      "gender": "Place",
+      "role": "city of Eetion sacked by Achilles",
+      "forms": [
+        "Θήβη",
+        "Θήβης",
+        "Θῆβαι"
+      ]
+    },
+    {
+      "canonical": "Mount Ida",
+      "gender": "Place",
+      "role": "mountain range overlooking Troy",
+      "forms": [
+        "Ἴδη",
+        "Ἴδης",
+        "Γάργαρον"
+      ]
+    },
+    {
+      "canonical": "Scamander / Xanthus",
+      "gender": "Place",
+      "role": "river of the Trojan plain",
+      "forms": [
+        "Σκάμανδρος",
+        "Ξάνθος"
+      ]
+    },
+    {
+      "canonical": "Simois",
+      "gender": "Place",
+      "role": "river of the Trojan plain",
+      "forms": [
+        "Σιμόεις",
+        "Σιμόεντος"
+      ]
+    },
+    {
+      "canonical": "Hellespont",
+      "gender": "Place",
+      "role": "strait between the Troad and Thrace",
+      "forms": [
+        "Ἑλλήσποντος"
+      ]
+    },
+    {
+      "canonical": "Colchis / Aea",
+      "gender": "Place",
+      "role": "kingdom of Aeetes at the eastern Black Sea",
+      "forms": [
+        "Κολχίς",
+        "Αἶα",
+        "Φᾶσις"
+      ]
+    },
+    {
+      "canonical": "Iolcus",
+      "gender": "Place",
+      "role": "Thessalian port of the Argo",
+      "forms": [
+        "Ἰωλκός"
+      ]
+    },
+    {
+      "canonical": "Mount Pelion",
+      "gender": "Place",
+      "role": "Thessalian mountain home of Chiron",
+      "forms": [
+        "Πήλιον"
+      ]
+    },
+    {
+      "canonical": "Tartarus",
+      "gender": "Place",
+      "role": "deep abyss beneath Hades",
+      "forms": [
+        "Τάρταρος",
+        "Ταρτάρου"
+      ]
+    },
+    {
+      "canonical": "Delos",
+      "gender": "Place",
+      "role": "sacred island birthplace of Apollo and Artemis",
+      "forms": [
+        "Δῆλος",
+        "Δήλοιο"
+      ]
+    },
+    {
+      "canonical": "Pytho / Delphi",
+      "gender": "Place",
+      "role": "oracle sanctuary of Apollo",
+      "forms": [
+        "Πυθώ",
+        "Πυθοῖ",
+        "Παρνησός"
+      ]
+    },
+    {
+      "canonical": "Eleusis",
+      "gender": "Place",
+      "role": "sanctuary of Demeter in Attica",
+      "forms": [
+        "Ἐλευσίς",
+        "Ἐλευσῖνος"
+      ]
+    }
+  ]
+}

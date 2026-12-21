@@ -154,8 +154,10 @@ _JUNK_STUDY_GLOSS_RE = re.compile(
     r"pa\.?\s+(?:iterative|aor|impf|pf|fut|pres)\b|"
     r"root\b|is\s+the\s+root\b|(?:is\s+)?(?:syncopated|redupl\.?)\b|c\.\s+|for\s+the\b|for\s+words\s+compounded\s+with\b|"
     r"cf\.?|see\b|v\.|=\s*|dim\.\s+of|fem\.\s+of|masc\.\s+of|neut\.\s+of|contr\.\s+for|late\s+form|"
+    r"collat\.?\s*form\b|collat\.?$|only\s+(?:aor|pf|impf|fut|pres|mid|pass|in\s+phrase)\b|"
     r"form\s+of|also\s+written|apocop\.?\s+for\b|cret\.?\s+for\b|cognate\s+with\b|folld\.?\s+by\b|"
     r"an\s+abbreviated\s+form\b|properly\s+(?:imperat|a\s+part)\b|"
+    r"[123]\s+(?:sing|sg|pl|du)\.?\b|"
     r"(?:[123]\s+)?(?:sing|pl|du)\.?\s+(?:pa|aor|pf|plupf|impf|fut|pres|opt|subj|ind|imp|mid|pass|act|iterat)\.?|"
     r"so\s+in\s+mid|of\s+(?:persons|(?:other\s+)?(?:deities|gods|things|places))\b|a_copul\b|deriv\.?\s+uncertain|"
     r"the\s+(?:first|second|last|final|penult\.?)\s+(?:syllable|fem|masc|neut|is)\b|"
@@ -173,12 +175,14 @@ _JUNK_STUDY_GLOSS_RE = re.compile(
     re.IGNORECASE,
 )
 _XREF_GREEK_RE = re.compile(
-    r"(?:^|[:\s])(?:=|see\b)\s*([\u0370-\u03ff\u1f00-\u1fff]{2,})",
+    r"(?:^|[:\s])(?:=|see\b|(?:poet(?:ic)?\.?|epic|ionic|doric|attic|aeolic|contr\.?|form)\s+for\b)\s*([\u0370-\u03ff\u1f00-\u1fff]{2,})",
     re.IGNORECASE,
 )
 _STUDY_ML_PREAMBLE_RE = re.compile(
     r"^(?:(?:orig\.|radical|lit\.|strictly|prop\.)\s*(?:sense\s*)?[,:\-]\s*|"
     r"Dep\.?\s+|"
+    r"(?:[mfn]\.,\s+)+|"
+    r"is\s+(?:aor\d?|impf|pf|fut|pres)\.?[\s,]+(?:subj|opt|ind|inf|part|imp|mid|pass|act)?\.?[\s,:]+|"
     r"Lat\.\s+[a-zA-Z\-]+[,;:\s]+|"
     r"Root\s+[^!.;:,]+[!.;:,]\s*|"
     r"(?:sing|pl|plur)\.,\s+|"
@@ -189,7 +193,9 @@ _STUDY_ML_PREAMBLE_RE = re.compile(
     re.IGNORECASE,
 )
 _STUDY_TRAILING_CITE_RE = re.compile(
-    r",?\s*\b(?:Hom|Il|Od|Hes|Hdt|Thuc|Plat|Xen|Soph|Eur|Aesch|Ar|Dem|Arist|Plut|Pind|Polyb|NT|LXX|opp|cf)\.?\s*$",
+    r"(?:,\s*|\s+)(?:Hom|Il|Od|Hes|Hdt|Thuc|Plat|Xen|Soph|Eur|Aesch|Ar|Dem|Arist|Plut|Pind|Polyb|Batr|NT|LXX|opp|cf|prov|etc)\.?\s*$"
+    r"|;\s*(?:often|usu\.?|also|as|esp\.?)\s+(?:w|c|mid|pass|act)\.?\s*$"
+    r"|;\s*the\s+word\s+needs\b.*$",
     re.IGNORECASE,
 )
 _DANGLING_TAIL_WORDS: frozenset[str] = frozenset(
@@ -223,6 +229,13 @@ _DANGLING_TAIL_WORDS: frozenset[str] = frozenset(
         "serving",
         "answering",
         "see",
+        "often",
+        "w",
+        "c",
+        "mid",
+        "pass",
+        "prov",
+        "batr",
     }
 )
 
@@ -735,14 +748,36 @@ def _compact_feats(feats: str | dict[str, str]) -> str:
                 kv[k] = v
     else:
         kv = dict(feats)
+
+    def _resolve_tense() -> str:
+        t = kv.get("Tense", "")
+        a = kv.get("Aspect", "")
+        if t == "Past":
+            if a == "Imp":
+                return "Impf"
+            if a == "Perf":
+                return "Perf"
+            return "Aor"
+        if t and t in _SHORT_FEATS["Tense"]:
+            return _SHORT_FEATS["Tense"][t]
+        if a and a in _SHORT_FEATS["Aspect"]:
+            return _SHORT_FEATS["Aspect"][a]
+        return ""
+
     out: list[str] = []
     if kv.get("VerbForm") in ("Part", "Inf"):
-        for k in ("Tense", "Voice", "VerbForm", "Case", "Number", "Gender"):
+        t_tok = _resolve_tense()
+        if t_tok:
+            out.append(t_tok)
+        for k in ("Voice", "VerbForm", "Case", "Number", "Gender"):
             val = kv.get(k)
             if val and val in _SHORT_FEATS.get(k, {}):
                 out.append(_SHORT_FEATS[k][val])
     elif "Mood" in kv or "Person" in kv:
-        for k in ("Tense", "Voice", "Mood", "Person", "Number"):
+        t_tok = _resolve_tense()
+        if t_tok:
+            out.append(t_tok)
+        for k in ("Voice", "Mood", "Person", "Number"):
             val = kv.get(k)
             if val and val in _SHORT_FEATS.get(k, {}):
                 out.append(_SHORT_FEATS[k][val])
@@ -811,7 +846,7 @@ def _lookup_gloss_offline(
 
 
 def _split_for_scaffold(
-    tokens: list[str], *, max_non_punct: int = 64, max_seg_len: int = 48
+    tokens: list[str], *, max_non_punct: int = 96, max_seg_len: int = 56
 ) -> list[list[str]]:
     segs: list[list[str]] = []
     cur: list[str] = []
@@ -832,28 +867,66 @@ def _split_for_scaffold(
     return segs
 
 
+_TRIVIAL_SCAFFOLD_LEMMAS: frozenset[str] = frozenset(
+    {"εἰμί", "πᾶς", "πολύς", "μέγας", "οὕτως", "νῦν", "ἔτι", "μάλα", "αὖ", "αὖτε", "δή", "ἄρα"}
+)
+
+
 def _compact_scaffold_for_prompt(
-    scaffold: str, *, max_lines: int = 18, max_chars: int = 950
+    scaffold: str, *, max_lines: int = 38, max_chars: int = 2600
 ) -> str:
+    """Keep high-value morphosyntactic & lexical items across the entire passage.
+
+    Unlike blind prefix truncation (which dropped trailing lines of 5–8 line verse
+    blocks), this retains tmesis, simile guards, onomasticon/PROPN/NUM entries, verbs,
+    rare content nouns/adjectives, and gender-bearing pronouns across the full span
+    before falling back to common stop-lemmas if budget remains.
+    """
     if not scaffold:
         return ""
     lines = [ln.strip() for ln in scaffold.splitlines() if ln.strip()]
     content = [
         ln
         for ln in lines
-        if any(f"| {pos}" in ln for pos in ("VERB", "NOUN", "ADJ", "PROPN", "ADV", "AUX"))
+        if any(f"| {pos}" in ln for pos in ("VERB", "NOUN", "ADJ", "PROPN", "ADV", "AUX", "PRON", "NUM"))
+        or "tmesis=" in ln
+        or "obl:cmp(simile)" in ln
     ]
     chosen_pool = content if content else lines
-    out: list[str] = []
+    if len(chosen_pool) <= max_lines and sum(len(x) + 1 for x in chosen_pool) <= max_chars:
+        return "\n".join(chosen_pool)
+
+    # Priority-select while preserving original reading order
+    def _priority(ln: str) -> int:
+        if "tmesis=" in ln or "obl:cmp(simile)" in ln or "[DUAL" in ln:
+            return 0
+        if "| PROPN" in ln or "| NUM" in ln or "(M)" in ln or "(F)" in ln or ln[:1].isupper():
+            return 1
+        if "| VERB" in ln:
+            return 2
+        if "| PRON" in ln:
+            return 3
+        # Check if lemma inside brackets is a common trivial word
+        m_lem = re.search(r"\[([^\s|\]]+)", ln)
+        if m_lem and m_lem.group(1) in _TRIVIAL_SCAFFOLD_LEMMAS:
+            return 6
+        if "| NOUN" in ln:
+            return 4
+        return 5
+
+    ranked_indices = sorted(range(len(chosen_pool)), key=lambda idx: (_priority(chosen_pool[idx]), idx))
+    kept_indices: list[int] = []
     used = 0
-    for ln in chosen_pool:
-        if len(out) >= max_lines:
+    for idx in ranked_indices:
+        if len(kept_indices) >= max_lines:
             break
-        if used + len(ln) + 1 > max_chars and out:
-            break
-        out.append(ln)
+        ln = chosen_pool[idx]
+        if used + len(ln) + 1 > max_chars and kept_indices:
+            continue
+        kept_indices.append(idx)
         used += len(ln) + 1
-    return "\n".join(out)
+    kept_indices.sort()
+    return "\n".join(chosen_pool[idx] for idx in kept_indices)
 
 
 _LOCAL_NEURAL_LOCK = threading.RLock()
@@ -910,6 +983,18 @@ def _analyze_sentences_isolated_offline(
         return None
 
 
+_EPIC_PRON_GLOSS: dict[str, str] = {
+    "μιν": "him/her (3.Sg.Acc)",
+    "σφωε": "the two of them (Dual)",
+    "σφῶϊ": "you two (Dual)",
+    "σφῶϊν": "to/for you two (Dual)",
+    "νῶϊ": "we two (Dual)",
+    "νῶϊν": "to/for us two (Dual)",
+    "τώ": "the two of them (Dual)",
+    "τοῖιν": "of/to the two (Dual)",
+}
+
+
 def _build_offline_scaffold(
     text: str,
     *,
@@ -918,6 +1003,7 @@ def _build_offline_scaffold(
     """Build the morphosyntactic and lexical scaffold strictly from cached local assets."""
     from ..core.model import TokenKind
     from ..greek.tokenize import tokenize
+    from ._discourse import analyze_epic_syntax, lookup_epic_entity
 
     norm_text = unicodedata.normalize("NFC", text.strip())
     toks = [
@@ -934,52 +1020,159 @@ def _build_offline_scaffold(
     schema = "koine_proiel" if is_koine else "agdt_perseus"
 
     # Try cached grc-joint-v4 neural analysis strictly offline without mutating global facade state
-    segs = _split_for_scaffold(toks, max_non_punct=64, max_seg_len=48)
+    segs = _split_for_scaffold(toks, max_non_punct=96, max_seg_len=56)
     joint_analyses = _analyze_sentences_isolated_offline(segs, schema=schema)
     backend_used = "grc-joint-v4" if joint_analyses is not None else "baseline"
 
     items: list[str] = []
     grounding_items: list[GroundingItem] = []
+    tmesis_count = 0
+    simile_count = 0
 
     if joint_analyses is not None:
         for forms, sa in zip(segs, joint_analyses):
             n = len(forms)
+            clause_lemmas = frozenset((sa.lemma[k] or forms[k]) for k in range(n))
+            epic_syn = None
+            if is_epic:
+                epic_syn = analyze_epic_syntax(
+                    forms,
+                    list(sa.lemma),
+                    list(sa.upos),
+                    list(sa.head),
+                    list(sa.deprel),
+                    list(sa.feats),
+                    gloss_lookup=lambda cand: _lookup_study_gloss_offline(
+                        cand, lex_map, register=register
+                    ),
+                )
+                tmesis_count += len(epic_syn.tmesis_by_verb)
+                simile_count += len(epic_syn.simile_by_noun)
+
             for i in range(n):
                 upos = sa.upos[i]
                 if upos == "PUNCT":
                     continue
+                if epic_syn is not None and i in epic_syn.tmesis_preverb_indices:
+                    continue
+
                 form = forms[i]
                 lemma = sa.lemma[i] or form
-                mf = _compact_feats(sa.feats[i])
+                feats_raw = sa.feats[i]
+                kv = _parse_feats_dict(feats_raw)
+                mf = _compact_feats(feats_raw)
                 deprel = sa.deprel[i]
                 h_idx = sa.head[i]
                 head_str = "ROOT" if h_idx == 0 else (forms[h_idx - 1] if 1 <= h_idx <= n else str(h_idx))
-                g = ""
-                if upos in ("VERB", "AUX", "NOUN", "ADJ", "ADV", "PROPN"):
-                    g = _lookup_gloss_offline(lemma, lex_map, is_epic=is_epic, is_koine=is_koine, register=register)
+
+                # Handle gender-bearing / dual pronouns on epic verse (and duals everywhere)
+                is_dual = kv.get("Number") == "Dual"
+                if upos == "PRON":
+                    low_f = form.lower()
+                    if not (is_epic and (is_dual or kv.get("Gender") in ("Masc", "Fem") or low_f in _EPIC_PRON_GLOSS)):
+                        continue
+                    pron_g = _EPIC_PRON_GLOSS.get(low_f, "")
+                    if not pron_g and is_dual:
+                        pron_g = "dual (two)"
+                    elif not pron_g and kv.get("Case") in ("Nom", "Acc", "Dat") and lemma in ("ὁ", "ὅς", "οὗτος", "αὐτός"):
+                        if kv.get("Number") == "Plur":
+                            g_lbl = "they/them"
+                        else:
+                            g_lbl = {"Masc": "he/him", "Fem": "she/her"}.get(kv.get("Gender", ""), "")
+                        pron_g = f"demonstrative/pronoun ({g_lbl})" if g_lbl else ""
+                    if not pron_g:
+                        continue
+                    tag = f"{upos}:{mf}" if mf else upos
+                    if is_dual:
+                        tag += " [DUAL:two]"
+                    items.append(f"{form} [{lemma} | {tag} | {deprel}->{head_str} | '{pron_g}']")
+                    continue
+
+                if upos not in ("VERB", "AUX", "NOUN", "ADJ", "ADV", "PROPN", "NUM"):
+                    continue
+
+                # 1. Tmesis compound override (e.g. ἐκ ... ἔβαλον -> ἐκβάλλω)
+                if epic_syn is not None and i in epic_syn.tmesis_by_verb:
+                    th = epic_syn.tmesis_by_verb[i]
+                    tag = f"{upos}:{mf}" if mf else upos
+                    if is_dual:
+                        tag += " [DUAL:two]"
+                    items.append(
+                        f"{th.preverb_form} … {form} [tmesis={th.compound_lemma} | {tag} | "
+                        f"{deprel}->{head_str} | '{th.gloss}']"
+                    )
+                    continue
+
+                # 2. Simile subject guard override (e.g. ἠΰτʼ ὀμίχλη -> obl:cmp(simile))
+                display_form = form
+                display_rel = f"{deprel}->{head_str}"
+                if epic_syn is not None and i in epic_syn.simile_by_noun:
+                    sh = epic_syn.simile_by_noun[i]
+                    display_form = f"{sh.marker_form} {form}"
+                    display_rel = f"obl:cmp(simile)->{head_str}"
+
+                # 3. Context-aware gloss lookup (voice/gender/collocation + Ionic fallback + Onomasticon)
+                g = _lookup_contextual_gloss_offline(
+                    lemma,
+                    lex_map,
+                    register=register,
+                    form=form,
+                    upos=upos,
+                    feats=kv,
+                    clause_lemmas=clause_lemmas,
+                )
+                if is_epic:
+                    ent = lookup_epic_entity(
+                        form,
+                        lemma,
+                        gender=kv.get("Gender"),
+                        number=kv.get("Number"),
+                        prefer_person=(upos == "PROPN" or form[:1].isupper()),
+                    )
+                    if ent is not None and (
+                        upos == "PROPN"
+                        or form[:1].isupper()
+                        or ent.canonical in ("Patroclus", "Briareus / Aegaeon", "Chryses", "Chryseis", "Briseis", "Thetis")
+                    ):
+                        raw_ent = f"{ent.short_label}: {ent.role}" if ent.role else ent.short_label
+                        g = _trim_gloss_word_boundary(raw_ent, max_len=52)
+
                 tag = f"{upos}:{mf}" if mf else upos
+                if is_dual:
+                    tag += " [DUAL:two]"
+                if epic_syn is not None and i in epic_syn.prodrop_verbs:
+                    display_rel += " [pro-drop subject from discourse]"
                 line = (
-                    f"{form} [{lemma} | {tag} | {deprel}->{head_str} | '{g}']"
+                    f"{display_form} [{lemma} | {tag} | {display_rel} | '{g}']"
                     if g
-                    else f"{form} [{lemma} | {tag} | {deprel}->{head_str}]"
+                    else f"{display_form} [{lemma} | {tag} | {display_rel}]"
                 )
                 items.append(line)
-                if len(items) >= 48:
+                if len(items) >= 72:
                     break
-            if len(items) >= 48:
+            if len(items) >= 72:
                 break
     else:
         # Pure-stdlib baseline fallback when grc-joint is not installed/cached
         from ..greek.lemmatize import lemmatize
         from ..greek.pos import pos_tag
 
-        words = [t for t in toks if any(ch.isalpha() for ch in t)][:48]
+        words = [t for t in toks if any(ch.isalpha() for ch in t)][:64]
+        clause_lemmas = frozenset(lemmatize(w) or w for w in words)
         for form in words:
             lemma = lemmatize(form) or form
             upos = pos_tag(form) or "X"
             g = ""
             if upos in ("VERB", "AUX", "NOUN", "ADJ", "ADV", "PROPN"):
-                g = _lookup_gloss_offline(lemma, lex_map, is_epic=is_epic, is_koine=is_koine, register=register)
+                g = _lookup_contextual_gloss_offline(
+                    lemma,
+                    lex_map,
+                    register=register,
+                    form=form,
+                    upos=upos,
+                    feats={},
+                    clause_lemmas=clause_lemmas,
+                )
             line = f"{form} [{lemma} | {upos} | '{g}']" if g else f"{form} [{lemma} | {upos}]"
             items.append(line)
 
@@ -999,6 +1192,8 @@ def _build_offline_scaffold(
         "schema": schema,
         "lexica": sorted(lex_map.keys()),
         "scaffold_lines": len(compact.splitlines()) if compact else 0,
+        "tmesis_hits": tmesis_count,
+        "simile_guards": simile_count,
     }
     return compact, runtime, tuple(grounding_items)
 
@@ -1093,6 +1288,101 @@ def _load_study_lexica_offline() -> dict[str, Any]:
     return loaded
 
 
+_DIALECT_LEMMA_EQUIV: dict[str, tuple[str, ...]] = {
+    "ὀρεύς": ("οὐρεύς",),
+    "οὐρεύς": ("ὀρεύς",),
+    "ὁμίχλη": ("ὀμίχλη",),
+    "ὀμίχλη": ("ὁμίχλη",),
+    "ἔισος": ("ἐΐση", "ἴσος", "εἶσος"),
+    "ἐΐση": ("ἴσος", "ἔισος"),
+    "σκίδνημι": ("σκεδάννυμι",),
+    "σκεδάννυμι": ("σκίδνημι",),
+    "προβούλομαι": ("προβέβουλα", "βούλομαι"),
+    "εἰρύομαι": ("ἐρύομαι", "ἐρύω"),
+    "ἐρύομαι": ("εἰρύομαι", "ἐρύω"),
+    "νοῦσος": ("νόσος",),
+    "νόσος": ("νοῦσος",),
+    "ξεῖνος": ("ξένος",),
+    "ξένος": ("ξεῖνος",),
+    "μοῦνος": ("μόνος",),
+    "μόνος": ("μοῦνος",),
+    "οὔνομα": ("ὄνομα",),
+    "νηῦς": ("ναῦς",),
+    "ναῦς": ("νηῦς",),
+    "ἰητήρ": ("ἰατρός",),
+    "θώρηξ": ("θώραξ",),
+    "πρήσσω": ("πράσσω",),
+    "κεῖνος": ("ἐκεῖνος",),
+    "γούνατα": ("γόνυ",),
+    "δοῦρυ": ("δόρυ",),
+    "πόλις": ("πτόλις",),
+    "πόλεμος": ("πτόλεμος",),
+    "γαίω": ("γαίων",),
+    "εἶμι": ("εἶμι",),
+}
+
+_NAUTICAL_COLLOCATES: frozenset[str] = frozenset(
+    {"ναῦς", "νηῦς", "πρυμνήσιος", "λιμήν", "πλέω", "ἅλς", "θάλασσα", "πόντος", "ἱστίον", "ἐκβάλλω", "βάλλω", "ἱστός"}
+)
+_WEALTH_MATERIAL_COLLOCATES: frozenset[str] = frozenset(
+    {"χρυσός", "χρύσεος", "ἄργυρος", "ἤλεκτρον", "χαλκός", "κλίνη", "οἰκία", "θρόνος", "τράπεζα", "στέφανος"}
+)
+_BOTANICAL_COLLOCATES: frozenset[str] = frozenset(
+    {"πόα", "κλών", "φύλλον", "ἄνθος", "ῥίζα", "καρπός", "βλαστός", "στέλεχος", "δένδρον", "ἕρπω"}
+)
+
+
+def _toggle_initial_breathing(word: str) -> str:
+    """Flip initial smooth<->rough breathing (e.g., ὁμίχλη <-> ὀμίχλη)."""
+    if not word:
+        return ""
+    nfd = unicodedata.normalize("NFD", word)
+    out = list(nfd)
+    changed = False
+    for idx in range(1, min(len(out), 4)):
+        if unicodedata.category(out[idx]) != "Mn":
+            break
+        if out[idx] == "\u0313":
+            out[idx] = "\u0314"
+            changed = True
+            break
+        if out[idx] == "\u0314":
+            out[idx] = "\u0313"
+            changed = True
+            break
+    return unicodedata.normalize("NFC", "".join(out)) if changed else ""
+
+
+def _dialect_lemma_candidates(lemma: str) -> list[str]:
+    """Generate ordered primary + voice + Ionic/Attic/breathing lookup candidates."""
+    cands: list[str] = []
+
+    def _add(w: str) -> None:
+        nfc = unicodedata.normalize("NFC", w.strip())
+        if nfc and nfc not in cands:
+            cands.append(nfc)
+
+    _add(lemma)
+    for eq in _DIALECT_LEMMA_EQUIV.get(lemma, ()):
+        _add(eq)
+    if lemma.endswith("ω") and len(lemma) > 2:
+        _add(lemma[:-1] + "ομαι")
+    elif lemma.endswith("ομαι") and len(lemma) > 5:
+        _add(lemma[:-4] + "ω")
+    if lemma.startswith("ξυν") and len(lemma) > 4:
+        _add("συν" + lemma[3:])
+    elif lemma.startswith("συν") and len(lemma) > 4:
+        _add("ξυν" + lemma[3:])
+    if "σσ" in lemma:
+        _add(lemma.replace("σσ", "ττ"))
+    elif "ττ" in lemma:
+        _add(lemma.replace("ττ", "σσ"))
+    alt_br = _toggle_initial_breathing(lemma)
+    if alt_br:
+        _add(alt_br)
+    return cands
+
+
 def _lookup_study_gloss_offline(
     lemma: str,
     lex_map: dict[str, Any],
@@ -1120,11 +1410,7 @@ def _lookup_study_gloss_offline(
     else:
         order = ("dodson", "abbott-smith", "middle-liddell", "lsj", "cunliffe", "autenrieth")
 
-    lemma_cands = [lemma]
-    if lemma.endswith("ω") and len(lemma) > 2:
-        lemma_cands.append(lemma[:-1] + "ομαι")
-    elif lemma.endswith("ομαι") and len(lemma) > 5:
-        lemma_cands.append(lemma[:-4] + "ω")
+    lemma_cands = _dialect_lemma_candidates(lemma)
 
     xref_targets: list[str] = []
     for lid in order:
@@ -1187,13 +1473,112 @@ def _lookup_study_gloss_offline(
         if concise and not _JUNK_STUDY_GLOSS_RE.match(concise):
             return concise
 
-    # 1-hop fallback for pure cross-reference entries (e.g. ἑλώριον -> '= ἕλωρ' -> 'spoil, prey')
-    if _depth == 0:
+    # Up to 2-hop fallback for pure cross-reference entries (e.g. δέρας -> '= δέρος' -> 'poetic for δέρμα')
+    if _depth < 2:
         for xr_lem in xref_targets:
-            resolved = _lookup_study_gloss_offline(xr_lem, lex_map, register=register, _depth=1)
+            resolved = _lookup_study_gloss_offline(xr_lem, lex_map, register=register, _depth=_depth + 1)
             if resolved:
                 return resolved
     return ""
+
+
+def _lookup_contextual_gloss_offline(
+    lemma: str,
+    lex_map: dict[str, Any],
+    *,
+    register: str,
+    form: str = "",
+    upos: str = "",
+    feats: dict[str, str] | None = None,
+    clause_lemmas: frozenset[str] = frozenset(),
+) -> str:
+    """Resolve clean glosses using voice, gender, stem, and domain collocates for homographs."""
+    kv = feats or {}
+    voice = kv.get("Voice", "")
+    gender = kv.get("Gender", "")
+    is_mid = voice in ("Mid", "Pass", "MidPass")
+    is_epic = register in _EPIC_REGISTERS
+    form_low = unicodedata.normalize("NFC", form.strip().lower())
+
+    # 1. Voice- & stem-disambiguated high-impact homographs
+    if lemma in ("δεύω", "δεύομαι"):
+        if is_mid or form_low.startswith(("δευομ", "ἐδευ", "δευησ")):
+            return "lack, be deprived of, fall short of"
+        return "wet, moisten, drench"
+
+    if lemma in ("δέω", "δέομαι"):
+        # Distinguish δέω I ('bind, tie, moor') vs δέω/δέομαι II ('lack, need, beg')
+        if is_mid or form_low.startswith(("δευ", "ἐδευ", "δεομ", "δεησ", "ἐδεη")):
+            return "lack, need, be in want of"
+        if form_low.startswith(("δησ", "ἔδη", "δεδ", "δῆσ")):
+            return "bind, tie, fasten, moor"
+        return "bind, tie; (mid.) lack, need"
+
+    if lemma in ("ἐρύω", "εἰρύομαι", "ἐρύομαι"):
+        if is_mid and (is_epic or form_low.startswith(("εἰρυ", "εἴρυ", "ἐρυο", "ἐρυσ"))):
+            return "guard, protect, uphold, rescue"
+
+    if lemma == "δαίνυμι" and is_mid:
+        return "feast, banquet"
+
+    if lemma == "εἶμι":
+        return "go, come, advance"
+
+    if lemma == "γαίω":
+        return "exult, glory, rejoice in"
+
+    if lemma == "προβούλομαι":
+        return "prefer, choose rather than"
+
+    if lemma == "ἀνάγω" and is_mid and (clause_lemmas & _NAUTICAL_COLLOCATES):
+        return "put to sea, set sail"
+
+    # 2. Gender-disambiguated homographs
+    if lemma == "ἅλς":
+        if gender == "Fem" or is_epic:
+            return "the sea, brine (fem.)"
+        if gender == "Masc":
+            return "salt (masc.)"
+
+    if lemma == "σκάφος":
+        if gender == "Neut" or not gender:
+            return "hull of a ship, vessel (neut.)"
+
+    # 3. Domain / collocation-disambiguated senses (Epic + Classical + Technical)
+    if lemma == "εὐνή" and (clause_lemmas & _NAUTICAL_COLLOCATES):
+        return "anchor-stone (nautical); mooring weight"
+
+    if lemma in ("δέρας", "δέρος"):
+        return "skin, hide, fleece"
+
+    if lemma in ("ῥίγιον", "ῥίγιστος", "ῥιγίων") and is_epic:
+        return "more dreadful, worse, more terrible"
+
+    if lemma in ("κνίση", "κνίσσα", "κνῖσα"):
+        return "savory fat and smoke of burnt sacrifice"
+
+    if lemma == "ἐλέφας" and (clause_lemmas & _WEALTH_MATERIAL_COLLOCATES):
+        return "ivory"
+
+    if lemma == "γόνυ" and (clause_lemmas & _BOTANICAL_COLLOCATES):
+        return "stem-node, joint of a plant"
+
+    if lemma in ("εὐήθης", "εὔηθες"):
+        return "simple-minded, foolish, naive"
+
+    if lemma == "ὀρεύς" or lemma == "οὐρεύς":
+        return "mule"
+
+    if lemma in ("ὁμίχλη", "ὀμίχλη"):
+        return "mist, fog"
+
+    if lemma in ("ἔισος", "ἐΐση"):
+        return "equal, evenly balanced, well-proportioned"
+
+    if lemma == "σκίδνημι":
+        return "scatter, disperse"
+
+    return _lookup_study_gloss_offline(lemma, lex_map, register=register)
 
 
 def build_plain_study_notes(
@@ -1278,6 +1663,7 @@ def build_plain_study_notes(
 
         for target_pos in (("VERB",), ("NOUN", "ADJ")):
             for forms, sa in zip(segs, joint_analyses):
+                clause_lemmas = frozenset((sa.lemma[k] or forms[k]) for k in range(len(forms)))
                 for i, form in enumerate(forms):
                     upos = sa.upos[i]
                     if upos not in target_pos:
@@ -1286,11 +1672,19 @@ def build_plain_study_notes(
                     lem_key = lemma.lower()
                     if lem_key in seen_lem:
                         continue
-                    gloss = _lookup_study_gloss_offline(lemma, lex_map, register=reg)
+                    kv = _parse_feats_dict(sa.feats[i])
+                    gloss = _lookup_contextual_gloss_offline(
+                        lemma,
+                        lex_map,
+                        register=reg,
+                        form=form,
+                        upos=upos,
+                        feats=kv,
+                        clause_lemmas=clause_lemmas,
+                    )
                     if not gloss:
                         continue
                     seen_lem.add(lem_key)
-                    kv = _parse_feats_dict(sa.feats[i])
                     if upos == "VERB":
                         vf = kv.get("VerbForm", "")
                         tense = _describe_tense_plain(kv)
@@ -1320,7 +1714,9 @@ def build_plain_study_notes(
         from ..greek.lemmatize import lemmatize
         from ..greek.pos import pos_tag
 
-        for form in [t for t in toks if any(ch.isalpha() for ch in t)]:
+        words = [t for t in toks if any(ch.isalpha() for ch in t)]
+        clause_lemmas = frozenset(lemmatize(w) or w for w in words)
+        for form in words:
             upos = pos_tag(form) or "X"
             if upos not in ("VERB", "NOUN", "ADJ"):
                 continue
@@ -1328,7 +1724,15 @@ def build_plain_study_notes(
             lem_key = lemma.lower()
             if lem_key in seen_lem:
                 continue
-            gloss = _lookup_study_gloss_offline(lemma, lex_map, register=reg)
+            gloss = _lookup_contextual_gloss_offline(
+                lemma,
+                lex_map,
+                register=reg,
+                form=form,
+                upos=upos,
+                feats={},
+                clause_lemmas=clause_lemmas,
+            )
             if not gloss:
                 continue
             seen_lem.add(lem_key)
@@ -1643,6 +2047,7 @@ def build_local_mt_prompt(
     tm_limit: int = 2,
     context_before: str = "",
     context_after: str = "",
+    discourse_state: str = "",
 ) -> tuple[str, dict[str, Any], tuple[GroundingItem, ...]]:
     """Build the local specialist user prompt, runtime metadata, and grounding items."""
     clean_text = unicodedata.normalize("NFC", text.strip())
@@ -1655,6 +2060,8 @@ def build_local_mt_prompt(
     reg_label = LOCAL_MT_REGISTERS[reg]
     norm_style = _normalize_style(style)
     style_line = f"Style: {LOCAL_MT_STYLES[norm_style]}\n" if norm_style else ""
+    disc_clean = unicodedata.normalize("NFC", discourse_state.strip()) if discourse_state else ""
+    disc_line = f"Discourse: {disc_clean}\n" if disc_clean else ""
 
     ctx_before = unicodedata.normalize("NFC", context_before.strip()) if context_before else ""
     ctx_after = unicodedata.normalize("NFC", context_after.strip()) if context_after else ""
@@ -1703,26 +2110,28 @@ def build_local_mt_prompt(
             "backend": "none",
             "register": reg,
             "style": norm_style,
+            "discourse_state": disc_clean,
             "lexica": [],
             "translation_memory": [m.to_dict() for m in tm_matches],
         }
-        prompt = f"Register: {reg_label}\n{style_line}{ctx_block}{target_hdr}\n{clean_text}\n\n{tm_block}Translate into English:"
+        prompt = f"Register: {reg_label}\n{style_line}{disc_line}{ctx_block}{target_hdr}\n{clean_text}\n\n{tm_block}Translate into English:"
         return prompt, runtime_raw, tuple(tm_items)
 
     scaffold, runtime, items = _build_offline_scaffold(clean_text, register=reg)
     runtime["register"] = reg
     runtime["style"] = norm_style
+    runtime["discourse_state"] = disc_clean
     runtime["translation_memory"] = [m.to_dict() for m in tm_matches]
     all_items = (*items, *tm_items)
     if not scaffold:
-        prompt = f"Register: {reg_label}\n{style_line}{ctx_block}{target_hdr}\n{clean_text}\n\n{tm_block}Translate into English:"
+        prompt = f"Register: {reg_label}\n{style_line}{disc_line}{ctx_block}{target_hdr}\n{clean_text}\n\n{tm_block}Translate into English:"
         return prompt, runtime, all_items
 
     header_src = runtime.get("backend", "grc-joint-v4")
     translate_instr = (
         "Using the grammatical analysis and surrounding context above to disambiguate morphology, syntax, "
         "subjects, and rare vocabulary, translate ONLY the target passage into accurate, natural English:"
-        if ctx_block
+        if (ctx_block or disc_line)
         else (
             "Using the grammatical analysis above to disambiguate morphology, syntax, and rare vocabulary, "
             "translate the passage into accurate, natural English:"
@@ -1731,6 +2140,7 @@ def build_local_mt_prompt(
     prompt = (
         f"Register: {reg_label}\n"
         f"{style_line}"
+        f"{disc_line}"
         f"{ctx_block}"
         f"{target_hdr}\n{clean_text}\n\n"
         f"Key Morphosyntactic & Lexical Analysis ({header_src}):\n{scaffold}\n\n"
