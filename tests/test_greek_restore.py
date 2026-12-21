@@ -388,6 +388,19 @@ def test_offline_status_and_empty_cache_guards(
     with pytest.raises(FileNotFoundError):
         use_restorer(offline=True)
 
+    # Partial or corrupted cached bundles must never report ready_offline=True.
+    monkeypatch.delenv("PYAEGEAN_GRC_RESTORE_DIR", raising=False)
+    cache_root = tmp_path / "partial_cache"
+    vocab = _build_minimal_vocab()
+    bdir = _write_fake_restore_bundle(cache_root / RESTORE_DATASET, vocab)
+    assert restore_backend_info(cache_root=cache_root)["model_downloaded"] is True
+    (bdir / "decoder.onnx").unlink()
+    partial_info = restore_backend_info(cache_root=cache_root)
+    assert partial_info["model_downloaded"] is False
+    assert partial_info["ready_offline"] is False
+    assert partial_info["error"] is not None
+
+
 
 # ── 4. End-to-End Mocked Restorer (v2 edge_ctx + v1 compat) & Registry ───────
 

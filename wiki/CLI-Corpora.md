@@ -625,7 +625,7 @@ aegean doctor
 │    │ check    │ value                     │
 ├────┼──────────┼───────────────────────────┤
 │ OK │ python   │ 3.14.4                    │
-│ OK │ pyaegean │ 0.85.1                    │
+│ OK │ pyaegean │ 0.85.2                    │
 │ OK │ platform │ Windows-11-10.0.26200-SP0 │
 └────┴──────────┴───────────────────────────┘
 …four more tables: optional extras, data store, neural model bundles, analysis cache…
@@ -651,7 +651,7 @@ aegean doctor corpus nt --json -o nt-health.json
 ### `workbench` — serve the multi-script Aegean Research Workbench locally
 
 ```bash
-aegean workbench                                            # fetch v2.1.0 build (~3.3 MB) & open in browser
+aegean workbench                                            # fetch v2.1.0 build (~3.7 MB) & open in browser
 aegean workbench --fetch-images                             # also download Linear A facsimile imagery (~116 MB)
 aegean workbench --site "Haghia Triada" --module arith      # open pre-scoped to a site and module
 aegean workbench --doc HT13                                 # jump straight to an inscription detail view
@@ -663,7 +663,7 @@ aegean workbench --state workspace.json                     # auto-load & persis
 aegean workbench --dir ../linearaworkbench/dist --auto-port # serve a local build on an OS-assigned port
 ```
 
-Fetches the SHA-256-pinned **`workbench-app-v2.1.0`** static build (~3.3 MB,
+Fetches the SHA-256-pinned **`workbench-app-v2.1.1`** static build (~3.7 MB,
 bundling self-hosted SIL OFL 1.1 **Noto Sans Aegean fonts** for Linear A,
 Linear B, Cypriot Syllabic, and Cypro-Minoan, plus Linear B `to-so` / `o-pe-ro`
 accounting reconciliation) and serves the browser UI (corpus, maps, commentary,

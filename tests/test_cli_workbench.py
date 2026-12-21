@@ -73,3 +73,27 @@ def test_command_is_wired() -> None:
     assert workbench is not None
     options = {opt for param in workbench.params for opt in param.opts}
     assert "--port" in options
+
+
+def test_backup_etag_and_conditional_header_helpers() -> None:
+    etag = _workbench._strong_etag(b'{"kind":"linear-a-workbench-backup"}')
+    assert etag.startswith('"') and etag.endswith('"') and len(etag) == 66
+
+    # If-Match: strong comparison only
+    assert _workbench._if_match_satisfied(etag, etag) is True
+    assert _workbench._if_match_satisfied(f'"other", {etag}', etag) is True
+    assert _workbench._if_match_satisfied("*", etag) is True
+    assert _workbench._if_match_satisfied("*", None) is False
+    assert _workbench._if_match_satisfied(etag, None) is False
+    assert _workbench._if_match_satisfied("", etag) is False
+    assert _workbench._if_match_satisfied("   ", etag) is False
+    assert _workbench._if_match_satisfied(f"W/{etag}", etag) is False  # weak tag fails strong match
+
+    # If-None-Match: create-only '*' and specific tag matching
+    assert _workbench._if_none_match_conflict("*", None) is False
+    assert _workbench._if_none_match_conflict("*", etag) is True
+    assert _workbench._if_none_match_conflict(etag, etag) is True
+    assert _workbench._if_none_match_conflict(f"W/{etag}", etag) is True
+    assert _workbench._if_none_match_conflict('"different"', etag) is False
+    assert _workbench._if_none_match_conflict(etag, None) is False
+

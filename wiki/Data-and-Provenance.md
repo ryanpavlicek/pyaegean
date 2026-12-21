@@ -190,7 +190,7 @@ to point any dataset at a custom mirror or local licensed copy.
 | `damos-corpus` | DAMOS Linear B corpus v2: ~5,900 tablets, transliterations + metadata | ~3 MB JSON | CC BY-NC-SA 4.0 (DAMOS: F. Aurora) | Decoded from DAMOS public API; no imagery |
 | `nt-corpus` | Greek NT (Nestle 1904): 260 chapters / ~137,800 tokens, gold lemma + Robinson morph + Strong's + UD UPOS | ~16 MB JSON | CC0-1.0 (morphology/lemmas/Strong's); base text public domain | From `biblicalhumanities/Nestle1904`; redistributable (CC0) |
 | `strongs-greek` | Extended Strong's Greek Lexicon: 11,142 Strong's & STEPBible extended entries with definitions, derivations, Hebrew equivalents, KJV usage, and root links | ~1.5 MB JSON.gz | CC BY-SA 4.0 (STEPBible TBESG CC BY 4.0 + OpenScriptures Strong's CC BY-SA) | Project-hosted derivative; rebuild: `scripts/build_strongs_greek.py` |
-| `nt-editions` | Eight Greek New Testament critical & traditional editions (`sblgnt`, `srgnt`, `bhp`, `tisch`, `wh`, `byz`, `antoniades`, `tr`; 27 books each) for word-level variant collation | ~3.3 MB JSON.gz | CC BY-SA 3.0 / CC BY 4.0 / Public Domain (SBLGNT/MorphGNT; CNTR SR, BHP & KJTR; Tischendorf 8th, Westcott–Hort, Robinson–Pierpont BYZ, Antoniades 1904) | Project-hosted derivative; rebuild: `scripts/build_nt_editions.py` |
+| `nt-editions` | Eight Greek New Testament critical & traditional editions (`sblgnt`, `srgnt`, `bhp`, `tisch`, `wh`, `byz`, `antoniades`, `tr`; 27 books each) for word-level variant collation | ~3.7 MB JSON.gz | CC BY-SA 3.0 / CC BY 4.0 / Public Domain (SBLGNT/MorphGNT; CNTR SR, BHP & KJTR; Tischendorf 8th, Westcott–Hort, Robinson–Pierpont BYZ, Antoniades 1904) | Project-hosted derivative; rebuild: `scripts/build_nt_editions.py` |
 | `nt-witnesses` | Thirteen 2nd–5th c. CE Greek NT manuscript transcriptions (`01`/ℵ, `02`/A, `03`/B, `04`/C, `05`/D, `032`/W, `P45`–`P75`) with original and corrector hands | ~2.0 MB JSON.gz | CC BY-SA 4.0 (Center for New Testament Restoration Class 1 transcriptions) | Project-hosted derivative; rebuild: `scripts/build_nt_witnesses.py` |
 | `lxx-corpus` | Septuagint (LXX) v2: all 56 Greek Old Testament & Deuterocanonical books (`tlg0527.*`, incl. Ecclesiastes; 29,470 verses, 592,436 tokens) | ~1.7 MB JSON.gz | CC BY-SA 4.0 (OpenGreekAndLatin / First1KGreek Swete 1887–1894 + Greek Wikisource Ecclesiastes) | Project-hosted derivative (`lxx-corpus-v2`; `v1` kept in `_REMOTE_HISTORY`); rebuild: `scripts/build_lxx_corpus.py` |
 | `nt-translations` | World English Bible (WEB) parallel English New Testament: all 27 books (7,948 verses) aligned to Nestle 1904 / SBLGNT refs | ~318 KB JSON.gz | Public Domain (World English Bible via eBible.org / BibleNLP) | Project-hosted (`english-translations-v1`); rebuild: `scripts/build_translations.py` |
@@ -223,7 +223,7 @@ to point any dataset at a custom mirror or local licensed copy.
 | `ddbdp-corpus` | DDbDP documentary papyri: 57,331 Greek texts / ~4.4M tokens as a SQLite database with FTS (citation, date, place, TM/HGV ids) | ~219 MB tar.gz, ~757 MB unpacked | CC BY 3.0 (DDbDP / papyri.info) | From `papyri/idp.data`; attribution required. Use `aegean db search ddbdp` or `aegean.db.stream(ddbdp_db())` instead of materializing all 4.4M tokens via `aegean.load("ddbdp")` |
 | `byzantine-corpus` | Byzantine & Early Modern Vernacular Greek: 12 literary texts (189,375 tokens, 12th–17th c.: *Digenes Akritas*, *Chronicle of Moreas*, *Ptochoprodromika*, *Poulologos*, *Apokopos*, *Erotokritos*) | ~2.5 MB JSON.gz | Public Domain / CC BY-SA 3.0 (Wikisource & Kalonaros 1940; `open-greek/byzantine-early-modern-corpus`) | Project-hosted derivative; `aegean.load("byzantine")`; rebuild: `scripts/build_byzantine_corpus.py` |
 | `homer-scholia-corpus` | Homer Multitext Project (`hmt-2026a`): normalized Venetus A *Iliad* (24 books) and Homeric *scholia* (Venetus A, Venetus B, Escorial Upsilon 1.1; 54 documents, 331,365 tokens) | ~5.5 MB JSON.gz | CC BY-NC 4.0 (Homer Multitext Project, Center for Hellenic Studies) | Project-hosted CEX extraction; `aegean.load("homer-scholia")`; NonCommercial passes to user; rebuild: `scripts/build_homer_scholia_corpus.py` |
-| `workbench-app` | Prebuilt Linear A Research Workbench `v2.1.0` static web app (archive, multi-script Aegean fonts) | ~3.3 MB tar.gz | Apache-2.0 (build); embedded Linear A data is GORILA-derived | Pinned to `workbench-app-v2.1.0`; served locally by `aegean workbench` |
+| `workbench-app` | Prebuilt Linear A Research Workbench `v2.1.1` static web app (archive, multi-script Aegean fonts) | ~3.7 MB tar.gz | Apache-2.0 (build); embedded Linear A data is GORILA-derived | Pinned to `workbench-app-v2.1.1`; served locally by `aegean workbench` |
 | `linearb-corpus` | Slot for a user-supplied licensed Linear B export (no default source) | — | bring-your-own; fetch DAMOS for an open corpus (LiBER is browse-only) | Fetch DAMOS via `aegean library install damos`. LiBER (liber.cnr.it) offers no public download or API. Import local EpiDoc via `aegean import x.xml --epidoc --script linearb`, or set `PYAEGEAN_LINEARB_CORPUS_URL` |
 
 > **License propagation:** Project-hosted derivatives keep their upstream
@@ -571,9 +571,9 @@ and Latin and the underlying edition named in the TEI header.
 
 #### The Linear A Workbench app (`workbench-app`) and bring-your-own Linear B (`linearb-corpus`)
 
-`workbench-app` is the prebuilt Linear A Research Workbench `v2.1.0` static web
-app (~3.3 MB `tar.gz`, Apache-2.0 build, multi-script Aegean fonts, GORILA-derived
-embedded Linear A data), pinned to `workbench-app-v2.1.0`, fetched on demand,
+`workbench-app` is the prebuilt Linear A Research Workbench `v2.1.1` static web
+app (~3.7 MB `tar.gz`, Apache-2.0 build, multi-script Aegean fonts, GORILA-derived
+embedded Linear A data), pinned to `workbench-app-v2.1.1`, fetched on demand,
 and served locally by `aegean workbench`.
 
 `linearb-corpus` is a bring-your-own slot with no default URL for pointing
@@ -711,7 +711,7 @@ data.cache_dir()    # e.g. WindowsPath('C:/Users/you/.cache/pyaegean')
 from aegean import data
 v = data.versions()
 
-v["package"]                                  # '0.85.1'  (installed version)
+v["package"]                                  # '0.85.2'  (installed version)
 v["bundled"]["lineara/inscriptions.json"]     # {'sha256': '4705b2b2…', 'bytes': 720766}
 v["fetched"]["nt-corpus"]
 # {'url': 'https://github.com/ryanpavlicek/pyaegean/releases/download/nt-corpus-v1/nt-corpus.json',
@@ -761,7 +761,7 @@ corpus.provenance.license
 corpus.provenance.cite()
 # 'Godart, L. & Olivier, J.-P. (1976–1985). Recueil des inscriptions en linéaire A. — https://github.com/mwenge/lineara.xyz'
 corpus.provenance.data_version
-# '0.85.1'
+# '0.85.2'
 
 corpus.to_dict()["_meta"]
 # tool, schemaVersion, scriptId, documentCount, source, license, citation

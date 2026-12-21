@@ -53,10 +53,21 @@ def _fold(s: str) -> str:
     return unicodedata.normalize("NFC", stripped).lower().replace("ς", "σ")
 
 
+_SPECIAL_CHAPTER_KEYS: dict[str, tuple[int, int, str]] = {
+    "prologue": (0, 0, "prologue"),
+    "praef": (0, 0, "praef"),
+    "0": (0, 0, "0"),
+    "iva": (1, 4, "a"),
+    "ivb": (1, 4, "b"),
+}
+_INLINE_SPECIAL_REFS: frozenset[str] = frozenset({"prologue", "praef", "iva", "ivb"})
+
+
 def _part_key(part: str) -> tuple[int, int, str]:
     low = part.strip().lower()
-    if low in ("prologue", "praef", "0"):
-        return (0, 0, low)
+    special = _SPECIAL_CHAPTER_KEYS.get(low)
+    if special is not None:
+        return special
     m = _PART_RE.match(low)
     if m:
         return (1, int(m.group(1)), m.group(2))
@@ -159,6 +170,55 @@ def _load_lxx_bundle(
     return data
 
 
+def lxx_book_chapters(book: str, *, offline: bool = True) -> list[str]:
+    """Return ordered canonical section/chapter keys present in the installed LXX book.
+
+    Preserves irregular chapter identifiers such as Esther ``prologue`` and Odes
+    ``iva``/``ivb`` (sorted cleanly into chapter 4) and reflects actual gaps in the
+    underlying edition (e.g. ``Prov`` 1–29, ``Wis`` 1–14 & 16–20). Returns ``[]``
+    when the LXX bundle is not cached offline or the book is unavailable.
+    """
+    from ._catalogs import resolve_lxx_book
+
+    try:
+        resolved = resolve_lxx_book(book)
+    except ValueError:
+        return []
+    canonical = resolved.name if hasattr(resolved, "name") else str(resolved)
+    bundle = _load_lxx_bundle(allow_fetch=not offline)
+    if bundle is None:
+        return []
+    entry = bundle.get("books", {}).get(canonical)
+    if not isinstance(entry, dict):
+        return []
+    verses = entry.get("verses") if isinstance(entry.get("verses"), dict) else entry
+    if not isinstance(verses, dict) or not verses:
+        return []
+    chapters: set[str] = set()
+    for cv in verses:
+        if str(cv).startswith("_"):
+            continue
+        ch, _, _ = str(cv).partition(".")
+        if ch.strip():
+            chapters.add(ch.strip())
+    return sorted(chapters, key=_part_key)
+
+
+def lxx_available_books(*, offline: bool = True) -> list[str]:
+    """Return canonical LXX book IDs present in the installed bundle in catalog order."""
+    from ._catalogs import _LXX_BOOKS
+
+    bundle = _load_lxx_bundle(allow_fetch=not offline)
+    if bundle is None:
+        return []
+    present = bundle.get("books", {})
+    if not isinstance(present, dict):
+        return []
+    ordered = [b for b in _LXX_BOOKS if b in present and present[b]]
+    extras = sorted(b for b in present if b not in _LXX_BOOKS and present[b])
+    return ordered + extras
+
+
 def _ensure_lxx_book(
     bundle: dict[str, Any] | None,
     required_book: str | None,
@@ -185,7 +245,7 @@ def _split_lxx_book_and_ref(
     ref: str | None,
     numbering: str,
 ) -> tuple[str | None, str | None, str]:
-    """Allow inline refs like ``load_lxx('Gen 1:1-5')`` or ``load_lxx('MT Ps 23')``."""
+    """Allow inline refs like ``load_lxx('Gen 1:1-5')`` or ``load_lxx('Odes iva')``."""
     if book is None:
         return None, ref, numbering
     raw = book.strip()
@@ -201,10 +261,10 @@ def _split_lxx_book_and_ref(
     # Handle numbered books like "1 Kgdms 1:1" or "1 Macc 2:1-5"
     if parts[0].isdigit() and len(parts) >= 3:
         tail = " ".join(parts[2:])
-        if any(ch.isdigit() for ch in tail) or tail.lower() in ("prologue", "praef"):
+        if any(ch.isdigit() for ch in tail) or tail.lower() in _INLINE_SPECIAL_REFS:
             return f"{parts[0]} {parts[1]}", tail, sys_mode
     tail = " ".join(parts[1:])
-    if any(ch.isdigit() for ch in tail) or tail.lower() in ("prologue", "praef"):
+    if any(ch.isdigit() for ch in tail) or tail.lower() in _INLINE_SPECIAL_REFS:
         return parts[0], tail, sys_mode
     return raw, None, sys_mode
 

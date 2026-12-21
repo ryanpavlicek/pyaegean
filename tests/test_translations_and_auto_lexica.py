@@ -561,3 +561,91 @@ def test_http_lexicon_deactivate_and_word_context_routes_with_hostile_inputs(
             st, err = _post(f"{srv.url}api/word", bad_word)
             assert st == 400, f"expected 400 for {bad_word!r}, got {st}: {err}"
             assert "error" in err
+
+
+def test_substantiated_classical_reference_alignment_and_near_misses(tmp_path: Path) -> None:
+    """Verify substantiated leaf_div reference conversions and strict near-miss refusals."""
+    db_path = tmp_path / "classical-translations" / "classical-translations.sqlite"
+    db_path.parent.mkdir(parents=True, exist_ok=True)
+    con = sqlite3.connect(str(db_path))
+    con.executescript(
+        """
+        CREATE TABLE works (tlg_id TEXT PRIMARY KEY, title TEXT, translator TEXT, license TEXT, strategy TEXT);
+        CREATE TABLE passages (
+            tlg_id TEXT, seq INTEGER, ref TEXT, book TEXT, line_start INTEGER, line_end INTEGER, text TEXT
+        );
+        """
+    )
+    con.executemany(
+        "INSERT INTO works VALUES (?, ?, ?, ?, ?)",
+        [
+            ("tlg0027.tlg001", "On the Mysteries", "K. J. Maidment", "CC BY-SA 4.0", "leaf_div"),
+            ("tlg9999.tlg001", "Colliding Prefixes", "Test", "CC BY-SA 4.0", "leaf_div"),
+            ("tlg0627.tlg013", "Jusjurandum", "Francis Adams", "CC BY-SA 4.0", "leaf_div"),
+            ("tlg0033.tlg001", "Olympian", "D. A. Svarlien", "CC BY-SA 4.0", "leaf_div"),
+            ("tlg0007.tlg121", "Lives", "H. N. Fowler", "CC BY-SA 4.0", "leaf_div"),
+            ("tlg0543.tlg001", "Histories", "E. S. Shuckburgh", "CC BY-SA 4.0", "leaf_div"),
+            ("tlg0199.tlg001", "Epinicians", "D. A. Svarlien", "CC BY-SA 4.0", "card"),
+        ],
+    )
+    con.executemany(
+        "INSERT INTO passages VALUES (?, ?, ?, ?, ?, ?, ?)",
+        [
+            # Andocides unique rhetorical prefixes -> matches 1, 2
+            ("tlg0027.tlg001", 1, "Intro.1", "Intro", 1, 1, "Opening speech section 1."),
+            ("tlg0027.tlg001", 2, "Narrative_Proof.2", "Narrative_Proof", 2, 2, "Section 2 proof."),
+            # Near-miss: duplicate numeric suffix '1' across Intro.1 and Body.1 -> MUST refuse!
+            ("tlg9999.tlg001", 1, "Intro.1", "Intro", 1, 1, "Modern preface 1."),
+            ("tlg9999.tlg001", 2, "Body.1", "Body", 1, 1, "Speech body 1."),
+            # Hippocrates Oath: 'oath' -> '1'
+            ("tlg0627.tlg013", 1, "1", "", 1, 1, "I swear by Apollo the physician."),
+            # Pindar parent-unit grouping: 1.1..1.3 -> 1 attached once with range label
+            ("tlg0033.tlg001", 1, "1", "", 1, 1, "Best is water."),
+            # Ps.-Plutarch: numeric 1.1 -> 1 matches, non-numeric 'intro' stays excluded
+            ("tlg0007.tlg121", 1, "intro", "", None, None, "Modern translator introduction."),
+            ("tlg0007.tlg121", 2, "1", "", 1, 1, "Antiphon the son of Sophilus."),
+            # Polybius: Book 1 aligns, Book 8 (Büttner-Wobst vs Hultsch mismatch) MUST stay unmapped!
+            ("tlg0543.tlg001", 1, "1.1", "1", 1, 1, "Had previous chroniclers neglected history."),
+            ("tlg0543.tlg001", 2, "8.1", "8", 1, 1, "Mismatched Hultsch book 8 fragment."),
+            # Bacchylides corrupted book="" card -> MUST stay None!
+            ("tlg0199.tlg001", 1, "1", "", 1, 150, "Corrupted card lacking poem number."),
+        ],
+    )
+    con.commit()
+    con.close()
+
+    # 1. Andocides unique rhetorical prefixes match cleanly
+    andoc = tr.lookup_classical_translations("tlg0027.tlg001", ["1", "2"], cdir=tmp_path)
+    assert andoc is not None
+    assert andoc.by_ref == {"1": "Opening speech section 1.", "2": "Section 2 proof."}
+
+    # 2. Near-miss duplicate numeric suffix MUST NOT blindly strip prefixes
+    assert tr.lookup_classical_translations("tlg9999.tlg001", ["1"], cdir=tmp_path) is None
+
+    # 3. Hippocrates Oath alias
+    oath = tr.lookup_classical_translations("tlg0627.tlg013", ["oath"], cdir=tmp_path)
+    assert oath is not None and oath.by_ref == {"oath": "I swear by Apollo the physician."}
+
+    # 4. Pindar parent grouping attaches once with full range label
+    pind = tr.lookup_classical_translations("tlg0033.tlg001", ["1.1", "1.2", "1.3"], cdir=tmp_path)
+    assert pind is not None
+    assert pind.by_ref == {"1.1": "Best is water."}
+    assert pind.range_labels == {"1.1": "1.1–1.3"}
+
+    # 5. Ps.-Plutarch matches 1.1 -> 1 and ignores non-numeric intro
+    pspl = tr.lookup_classical_translations("tlg0007.tlg121", ["intro.1", "1.1"], cdir=tmp_path)
+    assert pspl is not None and pspl.by_ref == {"1.1": "Antiphon the son of Sophilus."}
+
+    # 6. Polybius maps Books 1–5 ONLY and refuses Books 6–39
+    poly = tr.lookup_classical_translations(
+        "tlg0543.tlg001", ["1.1.1", "1.1.2", "8.1.1", "8.1.2"], cdir=tmp_path
+    )
+    assert poly is not None
+    assert poly.by_ref == {"1.1.1": "Had previous chroniclers neglected history."}
+    assert poly.range_labels == {"1.1.1": "1.1.1–1.1.2"}
+    assert "8.1.1" not in poly.by_ref
+    assert tr.lookup_classical_translations("tlg0543.tlg001", ["8.1.1"], cdir=tmp_path) is None
+
+    # 7. Bacchylides corrupted card extraction stays None
+    assert tr.lookup_classical_translations("tlg0199.tlg001", ["1.1", "1.2"], cdir=tmp_path) is None
+

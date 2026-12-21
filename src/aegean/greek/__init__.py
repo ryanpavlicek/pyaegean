@@ -53,8 +53,10 @@ if TYPE_CHECKING:
     from . import bible
     from .bible._editions import load_nt
     from ..scripts.greek._collections import (
+        ambiguous_tlgs,
         collection_works,
         collections,
+        edition_candidates,
         load_collection,
         load_collection_work,
         resolve_collection_work,
@@ -76,7 +78,12 @@ if TYPE_CHECKING:
         list_annotation_profiles,
         list_domain_profiles,
     )
-    from .runtime import GreekPipeline, GreekPipelineConfig, default_pipeline
+    from .runtime import (
+        GreekPipeline,
+        GreekPipelineConfig,
+        default_pipeline,
+        load_offline_neural_pipeline,
+    )
     from .constructions import (
         CONSTRUCTION_CATALOG,
         ConstructionMatch,
@@ -235,6 +242,7 @@ from .joint import (
     iter_analyze_sentences,
     disable_neural_pipeline,
     neural_backend_info,
+    offline_status as neural_offline_status,
     use_neural_pipeline,
 )
 from .annotate import annotate_corpus
@@ -417,13 +425,24 @@ def __getattr__(name: str) -> Any:
     the instance API still has normal module semantics, while plain
     ``import aegean`` does not pay for its configuration machinery.
     """
-    if name in {"GreekPipeline", "GreekPipelineConfig", "default_pipeline"}:
-        from .runtime import GreekPipeline, GreekPipelineConfig, default_pipeline
+    if name in {
+        "GreekPipeline",
+        "GreekPipelineConfig",
+        "default_pipeline",
+        "load_offline_neural_pipeline",
+    }:
+        from .runtime import (
+            GreekPipeline,
+            GreekPipelineConfig,
+            default_pipeline,
+            load_offline_neural_pipeline,
+        )
 
         exports = {
             "GreekPipeline": GreekPipeline,
             "GreekPipelineConfig": GreekPipelineConfig,
             "default_pipeline": default_pipeline,
+            "load_offline_neural_pipeline": load_offline_neural_pipeline,
         }
         globals().update(exports)
         return exports[name]
@@ -445,8 +464,10 @@ def __getattr__(name: str) -> Any:
         globals()["load_nt"] = fn
         return fn
     if name in {
+        "ambiguous_tlgs",
         "collections",
         "collection_works",
+        "edition_candidates",
         "load_collection",
         "load_collection_work",
         "resolve_collection_work",
@@ -615,6 +636,7 @@ __all__ = [
     "GreekPipeline",
     "GreekPipelineConfig",
     "default_pipeline",
+    "load_offline_neural_pipeline",
     "pos_tag",
     "pos_tags",
     "lemmatize",
@@ -650,6 +672,7 @@ __all__ = [
     "analyze_sentences",
     "iter_analyze_sentences",
     "neural_backend_info",
+    "neural_offline_status",
     "SentenceAnalysis",
     "AnalysisReceipt",
     "ModelBundleManifest",
@@ -739,8 +762,10 @@ __all__ = [
     "remove_fetched_works",
     "WorkFetchResult",
     "GitHubRateLimitError",
+    "ambiguous_tlgs",
     "collections",
     "collection_works",
+    "edition_candidates",
     "load_collection",
     "load_collection_work",
     "resolve_collection_work",

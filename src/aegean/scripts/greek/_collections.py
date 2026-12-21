@@ -31,9 +31,11 @@ from ...core.corpus import register_loader
 
 __all__ = [
     "COLLECTION_IDS",
+    "ambiguous_tlgs",
     "clear_bundle_cache",
     "collection_works",
     "collections",
+    "edition_candidates",
     "load_collection",
     "load_collection_work",
     "resolve_collection_work",
@@ -54,7 +56,16 @@ _OGC_ID_RE = re.compile(r"^ogc\d{4,}$", re.IGNORECASE)
 
 _INDEX_CACHE: dict[str, Any] | None = None
 _TLG_ALIASES_CACHE: dict[str, tuple[str, str, str]] | None = None
-_RESOLVE_INDEX_CACHE: tuple[dict[str, list[Any]], dict[str, list[list[Any]]]] | None = None
+_RESOLVE_INDEX_CACHE: (
+    tuple[
+        dict[str, Any],
+        dict[str, list[Any]],
+        dict[tuple[str, str], list[Any]],
+        dict[str, list[list[Any]]],
+        dict[str, list[list[Any]]],
+    ]
+    | None
+) = None
 _BUNDLE_CACHE_MAXSIZE: int = 1
 _BUNDLE_CACHE: OrderedDict[tuple[str, int, int], dict[str, Any]] = OrderedDict()
 
@@ -172,8 +183,10 @@ def _row_aliases(row: list[Any]) -> tuple[str, str, str]:
 
 def _row_to_dict(row: list[Any]) -> dict[str, Any]:
     en_auth, en_title, grk_title = _row_aliases(row)
+    source_key = str(row[0])
     return {
-        "work_id": str(row[0]),
+        "work_id": source_key,
+        "source_key": source_key,
         "collection": str(row[1]),
         "author": str(row[2]),
         "title": str(row[3]),
@@ -187,6 +200,36 @@ def _row_to_dict(row: list[Any]) -> dict[str, Any]:
         "correction": str(row[8]),
         "period": str(row[9]),
     }
+
+
+def _normalize_collection_filter(collection_id: str | None) -> str | None:
+    if collection_id is None:
+        return None
+    want_col = collection_id.strip().lower().removesuffix("-corpus")
+    if want_col not in COLLECTION_IDS:
+        raise ValueError(
+            f"unknown Greek collection {collection_id!r}; expected one of: "
+            + ", ".join(COLLECTION_IDS)
+        )
+    return want_col
+
+
+def _parse_spec_and_collection(spec: str, collection_id: str | None) -> tuple[str, str | None]:
+    raw = spec.strip()
+    if not raw:
+        raise ValueError("work specifier must be non-empty")
+    col_filter = _normalize_collection_filter(collection_id)
+    if ":" in raw and col_filter is None:
+        head, _, tail = raw.partition(":")
+        h_clean = head.strip().lower().removesuffix("-corpus")
+        if h_clean in COLLECTION_IDS:
+            col_filter = h_clean
+            raw = tail.strip()
+            if not raw:
+                raise ValueError(
+                    f"work specifier {spec!r} must include a work ID or title after ':'"
+                )
+    return raw, col_filter
 
 
 def collections() -> list[dict[str, Any]]:
@@ -239,20 +282,13 @@ def collection_works(
         Optional author substring filter (case- and diacritic-insensitive, e.g.
         ``'Chrysostom'``, ``'Homer'``, ``'Basilius'``, ``'Anna Comnena'``).
     query:
-        Optional multi-term search across ``work_id``, ``author``, ``title``,
-        ``english_author``, ``english_title``, ``greek_title``, and ``tlg``.
+        Optional multi-term search across ``work_id``/``source_key``, ``author``,
+        ``title``, ``english_author``, ``english_title``, ``greek_title``, and ``tlg``.
     limit:
         Maximum results to return (``0`` returns all matches).
     """
     idx = _load_index()
-    want_col: str | None = None
-    if collection_id is not None:
-        want_col = collection_id.strip().lower().removesuffix("-corpus")
-        if want_col not in COLLECTION_IDS:
-            raise ValueError(
-                f"unknown Greek collection {collection_id!r}; expected one of: "
-                + ", ".join(COLLECTION_IDS)
-            )
+    want_col = _normalize_collection_filter(collection_id)
     auth_q = _fold(author.strip()) if author and author.strip() else ""
     terms = [_fold(t) for t in query.strip().split() if t.strip()] if query and query.strip() else []
 
@@ -275,21 +311,43 @@ def collection_works(
     return out
 
 
-def _resolve_index() -> tuple[dict[str, list[Any]], dict[str, list[list[Any]]]]:
-    """Precompute O(1) exact work_id/TLG and folded title lookup maps over the 3,844 bundled works."""
+def _row_sort_key(row: list[Any]) -> tuple[str, str]:
+    """Order-independent canonical edition key: ``(source_key, collection)``."""
+    return (str(row[0]).lower(), str(row[1]).lower())
+
+
+def _resolve_index() -> tuple[
+    dict[str, list[Any]],
+    dict[tuple[str, str], list[Any]],
+    dict[str, list[list[Any]]],
+    dict[str, list[list[Any]]],
+]:
+    """Precompute exact ``source_key``, ``(collection, source_key)``, ``tlg -> candidates``,
+    and folded title lookup maps over the bundled works, sorted deterministically by
+    ``(source_key, collection)`` so results are independent of input row order."""
     global _RESOLVE_INDEX_CACHE
-    if _RESOLVE_INDEX_CACHE is not None:
-        return _RESOLVE_INDEX_CACHE
     idx = _load_index()
-    by_id: dict[str, list[Any]] = {}
+    if _RESOLVE_INDEX_CACHE is not None and _RESOLVE_INDEX_CACHE[0] is idx:
+        return (
+            _RESOLVE_INDEX_CACHE[1],
+            _RESOLVE_INDEX_CACHE[2],
+            _RESOLVE_INDEX_CACHE[3],
+            _RESOLVE_INDEX_CACHE[4],
+        )
+    by_source: dict[str, list[Any]] = {}
+    by_col_source: dict[tuple[str, str], list[Any]] = {}
+    by_tlg: dict[str, list[list[Any]]] = {}
     by_title: dict[str, list[list[Any]]] = {}
     for row in idx.get("works", ()):
         wid = str(row[0]).lower()
+        col = str(row[1]).lower()
         if wid:
-            by_id.setdefault(wid, row)
-        tlg = str(row[4] or "").lower()
+            by_source.setdefault(wid, row)
+            if col:
+                by_col_source.setdefault((col, wid), row)
+        tlg = str(row[4] or "").strip().lower()
         if tlg:
-            by_id.setdefault(tlg, row)
+            by_tlg.setdefault(tlg, []).append(row)
         en_auth, en_title, grk_title = _row_aliases(row)
         cands = {_fold(str(row[3]))}
         if en_title:
@@ -306,48 +364,154 @@ def _resolve_index() -> tuple[dict[str, list[Any]], dict[str, list[list[Any]]]]:
         for key in cands:
             if key:
                 by_title.setdefault(key, []).append(row)
-    _RESOLVE_INDEX_CACHE = (by_id, by_title)
-    return _RESOLVE_INDEX_CACHE
+
+    for tlg_rows in by_tlg.values():
+        tlg_rows.sort(key=_row_sort_key)
+    for title_rows in by_title.values():
+        title_rows.sort(key=_row_sort_key)
+
+    _RESOLVE_INDEX_CACHE = (idx, by_source, by_col_source, by_tlg, by_title)
+    return by_source, by_col_source, by_tlg, by_title
+
+
+def edition_candidates(
+    spec: str,
+    *,
+    collection_id: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return all catalogued editions matching an exact ``source_key``, TLG ID, or exact title.
+
+    Applies ``collection_id`` (or a ``collection:spec`` prefix) before selecting rows and
+    returns candidates in deterministic ``(source_key, collection)`` order regardless of
+    catalog row ordering. Returns ``[]`` when no exact ``source_key``, TLG, or exact title
+    matches.
+    """
+    raw, col_filter = _parse_spec_and_collection(spec, collection_id)
+    by_source, by_col_source, by_tlg, by_title = _resolve_index()
+    raw_low = raw.lower()
+    raw_fold = _fold(raw)
+
+    # 1. Exact source_key (collection-scoped first when requested)
+    if col_filter is not None:
+        exact_row = by_col_source.get((col_filter, raw_low))
+    else:
+        exact_row = by_source.get(raw_low)
+    if exact_row is not None:
+        return [_row_to_dict(exact_row)]
+
+    # 2. TLG ID -> all matching editions after applying collection filter
+    tlg_rows = by_tlg.get(raw_low, ())
+    if col_filter is not None:
+        tlg_rows = [r for r in tlg_rows if r[1] == col_filter]
+    if tlg_rows:
+        return [_row_to_dict(r) for r in tlg_rows]
+
+    # 3. Exact folded title -> all matching editions after applying collection filter
+    title_rows = by_title.get(raw_fold, ())
+    if col_filter is not None:
+        title_rows = [r for r in title_rows if r[1] == col_filter]
+    if title_rows:
+        return [_row_to_dict(r) for r in title_rows]
+
+    return []
+
+
+def ambiguous_tlgs(*, collection_id: str | None = None) -> dict[str, list[dict[str, Any]]]:
+    """Return ``{tlg_id: [edition_dicts, ...]}`` for every TLG ID with multiple editions.
+
+    When ``collection_id`` is provided, only collisions within that collection are
+    reported. Each edition list is ordered deterministically by ``(source_key, collection)``.
+    """
+    col_filter = _normalize_collection_filter(collection_id)
+    _by_source, _by_col_source, by_tlg, _by_title = _resolve_index()
+    out: dict[str, list[dict[str, Any]]] = {}
+    for tlg in sorted(by_tlg):
+        rows = by_tlg[tlg]
+        if col_filter is not None:
+            rows = [r for r in rows if r[1] == col_filter]
+        if len(rows) > 1:
+            out[tlg] = [_row_to_dict(r) for r in rows]
+    return out
 
 
 def resolve_collection_work(
     spec: str,
     *,
     collection_id: str | None = None,
+    strict: bool = False,
 ) -> dict[str, Any]:
-    """Resolve an ``ogc...`` ID, TLG ID, or Latin/English/Greek title query to one catalogued work."""
-    raw = spec.strip()
-    if not raw:
-        raise ValueError("work specifier must be non-empty")
+    """Resolve an exact ``ogc...`` ``source_key``, TLG ID, or Latin/English/Greek title query.
 
-    col_filter = collection_id
-    if ":" in raw and col_filter is None:
-        head, _, tail = raw.partition(":")
-        h_clean = head.strip().lower().removesuffix("-corpus")
-        if h_clean in COLLECTION_IDS:
-            col_filter = h_clean
-            raw = tail.strip()
+    Applies ``collection_id`` (or a ``collection:spec`` prefix) before selecting any row.
+    Exact ``source_key`` lookups and unique TLG IDs resolve directly. When a bare TLG ID
+    matches multiple catalogued editions in scope (e.g. ``tlg1270.tlg001`` Clearchus):
 
-    by_id, by_title = _resolve_index()
+    - With ``strict=True`` (recommended for publication and static build pipelines), raises
+      ``ValueError`` listing every candidate ``collection:source_key``.
+    - With ``strict=False`` (default compatibility mode), selects the lowest canonical
+      ``(source_key, collection)`` edition deterministically (independent of catalog row
+      order) and sets ``ambiguous_tlg=True`` plus ``edition_candidates=[...]`` on the
+      returned metadata dictionary.
+    """
+    raw, col_filter = _parse_spec_and_collection(spec, collection_id)
+    by_source, by_col_source, by_tlg, by_title = _resolve_index()
     raw_low = raw.lower()
     raw_fold = _fold(raw)
 
-    # 1. Exact work_id (ogc002060) or TLG ID (tlg2062.tlg152) in O(1)
-    id_row = by_id.get(raw_low)
-    if id_row is not None and (not col_filter or id_row[1] == col_filter):
-        return _row_to_dict(id_row)
+    # 1. Exact source_key (e.g. ogc002060), applying collection filter first
+    if col_filter is not None:
+        source_row = by_col_source.get((col_filter, raw_low))
+    else:
+        source_row = by_source.get(raw_low)
+    if source_row is not None:
+        resolved = _row_to_dict(source_row)
+        resolved["ambiguous_tlg"] = False
+        resolved["edition_candidates"] = []
+        return resolved
 
-    # 2. Exact title match (Latin OGC title, English title, Greek title, or "Author Title") in O(1)
+    # 2. Exact TLG ID (e.g. tlg2062.tlg152), applying collection filter BEFORE choosing
+    tlg_rows = by_tlg.get(raw_low, ())
+    if col_filter is not None:
+        tlg_rows = [r for r in tlg_rows if r[1] == col_filter]
+    if len(tlg_rows) == 1:
+        resolved = _row_to_dict(tlg_rows[0])
+        resolved["ambiguous_tlg"] = False
+        resolved["edition_candidates"] = []
+        return resolved
+    if len(tlg_rows) > 1:
+        candidates = [_row_to_dict(r) for r in tlg_rows]
+        if strict:
+            sample = ", ".join(
+                f"{c['collection']}:{c['source_key']} ({c['author']}: {c['title']}, "
+                f"{c['source']}, {c['license']})"
+                for c in candidates
+            )
+            raise ValueError(
+                f"ambiguous TLG {spec!r} matched {len(candidates)} editions; "
+                f"pass an exact source_key (or collection:source_key) such as: {sample}"
+            )
+        chosen = dict(candidates[0])
+        chosen["ambiguous_tlg"] = True
+        chosen["edition_candidates"] = candidates
+        return chosen
+
+    # 3. Exact title match (Latin OGC title, English title, Greek title, or "Author Title")
     exact_rows = by_title.get(raw_fold, ())
-    if col_filter:
+    if col_filter is not None:
         exact_rows = [r for r in exact_rows if r[1] == col_filter]
     if len(exact_rows) == 1:
-        return _row_to_dict(exact_rows[0])
+        resolved = _row_to_dict(exact_rows[0])
+        resolved["ambiguous_tlg"] = False
+        resolved["edition_candidates"] = []
+        return resolved
 
-    # 3. Substring / multi-term match across author + title + English/Greek aliases + work_id + tlg
+    # 4. Substring / multi-term match across author + title + English/Greek aliases + source_key + tlg
     hits = collection_works(col_filter, query=raw)
     if len(hits) == 1:
-        return hits[0]
+        hit = dict(hits[0])
+        hit["ambiguous_tlg"] = False
+        hit["edition_candidates"] = []
+        return hit
     if hits:
         title_hits = [
             h
@@ -357,12 +521,18 @@ def resolve_collection_work(
             or (h.get("greek_title") and raw_fold in _fold(h["greek_title"]))
         ]
         if len(title_hits) == 1:
-            return title_hits[0]
+            hit = dict(title_hits[0])
+            hit["ambiguous_tlg"] = False
+            hit["edition_candidates"] = []
+            return hit
         ranked = sorted(title_hits or hits, key=lambda h: (-h["tokens"], h["work_id"]))
-        sample = ", ".join(f"{h['work_id']} ({h['author']}: {h['title'][:40]})" for h in ranked[:5])
+        sample = ", ".join(
+            f"{h['collection']}:{h['source_key']} ({h['author']}: {h['title'][:40]})"
+            for h in ranked[:5]
+        )
         raise ValueError(
             f"ambiguous Greek work {spec!r} matched {len(hits)} works; "
-            f"pass an explicit work_id such as: {sample}"
+            f"pass an explicit source_key such as: {sample}"
         )
 
     scope = f" in {col_filter!r}" if col_filter else ""
@@ -470,7 +640,13 @@ def _filter_passages_by_ref(passages: list[Any], ref: str) -> list[Any]:
     return out
 
 
-def _work_entry_to_doc(wid: str, entry: dict[str, Any], *, ref: str | None = None) -> Any:
+def _work_entry_to_doc(
+    wid: str,
+    entry: dict[str, Any],
+    *,
+    ref: str | None = None,
+    collection_id: str | None = None,
+) -> Any:
     from ...core.model import Document, DocumentMeta, Token, TokenKind
     from ...greek.tokenize import tokenize
 
@@ -526,7 +702,9 @@ def _work_entry_to_doc(wid: str, entry: dict[str, Any], *, ref: str | None = Non
     lic = str(info.get("license", "") or "")
     corr = str(info.get("correction", "") or "")
     ed = str(info.get("edition", "") or "")
-    notes_list = [f"work_id={wid}"]
+    notes_list = [f"work_id={wid}", f"source_key={wid}"]
+    if collection_id:
+        notes_list.append(f"collection={collection_id}")
     if tlg:
         notes_list.append(f"tlg={tlg}")
     if ed:
@@ -565,6 +743,7 @@ def load_collection(
     ref: str | None = None,
     offline: bool = False,
     force: bool = False,
+    strict: bool = False,
 ) -> Any:
     """Load a categorized Greek corpus collection, one author, or a single work.
 
@@ -583,14 +762,20 @@ def load_collection(
     meta = bundle.get("_meta", {})
     works_map: dict[str, Any] = bundle.get("works", {})
 
+    work_license = ""
+    work_source_key = ""
     if work is not None:
-        resolved = resolve_collection_work(work, collection_id=cid)
-        wid = resolved["work_id"]
+        resolved = resolve_collection_work(work, collection_id=cid, strict=strict)
+        wid = resolved["source_key"]
         entry = works_map.get(wid)
         if entry is None:
             raise ValueError(f"work {wid!r} not found in {cid}-corpus bundle")
         selected = [(wid, entry)]
         scope_label = f"{resolved['author']}: {resolved['title']} ({wid})"
+        work_source_key = wid
+        work_license = str(
+            entry.get("_info", {}).get("license") or resolved.get("license") or ""
+        ).strip()
     elif author is not None:
         auth_fold = _fold(author.strip())
         selected = [
@@ -605,16 +790,35 @@ def load_collection(
         selected = sorted(works_map.items())
         scope_label = f"{meta.get('title', cid)} ({len(selected)} works)"
 
-    docs = [_work_entry_to_doc(wid, entry, ref=ref if work is not None else None) for wid, entry in selected]
+    docs = [
+        _work_entry_to_doc(
+            wid,
+            entry,
+            ref=ref if work is not None else None,
+            collection_id=cid,
+        )
+        for wid, entry in selected
+    ]
+    collection_license = str(
+        meta.get("license") or "CC BY-SA 4.0 / CC BY 4.0 / Public Domain"
+    )
+    prov_notes: list[str] = [
+        f"Loaded from SHA-256-pinned {cid}-corpus release asset; "
+        "per-work license, edition, and OCR correction status are preserved in Document.meta.notes."
+    ]
+    if work_source_key:
+        prov_notes.append(f"source_key={work_source_key}")
+        prov_notes.append(f"collection={cid}")
+        if work_license:
+            prov_notes.append(f"edition_license={work_license}")
+            prov_notes.append(f"collection_license={collection_license}")
+
     prov = Provenance(
         source=scope_label,
-        license=meta.get("license", "CC BY-SA 4.0 / CC BY 4.0 / Public Domain"),
+        license=work_license or collection_license,
         url=meta.get("source_repo", "https://github.com/open-greek/open-greek-corpus"),
         data_version=meta.get("source_release", meta.get("source_commit")),
-        notes=(
-            f"Loaded from SHA-256-pinned {cid}-corpus release asset; "
-            "per-work license, edition, and OCR correction status are preserved in Document.meta.notes.",
-        ),
+        notes=tuple(prov_notes),
     )
     return Corpus(docs, script_id="greek", provenance=prov)
 
@@ -626,15 +830,19 @@ def load_collection_work(
     ref: str | None = None,
     offline: bool = False,
     force: bool = False,
+    strict: bool = False,
 ) -> Any:
     """Resolve and load a single Greek work (or locus range via ``ref``) from any of the 8 collections."""
-    resolved = resolve_collection_work(work_spec, collection_id=collection_id)
+    resolved = resolve_collection_work(
+        work_spec, collection_id=collection_id, strict=strict
+    )
     return load_collection(
         resolved["collection"],
-        work=resolved["work_id"],
+        work=resolved["source_key"],
         ref=ref,
         offline=offline,
         force=force,
+        strict=strict,
     )
 
 

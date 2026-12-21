@@ -34,7 +34,12 @@ if TYPE_CHECKING:
     from .pipeline import TokenRecord
     from .sentence_segmentation import SegmenterLike
 
-__all__ = ["GreekPipeline", "GreekPipelineConfig", "default_pipeline"]
+__all__ = [
+    "GreekPipeline",
+    "GreekPipelineConfig",
+    "default_pipeline",
+    "load_offline_neural_pipeline",
+]
 
 _CONFIG_SCHEMA = 2
 _VARIANT_LABELS = {"default", "fast", "compact", "balanced"}
@@ -696,6 +701,7 @@ class GreekPipeline:
         *,
         variant: str = "default",
         force: bool = False,
+        offline: bool = False,
         expected_receipt: AnalysisReceipt | None = None,
         oov_reranker: "bool | str | LemmaRerankerConfig | None" = None,
         documentary_reconciliation: bool = False,
@@ -705,6 +711,11 @@ class GreekPipeline:
         calibration_registry: "bool | str | Path | CalibrationRegistry | dict[str, Any] | None" = None,
     ) -> GreekPipeline:
         """Load one explicit neural variant without changing the default facade.
+
+        Pass ``offline=True`` to load strictly read-only from an already-cached
+        model bundle via `aegean.data.present_paths` without calling `fetch()`,
+        creating cache directories, or touching ``.lock`` files (safe on read-only
+        mounts).
 
         Optional instance-scoped post-processing and calibration arguments configure
         this pipeline without mutating module-level globals:
@@ -733,6 +744,7 @@ class GreekPipeline:
             _load_neural_backend(
                 variant=variant,
                 force=force,
+                offline=offline,
                 expected_receipt=expected_receipt,
             ),
             oov_reranker=oov_reranker,
@@ -815,7 +827,7 @@ class GreekPipeline:
 
     @classmethod
     def from_config(
-        cls, config: GreekPipelineConfig, *, force: bool = False
+        cls, config: GreekPipelineConfig, *, force: bool = False, offline: bool = False
     ) -> GreekPipeline:
         """Recreate a pipeline and require its live configuration to match exactly."""
         if not isinstance(config, GreekPipelineConfig):
@@ -878,6 +890,7 @@ class GreekPipeline:
         candidate = cls.neural(
             variant=config.runtime_variant,
             force=force,
+            offline=offline,
             oov_reranker=opts["oov_reranker"],
             documentary_reconciliation=opts["documentary_reconciliation"],
             documentary_reconciliation_aggressive=opts["documentary_reconciliation_aggressive"],
@@ -1179,6 +1192,36 @@ def _active_backend() -> _JointModel | None:
 def default_pipeline() -> GreekPipeline:
     """The immutable instance used by the historical module-level facade."""
     return _DEFAULT
+
+
+def load_offline_neural_pipeline(
+    variant: str = "default",
+    *,
+    expected_receipt: AnalysisReceipt | None = None,
+    oov_reranker: "bool | str | LemmaRerankerConfig | None" = None,
+    documentary_reconciliation: bool = False,
+    documentary_reconciliation_aggressive: bool = False,
+    documentary_lemma_rescue: bool = False,
+    calibration: "bool | str | Path | Calibration | dict[str, Any] | None" = None,
+    calibration_registry: "bool | str | Path | CalibrationRegistry | dict[str, Any] | None" = None,
+) -> GreekPipeline:
+    """Load an isolated neural `GreekPipeline` strictly read-only from the local cache.
+
+    Equivalent to ``GreekPipeline.neural(variant=variant, offline=True, ...)``. Never
+    performs network I/O, never creates cache directories, and never writes ``.lock``
+    files, making it safe on read-only mounts and offline service deployments.
+    """
+    return GreekPipeline.neural(
+        variant=variant,
+        offline=True,
+        expected_receipt=expected_receipt,
+        oov_reranker=oov_reranker,
+        documentary_reconciliation=documentary_reconciliation,
+        documentary_reconciliation_aggressive=documentary_reconciliation_aggressive,
+        documentary_lemma_rescue=documentary_lemma_rescue,
+        calibration=calibration,
+        calibration_registry=calibration_registry,
+    )
 
 
 def _bound_pipeline() -> GreekPipeline | None:

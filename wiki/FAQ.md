@@ -81,7 +81,7 @@ Additional options:
   python -c "import aegean; print(aegean.__version__)"
   ```
 
-- **Pin a release** for reproducibility: `pip install pyaegean==0.85.1`.
+- **Pin a release** for reproducibility: `pip install pyaegean==0.85.2`.
 - **Cached datasets persist across upgrades.** Downloaded assets live in your
   cache directory (see
   [Where are downloaded/fetched files stored?](#where-are-downloadedfetched-files-stored))
@@ -389,7 +389,7 @@ proofing, semantic/hybrid search, and the Intertextual Parallels drawer), run
 [Greek Visual Browser](Greek-Browser)). For local multi-script visual
 exploration of Aegean corpora (Linear A, Linear B, Cypriot, and Cypro-Minoan),
 run `aegean workbench --corpus <id-or-path>`, which serves
-`workbench-app-v2.1.0` locally (`aegean.io.to_workbench_bundle` exports any
+`workbench-app-v2.1.1` locally (`aegean.io.to_workbench_bundle` exports any
 Aegean corpus to the multi-script bundle format).
 
 ---
@@ -491,7 +491,7 @@ local cache and work offline thereafter:
   quantized two-graph encoder + countdown decoder for exploratory exact-length
   epigraphic and papyrological lacuna restoration).
 - Optional assets: Linear A facsimile imagery (`data.fetch`) and the local
-  multi-script browser workbench (`workbench-app-v2.1.0`).
+  multi-script browser workbench (`workbench-app-v2.1.1`).
 
 Use `aegean setup` or `aegean library` to pre-fetch stages, packs, or individual
 datasets before working offline.

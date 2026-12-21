@@ -22,6 +22,7 @@ Optional bridge capabilities:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import posixpath
@@ -101,6 +102,7 @@ def _load_corpus_payload(corpus_arg: str) -> tuple[bytes, str]:
     from ..io.workbench import from_workbench_export, to_workbench_bundle
 
     path = Path(corpus_arg)
+    dataset_id: str | None = None
     if path.is_file():
         raw_text = path.read_text(encoding="utf-8-sig")
         parsed = json.loads(raw_text)
@@ -115,7 +117,8 @@ def _load_corpus_payload(corpus_arg: str) -> tuple[bytes, str]:
             corpus = Corpus.from_json(path)
     else:
         corpus = load(corpus_arg)
-    bundle = to_workbench_bundle(corpus)
+        dataset_id = corpus_arg.strip()
+    bundle = to_workbench_bundle(corpus, dataset_id=dataset_id)
     script_id = str(bundle.get("_meta", {}).get("script") or corpus.script_id or "lineara")
     return (json.dumps(bundle, ensure_ascii=False).encode("utf-8"), script_id)
 
@@ -236,6 +239,74 @@ def _resolve_path(path: str, static_dir: Path, images_dir: Path | None) -> str |
     return mapped
 
 
+def _strong_etag(data: bytes) -> str:
+    """Return a strong quoted HTTP ETag derived from exact persisted file bytes."""
+    return f'"{hashlib.sha256(data).hexdigest()}"'
+
+
+def _parse_etag_list(header_value: str) -> list[str]:
+    """Split a comma-separated HTTP ETag header value without splitting inside quotes."""
+    tags: list[str] = []
+    cur: list[str] = []
+    in_quotes = False
+    escaped = False
+    for ch in header_value:
+        if escaped:
+            cur.append(ch)
+            escaped = False
+            continue
+        if in_quotes and ch == "\\":
+            cur.append(ch)
+            escaped = True
+            continue
+        if ch == '"':
+            in_quotes = not in_quotes
+            cur.append(ch)
+            continue
+        if ch == "," and not in_quotes:
+            token = "".join(cur).strip()
+            if token:
+                tags.append(token)
+            cur = []
+            continue
+        cur.append(ch)
+    tail = "".join(cur).strip()
+    if tail:
+        tags.append(tail)
+    return tags
+
+
+def _if_match_satisfied(header_value: str, current_etag: str | None) -> bool:
+    """Strong comparison for HTTP ``If-Match`` against the persisted file's ETag."""
+    stripped = header_value.strip()
+    if not stripped:
+        return False
+    if stripped == "*":
+        return current_etag is not None
+    if current_etag is None:
+        return False
+    for tag in _parse_etag_list(stripped):
+        if tag.startswith(("W/", "w/")):
+            continue  # RFC 9110: weak ETags never satisfy strong If-Match comparison
+        if tag == current_etag:
+            return True
+    return False
+
+
+def _if_none_match_conflict(header_value: str, current_etag: str | None) -> bool:
+    """Return True when HTTP ``If-None-Match`` fails (state already exists / matches)."""
+    stripped = header_value.strip()
+    if not stripped or current_etag is None:
+        return False
+    if stripped == "*":
+        return True
+    for tag in _parse_etag_list(stripped):
+        bare = tag[2:] if tag.startswith(("W/", "w/")) else tag
+        if bare == current_etag:
+            return True
+    return False
+
+
 def _make_handler(
     static_dir: Path,
     images_dir: Path | None,
@@ -263,11 +334,16 @@ def _make_handler(
             status: int,
             payload: bytes,
             content_type: str = "application/json; charset=utf-8",
+            *,
+            headers: dict[str, str] | None = None,
         ) -> None:
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(payload)))
             self.send_header("Cache-Control", "no-store")
+            if headers:
+                for key, val in headers.items():
+                    self.send_header(key, val)
             self.end_headers()
             if payload:
                 self.wfile.write(payload)
@@ -304,7 +380,7 @@ def _make_handler(
                     self._send_bytes(404, b'{"error":"local state not enabled"}')
                 else:
                     with backup_lock:
-                        if not state_path.is_file():
+                        if not state_path.exists():
                             self.send_response(204)
                             self.send_header("Cache-Control", "no-store")
                             self.end_headers()
@@ -314,7 +390,8 @@ def _make_handler(
                         except OSError:
                             self._send_bytes(500, b'{"error":"could not read state file"}')
                             return
-                    self._send_bytes(200, data)
+                        etag = _strong_etag(data)
+                    self._send_bytes(200, data, headers={"ETag": etag})
                 return
             super().do_GET()
 
@@ -340,17 +417,57 @@ def _make_handler(
             try:
                 parsed = json.loads(raw.decode("utf-8"))
                 backup = load_workbench_backup(parsed)
-                with backup_lock:
-                    save_workbench_backup(backup, state_path)
             except (UnicodeDecodeError, ValueError) as exc:
                 msg = json.dumps({"error": str(exc)}).encode("utf-8")
                 self._send_bytes(400, msg)
                 return
+
+            if_none_match = self.headers.get("If-None-Match")
+            if_match = self.headers.get("If-Match")
+            try:
+                with backup_lock:
+                    current_etag: str | None = None
+                    if state_path.exists():
+                        current_etag = _strong_etag(state_path.read_bytes())
+
+                    if if_none_match is not None and _if_none_match_conflict(
+                        if_none_match, current_etag
+                    ):
+                        conflict_body = json.dumps(
+                            {
+                                "error": "conflict",
+                                "detail": "state file already exists on disk; reload before saving",
+                                "etag": current_etag,
+                            }
+                        ).encode("utf-8")
+                        hdrs = {"ETag": current_etag} if current_etag is not None else None
+                        self._send_bytes(412, conflict_body, headers=hdrs)
+                        return
+
+                    if if_match is not None and not _if_match_satisfied(if_match, current_etag):
+                        detail = (
+                            "state file does not exist on disk"
+                            if current_etag is None
+                            else "state file changed on disk; reload before saving"
+                        )
+                        conflict_body = json.dumps(
+                            {
+                                "error": "conflict",
+                                "detail": detail,
+                                "etag": current_etag,
+                            }
+                        ).encode("utf-8")
+                        hdrs = {"ETag": current_etag} if current_etag is not None else None
+                        self._send_bytes(412, conflict_body, headers=hdrs)
+                        return
+
+                    save_workbench_backup(backup, state_path)
+                    new_etag = _strong_etag(state_path.read_bytes())
             except OSError as exc:
                 msg = json.dumps({"error": str(exc)}).encode("utf-8")
                 self._send_bytes(500, msg)
                 return
-            self._send_bytes(200, b'{"ok":true}')
+            self._send_bytes(200, b'{"ok":true}', headers={"ETag": new_etag})
 
         def log_message(self, *args: Any) -> None:  # quiet: no per-request stderr spam
             pass

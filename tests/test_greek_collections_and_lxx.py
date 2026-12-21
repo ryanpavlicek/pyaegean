@@ -430,3 +430,300 @@ def test_collection_english_greek_aliases_and_ref_slicing(
     col_mod.clear_bundle_cache()
 
 
+# ── 4. Edition Identity, TLG Collisions, Reversed Order & Edition-Level Licenses ──
+
+
+def test_edition_identity_same_and_cross_collection_collisions_and_reversed_order(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Exact source_key, collection-first TLG resolution, strict mode, order invariance,
+    unambiguous TLG, and works without TLG IDs."""
+    from aegean.scripts.greek import _collections as col_mod
+
+    all_works = greek.collection_works()
+    assert len(all_works) == 3844
+    # Every catalog item preserves exact source_key alongside work_id, collection, and tlg
+    assert all(w["source_key"] == w["work_id"] and w["source_key"] for w in all_works)
+    no_tlg_works = [w for w in all_works if not w["tlg"]]
+    assert len(no_tlg_works) == 622
+
+    def _assert_resolution_invariants() -> None:
+        # Global ambiguous TLGs: exact 4 colliding pairs
+        amb = greek.ambiguous_tlgs()
+        assert set(amb) == {
+            "tlg1270.tlg001",  # Clearchus (hellenistic-greek: ogc000794 / ogc000795)
+            "tlg1574.tlg001",  # Persaeus (hellenistic-greek: ogc002705 / ogc002706)
+            "tlg2305.tlg001",  # Clidemus (imperial-greek: ogc000821 / hellenistic-greek: ogc000822)
+            "tlg2968.tlg001",  # Monimus (classical-greek: ogc002481 / ogc002482)
+        }
+        assert [c["source_key"] for c in amb["tlg1270.tlg001"]] == ["ogc000794", "ogc000795"]
+        assert [c["source_key"] for c in amb["tlg1574.tlg001"]] == ["ogc002705", "ogc002706"]
+        assert [c["source_key"] for c in amb["tlg2305.tlg001"]] == ["ogc000821", "ogc000822"]
+        assert [c["source_key"] for c in amb["tlg2968.tlg001"]] == ["ogc002481", "ogc002482"]
+
+        # Scoped ambiguous_tlgs applies collection filter first
+        assert set(greek.ambiguous_tlgs(collection_id="hellenistic-greek")) == {
+            "tlg1270.tlg001",
+            "tlg1574.tlg001",
+        }
+        assert greek.ambiguous_tlgs(collection_id="imperial-greek") == {}
+
+        # Same-collection Clearchus collision (ogc000794 PD vs ogc000795 CC-BY-SA-4.0)
+        c794 = greek.resolve_collection_work("ogc000794", strict=True)
+        c795 = greek.resolve_collection_work("ogc000795", strict=True)
+        assert c794["source_key"] == "ogc000794" and c794["license"] == "PD"
+        assert c795["source_key"] == "ogc000795" and c795["license"] == "CC-BY-SA-4.0"
+        assert c794["ambiguous_tlg"] is False and c795["ambiguous_tlg"] is False
+
+        # Compatibility bare-TLG lookup returns deterministic selection + explicit edition_candidates
+        compat_cl = greek.resolve_collection_work("tlg1270.tlg001")
+        assert compat_cl["source_key"] == "ogc000794"
+        assert compat_cl["ambiguous_tlg"] is True
+        assert [c["source_key"] for c in compat_cl["edition_candidates"]] == [
+            "ogc000794",
+            "ogc000795",
+        ]
+
+        # Strict mode refuses ambiguous bare TLG and lists both editions
+        with pytest.raises(ValueError, match="ogc000794") as exc_info:
+            greek.resolve_collection_work("tlg1270.tlg001", strict=True)
+        assert "ogc000795" in str(exc_info.value)
+
+        # Cross-collection Clidemus collision: collection filter applies BEFORE row selection!
+        clid_imp = greek.resolve_collection_work(
+            "tlg2305.tlg001", collection_id="imperial-greek", strict=True
+        )
+        clid_hel = greek.resolve_collection_work(
+            "tlg2305.tlg001", collection_id="hellenistic-greek", strict=True
+        )
+        assert clid_imp["source_key"] == "ogc000821" and clid_imp["collection"] == "imperial-greek"
+        assert clid_hel["source_key"] == "ogc000822" and clid_hel["collection"] == "hellenistic-greek"
+        assert clid_imp["ambiguous_tlg"] is False and clid_hel["ambiguous_tlg"] is False
+        assert greek.resolve_collection_work("hellenistic-greek:tlg2305.tlg001", strict=True)[
+            "source_key"
+        ] == "ogc000822"
+        with pytest.raises(ValueError, match="ogc000821"):
+            greek.resolve_collection_work("tlg2305.tlg001", strict=True)
+
+        # edition_candidates returns deterministic list respecting collection filter
+        assert [c["source_key"] for c in greek.edition_candidates("tlg2305.tlg001")] == [
+            "ogc000821",
+            "ogc000822",
+        ]
+        assert [
+            c["source_key"]
+            for c in greek.edition_candidates("tlg2305.tlg001", collection_id="hellenistic-greek")
+        ] == ["ogc000822"]
+
+        # Unambiguous TLG resolves cleanly in strict mode
+        iliad = greek.resolve_collection_work("tlg0012.tlg001", strict=True)
+        assert iliad["source_key"] == "ogc001826"
+        assert iliad["ambiguous_tlg"] is False
+
+        # Works without TLG IDs still resolve cleanly by source_key and title
+        sample_no_tlg = no_tlg_works[0]
+        by_skey = greek.resolve_collection_work(sample_no_tlg["source_key"], strict=True)
+        assert by_skey["source_key"] == sample_no_tlg["source_key"]
+        assert by_skey["tlg"] == ""
+
+    # Run invariants against normal catalog order
+    _assert_resolution_invariants()
+
+    # Reverse the entire catalog row order and re-verify every invariant is order-independent
+    orig_idx = col_mod._load_index()
+    reversed_idx = {
+        **orig_idx,
+        "works": list(reversed(orig_idx["works"])),
+    }
+    monkeypatch.setattr(col_mod, "_INDEX_CACHE", reversed_idx)
+    monkeypatch.setattr(col_mod, "_RESOLVE_INDEX_CACHE", None)
+    _assert_resolution_invariants()
+
+
+def test_clearchus_distinct_editions_licenses_and_alternative_tei_coexistence(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Clearchus ogc000794 (PD) and ogc000795 (CC-BY-SA-4.0) preserve distinct text and
+    edition-level licenses even when alternative TEI XML for tlg1270.tlg001 is cached."""
+    from aegean.browser import _service as svc
+    from aegean.scripts.greek import _collections as col_mod
+
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+    col_mod.clear_bundle_cache()
+    svc._CORPUS_CACHE.clear()
+    svc._PAGE_CACHE.clear()
+
+    # 1. Materialize synthetic hellenistic-greek-corpus with BOTH Clearchus editions
+    col_payload = {
+        "_meta": {
+            "schema": "aegean-greek-collection/1",
+            "collection": "hellenistic-greek",
+            "title": "Hellenistic Greek",
+            "license": "CC BY-SA 4.0 / CC BY 4.0 / Public Domain",
+            "source_repo": "https://github.com/open-greek/open-greek-corpus",
+            "source_release": "corpus-2026-11-26",
+        },
+        "works": {
+            "ogc000794": {
+                "_info": {
+                    "work_id": "ogc000794",
+                    "author": "Clearchus",
+                    "title": "Fragmenta",
+                    "tlg": "tlg1270.tlg001",
+                    "tokens": 6,
+                    "source": "ocr",
+                    "license": "PD",
+                    "correction": "auto-corrected",
+                    "edition": "Wehrli OCR edition",
+                    "period": "4th-3rd c. BCE",
+                },
+                "passages": [
+                    ["1.1", "Κλέαρχος ὁ Σολεὺς πρῶτον ἔγραψεν."],
+                ],
+            },
+            "ogc000795": {
+                "_info": {
+                    "work_id": "ogc000795",
+                    "author": "clearchus-solensis",
+                    "title": "Fragmenta",
+                    "tlg": "tlg1270.tlg001",
+                    "tokens": 5,
+                    "source": "dfhg",
+                    "license": "CC-BY-SA-4.0",
+                    "correction": "not-ocr",
+                    "edition": "DFHG Leipzig digital edition",
+                    "period": "4th-3rd c. BCE",
+                },
+                "passages": [
+                    ["2.1", "Δεύτερος λόγος Κλεάρχου Σολέως."],
+                ],
+            },
+        },
+    }
+    spec = aegean.data._REMOTE["hellenistic-greek-corpus"]
+    gz_path = aegean.data.on_disk_paths(spec, aegean.data.cache_dir())[0]
+    gz_path.parent.mkdir(parents=True, exist_ok=True)
+    gz_path.write_bytes(gzip.compress(json.dumps(col_payload, ensure_ascii=False).encode("utf-8")))
+
+    # 2. Also cache a standalone alternative TEI XML file for the same TLG (tlg1270.tlg001)
+    tei_dir = aegean.data.cache_dir() / "greek-works" / "first1k" / "000000000000"
+    tei_dir.mkdir(parents=True, exist_ok=True)
+    (tei_dir / "tlg1270.tlg001.first1K-grc1.xml").write_text(
+        """<?xml version="1.0" encoding="UTF-8"?>
+<TEI xmlns="http://www.tei-c.org/ns/1.0">
+  <teiHeader><fileDesc><titleStmt>
+    <title>Clearchus TEI Alternative</title>
+    <author>Clearchus TEI</author>
+  </titleStmt><publicationStmt><p>CC BY-SA 4.0</p></publicationStmt>
+  <sourceDesc><p>Synthetic TEI</p></sourceDesc></fileDesc></teiHeader>
+  <text><body><div type="edition" n="urn:cts:greekLit:tlg1270.tlg001.first1K-grc1">
+    <div type="textpart" subtype="section" n="1"><p>Τρίτον κείμενον ἀπὸ TEI.</p></div>
+  </div></body></text>
+</TEI>
+""",
+        encoding="utf-8",
+    )
+
+    # 3. Direct engine load preserves exact distinct passages AND edition-level licenses
+    c794 = greek.load_collection_work("ogc000794", offline=True, strict=True)
+    c795 = greek.load_collection_work("ogc000795", offline=True, strict=True)
+    assert c794.documents[0].id == "ogc000794"
+    assert c795.documents[0].id == "ogc000795"
+    assert "πρῶτον" in c794.documents[0].transcription
+    assert "Δεύτερος" in c795.documents[0].transcription
+    assert c794.provenance.license == "PD"
+    assert c795.provenance.license == "CC-BY-SA-4.0"
+    assert any("collection_license=" in n for n in c794.provenance.notes)
+    assert any("source_key=ogc000794" in n for n in c794.documents[0].meta.notes)
+    assert any("source_key=ogc000795" in n for n in c795.documents[0].meta.notes)
+
+    # 4. Browser reader selecting an OGC edition MUST NOT accidentally resolve cached TEI
+    p794 = svc.document_payload("ogc000794", offline=True)
+    p795 = svc.document_payload("ogc000795", offline=True)
+    p_via_source_key = svc.document_payload(
+        "tlg1270.tlg001", source_key="ogc000795", offline=True
+    )
+    p_tei = svc.document_payload("tlg1270.tlg001", offline=True)
+
+    assert "πρῶτον" in " ".join(t["text"] for b in p794["blocks"] for t in b["tokens"])
+    assert p794["provenance"]["license"] == "PD"
+    assert p794["provenance"]["edition_license"] == "PD"
+    assert "Public Domain" in p794["provenance"]["collection_license"]
+    assert p794["provenance"]["source_key"] == "ogc000794"
+    assert p794["provenance"]["edition_source"] == "ocr"
+
+    assert "Δεύτερος" in " ".join(t["text"] for b in p795["blocks"] for t in b["tokens"])
+    assert p795["provenance"]["license"] == "CC-BY-SA-4.0"
+    assert p795["provenance"]["edition_license"] == "CC-BY-SA-4.0"
+    assert p795["provenance"]["source_key"] == "ogc000795"
+    assert p795["provenance"]["edition_source"] == "dfhg"
+
+    # Bare TLG + explicit source_key still serves the exact OGC edition, never cached TEI!
+    assert "Δεύτερος" in " ".join(
+        t["text"] for b in p_via_source_key["blocks"] for t in b["tokens"]
+    )
+    assert p_via_source_key["provenance"]["source_key"] == "ogc000795"
+    assert p_via_source_key["provenance"]["edition_license"] == "CC-BY-SA-4.0"
+
+    # Bare TLG without source_key still resolves the cached standalone TEI cleanly
+    assert "Τρίτον" in " ".join(t["text"] for b in p_tei["blocks"] for t in b["tokens"])
+
+    col_mod.clear_bundle_cache()
+    svc._CORPUS_CACHE.clear()
+    svc._PAGE_CACHE.clear()
+
+
+def test_lxx_dynamic_chapters_and_odes_iva_ivb(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify Odes iva/ivb sort into chapter 4, parse inline, and Wis/Prov gaps are preserved."""
+    import gzip
+
+    from aegean.greek.bible import _lxx, load_lxx, lxx_available_books, lxx_book_chapters
+
+    mini_lxx = {
+        "_meta": {"version": 2},
+        "books": {
+            "Odes": {
+                "_info": {"title": "Odes"},
+                "verses": {
+                    "1.1": "Ἄισωμεν τῷ κυρίῳ.",
+                    "3.1": "Ἐστερεώθη ἡ καρδία μου.",
+                    "iva.1": "Κύριε εἰσακήκοα τὴν ἀκοήν σου.",
+                    "ivb.1": "Ἐκ νυκτὸς ὀρθρίζει τὸ πνεῦμά μου.",
+                    "5.1": "Ἐβόησα ἐν θλίψει μου.",
+                },
+            },
+            "Esth": {
+                "_info": {"title": "Esther"},
+                "verses": {"prologue.1": "Ἔτους δευτέρου.", "1.1": "Καὶ ἐγένετο."},
+            },
+            "Wis": {
+                "_info": {"title": "Wisdom"},
+                "verses": {"14.1": "Πάλιν τις.", "16.1": "Διὰ τοῦτο.", "20.1": "Τοῖς δὲ ἀσεβέσιν."},
+            },
+        },
+    }
+    pdir = tmp_path / "pyaegean"
+    pdir.mkdir(parents=True, exist_ok=True)
+    with gzip.open(pdir / "lxx-corpus.json.gz", "wt", encoding="utf-8") as fh:
+        json.dump(mini_lxx, fh)
+
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
+    _lxx._LXX_CACHE = None
+    _lxx._LXX_CACHE_KEY = None
+
+    assert lxx_available_books(offline=True) == ["Esth", "Odes", "Wis"]
+    assert lxx_book_chapters("Odes", offline=True) == ["1", "3", "iva", "ivb", "5"]
+    assert lxx_book_chapters("Esth", offline=True) == ["prologue", "1"]
+    assert lxx_book_chapters("Wis", offline=True) == ["14", "16", "20"]
+
+    c_iva = load_lxx("Odes iva", offline=True)
+    c_ivb = load_lxx("Odes ivb", offline=True)
+    assert "εἰσακήκοα" in " ".join(t.text for t in c_iva.documents[0].tokens)
+    assert "ὀρθρίζει" in " ".join(t.text for t in c_ivb.documents[0].tokens)
+
+    _lxx._LXX_CACHE = None
+    _lxx._LXX_CACHE_KEY = None
+
+
+
+

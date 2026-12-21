@@ -8,6 +8,7 @@ import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -344,3 +345,155 @@ class TestWorkbenchServerBridge:
         url = _build_launch_url(8000, has_corpus=True, script_id="linearb")
         assert "corpus=%2Fapi%2Flocal%2Fcorpus.json" in url
         assert "script=linearb" in url
+
+    def test_backup_etag_revision_guard_conflicts_and_concurrent_writers(
+        self, tmp_path: Path
+    ) -> None:
+        import hashlib
+
+        static_dir = tmp_path / "dist"
+        static_dir.mkdir()
+        (static_dir / "index.html").write_text("<html>ok</html>", encoding="utf-8")
+        state_path = tmp_path / "workspace.json"
+
+        handler = _make_handler(static_dir, None, state_path=state_path)
+        server = socketserver.ThreadingTCPServer(("127.0.0.1", 0), handler)
+        server.daemon_threads = True
+        port = server.server_address[1]
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+
+        def _payload(title: str) -> bytes:
+            return json.dumps(
+                WorkbenchBackup(
+                    notes=[{"id": "n1", "title": title, "body": f"Body: {title}"}]
+                ).to_dict()
+            ).encode("utf-8")
+
+        def _put(
+            base: str,
+            body: bytes,
+            extra_headers: dict[str, str] | None = None,
+        ) -> tuple[int, dict[str, Any], str | None]:
+            hdrs = {
+                "Content-Type": "application/json",
+                "Origin": f"http://localhost:{port}",
+            }
+            if extra_headers:
+                hdrs.update(extra_headers)
+            req = urllib.request.Request(
+                f"{base}/api/local/backup",
+                data=body,
+                method="PUT",
+                headers=hdrs,
+            )
+            try:
+                with urllib.request.urlopen(req) as resp:
+                    return (
+                        resp.status,
+                        json.loads(resp.read().decode("utf-8")),
+                        resp.headers.get("ETag"),
+                    )
+            except urllib.error.HTTPError as err:
+                return (
+                    err.code,
+                    json.loads(err.read().decode("utf-8")),
+                    err.headers.get("ETag"),
+                )
+
+        try:
+            base = f"http://127.0.0.1:{port}"
+
+            # 1. Absent file: GET -> 204 with no ETag; If-Match on absent file -> 412
+            with urllib.request.urlopen(f"{base}/api/local/backup") as r:
+                assert r.status == 204
+                assert r.headers.get("ETag") is None
+                assert r.read() == b""
+
+            code, body, etag_hdr = _put(base, _payload("Ghost"), {"If-Match": '"deadbeef"'})
+            assert code == 412
+            assert body["error"] == "conflict"
+            assert body["etag"] is None
+            assert etag_hdr is None
+            assert not state_path.exists()
+
+            # 2. Creation with If-None-Match: * succeeds (200 + strong ETag matching disk bytes)
+            code, body, etag1 = _put(base, _payload("V1"), {"If-None-Match": "*"})
+            assert code == 200
+            assert body == {"ok": True}
+            assert etag1 is not None and etag1.startswith('"') and etag1.endswith('"')
+            disk_sha1 = f'"{hashlib.sha256(state_path.read_bytes()).hexdigest()}"'
+            assert etag1 == disk_sha1
+
+            # GET returns 200 with exact same strong ETag
+            with urllib.request.urlopen(f"{base}/api/local/backup") as r:
+                assert r.status == 200
+                assert r.headers.get("ETag") == etag1
+                assert load_workbench_backup(json.loads(r.read().decode("utf-8"))).notes[0]["title"] == "V1"
+
+            # 3. Second If-None-Match: * against existing file fails with 412 + current ETag
+            code, body, etag_412 = _put(base, _payload("Clobber"), {"If-None-Match": "*"})
+            assert code == 412
+            assert body["error"] == "conflict"
+            assert body["etag"] == etag1
+            assert etag_412 == etag1
+            assert load_workbench_backup(state_path).notes[0]["title"] == "V1"
+
+            # 4. Two writers starting from etag1: Writer A wins, stale Writer B gets 412
+            code_a, body_a, etag2 = _put(base, _payload("WriterA"), {"If-Match": etag1})
+            assert code_a == 200 and body_a == {"ok": True}
+            assert etag2 is not None and etag2 != etag1
+
+            code_b, body_b, etag_b = _put(base, _payload("StaleB"), {"If-Match": etag1})
+            assert code_b == 412
+            assert body_b["error"] == "conflict"
+            assert body_b["etag"] == etag2
+            assert etag_b == etag2
+            # File on disk still holds WriterA's version
+            assert load_workbench_backup(state_path).notes[0]["title"] == "WriterA"
+
+            # Weak or empty If-Match is rejected with 412
+            code_w, _, _ = _put(base, _payload("Weak"), {"If-Match": f"W/{etag2}"})
+            assert code_w == 412
+            code_e, _, _ = _put(base, _payload("Empty"), {"If-Match": ""})
+            assert code_e == 412
+
+            # 5. Writer B reloads current etag2 and saves cleanly
+            code_b2, body_b2, etag3 = _put(base, _payload("WriterB-Retry"), {"If-Match": etag2})
+            assert code_b2 == 200 and body_b2 == {"ok": True}
+            assert etag3 is not None and etag3 != etag2
+            assert load_workbench_backup(state_path).notes[0]["title"] == "WriterB-Retry"
+
+            # 6. Concurrent two-writer race with identical If-Match: exactly 1 succeeds, 1 gets 412
+            barrier = threading.Barrier(2)
+            outcomes: list[tuple[str, int, str | None]] = []
+            outcomes_lock = threading.Lock()
+
+            def _racer(name: str) -> None:
+                barrier.wait()
+                c, _b, et = _put(base, _payload(name), {"If-Match": etag3})
+                with outcomes_lock:
+                    outcomes.append((name, c, et))
+
+            t1 = threading.Thread(target=_racer, args=("Race1",))
+            t2 = threading.Thread(target=_racer, args=("Race2",))
+            t1.start()
+            t2.start()
+            t1.join(timeout=10)
+            t2.join(timeout=10)
+
+            assert sorted(c for _, c, _ in outcomes) == [200, 412]
+            winner = next(name for name, c, _ in outcomes if c == 200)
+            winner_etag = next(et for _, c, et in outcomes if c == 200)
+            assert load_workbench_backup(state_path).notes[0]["title"] == winner
+            assert winner_etag == f'"{hashlib.sha256(state_path.read_bytes()).hexdigest()}"'
+
+            # 7. Legacy client without conditional headers still writes and receives new ETag
+            code_leg, body_leg, etag_leg = _put(base, _payload("Legacy"))
+            assert code_leg == 200 and body_leg == {"ok": True}
+            assert etag_leg == f'"{hashlib.sha256(state_path.read_bytes()).hexdigest()}"'
+            assert load_workbench_backup(state_path).notes[0]["title"] == "Legacy"
+        finally:
+            server.shutdown()
+            server.server_close()
+

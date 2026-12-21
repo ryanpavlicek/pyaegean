@@ -343,6 +343,7 @@ def _make_handler(
                             doc_index=self._qs_int(qs, "doc", 0),
                             ref=self._qs_first(qs, "ref") or None,
                             edition=self._qs_first(qs, "edition", initial_edition),
+                            source_key=self._qs_first(qs, "source_key") or None,
                             numbering=self._qs_first(qs, "numbering", "lxx"),
                             max_tokens=self._qs_int(qs, "limit", 500),
                             offset=self._qs_int(qs, "offset", 0),

@@ -57,6 +57,7 @@ __all__ = [
     "DataSpec",
     "FetchAborted",
     "HistoricalPin",
+    "asset_info",
     "available_versions",
     "bundled_data_version",
     "cache_dir",
@@ -73,6 +74,7 @@ __all__ = [
     "load_gzip_json",
     "on_disk_paths",
     "present_paths",
+    "registered_assets",
     "remove_dataset",
     "sha256_file",
     "versioned_bytes",
@@ -174,6 +176,23 @@ def _use_store_root(root: pathlib.Path | None) -> Iterator[None]:
         yield
     finally:
         _STORE_ROOT_OVERRIDE.reset(token)
+
+
+def _cache_root_readonly(cache_root: pathlib.Path | None = None) -> pathlib.Path:
+    """Resolve the local dataset store path without creating directories.
+
+    Safe on read-only mounts and offline health checks."""
+    if cache_root is not None:
+        return pathlib.Path(cache_root)
+    override = _STORE_ROOT_OVERRIDE.get()
+    if override is not None:
+        return override
+    base = (
+        os.environ.get("PYAEGEAN_CACHE")
+        or os.environ.get("XDG_CACHE_HOME")
+        or os.path.join(os.path.expanduser("~"), ".cache")
+    )
+    return pathlib.Path(base) / "pyaegean"
 
 
 def cache_dir() -> pathlib.Path:
@@ -497,6 +516,46 @@ def versions() -> dict[str, Any]:
             ],
         }
     return {"package": bundled_data_version(), "bundled": bundled, "fetched": fetched}
+
+
+def registered_assets() -> tuple[str, ...]:
+    """Return the sorted names of every registered remote dataset (strictly offline)."""
+    return tuple(sorted(_REMOTE))
+
+
+def asset_info(
+    name: str,
+    *,
+    cache_root: pathlib.Path | None = None,
+) -> dict[str, Any]:
+    """Return strictly offline registry metadata and cache presence for one dataset.
+
+    Never performs network I/O, never creates cache directories, and never writes lock
+    files, so it is safe on read-only mounts and repeated health checks. Raises
+    `DataNotAvailableError` when ``name`` is not a registered dataset.
+    """
+    spec = _REMOTE.get(name)
+    if spec is None:
+        raise DataNotAvailableError(f"unknown dataset {name!r}; known: {sorted(_REMOTE)}")
+    root = _cache_root_readonly(cache_root)
+    overridden = bool(os.environ.get(_env_url_var(name)))
+    enforced = bool(spec.sha256) and not overridden
+    found = present_paths(spec, root)
+    return {
+        "name": spec.name,
+        "url": _resolve_url(spec),
+        "url_overridden": overridden,
+        "license": spec.license,
+        "description": spec.note,
+        "credit": spec.note,
+        "extract": spec.extract,
+        "version": _spec_version(spec),
+        "sha256": spec.sha256 if enforced else "",
+        "sha256_enforced": enforced,
+        "downloaded": bool(found),
+        "paths": [str(p) for p in found],
+        "on_disk": [str(p) for p in on_disk_paths(spec, root)],
+    }
 
 
 def _env_url_var(name: str) -> str:

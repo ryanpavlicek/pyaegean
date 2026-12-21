@@ -4,6 +4,22 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.85.2 (2026-12-21)
+
+### Added
+
+- **Unified epic syntax, onomasticon, and discourse grounding (`aegean.translate`, `aegean.greek`)**: added epic syntactic pattern guidance, proper-name onomasticon hints, cross-passage discourse tracking, and contextual homograph disambiguation to offline local translation prompts.
+- **Public offline asset and model readiness interfaces (`aegean.data`, `aegean.greek`, `aegean.greek.bible`)**: added `registered_assets()`, `asset_info()`, `neural_offline_status()`, `load_offline_neural_pipeline()`, `GreekPipeline.neural(offline=True)`, `restore_backend_info()`, `lxx_available_books(offline=True)`, and `lxx_book_chapters(book, offline=True)` so downstream tools can verify cached assets, licenses, and ONNX model integrity strictly offline without downloading or constructing sessions.
+- **Edition-level collection indexing (`aegean.scripts.greek._collections`, `aegean.greek`)**: added `edition_candidates()`, `ambiguous_tlgs()`, exact `source_key` / `(collection, source_key)` lookup, and `strict=True` mode so colliding TLG editions remain distinct alongside collection-scoped and title lookups.
+- **Paired Linear A corpus parity verification (`scripts/check_lineara_workbench_parity.py`)**: added a standalone release check comparing bundled `inscriptions.json`, `manifest.json`, `signs.json`, and built workbench exports across paired checkouts.
+
+### Fixed
+
+- **Workbench local backup concurrency, `workbench-app-v2.1.1` pin, and custom corpus provenance (`aegean.cli._workbench`, `aegean.io.workbench`, `aegean.data`)**: pinned `workbench-app` to `workbench-app-v2.1.1` (`sha256: 57e68a26...`; `v2.1.0` preserved in `_REMOTE_HISTORY`), added strong `ETag`, `If-Match`, and `If-None-Match: *` revision guards (`412 Precondition Failed` on stale writes) under a single file lock, and preserved sanitized `_meta` corpus provenance (`bundled`, `corpusSource`, `script`, `datasetId`, `edition`, `rights`, `sourceUrl`) on export and import without inferring bundled Linear A origin from script alone or leaking local paths.
+- **Greek edition routing and per-edition license metadata (`aegean.browser._service`, `aegean.browser._server`, `aegean.browser.static.js.library`)**: routed explicit `source_key` selections directly to the chosen collection edition ahead of cached TEI files, and exposed separate `edition_license` and `collection_license` fields.
+- **Classical translation alignment (`aegean.browser._translations`)**: added substantiated reference alignment for Hippocrates (`oath -> 1`), unique rhetorical-section `<Word>.<N>` labels (Andocides), and numeric parent-unit grouping with range labels across Epigrams, Pindar, Pseudo-Plutarch, Epictetus, and Polybius Books 1–5 while leaving structurally incompatible editions unmapped.
+- **Septuagint chapter ordering and irregular sections (`aegean.greek.bible._lxx`)**: fixed `Odes` `iva` and `ivb` chapter ordering and inline `load_lxx("Odes iva")` reference parsing alongside `Esth prologue` and gapped chapter sequences.
+
 ## 0.85.1 (2026-12-20)
 
 ### Fixed

@@ -472,11 +472,17 @@ def configure_engine_payload(options: dict[str, Any], *, offline: bool = False) 
                         "run `aegean library install agdt-derived` when online"
                     )
 
+        def _activate_neural() -> None:
+            if offline:
+                joint.use_neural_pipeline(offline=True)
+            else:
+                joint.use_neural_pipeline()
+
         if "neural" in options:
             want_neural = bool(options["neural"])
             if want_neural:
                 if joint.active() is None:
-                    joint.use_neural_pipeline()
+                    _activate_neural()
             else:
                 joint.disable_neural_pipeline()
 
@@ -493,11 +499,11 @@ def configure_engine_payload(options: dict[str, Any], *, offline: bool = False) 
                 lemma_rerank.disable_oov_lemma_reranker()
             elif mode == "weighted":
                 if joint.active() is None:
-                    joint.use_neural_pipeline()
+                    _activate_neural()
                 lemma_rerank.use_oov_lemma_reranker(config="weighted")
             elif mode in ("unique", "deterministic", "true"):
                 if joint.active() is None:
-                    joint.use_neural_pipeline()
+                    _activate_neural()
                 lemma_rerank.use_oov_lemma_reranker()
             else:
                 raise ValueError(f"unsupported oov_reranker mode: {mode!r}")
@@ -511,7 +517,7 @@ def configure_engine_payload(options: dict[str, Any], *, offline: bool = False) 
         if "documentary_reconciliation" in options:
             if bool(options["documentary_reconciliation"]):
                 if joint.active() is None:
-                    joint.use_neural_pipeline()
+                    _activate_neural()
                 documentary.use_documentary_reconciliation()
             else:
                 documentary.disable_documentary_reconciliation()
@@ -519,7 +525,7 @@ def configure_engine_payload(options: dict[str, Any], *, offline: bool = False) 
         if "documentary_lemma_rescue" in options:
             if bool(options["documentary_lemma_rescue"]):
                 if joint.active() is None:
-                    joint.use_neural_pipeline()
+                    _activate_neural()
                 documentary.use_documentary_lemma_rescue()
             else:
                 documentary.disable_documentary_lemma_rescue()
@@ -788,12 +794,22 @@ def perseus_catalog_payload(
     installed_cols = {
         str(c["id"]) for c in greek_collections() if bool(c.get("installed"))
     }
-    ogc_by_tlg: dict[str, tuple[str, str, bool]] = {}
+    ogc_by_tlg: dict[str, list[dict[str, Any]]] = {}
     for w in collection_works():
         tlg = str(w.get("tlg") or "").strip().lower()
-        if tlg and tlg not in ogc_by_tlg:
-            cid = str(w.get("collection") or "")
-            ogc_by_tlg[tlg] = (str(w.get("work_id") or ""), cid, cid in installed_cols)
+        if tlg:
+            ogc_by_tlg.setdefault(tlg, []).append(w)
+    for cands in ogc_by_tlg.values():
+        cands.sort(key=lambda w: (str(w.get("source_key") or w.get("work_id") or "").lower(), str(w.get("collection") or "").lower()))
+
+    def _pick_ogc(tid: str) -> tuple[dict[str, Any] | None, list[dict[str, Any]]]:
+        cands = ogc_by_tlg.get(tid, [])
+        if not cands:
+            return None, []
+        for c in cands:
+            if str(c.get("collection") or "") in installed_cols:
+                return c, cands
+        return cands[0], cands
 
     rows = perseus.catalog(query=query or None, source=source or None)
     if letter and letter.strip():
@@ -807,8 +823,8 @@ def perseus_catalog_payload(
         tid = str(r.get("id") or "").lower()
         if tid in fetched_ids:
             return True
-        match = ogc_by_tlg.get(tid)
-        return bool(match and match[2])
+        match, _ = _pick_ogc(tid)
+        return bool(match and str(match.get("collection") or "") in installed_cols)
 
     if installed_only:
         rows = [r for r in rows if _is_available_locally(r)]
@@ -821,14 +837,31 @@ def perseus_catalog_payload(
         item: dict[str, Any] = dict(r)
         tid = str(r.get("id") or "").lower()
         in_tei = tid in fetched_ids
-        ogc_match = ogc_by_tlg.get(tid)
-        in_col = bool(ogc_match and ogc_match[2])
+        ogc_match, ogc_cands = _pick_ogc(tid)
+        in_col = bool(ogc_match and str(ogc_match.get("collection") or "") in installed_cols)
         item["installed"] = in_tei or in_col
         if ogc_match is not None:
-            item["ogc_work_id"] = ogc_match[0]
-            item["ogc_collection"] = ogc_match[1]
+            skey = str(ogc_match.get("source_key") or ogc_match.get("work_id") or "")
+            cid = str(ogc_match.get("collection") or "")
+            item["ogc_work_id"] = skey
+            item["ogc_source_key"] = skey
+            item["ogc_collection"] = cid
+            if len(ogc_cands) > 1:
+                item["ogc_editions"] = [
+                    {
+                        "source_key": str(c.get("source_key") or c.get("work_id") or ""),
+                        "collection": str(c.get("collection") or ""),
+                        "author": str(c.get("author") or ""),
+                        "title": str(c.get("title") or ""),
+                        "license": str(c.get("license") or ""),
+                        "source": str(c.get("source") or ""),
+                        "installed": str(c.get("collection") or "") in installed_cols,
+                    }
+                    for c in ogc_cands
+                ]
             if not in_tei and in_col:
-                item["installed_via"] = ogc_match[1]
+                item["installed_via"] = cid
+                item["open_target"] = skey
         page.append(item)
     return {
         "total": total,
@@ -1966,6 +1999,7 @@ def document_payload(
     doc_index: int = 0,
     ref: str | None = None,
     edition: str = "nestle1904",
+    source_key: str | None = None,
     numbering: str = "lxx",
     max_tokens: int = 500,
     offset: int = 0,
@@ -1975,9 +2009,14 @@ def document_payload(
     import aegean
     from ..data import cache_dir
     from ..greek import bible
-    from ..scripts.greek._collections import collection_works, resolve_collection_work
+    from ..scripts.greek._collections import (
+        collection_works,
+        edition_candidates,
+        resolve_collection_work,
+    )
 
     raw_target = (target or "John 1:1-18").strip()
+    raw_source_key = (source_key or "").strip() or None
     safe_limit = max(25, min(int(max_tokens), 1200))
     safe_offset = max(0, int(offset))
     cache_root = str(cache_dir().resolve())
@@ -2005,6 +2044,7 @@ def document_payload(
             int(doc_index),
             ref,
             edition,
+            raw_source_key,
             numbering,
             safe_limit,
             safe_offset,
@@ -2028,6 +2068,7 @@ def document_payload(
         "book": None,
         "ref": ref,
         "edition": edition,
+        "source_key": raw_source_key,
         "numbering": numbering,
         "related_commentaries": [],
         "related_works": [],
@@ -2101,7 +2142,37 @@ def document_payload(
             str(c["id"]) for c in _greek_collections() if bool(c.get("installed"))
         }
 
-        if col_slug in COLLECTION_IDS:
+        explicit_ogc_spec = raw_source_key or ""
+        if not explicit_ogc_spec and edition:
+            ed_clean = edition.strip()
+            ed_low = ed_clean.lower()
+            if ed_low.startswith("ogc") or (
+                ":" in ed_low
+                and ed_low.partition(":")[0].strip().removesuffix("-corpus") in COLLECTION_IDS
+            ):
+                explicit_ogc_spec = ed_clean
+
+        if explicit_ogc_spec:
+            col_hint = col_slug if col_slug in COLLECTION_IDS else None
+            work_meta = resolve_collection_work(
+                explicit_ogc_spec,
+                collection_id=col_hint,
+                strict=True,
+            )
+            wid_pick = str(work_meta["source_key"])
+            col_pick = str(work_meta["collection"])
+            cache_key = (cache_root, "ogc-work", col_pick, wid_pick, eff_work_ref, bool(offline))
+            corpus = _cached_corpus(
+                cache_key,
+                lambda: load_collection_work(
+                    wid_pick,
+                    collection_id=col_pick,
+                    ref=eff_work_ref,
+                    offline=offline,
+                    strict=True,
+                ),
+            )
+        elif col_slug in COLLECTION_IDS:
             # Never materialize all 684–1,078 works in RAM just to render 1 work!
             col_list = collection_works(col_slug)
             if not col_list:
@@ -2138,11 +2209,17 @@ def document_payload(
                         "tokens": int(w.get("tokens") or 0),
                     }
                 )
-            wid_pick = str(work_meta["work_id"])
-            cache_key = (cache_root, "ogc-work", wid_pick, eff_work_ref, bool(offline))
+            wid_pick = str(work_meta["source_key"])
+            cache_key = (cache_root, "ogc-work", col_slug, wid_pick, eff_work_ref, bool(offline))
             corpus = _cached_corpus(
                 cache_key,
-                lambda: load_collection_work(wid_pick, ref=eff_work_ref, offline=offline),
+                lambda: load_collection_work(
+                    wid_pick,
+                    collection_id=col_slug,
+                    ref=eff_work_ref,
+                    offline=offline,
+                    strict=True,
+                ),
             )
         elif raw_low.startswith("ogc") or (
             ":" in raw_target and raw_target.partition(":")[0].strip().lower().removesuffix("-corpus") in COLLECTION_IDS
@@ -2152,11 +2229,18 @@ def document_payload(
             except Exception:
                 work_meta = None
             if work_meta is not None:
-                wid_pick = str(work_meta["work_id"])
-                cache_key = (cache_root, "ogc-work", wid_pick, eff_work_ref, bool(offline))
+                wid_pick = str(work_meta["source_key"])
+                col_pick = str(work_meta["collection"])
+                cache_key = (cache_root, "ogc-work", col_pick, wid_pick, eff_work_ref, bool(offline))
                 corpus = _cached_corpus(
                     cache_key,
-                    lambda: load_collection_work(wid_pick, ref=eff_work_ref, offline=offline),
+                    lambda: load_collection_work(
+                        wid_pick,
+                        collection_id=col_pick,
+                        ref=eff_work_ref,
+                        offline=offline,
+                        strict=True,
+                    ),
                 )
             else:
                 cache_key = (cache_root, "open", raw_target, fstat, bool(offline))
@@ -2171,18 +2255,31 @@ def document_payload(
             ogc_fallback: dict[str, Any] | None = None
             if not has_tei:
                 try:
-                    cand = resolve_collection_work(raw_target)
-                    if str(cand.get("collection") or "") in installed_cols:
-                        ogc_fallback = cand
+                    all_cands = edition_candidates(raw_target)
+                    installed_cands = [
+                        c for c in all_cands if str(c.get("collection") or "") in installed_cols
+                    ]
+                    if installed_cands:
+                        chosen = dict(installed_cands[0])
+                        chosen["ambiguous_tlg"] = len(all_cands) > 1
+                        chosen["edition_candidates"] = all_cands if len(all_cands) > 1 else []
+                        ogc_fallback = chosen
                 except Exception:
                     ogc_fallback = None
             if ogc_fallback is not None:
                 work_meta = ogc_fallback
-                wid_pick = str(work_meta["work_id"])
-                cache_key = (cache_root, "ogc-work", wid_pick, eff_work_ref, True)
+                wid_pick = str(work_meta["source_key"])
+                col_pick = str(work_meta["collection"])
+                cache_key = (cache_root, "ogc-work", col_pick, wid_pick, eff_work_ref, True)
                 corpus = _cached_corpus(
                     cache_key,
-                    lambda: load_collection_work(wid_pick, ref=eff_work_ref, offline=True),
+                    lambda: load_collection_work(
+                        wid_pick,
+                        collection_id=col_pick,
+                        ref=eff_work_ref,
+                        offline=True,
+                        strict=True,
+                    ),
                 )
             else:
                 cache_key = (cache_root, "open", raw_target, eff_work_ref, bool(offline))
@@ -2214,11 +2311,18 @@ def document_payload(
                         work_meta = None
                 if work_meta is not None:
                     eff_work_ref = parsed_ref
-                    wid_pick = str(work_meta["work_id"])
-                    cache_key = (cache_root, "ogc-work", wid_pick, eff_work_ref, bool(offline))
+                    wid_pick = str(work_meta["source_key"])
+                    col_pick = str(work_meta["collection"])
+                    cache_key = (cache_root, "ogc-work", col_pick, wid_pick, eff_work_ref, bool(offline))
                     corpus = _cached_corpus(
                         cache_key,
-                        lambda: load_collection_work(wid_pick, ref=eff_work_ref, offline=offline),
+                        lambda: load_collection_work(
+                            wid_pick,
+                            collection_id=col_pick,
+                            ref=eff_work_ref,
+                            offline=offline,
+                            strict=True,
+                        ),
                     )
 
             if work_meta is None:
@@ -2390,14 +2494,81 @@ def document_payload(
             }
         )
 
+    doc_notes_kv: dict[str, str] = {}
+    if doc.meta and doc.meta.notes:
+        for note in doc.meta.notes:
+            if "=" in note:
+                k, _, v = note.partition("=")
+                k_s = k.strip()
+                v_s = v.strip()
+                if k_s and v_s and k_s not in doc_notes_kv:
+                    doc_notes_kv[k_s] = v_s
+    prov_notes_kv: dict[str, str] = {}
+    if corpus.provenance and corpus.provenance.notes:
+        for note in corpus.provenance.notes:
+            if "=" in note:
+                k, _, v = note.partition("=")
+                k_s = k.strip()
+                v_s = v.strip()
+                if k_s and v_s and k_s not in prov_notes_kv:
+                    prov_notes_kv[k_s] = v_s
+
+    wm_raw = context.get("work_meta")
+    wm_dict: dict[str, Any] = wm_raw if isinstance(wm_raw, dict) else {}
+    edition_license = (
+        doc_notes_kv.get("license")
+        or prov_notes_kv.get("edition_license")
+        or str(wm_dict.get("license") or "").strip()
+    )
+    ed_col = doc_notes_kv.get("collection") or str(wm_dict.get("collection") or "").strip()
+    collection_license = prov_notes_kv.get("collection_license") or ""
+    if not collection_license and ed_col:
+        col_spec = _DATA_REMOTE_CHK.get(f"{ed_col}-corpus")
+        if col_spec is not None:
+            collection_license = col_spec.license
+    if (
+        not collection_license
+        and corpus.provenance is not None
+        and corpus.provenance.license
+        and corpus.provenance.license != edition_license
+    ):
+        collection_license = corpus.provenance.license
+
     prov_dict: dict[str, Any] = {}
     if corpus.provenance is not None:
         prov_dict = {
             "source": corpus.provenance.source,
-            "license": corpus.provenance.license,
+            "license": edition_license or corpus.provenance.license,
             "url": corpus.provenance.url,
             "notes": list(corpus.provenance.notes),
         }
+    elif edition_license:
+        prov_dict = {
+            "source": "",
+            "license": edition_license,
+            "url": "",
+            "notes": [],
+        }
+    if edition_license:
+        prov_dict["edition_license"] = edition_license
+    if collection_license:
+        prov_dict["collection_license"] = collection_license
+    ed_source = doc_notes_kv.get("source") or str(wm_dict.get("source") or "").strip()
+    if ed_source:
+        prov_dict["edition_source"] = ed_source
+    ed_label = doc_notes_kv.get("edition") or ""
+    if ed_label:
+        prov_dict["edition"] = ed_label
+    ed_key = (
+        doc_notes_kv.get("source_key")
+        or doc_notes_kv.get("work_id")
+        or str(wm_dict.get("source_key") or wm_dict.get("work_id") or "").strip()
+    )
+    if ed_key:
+        prov_dict["source_key"] = ed_key
+        context["source_key"] = ed_key
+    if ed_col:
+        prov_dict["collection"] = ed_col
 
     doc_tlg = _extract_tlg_id(context, doc=doc, target=raw_target, doc_id=doc.id)
     if doc_tlg:

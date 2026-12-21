@@ -478,6 +478,120 @@ def lookup_classical_translations(
                     by_ref=by_ref_exact,
                 )
 
+        # 2b. Substantiated leaf_div structured reference conversions (never applies to
+        #     corrupted card extractions such as Bacchylides tlg0199.tlg001/002):
+        #     (a) Single-unit verified alias: Hippocrates Jusjurandum ('oath' -> '1').
+        #     (b) Unique rhetorical-section suffix (e.g. Andocides Intro.1..Conclusion.150 -> 1..150):
+        #         only fires when ALL English refs in the work are `<Word>.<N>` with 100% unique <N>.
+        #     (c) Verified parent-unit grouping (`1.1..1.116 -> 1`, `0.0.1..0.0.8 -> 0.0`,
+        #         `1.1.1..1.1.6 -> 1.1`): attaches the parent English passage ONCE to the first
+        #         visible ref in each parent unit with a range label; restricts Polybius
+        #         (`tlg0543.tlg001`) strictly to Books 1–5 (Books 6–39 differ between Büttner-Wobst
+        #         and Hultsch). Never matches non-numeric prefaces such as `intro`.
+        if strategy == "leaf_div":
+            # (a) Hippocrates Jusjurandum single-unit oath alias
+            if tid == "tlg0627.tlg013" and any(r.strip().lower() == "oath" for r in refs):
+                row_oath = con.execute(
+                    "SELECT text FROM passages WHERE tlg_id = ? AND ref = '1' LIMIT 1",
+                    (tid,),
+                ).fetchone()
+                if row_oath and row_oath[0]:
+                    oath_key = next(r for r in refs if r.strip().lower() == "oath")
+                    return ParallelTranslation(
+                        source=source,
+                        license=lic or "CC BY-SA 4.0",
+                        document_text=str(row_oath[0]),
+                        by_ref={oath_key: str(row_oath[0])},
+                    )
+
+            # (b) Rhetorical-section prefix match when requested refs are bare integers
+            nonempty_refs = [r.strip() for r in refs if r.strip()]
+            if nonempty_refs and all(r.isdigit() for r in nonempty_refs):
+                all_en_refs = con.execute(
+                    "SELECT ref, text FROM passages WHERE tlg_id = ?",
+                    (tid,),
+                ).fetchall()
+                rhet_re = re.compile(r"^[A-Za-z][A-Za-z0-9_]*\.(\d+)$")
+                num_to_text: dict[str, str] = {}
+                rhet_valid = bool(all_en_refs)
+                for p_ref, p_txt in all_en_refs:
+                    m_rh = rhet_re.match(str(p_ref or "").strip())
+                    if not m_rh:
+                        rhet_valid = False
+                        break
+                    num_k = m_rh.group(1)
+                    if num_k in num_to_text:
+                        rhet_valid = False
+                        break
+                    num_to_text[num_k] = str(p_txt or "")
+                if rhet_valid:
+                    by_ref_rhet: dict[str, str] = {}
+                    for r in refs:
+                        rk = r.strip()
+                        if rk in num_to_text and num_to_text[rk]:
+                            by_ref_rhet[r] = num_to_text[rk]
+                    if by_ref_rhet:
+                        return ParallelTranslation(
+                            source=source,
+                            license=lic or "CC BY-SA 4.0",
+                            document_text=" ".join(by_ref_rhet[r] for r in refs if r in by_ref_rhet),
+                            by_ref=by_ref_rhet,
+                        )
+
+            # (c) Parent-unit grouping for dotted refs (`<unit>.<sub> -> <unit>` or `<b.c>.<sub> -> <b.c>`)
+            parent_num_re = re.compile(r"^\d+(?:\.\d+)?$")
+            polybius_books = frozenset({"1", "2", "3", "4", "5"})
+            ref_to_parent: list[tuple[str, str]] = []
+            parent_order: list[str] = []
+            parent_members: dict[str, list[str]] = {}
+            for r in refs:
+                rs = r.strip()
+                if "." not in rs:
+                    continue
+                parent = rs.rsplit(".", 1)[0]
+                if not parent_num_re.match(parent):
+                    continue
+                if tid == "tlg0543.tlg001" and parent.split(".", 1)[0] not in polybius_books:
+                    continue
+                ref_to_parent.append((r, parent))
+                if parent not in parent_members:
+                    parent_order.append(parent)
+                    parent_members[parent] = []
+                parent_members[parent].append(r)
+
+            if parent_order:
+                parent_rows: dict[str, str] = {}
+                for i in range(0, len(parent_order), 400):
+                    chunk = parent_order[i : i + 400]
+                    placeholders = ",".join("?" for _ in chunk)
+                    for p_ref, p_txt in con.execute(
+                        f"SELECT ref, text FROM passages WHERE tlg_id = ? AND ref IN ({placeholders})",
+                        (tid, *chunk),
+                    ).fetchall():
+                        if p_txt and p_ref not in parent_rows:
+                            parent_rows[p_ref] = str(p_txt)
+
+                if parent_rows:
+                    by_ref_grp: dict[str, str] = {}
+                    range_labels_grp: dict[str, str] = {}
+                    for parent in parent_order:
+                        txt = parent_rows.get(parent)
+                        if not txt:
+                            continue
+                        members = parent_members[parent]
+                        anchor = members[0]
+                        by_ref_grp[anchor] = txt
+                        if len(members) > 1 and members[0] != members[-1]:
+                            range_labels_grp[anchor] = f"{members[0]}–{members[-1]}"
+                    if by_ref_grp:
+                        return ParallelTranslation(
+                            source=source,
+                            license=lic or "CC BY-SA 4.0",
+                            document_text=" ".join(by_ref_grp[r] for r in refs if r in by_ref_grp),
+                            by_ref=by_ref_grp,
+                            range_labels=range_labels_grp or None,
+                        )
+
         # 3. Fallback: if a prose work has numbered single-level refs (e.g. `1`, `2`), try range lookup.
         parsed_fb = [(r, pl[0], pl[1]) for r in refs if (pl := _parse_book_line(r)) is not None]
         if parsed_fb:

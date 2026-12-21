@@ -64,6 +64,8 @@ from ._lxx import (
     commentary_excerpt,
     enrich_lxx_interlinear,
     load_lxx,
+    lxx_available_books,
+    lxx_book_chapters,
     lxx_loaded,
     search_lxx,
 )
@@ -146,6 +148,8 @@ __all__ = [
     "search_bible",
     "load_lxx",
     "enrich_lxx_interlinear",
+    "lxx_available_books",
+    "lxx_book_chapters",
     "lxx_loaded",
     "search_lxx",
     "load_commentary",

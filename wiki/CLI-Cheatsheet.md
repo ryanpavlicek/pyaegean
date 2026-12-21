@@ -4,7 +4,7 @@ One-page index of every `aegean` command and its key flags with runnable
 examples. For guided explanations and worked outputs, see [CLI](CLI). If you are
 new to the terminal, start with [Getting Started](Getting-Started).
 
-> **Available in v0.85.1.** All commands, Greek library collections, Septuagint
+> **Available in v0.85.2.** All commands, Greek library collections, Septuagint
 > parity flags, semantic/hybrid search, intertextual parallels, research
 > bundles, multi-script workbench flags, local Greek translation options, and
 > Greek pipeline controls below match the current release.
@@ -12,7 +12,7 @@ new to the terminal, start with [Getting Started](Getting-Started).
 ```bash
 pip install "pyaegean[cli]"     # adds typer + rich; core library stays zero-dependency
 aegean --help                   # command map
-aegean --version                # pyaegean 0.85.1
+aegean --version                # pyaegean 0.85.2
 ```
 
 The core package installs the `aegean` entry point; executing commands requires
@@ -100,7 +100,7 @@ also take `-o/--output` (`.json`, `.csv`, or `.txt` by extension), printing
 | `sign` | Look up one sign: glyph, codepoint, phonetic value | `--json` | `aegean sign lineara KU --json` |
 | `bridge` | Read a Linear B or Cypriot syllabic word as Greek | `--json` | `aegean bridge linearb po-me` |
 | `cache` | Inspect or `--clear` the opt-in analysis cache | `--clear --json` | `aegean cache` |
-| `workbench` | Serve `workbench-app-v2.1.0` locally (multi-script `--corpus` with automatic `?script=` and self-hosted Noto Sans Aegean fonts) | `-p/--port --auto-port --no-browser --force --fetch-images --corpus --site --period --scribe --support -m/--module --doc --damos --state --dir` | `aegean workbench --corpus damos --state workspace.json` |
+| `workbench` | Serve `workbench-app-v2.1.1` locally (multi-script `--corpus` with automatic `?script=` and self-hosted Noto Sans Aegean fonts) | `-p/--port --auto-port --no-browser --force --fetch-images --corpus --site --period --scribe --support -m/--module --doc --damos --state --dir` | `aegean workbench --corpus damos --state workspace.json` |
 
 ### Verified examples
 

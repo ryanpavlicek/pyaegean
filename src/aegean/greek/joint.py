@@ -26,6 +26,8 @@ relations rather than the arc-eager baseline's Prague labels), and
 
 from __future__ import annotations
 
+import hashlib
+import importlib.util
 import json
 import threading
 import unicodedata
@@ -35,7 +37,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
-from ..data import fetch, versions
+from ..data import DataNotAvailableError, asset_info, fetch, sha256_file, versions
 from . import _joint_windowing as _windowing
 from . import _ort
 from . import neural_preprocessing as _prep
@@ -103,6 +105,7 @@ from .neural_contract import (
     ModelBundleError,
     ModelBundleManifest,
     ReceiptMismatchError,
+    _file_table,
 )
 from .udfeats import feats_from_xpos
 
@@ -123,6 +126,7 @@ __all__ = [
     "iter_analyze_sentences",
     "disable_neural_pipeline",
     "neural_backend_info",
+    "offline_status",
     "use_neural_pipeline",
 ]
 
@@ -1361,70 +1365,316 @@ def _require_neural_extra() -> None:
         ) from e
 
 
+_FAST_HASH_MAX_BYTES = 2 * 1024 * 1024  # hash small sidecars/fixtures in health probes; stat huge ONNX weights
+
+
+def _resolve_model_bundle_dir(model_dir: Path) -> Path:
+    """Resolve flat or single-nested-directory layout matching `_JointModel.__init__`."""
+    if not (model_dir / "model.onnx").exists() and model_dir.is_dir():
+        try:
+            nested = [d for d in model_dir.iterdir() if d.is_dir() and not d.name.startswith(".")]
+        except OSError:
+            return model_dir
+        if len(nested) == 1 and (nested[0] / "model.onnx").exists():
+            return nested[0]
+    return model_dir
+
+
+def _inspect_cached_bundle(
+    model_dir: Path,
+    selected: NeuralRuntimeVariant,
+    *,
+    verify_files: bool = False,
+) -> str | None:
+    """Validate cached bundle files and manifest metadata strictly offline.
+
+    Returns ``None`` when the cached bundle matches ``selected``; otherwise returns a
+    human-readable error string. Never imports ONNX Runtime, never opens an inference
+    session, and never writes to disk.
+    """
+    resolved = _resolve_model_bundle_dir(model_dir)
+    if not resolved.is_dir():
+        return f"cached model path {resolved} is not a directory"
+    manifest_path = resolved / "manifest.json"
+    try:
+        manifest_blob = manifest_path.read_bytes()
+    except OSError:
+        return "model bundle is missing 'manifest.json'"
+    try:
+        raw = json.loads(manifest_blob)
+    except (UnicodeError, json.JSONDecodeError) as exc:
+        return f"invalid manifest.json: {exc}"
+    if not isinstance(raw, dict):
+        return "invalid manifest.json: expected a JSON object"
+
+    actual_manifest_sha = hashlib.sha256(manifest_blob).hexdigest()
+    if (
+        selected.bundle_manifest_sha256 is not None
+        and actual_manifest_sha != selected.bundle_manifest_sha256
+    ):
+        return (
+            f"cached bundle manifest digest does not match variant {selected.label!r} "
+            f"(expected {selected.bundle_manifest_sha256[:12]}..., got {actual_manifest_sha[:12]}...)"
+        )
+
+    source_schema = raw.get("schema_version", 0)
+    if source_schema == 0:
+        if (
+            raw.get("name") != _DATASET
+            or raw.get("model_name") != "bowphs/GreBerta"
+            or selected.model_id != "grc-joint-v3"
+            or selected.dataset != _DATASET
+        ):
+            return "cached unversioned bundle does not match selected neural variant"
+    elif source_schema == 1:
+        if raw.get("model_id") != selected.model_id:
+            return (
+                f"cached bundle model_id {raw.get('model_id')!r} does not match "
+                f"variant {selected.label!r} ({selected.model_id!r})"
+            )
+        if raw.get("dataset") != selected.dataset:
+            return (
+                f"cached bundle dataset {raw.get('dataset')!r} does not match "
+                f"variant {selected.label!r} ({selected.dataset!r})"
+            )
+    else:
+        return f"unsupported model bundle schema {source_schema!r}"
+
+    try:
+        files = _file_table(raw)
+    except ModelBundleError as exc:
+        return str(exc)
+
+    for name, (expected_size, expected_sha) in sorted(files.items()):
+        fp = resolved / name
+        try:
+            if not fp.is_file():
+                return f"model bundle is missing {name!r}"
+            actual_size = fp.stat().st_size
+        except OSError:
+            return f"model bundle is missing {name!r}"
+        if actual_size != expected_size:
+            return (
+                f"model bundle file {name!r} has {actual_size} bytes; "
+                f"expected {expected_size}"
+            )
+        if verify_files or expected_size <= _FAST_HASH_MAX_BYTES:
+            try:
+                actual_sha = sha256_file(fp)
+            except OSError as exc:
+                return f"could not read model bundle file {name!r}: {exc}"
+            if actual_sha != expected_sha:
+                return f"model bundle file {name!r} failed SHA-256 validation"
+    return None
+
+
+def offline_status(
+    variant: str = "default",
+    *,
+    cache_root: Path | None = None,
+    verify_files: bool = False,
+) -> dict[str, Any]:
+    """Report strictly offline readiness for the joint Greek neural parser.
+
+    Checks both the ``[neural]`` runtime dependencies (``onnxruntime``, ``tokenizers``,
+    ``numpy``) and the cached model bundle's files and manifest metadata via the same
+    variant and cache-path resolution as the loader. Never fetches from the network,
+    never constructs an ONNX session, and never writes lock files or directories.
+    """
+    missing_extras = [
+        mod
+        for mod in ("onnxruntime", "tokenizers", "numpy")
+        if importlib.util.find_spec(mod) is None
+    ]
+    extras_installed = not missing_extras
+
+    try:
+        selected = _resolve_neural_variant(variant)
+    except (NeuralVariantError, TypeError, ValueError) as exc:
+        return {
+            "ready_offline": False,
+            "extras_installed": extras_installed,
+            "missing_extras": missing_extras,
+            "model_downloaded": False,
+            "dataset": None,
+            "variant": str(variant),
+            "paths": [],
+            "error": str(exc),
+        }
+
+    dataset = selected.dataset
+    assert dataset is not None
+    try:
+        asset = asset_info(dataset, cache_root=cache_root)
+    except DataNotAvailableError as exc:
+        return {
+            "ready_offline": False,
+            "extras_installed": extras_installed,
+            "missing_extras": missing_extras,
+            "model_downloaded": False,
+            "dataset": dataset,
+            "variant": selected.label,
+            "paths": [],
+            "error": str(exc),
+        }
+
+    paths = list(asset["paths"])
+    if not asset["sha256_enforced"] or asset["sha256"] != selected.asset_sha256:
+        return {
+            "ready_offline": False,
+            "extras_installed": extras_installed,
+            "missing_extras": missing_extras,
+            "model_downloaded": False,
+            "dataset": dataset,
+            "variant": selected.label,
+            "paths": paths,
+            "error": (
+                f"neural runtime variant {selected.label!r} requires the exact "
+                "enforced data-registry pin"
+            ),
+        }
+
+    if not paths:
+        return {
+            "ready_offline": False,
+            "extras_installed": extras_installed,
+            "missing_extras": missing_extras,
+            "model_downloaded": False,
+            "dataset": dataset,
+            "variant": selected.label,
+            "paths": [],
+            "error": f"{dataset} is not cached locally",
+        }
+
+    bundle_err = _inspect_cached_bundle(
+        Path(paths[0]), selected, verify_files=verify_files
+    )
+    if bundle_err is not None:
+        return {
+            "ready_offline": False,
+            "extras_installed": extras_installed,
+            "missing_extras": missing_extras,
+            "model_downloaded": False,
+            "dataset": dataset,
+            "variant": selected.label,
+            "paths": paths,
+            "error": bundle_err,
+        }
+
+    error = (
+        None
+        if extras_installed
+        else f"missing optional dependencies: {', '.join(missing_extras)}"
+    )
+    return {
+        "ready_offline": extras_installed,
+        "extras_installed": extras_installed,
+        "missing_extras": missing_extras,
+        "model_downloaded": True,
+        "dataset": dataset,
+        "variant": selected.label,
+        "paths": paths,
+        "error": error,
+    }
+
+
 def _load_neural_backend(
     *,
     variant: str = "default",
     force: bool = False,
+    offline: bool = False,
     expected_receipt: AnalysisReceipt | None = None,
 ) -> _JointModel:
-    """Load and validate one neural backend without changing facade state."""
+    """Load and validate one neural backend without changing facade state.
+
+    When ``offline=True``, resolves directly from ``asset_info(selected.dataset)`` /
+    ``present_paths()`` without calling ``fetch()``, creating cache directories, or
+    touching ``.lock`` files (safe on read-only mounts).
+    """
+    if offline and force:
+        raise ValueError("cannot pass force=True with offline=True")
     selected = _resolve_neural_variant(variant)
     _require_neural_extra()
     assert selected.dataset is not None
     assert selected.asset_sha256 is not None
-    assets = versions()["fetched"]
-    try:
-        asset = assets[selected.dataset]
-    except KeyError as exc:
-        raise NeuralVariantError(
-            f"neural runtime variant {variant!r} names unregistered dataset "
-            f"{selected.dataset!r}"
-        ) from exc
-    if not asset["sha256_enforced"] or asset["sha256"] != selected.asset_sha256:
-        raise NeuralVariantError(
-            f"neural runtime variant {variant!r} requires the exact enforced data-registry pin"
-        )
     dataset_name = selected.dataset
     expected_sha = selected.asset_sha256
 
-    def _stamp_matches(path: Path) -> bool:
-        from ..data import _EMBEDDED_EXTRACT_STAMP, _extract_stamp
-
-        for sp in (path / _EMBEDDED_EXTRACT_STAMP, _extract_stamp(dataset_name)):
-            try:
-                if sp.exists() and sp.read_text(encoding="ascii").strip() == expected_sha:
-                    return True
-            except (OSError, UnicodeError):
-                continue
-        return False
-
-    model_dir = fetch(selected.dataset, force=force)
-    try:
-        candidate = _JointModel(
-            model_dir,
-            asset_sha256=asset["sha256"] or None,
-            asset_sha256_enforced=bool(asset["sha256_enforced"]),
-            runtime_variant=selected,
-        )
-    except ModelBundleError as exc:
-        if force or _stamp_matches(model_dir):
-            raise
-        from ..data import DataNotAvailableError
-
+    if offline:
         try:
-            model_dir = fetch(selected.dataset, force=True)
-        except DataNotAvailableError as fetch_exc:
+            asset = asset_info(dataset_name)
+        except DataNotAvailableError as exc:
+            raise NeuralVariantError(
+                f"neural runtime variant {variant!r} names unregistered dataset "
+                f"{dataset_name!r}"
+            ) from exc
+        if not asset["sha256_enforced"] or asset["sha256"] != expected_sha:
+            raise NeuralVariantError(
+                f"neural runtime variant {variant!r} requires the exact enforced data-registry pin"
+            )
+        paths = asset["paths"]
+        if not paths:
             raise DataNotAvailableError(
-                f"cached {selected.dataset!r} bundle at {model_dir} does not match the current "
-                f"{selected.model_id!r} pin ({exc}) and could not be refreshed automatically: "
-                f"{fetch_exc}. Run `aegean library install {selected.dataset} --force` when online."
-            ) from fetch_exc
+                f"{dataset_name} is not cached locally and cannot be downloaded in offline mode; "
+                f"run `aegean library install {dataset_name}` when online."
+            )
         candidate = _JointModel(
-            model_dir,
+            Path(paths[0]),
             asset_sha256=asset["sha256"] or None,
             asset_sha256_enforced=bool(asset["sha256_enforced"]),
             runtime_variant=selected,
         )
+    else:
+        assets = versions()["fetched"]
+        try:
+            asset = assets[dataset_name]
+        except KeyError as exc:
+            raise NeuralVariantError(
+                f"neural runtime variant {variant!r} names unregistered dataset "
+                f"{dataset_name!r}"
+            ) from exc
+        if not asset["sha256_enforced"] or asset["sha256"] != expected_sha:
+            raise NeuralVariantError(
+                f"neural runtime variant {variant!r} requires the exact enforced data-registry pin"
+            )
+
+        def _stamp_matches(path: Path) -> bool:
+            from ..data import _EMBEDDED_EXTRACT_STAMP, _extract_stamp
+
+            for sp in (path / _EMBEDDED_EXTRACT_STAMP, _extract_stamp(dataset_name)):
+                try:
+                    if sp.exists() and sp.read_text(encoding="ascii").strip() == expected_sha:
+                        return True
+                except (OSError, UnicodeError):
+                    continue
+            return False
+
+        model_dir = fetch(dataset_name, force=force)
+        try:
+            candidate = _JointModel(
+                model_dir,
+                asset_sha256=asset["sha256"] or None,
+                asset_sha256_enforced=bool(asset["sha256_enforced"]),
+                runtime_variant=selected,
+            )
+        except ModelBundleError as exc:
+            if force or _stamp_matches(model_dir):
+                raise
+            try:
+                model_dir = fetch(dataset_name, force=True)
+            except DataNotAvailableError as fetch_exc:
+                raise DataNotAvailableError(
+                    f"cached {dataset_name!r} bundle at {model_dir} does not match the current "
+                    f"{selected.model_id!r} pin ({exc}) and could not be refreshed automatically: "
+                    f"{fetch_exc}. Run `aegean library install {dataset_name} --force` when online."
+                ) from fetch_exc
+            candidate = _JointModel(
+                model_dir,
+                asset_sha256=asset["sha256"] or None,
+                asset_sha256_enforced=bool(asset["sha256_enforced"]),
+                runtime_variant=selected,
+            )
+
     if expected_receipt is not None:
         current = candidate._receipt(input_tokens=0, analyzed_tokens=0, truncated=False)
         if current is None:  # pragma: no cover - a real _JointModel always has a receipt
@@ -1437,15 +1687,18 @@ def use_neural_pipeline(
     *,
     variant: str = "default",
     force: bool = False,
+    offline: bool = False,
     expected_receipt: AnalysisReceipt | None = None,
 ) -> None:
     """Activate the default neural pipeline facade (tags, morphology, trees, lemmas).
 
     Fetches the model bundle to the cache on first use (never bundled in the wheel),
-    then loads it via onnxruntime. Requires the ``[neural]`` extra
-    (``pip install 'pyaegean[neural]'``). Once active, `aegean.greek.pos_tags` /
-    `pos_tag`, `aegean.greek.parse` (UD relations), and `aegean.greek.lemmatize`
-    all use it; `analyze_sentence` returns the full joint analysis in one call.
+    then loads it via onnxruntime. Pass ``offline=True`` to load strictly read-only
+    from an already-cached bundle without network access or lock files. Requires the
+    ``[neural]`` extra (``pip install 'pyaegean[neural]'``). Once active,
+    `aegean.greek.pos_tags` / `pos_tag`, `aegean.greek.parse` (UD relations), and
+    `aegean.greek.lemmatize` all use it; `analyze_sentence` returns the full joint
+    analysis in one call.
 
     ``variant`` selects an evidence-bound runtime label. The default remains the
     release-selected artifact; a reserved label fails before dependency checks or
@@ -1469,6 +1722,7 @@ def use_neural_pipeline(
             _load_neural_backend(
                 variant=variant,
                 force=force,
+                offline=offline,
                 expected_receipt=expected_receipt,
             )
         )

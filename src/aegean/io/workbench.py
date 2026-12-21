@@ -25,6 +25,8 @@ All functions speak plain JSON; neither tool needs the other installed.
 from __future__ import annotations
 
 import json
+import re
+import urllib.parse
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -227,29 +229,189 @@ def _serialize_signs_and_phonetics(
     return (signs_out, phonetic_map)
 
 
+_FILE_URI_RE = re.compile(r"file://[^\s,;)\]\"']+", re.IGNORECASE)
+_WIN_PATH_RE = re.compile(r"(?:^|(?<=[\s(\[\"'=]))[A-Za-z]:[\\/][^\s,;)\]\"']+")
+_UNC_PATH_RE = re.compile(r"(?:^|(?<=[\s(\[\"'=]))\\\\[^\s,;)\]\"']+")
+_UNIX_PATH_RE = re.compile(
+    r"(?:^|(?<=[\s(\[\"'=]))/(?:home|Users|tmp|var|etc|opt|root|mnt|srv|private|workspace|Volumes|usr|proc|dev)/[^\s,;)\]\"']*"
+)
+_HTTP_URL_RE = re.compile(r"https?://[^\s,;)\]\"']+", re.IGNORECASE)
+_SAFE_DATASET_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+
+def _sanitize_provenance_url(url: str | None) -> str:
+    """Keep only ``http``/``https`` URLs stripped of credentials, query strings, and fragments."""
+    raw = (url or "").strip()
+    if not raw:
+        return ""
+    try:
+        parts = urllib.parse.urlsplit(raw)
+    except ValueError:
+        return ""
+    scheme = parts.scheme.lower()
+    if scheme not in ("http", "https") or not parts.hostname:
+        return ""
+    host = parts.hostname
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    try:
+        port = parts.port
+    except ValueError:
+        return ""
+    netloc = host if port is None else f"{host}:{port}"
+    return urllib.parse.urlunsplit((scheme, netloc, parts.path, "", ""))
+
+
+def _sanitize_provenance_text(value: str | None) -> str:
+    """Remove local filesystem paths, ``file://`` URIs, credentials, and URL query strings."""
+    text = (value or "").strip()
+    if not text:
+        return ""
+    text = _FILE_URI_RE.sub("", text)
+    text = _WIN_PATH_RE.sub("", text)
+    text = _UNC_PATH_RE.sub("", text)
+    text = _UNIX_PATH_RE.sub("", text)
+    text = _HTTP_URL_RE.sub(lambda m: _sanitize_provenance_url(m.group(0)), text)
+    text = re.sub(r"\s+", " ", text).strip()
+    text = text.strip("·—-,;: ")
+    return text
+
+
+def _sanitize_dataset_id(value: str | None) -> str:
+    raw = (value or "").strip()
+    if not raw or ".." in raw:
+        return ""
+    if _SAFE_DATASET_ID_RE.fullmatch(raw) is None:
+        return ""
+    return raw
+
+
+def _provenance_note_map(prov: Provenance | None) -> dict[str, str]:
+    out: dict[str, str] = {}
+    if prov is None or not prov.notes:
+        return out
+    for note in prov.notes:
+        if "=" in note:
+            k, _, v = note.partition("=")
+            k_s = k.strip()
+            v_s = v.strip()
+            if k_s and v_s and k_s not in out:
+                out[k_s] = v_s
+    return out
+
+
+def _is_bundled_lineara_corpus(corpus: Corpus) -> bool:
+    """Return True only when explicit provenance identifies the bundled GORILA Linear A corpus.
+
+    Never infers bundled origin from ``corpus.script_id == "lineara"`` alone.
+    """
+    if (corpus.script_id or "") != "lineara":
+        return False
+    prov = corpus.provenance
+    if prov is None:
+        return False
+    note_kv = _provenance_note_map(prov)
+    if note_kv.get("workbench_bundled") == "true":
+        return True
+    if note_kv.get("workbench_bundled") == "false":
+        return False
+    hay_src = f"{prov.source} {prov.url}".lower()
+    hay_ed = f"{prov.source} {prov.citation}".lower()
+    return "mwenge/lineara.xyz" in hay_src and "gorila" in hay_ed
+
+
+def _infer_dataset_id(corpus: Corpus, *, is_bundled: bool) -> str:
+    prov = corpus.provenance
+    note_kv = _provenance_note_map(prov)
+    from_notes = _sanitize_dataset_id(note_kv.get("dataset_id"))
+    if from_notes:
+        return from_notes
+    if is_bundled:
+        return "lineara"
+    if prov is None:
+        return ""
+    script = (corpus.script_id or "").lower()
+    hay = f"{prov.source} {prov.citation}".lower()
+    if "damos" in hay:
+        return "damos"
+    if "sigla" in hay:
+        return "sigla"
+    if script == "linearb" and "illustrative" in hay:
+        return "linearb"
+    if script == "cypriot" and "inscriptiones graecae xv" in hay:
+        return "cypriot"
+    if script == "cyprominoan" and "illustrative" in hay:
+        return "cyprominoan"
+    return ""
+
+
 def to_workbench_bundle(
     corpus: Corpus,
     path: str | Path | None = None,
+    *,
+    dataset_id: str | None = None,
+    edition: str | None = None,
+    rights: str | None = None,
+    bundled: bool | None = None,
 ) -> dict[str, Any]:
     """Emit a multi-script schema-v1 workbench envelope (inscriptions + signs + script).
 
-    Preserves ``corpus.script_id`` under ``_meta.script`` alongside the script's
-    sign inventory (``signs``) and ``phoneticMap`` so Linear B, Cypriot Syllabic,
-    and Cypro-Minoan corpora load directly into the browser workbench with
-    Unicode glyphs, phonetic readings, and script-specific accounting markers.
+    Preserves ``corpus.script_id`` under ``_meta.script`` alongside sanitized dataset
+    provenance (``corpusSource``, ``datasetId``, ``edition``, ``rights``/``license``,
+    ``sourceUrl``, and ``bundled``), the script's sign inventory (``signs``), and
+    ``phoneticMap`` so Linear A, Linear B, Cypriot Syllabic, and Cypro-Minoan corpora
+    load directly into the browser workbench without misattributing custom corpora to
+    the bundled GORILA Linear A edition or leaking local filesystem paths.
     """
     inscriptions = to_workbench(corpus)
     signs, phonetic_map = _serialize_signs_and_phonetics(corpus)
+    script = corpus.script_id or "lineara"
     prov = corpus.provenance
-    source_desc = (prov.citation or prov.source) if prov is not None else f"pyaegean {corpus.script_id}"
+    note_kv = _provenance_note_map(prov)
+
+    is_bundled = bool(bundled) if bundled is not None else _is_bundled_lineara_corpus(corpus)
+    resolved_dataset_id = (
+        _sanitize_dataset_id(dataset_id)
+        if dataset_id is not None
+        else _infer_dataset_id(corpus, is_bundled=is_bundled)
+    )
+    raw_source = (prov.source or prov.citation) if prov is not None else ""
+    source_desc = _sanitize_provenance_text(raw_source) or f"Custom {script} corpus"
+    raw_edition = (
+        edition
+        if edition is not None
+        else (
+            (prov.citation if prov is not None and prov.citation else "")
+            or note_kv.get("edition", "")
+            or (prov.data_version if prov is not None and prov.data_version else "")
+        )
+    )
+    resolved_edition = _sanitize_provenance_text(raw_edition)
+    raw_rights = (
+        rights
+        if rights is not None
+        else ((prov.license if prov is not None and prov.license else "") or note_kv.get("rights", ""))
+    )
+    resolved_rights = _sanitize_provenance_text(raw_rights)
+    resolved_url = _sanitize_provenance_url(prov.url if prov is not None else "")
+
+    meta_block: dict[str, Any] = {
+        "schemaVersion": 1,
+        "tool": "pyaegean",
+        "script": script,
+        "corpusSource": source_desc,
+        "datasetId": resolved_dataset_id,
+        "edition": resolved_edition,
+        "rights": resolved_rights,
+        "license": resolved_rights,
+        "bundled": is_bundled,
+        "inscriptionCount": len(inscriptions),
+    }
+    if resolved_url:
+        meta_block["sourceUrl"] = resolved_url
+
     bundle: dict[str, Any] = {
-        "_meta": {
-            "schemaVersion": 1,
-            "tool": "pyaegean",
-            "script": corpus.script_id or "lineara",
-            "corpusSource": source_desc,
-            "inscriptionCount": len(inscriptions),
-        },
+        "_meta": meta_block,
         "inscriptions": inscriptions,
     }
     if signs:
@@ -285,6 +447,12 @@ def from_workbench_export(
     `Token.annotations` are not represented in the workbench format (see
     `to_workbench`).
 
+    Provenance metadata (``_meta.corpusSource``, ``datasetId``/``dataset``,
+    ``edition``, ``rights``/``license``, ``sourceUrl``, and ``bundled``) is
+    sanitized and restored onto ``corpus.provenance`` without inferring bundled
+    Linear A origin from ``script == "lineara"`` alone and without leaking local
+    filesystem paths, credentials, or URL query strings.
+
     Both field spellings the workbench has used are read: the schema-v1
     export writes the dating period as ``period`` and nests imagery under an
     ``images`` object (``facsimile``/``photograph``/``rights``/``rightsUrl``),
@@ -295,9 +463,12 @@ def from_workbench_export(
 
     data = _load_json_source(source)
 
+    has_meta_envelope = False
     meta: dict[str, Any] = {}
     if isinstance(data, dict):
-        meta = data.get("_meta") or {}
+        has_meta_envelope = True
+        raw_meta = data.get("_meta")
+        meta = raw_meta if isinstance(raw_meta, dict) else {}
         raw = data.get("inscriptions")
         if not isinstance(raw, list):
             raise ValueError(
@@ -343,21 +514,21 @@ def from_workbench_export(
         }
         records.append(body)
         img = rec.get("images")
-        rights = ""
+        img_rights = ""
         rights_url = ""
         if isinstance(img, dict):
             # The schema-v1 export nests imagery under an "images" object
             # (facsimile/photograph/rights/rightsUrl).
             images = tuple(img.get("facsimile") or ()) + tuple(img.get("photograph") or ())
-            rights = str(img.get("rights") or "")
-            rights_url = str(img.get("rightsUrl") or "")
+            img_rights = _sanitize_provenance_text(str(img.get("rights") or ""))
+            rights_url = _sanitize_provenance_url(str(img.get("rightsUrl") or ""))
         else:
             images = tuple(rec.get("facsimileImages") or ()) + tuple(img or ())
-            rights = str(rec.get("imageRights") or "")
-            rights_url = str(rec.get("imageRightsURL") or "")
+            img_rights = _sanitize_provenance_text(str(rec.get("imageRights") or ""))
+            rights_url = _sanitize_provenance_url(str(rec.get("imageRightsURL") or ""))
         note_items: list[str] = []
-        if rights:
-            note_items.append(f"imageRights: {rights}")
+        if img_rights:
+            note_items.append(f"imageRights: {img_rights}")
         if rights_url:
             note_items.append(f"imageRightsURL: {rights_url}")
         extras[rec["id"]] = (
@@ -367,13 +538,56 @@ def from_workbench_export(
             tuple(note_items),
         )
 
-    source_bits = [str(meta.get("tool") or "linearaworkbench corpus export")]
-    if meta.get("schemaVersion"):
-        source_bits.append(f"schema v{meta['schemaVersion']}")
-    if meta.get("exportedAt"):
-        source_bits.append(f"exported {meta['exportedAt']}")
-    if meta.get("scopeSummary") and meta["scopeSummary"] != "whole corpus":
-        source_bits.append(f"scope: {meta['scopeSummary']}")
+    is_bundled = meta.get("bundled") is True
+    corpus_source = _sanitize_provenance_text(str(meta.get("corpusSource") or ""))
+    dataset_id = _sanitize_dataset_id(str(meta.get("datasetId") or meta.get("dataset") or ""))
+    edition = _sanitize_provenance_text(str(meta.get("edition") or meta.get("citation") or ""))
+    rights = _sanitize_provenance_text(str(meta.get("rights") or meta.get("license") or ""))
+    source_url = _sanitize_provenance_url(str(meta.get("sourceUrl") or meta.get("url") or ""))
+    scope_summary = _sanitize_provenance_text(str(meta.get("scopeSummary") or ""))
+
+    prov_notes: list[str] = [f"workbench_bundled={'true' if is_bundled else 'false'}"]
+    if dataset_id:
+        prov_notes.append(f"dataset_id={dataset_id}")
+    if edition:
+        prov_notes.append(f"edition={edition}")
+    if rights:
+        prov_notes.append(f"rights={rights}")
+
+    if not has_meta_envelope:
+        prov_source = "unlabelled workbench inscription array"
+        prov_license = ""
+        prov_url = ""
+    elif corpus_source:
+        source_bits = [corpus_source]
+        if scope_summary and scope_summary not in ("whole corpus", "full corpus"):
+            source_bits.append(f"scope: {scope_summary}")
+        prov_source = " · ".join(source_bits)
+        if meta.get("schemaVersion"):
+            prov_notes.append(f"schema v{meta['schemaVersion']}")
+        if meta.get("exportedAt"):
+            prov_notes.append(f"exported {meta['exportedAt']}")
+        prov_license = rights or ("see the workbench's data sources" if is_bundled else "")
+        prov_url = source_url or ("https://linearaworkbench.xyz/" if is_bundled else "")
+    else:
+        tool_label = _sanitize_provenance_text(str(meta.get("tool") or "")) or "workbench corpus export"
+        source_bits = [tool_label]
+        if meta.get("schemaVersion"):
+            source_bits.append(f"schema v{meta['schemaVersion']}")
+        if meta.get("exportedAt"):
+            source_bits.append(f"exported {meta['exportedAt']}")
+        if scope_summary and scope_summary not in ("whole corpus", "full corpus"):
+            source_bits.append(f"scope: {scope_summary}")
+        prov_source = " · ".join(source_bits)
+        is_legacy_wb = (
+            is_bundled
+            or (
+                str(meta.get("tool") or "") == "Linear A Research Workbench"
+                and meta.get("bundled") is not False
+            )
+        )
+        prov_license = rights or ("see the workbench's data sources" if is_legacy_wb else "")
+        prov_url = source_url or ("https://linearaworkbench.xyz/" if is_legacy_wb else "")
 
     sign_inventory: Any = None
     classify_fn: Any = None
@@ -390,9 +604,11 @@ def from_workbench_export(
         records,
         script_id=resolved_script,
         provenance=Provenance(
-            source=" · ".join(source_bits),
-            license="see the workbench's data sources",
-            url="https://linearaworkbench.xyz/",
+            source=prov_source,
+            license=prov_license,
+            citation=edition,
+            url=prov_url,
+            notes=tuple(prov_notes),
         ),
     )
     if sign_inventory is not None:

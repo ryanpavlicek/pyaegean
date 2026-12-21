@@ -172,3 +172,126 @@ def test_ab21_ab22_errata_corrections():
     assert "CAP" in [t.text for t in c.get("HTWc3014").tokens]
     assert "ZU-*22F-DI" in [t.text for t in c.get("HT101").tokens]
     assert "QI" in [t.text for t in c.get("KHWc2102").tokens]
+
+
+def _load_parity_module():
+    import importlib.util
+    import pathlib
+
+    script_path = (
+        pathlib.Path(__file__).resolve().parents[1]
+        / "scripts"
+        / "check_lineara_workbench_parity.py"
+    )
+    spec = importlib.util.spec_from_file_location("check_lineara_workbench_parity", script_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _make_synthetic_workbench_corpus_dir(tmp_path):
+    import pathlib
+    import shutil
+
+    py_dir = (
+        pathlib.Path(__file__).resolve().parents[1]
+        / "src"
+        / "aegean"
+        / "data"
+        / "bundled"
+        / "lineara"
+    )
+    wb_dir = tmp_path / "workbench" / "public" / "corpus"
+    wb_dir.mkdir(parents=True)
+    shutil.copy2(py_dir / "manifest.json", wb_dir / "manifest.json")
+    shutil.copy2(py_dir / "inscriptions.json", wb_dir / "inscriptions.json")
+    py_signs = json.loads((py_dir / "signs.json").read_text(encoding="utf-8"))
+    wb_signs = [s for s in py_signs if s.get("source") != "ucd"]
+    (wb_dir / "signs.json").write_text(
+        json.dumps(wb_signs, ensure_ascii=False), encoding="utf-8"
+    )
+    return py_dir, wb_dir
+
+
+def test_paired_lineara_parity_synthetic_baseline_and_divergence_detection(tmp_path):
+    import pytest
+
+    parity = _load_parity_module()
+    py_dir, wb_dir = _make_synthetic_workbench_corpus_dir(tmp_path)
+
+    # 1. Exact baseline passes cleanly.
+    summary = parity.check_parity(py_dir, wb_dir)
+    assert summary["inscription_count"] == parity.BASELINE_INSCRIPTION_COUNT == 1721
+    assert summary["parity_field_count"] == parity.BASELINE_PARITY_FIELD_COUNT == 12
+    assert summary["parity_sha256"] == parity.BASELINE_PARITY_SHA256
+    assert summary["shared_sign_count"] == parity.BASELINE_SHARED_SIGN_COUNT == 97
+    assert (
+        summary["python_only_ucd_sign_count"]
+        == parity.BASELINE_PYTHON_ONLY_UCD_SIGN_COUNT
+        == 245
+    )
+
+    # 2. Intentional single-record mutation WITH updated local manifest reports exact ID + field.
+    wb_recs = json.loads((wb_dir / "inscriptions.json").read_text(encoding="utf-8"))
+    ht13 = next(r for r in wb_recs if r["id"] == "HT13")
+    orig_site = ht13["site"]
+    ht13["site"] = "Mutated Site"
+    (wb_dir / "inscriptions.json").write_text(
+        json.dumps(wb_recs, ensure_ascii=False), encoding="utf-8"
+    )
+    wb_manifest = json.loads((wb_dir / "manifest.json").read_text(encoding="utf-8"))
+    _, mutated_sha = parity.compute_projection_digest(wb_recs, wb_manifest["parityFields"])
+    orig_sha = wb_manifest["paritySha256"]
+    wb_manifest["paritySha256"] = mutated_sha
+    (wb_dir / "manifest.json").write_text(
+        json.dumps(wb_manifest, ensure_ascii=False), encoding="utf-8"
+    )
+    with pytest.raises(parity.ParityMismatchError) as exc_rec:
+        parity.check_parity(py_dir, wb_dir)
+    assert "HT13" in str(exc_rec.value)
+    assert "site" in str(exc_rec.value)
+
+    # Restore inscriptions + manifest, then mutate one shared sign field.
+    ht13["site"] = orig_site
+    (wb_dir / "inscriptions.json").write_text(
+        json.dumps(wb_recs, ensure_ascii=False), encoding="utf-8"
+    )
+    wb_manifest["paritySha256"] = orig_sha
+    (wb_dir / "manifest.json").write_text(
+        json.dumps(wb_manifest, ensure_ascii=False), encoding="utf-8"
+    )
+    wb_signs = json.loads((wb_dir / "signs.json").read_text(encoding="utf-8"))
+    sign_a = next(s for s in wb_signs if s["label"] == "A")
+    sign_a["phonetic"] = "zz"
+    (wb_dir / "signs.json").write_text(
+        json.dumps(wb_signs, ensure_ascii=False), encoding="utf-8"
+    )
+    with pytest.raises(parity.ParityMismatchError) as exc_sign:
+        parity.check_parity(py_dir, wb_dir)
+    assert "'A'" in str(exc_sign.value)
+    assert "phonetic" in str(exc_sign.value)
+
+
+def test_paired_lineara_parity_live_sibling_workbench_checkout():
+    import pathlib
+    import pytest
+
+    parity = _load_parity_module()
+    wb_dir = pathlib.Path(__file__).resolve().parents[2] / "linearaworkbench" / "public" / "corpus"
+    if not wb_dir.is_dir():
+        pytest.skip("paired ../linearaworkbench/public/corpus checkout not present")
+
+    summary = parity.check_parity(parity.DEFAULT_PYAEGEAN_DIR, wb_dir)
+    assert summary["inscription_count"] == 1721
+    assert summary["parity_field_count"] == 12
+    assert summary["parity_sha256"] == (
+        "02285c9b8201faa639c5c7283a80b4a4cac67b6597e956e73a31c4e28e6da0cb"
+    )
+    assert summary["shared_sign_count"] == 97
+    assert summary["python_only_ucd_sign_count"] == 245
+    dist_corpus = wb_dir.parent.parent / "dist" / "api" / "v1" / "corpus.json"
+    if dist_corpus.is_file():
+        assert summary["dist_corpus_checked"] is True
+        assert summary["dist_corpus_count"] == 1721
+

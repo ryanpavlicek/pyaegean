@@ -863,7 +863,13 @@ def _resolve_model_dir(
     offline: bool = False,
     force: bool = False,
 ) -> Path:
-    from ..data import _REMOTE, DataNotAvailableError, cache_dir, fetch, present_paths
+    from ..data import (
+        _REMOTE,
+        DataNotAvailableError,
+        _cache_root_readonly,
+        fetch,
+        present_paths,
+    )
 
     if path is not None:
         p = Path(path)
@@ -884,7 +890,7 @@ def _resolve_model_dir(
             f"dataset {RESTORE_DATASET!r} is not registered in aegean.data._REMOTE"
         )
     if offline:
-        paths = present_paths(spec, cache_dir())
+        paths = present_paths(spec, _cache_root_readonly())
         if not paths:
             raise DataNotAvailableError(
                 f"{RESTORE_DATASET} is not installed locally; run "
@@ -930,9 +936,55 @@ def disable_restorer() -> None:
         _ACTIVE_RESTORER = None
 
 
-def restore_backend_info() -> dict[str, Any]:
+def _inspect_restore_bundle(candidate_dir: Path) -> str | None:
+    """Validate cached ``grc-restore`` manifest and required files strictly offline.
+
+    Checks manifest schema, canonical ``manifest_sha256``, presence and non-zero size
+    of all four required files, and ``char_vocab.json`` validity without hashing large
+    ONNX weights or constructing ONNX Runtime sessions.
+    """
+    bundle_dir = _resolve_bundle_dir(candidate_dir)
+    if not bundle_dir.is_dir():
+        return f"grc-restore path {bundle_dir} is not a directory"
+    try:
+        manifest = RestoreManifest.load(bundle_dir, verify_sha256=False)
+    except RestoreBundleError as exc:
+        return str(exc)
+    manifest_path = bundle_dir / "manifest.json"
+    try:
+        raw = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        return f"could not parse {manifest_path}: {exc}"
+    man_sha = str(raw.get("manifest_sha256") or "").strip().lower()
+    if man_sha:
+        actual_man = _canonical_json_sha256(raw)
+        if actual_man != man_sha:
+            return (
+                f"manifest.json integrity check failed in {bundle_dir}: "
+                f"expected {man_sha}, got {actual_man}"
+            )
+    for fname in ("encoder.onnx", "decoder.onnx", "tokenizer.json", "char_vocab.json"):
+        fp = bundle_dir / fname
+        try:
+            if not fp.is_file() or fp.stat().st_size <= 0:
+                return f"invalid or empty {fname} in {bundle_dir}"
+        except OSError as exc:
+            return f"could not stat {fname} in {bundle_dir}: {exc}"
+    try:
+        vocab = GreekRestoreVocab.load(bundle_dir / "char_vocab.json")
+    except RestoreBundleError as exc:
+        return str(exc)
+    if vocab.size != manifest.char_vocab_size:
+        return (
+            f"char_vocab.json size {vocab.size} disagrees with manifest "
+            f"char_vocab_size {manifest.char_vocab_size}"
+        )
+    return None
+
+
+def restore_backend_info(*, cache_root: Path | None = None) -> dict[str, Any]:
     """Return offline environment and activation status for ``grc-restore-v1``."""
-    from ..data import _REMOTE, cache_dir, present_paths
+    from ..data import _REMOTE, _cache_root_readonly, present_paths
 
     missing_extras = [
         mod
@@ -941,18 +993,45 @@ def restore_backend_info() -> dict[str, Any]:
     ]
     spec = _REMOTE.get(RESTORE_DATASET)
     env_dir = os.environ.get(_ENV_RESTORE_DIR, "").strip()
-    if env_dir and Path(env_dir).exists():
-        downloaded = True
+    found_paths: list[str] = []
+    candidate_dir: Path | None = None
+    error: str | None = None
+    if env_dir:
+        p = Path(env_dir)
+        if p.exists():
+            candidate_dir = p
+            found_paths = [str(p)]
+        else:
+            error = f"{_ENV_RESTORE_DIR} points to missing directory: {p}"
     elif spec is not None:
         try:
-            downloaded = bool(present_paths(spec, cache_dir()))
-        except OSError:
-            downloaded = False
+            paths = present_paths(spec, _cache_root_readonly(cache_root))
+        except OSError as exc:
+            paths = []
+            error = str(exc)
+        if paths:
+            candidate_dir = paths[0]
+            found_paths = [str(p) for p in paths]
     else:
-        downloaded = False
+        error = f"dataset {RESTORE_DATASET!r} is not registered"
+
+    downloaded = False
+    if candidate_dir is not None:
+        bundle_err = _inspect_restore_bundle(candidate_dir)
+        if bundle_err is None:
+            downloaded = True
+        else:
+            error = bundle_err
+    elif error is None:
+        error = f"{RESTORE_DATASET} is not cached locally"
 
     with _RESTORER_LOCK:
         active = _ACTIVE_RESTORER
+
+    if missing_extras and error is None:
+        error = f"missing optional dependencies: {', '.join(missing_extras)}"
+    elif active is not None and not missing_extras:
+        error = None
 
     payload: dict[str, Any] = {
         "active": active is not None,
@@ -961,6 +1040,8 @@ def restore_backend_info() -> dict[str, Any]:
         "missing_extras": missing_extras,
         "model_downloaded": downloaded,
         "ready_offline": (not missing_extras) and (active is not None or downloaded),
+        "paths": found_paths,
+        "error": error,
         "max_lacuna_length": MAX_LACUNA_LENGTH,
         "domains": list(RESTORE_DOMAINS),
         "exploratory": True,

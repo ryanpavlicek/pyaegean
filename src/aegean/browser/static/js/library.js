@@ -1355,7 +1355,7 @@ export async function loadExplorerPerseus() {
               <span>· ${esc(w.source || "")}</span>
             </div>
             <div class="lib-actions">
-              <button type="button" class="btn-primary btn-sm" data-exp-open-perseus="${esc(w.id)}">Open Work</button>
+              <button type="button" class="btn-primary btn-sm" data-exp-open-perseus="${esc(w.open_target || w.id)}">Open Work</button>
             </div>
           </div>
         </div>`

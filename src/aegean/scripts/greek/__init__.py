@@ -23,8 +23,10 @@ from . import nt  # noqa: F401 — registers the New Testament corpus loader
 from . import patrologia  # noqa: F401 — registers the Patrologia Graeca loader
 from ._collections import (
     COLLECTION_IDS,
+    ambiguous_tlgs,
     collection_works,
     collections,
+    edition_candidates,
     load_collection,
     load_collection_work,
     resolve_collection_work,
@@ -99,8 +101,10 @@ load_pseudepigrapha = _DYNAMIC_LOADERS["load_pseudepigrapha"]
 __all__ = [
     "Greek",
     "COLLECTION_IDS",
+    "ambiguous_tlgs",
     "collections",
     "collection_works",
+    "edition_candidates",
     "load_collection",
     "load_collection_work",
     "resolve_collection_work",
