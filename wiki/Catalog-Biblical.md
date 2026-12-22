@@ -72,7 +72,7 @@ Hosted in `nt-witnesses` (~1.5 MB, CC BY-SA 4.0, Center for New Testament Restor
 | `P72` | 𝔓72 | Papyrus 72 (Bodmer VII–VIII) | 3rd/4th c. CE | papyrus | Early Alexandrian (1–2 Peter & Jude) |
 | `P75` | 𝔓75 | Papyrus 75 (Bodmer XIV–XV) | early 3rd c. CE | papyrus | Strict Alexandrian, close to Codex Vaticanus (Luke & John) |
 
-## Septuagint (LXX) books (56 books, 29,470 verses, 592,436 tokens)
+## Septuagint (LXX) books (56 books, 29,470 verses, 592,443 tokens)
 
 Hosted in `lxx-corpus` (`lxx-corpus-v2`, ~1.7 MB, CC BY-SA 4.0: Swete 1887–1894 via First1KGreek plus Greek Wikisource Ecclesiastes `tlg0527.tlg030`). Load via `aegean.load("lxx")`, `bible.load_lxx("Gen 1:1-5", interlinear=True)`, or `bible.load_lxx("MT Ps 23")`.
 

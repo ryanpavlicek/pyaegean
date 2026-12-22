@@ -507,10 +507,11 @@ def test_cli_workbench_damos_key_host_guard_reuse_and_backup_lock(
     from aegean import data as data_mod
     from aegean.cli import _workbench
 
-    # 1. _damos_file calls fetch("damos-corpus"), NEVER fetch("damos").
-    monkeypatch.setenv("PYAEGEAN_DATA_DIR", str(tmp_path))
+    # 1. _damos_file calls fetch("damos-corpus"), NEVER fetch("damos"), on cache miss,
+    #    and reuses the cached file with 0 additional fetch calls on cache hit.
+    monkeypatch.setenv("PYAEGEAN_CACHE", str(tmp_path))
     fetched_names: list[str] = []
-    fake_damos = tmp_path / "damos-corpus.json"
+    fake_damos = data_mod.cache_dir() / "damos-corpus.json"
 
     def fake_fetch(name: str, **_kw: Any) -> Path:
         fetched_names.append(name)
@@ -521,6 +522,11 @@ def test_cli_workbench_damos_key_host_guard_reuse_and_backup_lock(
     resolved = _workbench._damos_file(fetch_if_missing=True)
     assert fetched_names == ["damos-corpus"]
     assert resolved == fake_damos
+
+    # Second call hits the cache with 0 additional fetch calls.
+    resolved_hit = _workbench._damos_file(fetch_if_missing=True)
+    assert fetched_names == ["damos-corpus"]
+    assert resolved_hit == fake_damos
 
     # 2. _create_tcp_server enables allow_reuse_address and daemon_threads;
     #    handler rejects non-loopback Host (403) and serializes concurrent PUT /api/local/backup!

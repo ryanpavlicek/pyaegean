@@ -1901,7 +1901,8 @@ def _build_reader_payload(
         by_line_order: list[int] = []
         by_line_toks: dict[int, list[dict[str, Any]]] = {}
         for t in enriched:
-            ln = int(t.get("line_no") or 1)
+            raw_ln = t.get("line_no")
+            ln = int(raw_ln) if raw_ln is not None and raw_ln != "" else 1
             if ln not in by_line_toks:
                 by_line_order.append(ln)
                 by_line_toks[ln] = []
@@ -2485,7 +2486,7 @@ def document_payload(
         raw_tokens.append(
             {
                 "text": tok.text,
-                "line_no": tok.line_no or 1,
+                "line_no": tok.line_no if tok.line_no is not None else 1,
                 "token_order": safe_offset + tok_offset,
                 "position": tok.position,
                 "ref": ann.get("ref"),

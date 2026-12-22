@@ -212,7 +212,8 @@ def read_cmd(
         for doc in corp:
             by_ref: dict[str, list[dict[str, Any]]] = {}
             for tok in doc.tokens:
-                vkey = str(tok.annotations.get("ref") or tok.line_no or "")
+                line_fallback = tok.line_no if tok.line_no is not None else ""
+                vkey = str(tok.annotations.get("ref") or line_fallback)
                 by_ref.setdefault(vkey, []).append(
                     {"text": tok.text, **{k: v for k, v in tok.annotations.items()}}
                 )
@@ -259,8 +260,9 @@ def read_cmd(
             table.add_column("Gloss")
             for tok in doc.tokens:
                 ann = tok.annotations
+                line_fallback = tok.line_no if tok.line_no is not None else ""
                 table.add_row(
-                    _escape(str(ann.get("mt_ref") or ann.get("ref") or tok.line_no or "")),
+                    _escape(str(ann.get("mt_ref") or ann.get("ref") or line_fallback)),
                     _escape(tok.text),
                     _escape(str(ann.get("lemma", ""))),
                     _escape(str(ann.get("morph", ""))),
@@ -272,7 +274,8 @@ def read_cmd(
             c.print(f"\n[bold]{_escape(doc_label)}[/bold]")
             by_ref_txt: dict[str, list[str]] = {}
             for tok in doc.tokens:
-                vkey = str(tok.annotations.get("ref") or tok.line_no or "")
+                line_fallback = tok.line_no if tok.line_no is not None else ""
+                vkey = str(tok.annotations.get("ref") or line_fallback)
                 vlabel = vkey.rpartition(".")[2] if "." in vkey else vkey
                 by_ref_txt.setdefault(vlabel, []).append(tok.text)
             for vlabel, words in by_ref_txt.items():

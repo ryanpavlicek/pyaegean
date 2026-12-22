@@ -52,21 +52,37 @@ def _load_json_or_gz(path: pathlib.Path) -> dict[str, Any]:
     return data
 
 
+_PUNCT_KIND: Any = None
+_TOKEN_SPANS_FN: Any = None
+
+
 def _count_text_tokens(text: str) -> tuple[int, int]:
     """Count ``(tokens, words)`` matching ``_volume_to_doc`` / ``_work_entry_to_doc``
-    without retaining ``Token`` objects."""
-    from aegean.core.model import TokenKind
-    from aegean.greek.tokenize import tokenize
+    without instantiating or retaining ``Token`` objects."""
+    global _PUNCT_KIND, _TOKEN_SPANS_FN
+    if _TOKEN_SPANS_FN is None:
+        from aegean.core.model import TokenKind
+        from aegean.greek.tokenize import _token_spans
 
+        _PUNCT_KIND = TokenKind.PUNCT
+        _TOKEN_SPANS_FN = _token_spans
+
+    punct = _PUNCT_KIND
+    is_norm = unicodedata.is_normalized
+    norm_fn = unicodedata.normalize
     tok_count = 0
     word_count = 0
-    for tok in tokenize(text):
-        norm = unicodedata.normalize("NFC", tok.text)
-        if tok.kind is TokenKind.PUNCT:
+    for token_text, kind, _start, _end in _TOKEN_SPANS_FN(text):
+        if kind is punct:
             tok_count += 1
-        elif any(ch.isalpha() for ch in norm):
+        elif token_text.isalpha():
             tok_count += 1
             word_count += 1
+        else:
+            norm = token_text if is_norm("NFC", token_text) else norm_fn("NFC", token_text)
+            if any(ch.isalpha() for ch in norm):
+                tok_count += 1
+                word_count += 1
     return tok_count, word_count
 
 

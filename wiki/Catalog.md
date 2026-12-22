@@ -51,7 +51,7 @@ Every ID below loads via `aegean.load("<id>")` (or `aegean.open("<id>")`) in Pyt
 | Corpus ID | Title | Docs | Tokens | Delivery | Size | License |
 | --- | --- | ---: | ---: | --- | --- | --- |
 | `nt` | Greek New Testament (Nestle 1904, 27 books) | 260 | 137,779 | Hosted (`nt-corpus`) | ~18 MB | CC0-1.0 / Public Domain |
-| `lxx` | Septuagint / LXX (Swete + Ecclesiastes, 56 books) | 1,149 | 592,436 | Hosted (`lxx-corpus`) | ~1.7 MB | CC BY-SA 4.0 |
+| `lxx` | Septuagint / LXX (Swete + Ecclesiastes, 56 books) | 1,149 | 592,443 | Hosted (`lxx-corpus`) | ~1.7 MB | CC BY-SA 4.0 |
 | `pseudepigrapha` | Greek Old Testament Pseudepigrapha (44 OCP Second Temple works) | 44 | 171,306 | Hosted (`pseudepigrapha-corpus`) | ~2.7 MB | CC BY 4.0 |
 
 ### Church Fathers & Patristics

@@ -134,7 +134,7 @@ def to_workbench(corpus: Corpus, path: str | Path | None = None) -> list[dict[st
         lines = (
             [[t.text for t in toks] for toks in doc.line_tokens]
             if doc.lines
-            else [words]
+            else ([words] if words else [])
         )
         image_rights = ""
         image_rights_url = ""
@@ -494,12 +494,12 @@ def from_workbench_export(
         if not isinstance(rec, dict) or not rec.get("id"):
             raise ValueError(f"inscription record without an id: {_shown(rec)}")
         body: dict[str, Any] = {"id": rec["id"]}
-        if rec.get("lines"):
+        if rec.get("lines") and any(rec["lines"]):
             body["lines"] = rec["lines"]
         elif rec.get("words"):
             body["words"] = rec["words"]
         else:
-            body["words"] = []
+            body["lines"] = []
         if rec.get("translations"):
             body["translations"] = rec["translations"]
         body["meta"] = {
@@ -671,7 +671,7 @@ class WorkbenchBackup:
     def to_filter_rows(self, query: str | int = 0) -> list[FilterRow]:
         """Convert one of ``saved_queries`` (by name or index) into `FilterRow`
         objects ready for ``corpus.query(...)``."""
-        from ..analysis.query import FilterRow
+        from ..analysis.query import FIELDS, FilterRow, _as_bool
 
         target: dict[str, Any] | None = None
         if isinstance(query, int):
@@ -689,11 +689,21 @@ class WorkbenchBackup:
         for r in rows_raw:
             if not isinstance(r, dict) or not r.get("field"):
                 continue
+            fld = str(r["field"])
+            raw_val = r.get("value", "")
+            field_def = FIELDS.get(fld)
+            val: Any
+            if (field_def is not None and field_def.kind == "boolean") or isinstance(
+                raw_val, bool
+            ):
+                val = _as_bool(raw_val)
+            else:
+                val = "" if raw_val is None else str(raw_val)
             conn: Literal["and", "or"] = "or" if r.get("connector") == "or" else "and"
             out.append(
                 FilterRow(
-                    field=str(r["field"]),
-                    value=str(r.get("value", "")),
+                    field=fld,
+                    value=val,
                     negate=bool(r.get("negate", False)),
                     connector=conn,
                 )

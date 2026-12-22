@@ -311,7 +311,7 @@ small:
    asset `lxx-corpus-v2`, ~1.7 MB gzip; Swete 1887–1894 + Greek Wikisource Ecclesiastes,
    CC BY-SA 4.0):
    - Verse-indexed reading and Greek concordance search across all **56 Septuagint
-     books** (29,470 verses, 592,436 tokens, including **Ecclesiastes**
+     books** (29,470 verses, 592,443 tokens, including **Ecclesiastes**
      `tlg0527.tlg030`, LXX-plus sub-verses, and prologues).
    - Accepts inline references (`bible.load_lxx("Gen 1:1-5")`,
      `bible.load_lxx("MT Ps 23")`), Masoretic Psalm numbering (`numbering="mt"`),

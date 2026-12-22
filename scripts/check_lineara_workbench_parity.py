@@ -107,12 +107,41 @@ def _first_record_mismatch(
     return None
 
 
+def _record_image_refs(rec: dict[str, Any]) -> list[str]:
+    """Return the combined ordered image reference list (facsimiles then photos)."""
+    fac = rec.get("facsimileImages") or []
+    imgs = rec.get("images") or []
+    return [str(p) for p in fac] + [str(p) for p in imgs]
+
+
+def _compare_image_references(
+    py_recs: list[dict[str, Any]],
+    wb_recs: list[dict[str, Any]],
+) -> tuple[int, int]:
+    """Compare combined image references (facsimileImages + images) record-by-record."""
+    total_refs = 0
+    has_image_count = 0
+    for py_rec, wb_rec in zip(py_recs, wb_recs):
+        rec_id = str(py_rec.get("id") or wb_rec.get("id") or "")
+        py_imgs = _record_image_refs(py_rec)
+        wb_imgs = _record_image_refs(wb_rec)
+        if py_imgs != wb_imgs:
+            raise ParityMismatchError(
+                f"inscriptions.json image reference divergence at record id={rec_id!r}, "
+                f"field='images': pyaegean={py_imgs!r} != workbench={wb_imgs!r}"
+            )
+        total_refs += len(py_imgs)
+        if py_imgs:
+            has_image_count += 1
+    return total_refs, has_image_count
+
+
 def _compare_inscriptions(
     py_dir: pathlib.Path,
     wb_dir: pathlib.Path,
     py_manifest: dict[str, Any],
     wb_manifest: dict[str, Any],
-) -> tuple[int, list[str], str]:
+) -> tuple[int, list[str], str, int, int]:
     py_fields = list(py_manifest.get("parityFields") or [])
     wb_fields = list(wb_manifest.get("parityFields") or [])
     if not py_fields or not wb_fields:
@@ -170,7 +199,8 @@ def _compare_inscriptions(
             f"recomputed projection digest differs: pyaegean={py_sha} != workbench={wb_sha}"
         )
 
-    return len(py_recs), py_fields, py_sha
+    image_ref_count, has_image_count = _compare_image_references(py_recs, wb_recs)
+    return len(py_recs), py_fields, py_sha, image_ref_count, has_image_count
 
 
 def _compare_manifests(py_manifest: dict[str, Any], wb_manifest: dict[str, Any]) -> None:
@@ -273,6 +303,7 @@ def _verify_dist_corpus_round_trip(dist_path: pathlib.Path) -> int:
             ("findspot", rt_doc.meta.findspot, py_doc.meta.findspot),
             ("period", rt_doc.meta.period, py_doc.meta.period),
             ("name", rt_doc.meta.name, py_doc.meta.name),
+            ("images", rt_doc.meta.images, py_doc.meta.images),
             ("translations", rt_doc.translations, py_doc.translations),
             ("glyphs", rt_doc.glyphs, py_doc.glyphs),
             ("transcription", rt_doc.transcription, py_doc.transcription),
@@ -301,7 +332,7 @@ def check_parity(
 
     # Compare inscriptions first so record/field divergences report exact id + field
     # even when one side updated its local manifest.json.
-    rec_count, parity_fields, parity_sha = _compare_inscriptions(
+    rec_count, parity_fields, parity_sha, image_ref_count, has_image_count = _compare_inscriptions(
         pyaegean_dir, workbench_dir, py_manifest, wb_manifest
     )
     _compare_manifests(py_manifest, wb_manifest)
@@ -332,6 +363,8 @@ def check_parity(
         "parity_field_count": len(parity_fields),
         "parity_fields": parity_fields,
         "parity_sha256": parity_sha,
+        "image_ref_count": image_ref_count,
+        "has_image_count": has_image_count,
         "shared_sign_count": shared_signs,
         "python_only_ucd_sign_count": ucd_signs,
         "dist_corpus_checked": dist_checked,
@@ -394,6 +427,7 @@ def main(argv: list[str] | None = None) -> int:
             f"{summary['inscription_count']} records, "
             f"{summary['parity_field_count']} fields, "
             f"sha256={summary['parity_sha256']}, "
+            f"{summary['image_ref_count']} image refs ({summary['has_image_count']} with imagery), "
             f"{summary['shared_sign_count']} shared signs "
             f"(+{summary['python_only_ucd_sign_count']} Python-only UCD){dist_note}"
         )

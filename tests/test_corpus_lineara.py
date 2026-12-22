@@ -111,16 +111,18 @@ def test_manifest_parity_with_workbench():
 
 
 def test_image_references_drive_has_image():
-    """Every bundled inscription carries its facsimile/photograph references
+    """Bundled inscriptions carry only existing facsimile/photograph references
     (paths only, never binaries), so the `has-image` query field behaves
-    exactly as it does in the workbench over the same corpus."""
+    exactly as it does in the workbench over the same corpus (1,720 with
+    imagery, KNsceau without)."""
     from aegean.analysis import FilterRow
 
     c = aegean.load("lineara")
-    assert all(d.meta.images for d in c)
     assert all(isinstance(p, str) and p for d in c for p in d.meta.images)
-    results = c.query([FilterRow("has-image", True)])
-    assert len(results.inscriptions) == len(c)
+    with_img = c.query([FilterRow("has-image", True)])
+    without_img = c.query([FilterRow("has-image", False)])
+    assert len(with_img.inscriptions) == len(c) - 1 == 1720
+    assert [d.id for d in without_img.inscriptions] == ["KNsceau"]
 
 
 def test_ab21_ab22_errata_corrections():

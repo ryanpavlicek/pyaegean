@@ -193,12 +193,42 @@ def default_value(field: str) -> Any:
 
 
 # ── Evaluation ───────────────────────────────────────────────────────────────
+def _as_bool(v: Any) -> bool:
+    """Coerce a boolean-field filter value cleanly (avoiding truthy string 'false')."""
+    if isinstance(v, bool):
+        return v
+    if v is None:
+        return False
+    if isinstance(v, (int, float)):
+        return bool(v)
+    if isinstance(v, str):
+        s = v.strip().lower()
+        if s in ("", "false", "0", "no", "off", "n"):
+            return False
+        if s in ("true", "1", "yes", "on", "y"):
+            return True
+        return bool(s)
+    return bool(v)
+
+
+def _is_neutral_row(f: FilterRow) -> bool:
+    """Return True when a non-boolean filter row has an empty or whitespace value."""
+    field_def = FIELDS.get(f.field)
+    if field_def is not None and field_def.kind == "boolean":
+        return False
+    raw = "" if f.value is None else str(f.value)
+    return raw.strip() == ""
+
+
 def _combine_rows(rows: list[FilterRow], test) -> bool:  # type: ignore[no-untyped-def]
-    """Combine a scope's rows left-to-right: the first row seeds the result,
-    each later row joins with its connector (default AND). An empty scope is
-    vacuously true; ``negate`` flips an individual row's test."""
+    """Combine a scope's rows left-to-right: the first active row seeds the result,
+    each later active row joins with its connector (default AND). Empty-valued
+    non-boolean rows are neutral (ignored before negation), and an empty active
+    scope is vacuously true."""
     acc: bool | None = None
     for f in rows:
+        if _is_neutral_row(f):
+            continue
         m = test(f)
         if f.negate:
             m = not m
@@ -231,10 +261,12 @@ def _inscription_row_match(
         return not v or doc.meta.support == v
     if fld == "has-image":
         has = len(doc.meta.images) > 0
-        return has if v else not has
+        want = _as_bool(v)
+        return has if want else not has
     if fld == "has-annotation":
         has = doc.id in annotated_ids
-        return has if v else not has
+        want = _as_bool(v)
+        return has if want else not has
     if fld == "ins-contains-word":
         if view is not None or statuses is not None:
             selected = statuses if statuses is not None else reading_statuses(None)
@@ -276,9 +308,11 @@ def _word_row_match(
         return not v or comparison.endswith(target_text)
     if fld == "word-min-syllables":
         # A blank value is neutral (matches everything), like the workbench.
-        return not str(v or "").strip() or len(parts) >= int(v)
+        raw_num = "" if v is None else str(v)
+        return not raw_num.strip() or len(parts) >= int(v)
     if fld == "word-max-syllables":
-        return not str(v or "").strip() or len(parts) <= int(v)
+        raw_num = "" if v is None else str(v)
+        return not raw_num.strip() or len(parts) <= int(v)
     if fld == "word-contains-sign":
         if not v:
             return True
@@ -349,13 +383,16 @@ def eval_query(
         view = validate_view(view)
     selected = reading_statuses(statuses)
     explicit_selection = view is not None or statuses is not None
-    if explicit_selection and any(f.field == "word-cooccurs-with" for f in filters):
+    if explicit_selection and any(
+        f.field == "word-cooccurs-with" and not _is_neutral_row(f) for f in filters
+    ):
         cooccur_map = build_cooccurrence_map(documents, view=view or "surface", statuses=selected)
     ins_rows = [f for f in filters if FIELDS[f.field].scope == "inscription"]
     word_rows = [f for f in filters if FIELDS[f.field].scope == "word"]
+    has_word_filters = any(not _is_neutral_row(f) for f in word_rows)
     compiled_patterns: dict[str, CompiledSignPattern | None] = {}
     for f in word_rows:
-        if f.field == "word-sign-pattern" and f.value:
+        if f.field == "word-sign-pattern" and not _is_neutral_row(f):
             raw = str(f.value)
             if raw not in compiled_patterns:
                 compiled_patterns[raw] = compile_sign_pattern(raw)
@@ -382,7 +419,7 @@ def eval_query(
         "legacy: uppercase text predicates, literal exact-word/cooccurrence predicates"
         if view is None else metadata["normalization"]
     )
-    if any(f.field == "word-cooccurs-with" for f in filters):
+    if any(f.field == "word-cooccurs-with" and not _is_neutral_row(f) for f in filters):
         metadata["cooccurrence_scope"] = "source corpus before inscription filters"
 
     def _matches_word(w: str) -> bool:
@@ -392,7 +429,7 @@ def eval_query(
         )
 
     if output == "inscriptions":
-        if not word_rows:
+        if not has_word_filters:
             return QueryResults(matching, [], metadata=metadata)
         kept = [
             d
@@ -415,7 +452,7 @@ def eval_query(
         for word, entry in word_index.items()
     ]
     for w, cnt in candidates:
-        if word_rows and not _matches_word(w):
+        if has_word_filters and not _matches_word(w):
             continue
         if cnt > 0:
             word_counts[w] = cnt
@@ -429,7 +466,7 @@ def summarize_filters(filters: list[FilterRow]) -> str:
     for f in filters:
         d = FIELDS[f.field]
         if d.kind == "boolean":
-            val_txt = "yes" if f.value else "no"
+            val_txt = "yes" if _as_bool(f.value) else "no"
         else:
             val_txt = str("" if f.value is None else f.value).strip() or "(any)"
         neg = "NOT " if f.negate else ""
@@ -532,9 +569,11 @@ def run_query(
     selected = reading_statuses(statuses)
     documents = list(corpus)
     # The co-occurrence map is quadratic-ish in per-document vocabulary and is only read
-    # by the word-cooccurs-with predicate, so build it only when a filter needs it
+    # by the word-cooccurs-with predicate, so build it only when an active filter needs it
     # (eval_query treats a missing word as no co-occurrences).
-    needs_cooccur = any(f.field == "word-cooccurs-with" for f in filters)
+    needs_cooccur = any(
+        f.field == "word-cooccurs-with" and not _is_neutral_row(f) for f in filters
+    )
     explicit_selection = view is not None or statuses is not None
     needs_word_index = (
         output != "inscriptions" and not explicit_selection and count_unit != "token"

@@ -407,7 +407,7 @@ def _build_biblical(extra: dict[str, list[dict[str, Any]]]) -> str:
     lines.extend(
         [
             "",
-            f"## Septuagint (LXX) books ({len(lxx)} books, 29,470 verses, 592,436 tokens)",
+            f"## Septuagint (LXX) books ({len(lxx)} books, 29,470 verses, 592,443 tokens)",
             "",
             "Hosted in `lxx-corpus` (`lxx-corpus-v2`, ~1.7 MB, CC BY-SA 4.0: Swete 1887–1894 via First1KGreek "
             'plus Greek Wikisource Ecclesiastes `tlg0527.tlg030`). Load via `aegean.load("lxx")`, '

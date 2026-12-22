@@ -217,19 +217,15 @@ def test_summarize_filters():
 
 
 def test_blank_syllable_bounds_are_neutral():
-    # A blank min/max-syllables value matches everything instead of raising,
-    # matching the workbench's blank-value guard.
+    # A blank min/max-syllables value is neutral (ignored before word-scope
+    # narrowing), matching the workbench's neutral-row semantics so all
+    # inscriptions remain in the result set.
     import aegean
     from aegean.analysis.query import FilterRow, run_query
 
     c = aegean.load("lineara")
-    # A word-level predicate matches inscriptions having at least one word that
-    # passes; "neutral" therefore means "same result as a tautological bound"
-    # (every word passes), not "every inscription".
-    baseline = run_query(c, [FilterRow(field="word-min-syllables", value="1")])
-    assert len(baseline.inscriptions) > 0
     for value in ("", "  ", None):
         res = run_query(c, [FilterRow(field="word-min-syllables", value=value)])
-        assert len(res.inscriptions) == len(baseline.inscriptions)
+        assert len(res.inscriptions) == len(c)
         res = run_query(c, [FilterRow(field="word-max-syllables", value=value)])
-        assert len(res.inscriptions) == len(baseline.inscriptions)
+        assert len(res.inscriptions) == len(c)

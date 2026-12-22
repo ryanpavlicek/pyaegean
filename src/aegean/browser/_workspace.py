@@ -1066,7 +1066,8 @@ def _build_corpus_from_browser(
         upos = str(raw_tok.get("upos") or "").upper()
         is_punct = upos == "PUNCT" or not any(ch.isalpha() or ch.isdigit() for ch in text)
         kind = TokenKind.PUNCT if is_punct else TokenKind.WORD
-        line_no = int(raw_tok.get("line_no") or 1)
+        raw_ln = raw_tok.get("line_no")
+        line_no = int(raw_ln) if raw_ln is not None and raw_ln != "" else 1
         position_raw = raw_tok.get("position")
         position = int(position_raw) if isinstance(position_raw, int) and not isinstance(position_raw, bool) else pos
         ann = _token_to_annotation_strings(raw_tok, default_reviewer=reviewer)

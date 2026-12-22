@@ -190,7 +190,7 @@ Fetched assets and why they stay outside the wheel:
 | `homer-scholia` | Homer Multitext Venetus A *Iliad* and *Scholia* (54 docs) | CC BY-NC 4.0 | NonCommercial |
 | `ddbdp` | Documentary papyri (57,331 docs, SQLite + FTS) | CC BY 3.0 | Size (~219 MB download) |
 | `nt` | Greek NT (Nestle 1904, 137,779 tokens) | CC0 / Public Domain | Size (John 1 and Philemon bundled offline) |
-| `lxx` | Septuagint (56 books, 592,436 tokens) | CC BY-SA 4.0 | Size (Genesis 1 and LXX Psalm 22 sample bundled offline) |
+| `lxx` | Septuagint (56 books, 592,443 tokens) | CC BY-SA 4.0 | Size (Genesis 1 and LXX Psalm 22 sample bundled offline) |
 | `patrologia` | *Patrologia Graeca* (33 CGPG volumes, 6.79M words, OCR) | CC BY 4.0 | Size (~23.5 MB download) |
 | 8 Greek library collections (`chrysostom`, `classical-greek`, …) | 3,844 open Greek works across 1,414 authors (64.35M tokens) | PD / CC BY 4.0 / CC BY-SA 4.0 | Size (bundled offline index only) |
 | Pre-parsed syntactic databases (`nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db`, `apostolic-fathers-syntax-db`, `patristic-core-syntax-db`, `hellenistic-imperial-syntax-db`) | 5.10M pre-parsed tokens across NT, LXX, Classical, Apostolic Fathers, Patristic, and Hellenistic/Imperial canons | CC0 / CC BY-SA 4.0 | Size (~27–224 MB downloads) |
