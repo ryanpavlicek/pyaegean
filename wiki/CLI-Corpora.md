@@ -625,7 +625,7 @@ aegean doctor
 │    │ check    │ value                     │
 ├────┼──────────┼───────────────────────────┤
 │ OK │ python   │ 3.14.4                    │
-│ OK │ pyaegean │ 0.85.2                    │
+│ OK │ pyaegean │ 0.85.3                    │
 │ OK │ platform │ Windows-11-10.0.26200-SP0 │
 └────┴──────────┴───────────────────────────┘
 …four more tables: optional extras, data store, neural model bundles, analysis cache…
@@ -663,7 +663,7 @@ aegean workbench --state workspace.json                     # auto-load & persis
 aegean workbench --dir ../linearaworkbench/dist --auto-port # serve a local build on an OS-assigned port
 ```
 
-Fetches the SHA-256-pinned **`workbench-app-v2.1.1`** static build (~3.7 MB,
+Fetches the SHA-256-pinned **`workbench-app-v2.1.2`** static build (~3.7 MB,
 bundling self-hosted SIL OFL 1.1 **Noto Sans Aegean fonts** for Linear A,
 Linear B, Cypriot Syllabic, and Cypro-Minoan, plus Linear B `to-so` / `o-pe-ro`
 accounting reconciliation) and serves the browser UI (corpus, maps, commentary,

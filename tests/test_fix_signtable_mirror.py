@@ -189,21 +189,26 @@ def test_inventory_covers_the_assigned_block_exactly_once():
 
 
 # ---------------------------------------------------------------------------
-# the workbench-app 2.1.1 pin (v2.1.0, v2.0.0 & v1.6.1 preserved in _REMOTE_HISTORY)
+# the workbench-app 2.1.2 pin (v2.1.1, v2.1.0, v2.0.0 & v1.6.1 in _REMOTE_HISTORY)
 # ---------------------------------------------------------------------------
 
 
-def test_workbench_app_pin_is_the_2_1_1_build():
-    """2.1.1 hardens local state backup sync and custom corpus provenance;
-    v2.1.0, v2.0.0, and v1.6.1 remain pinned in _REMOTE_HISTORY."""
+def test_workbench_app_pin_is_the_2_1_2_build():
+    """2.1.2 aligns blank query filters, StrictMode mount writes, and empty-text custom corpus import;
+    v2.1.1, v2.1.0, v2.0.0, and v1.6.1 remain pinned in _REMOTE_HISTORY."""
     spec = data._REMOTE["workbench-app"]
     m = re.search(r"workbench-app-v(\d+)\.(\d+)\.(\d+)/", spec.url)
     assert m is not None
-    assert tuple(int(g) for g in m.groups()) == (2, 1, 1)
+    assert tuple(int(g) for g in m.groups()) == (2, 1, 2)
     assert spec.sha256 == (
-        "57e68a26e33f10958058d97de45dad8279c7ffc373f356833fb770abcf54aa81"
+        "ea21c942e2d12f3d6250882366bcc4f9695fb496fb58f12cb7e1410c419d7307"
     )
     hist = data._REMOTE_HISTORY["workbench-app"]
+    assert any(
+        p.version == "v2.1.1"
+        and p.sha256 == "57e68a26e33f10958058d97de45dad8279c7ffc373f356833fb770abcf54aa81"
+        for p in hist
+    )
     assert any(
         p.version == "v2.1.0"
         and p.sha256 == "9cdb0e281331b4cc58663146b0b3699c25b26bc14e7e8f95495001fa50035f3a"

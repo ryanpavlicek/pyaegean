@@ -123,7 +123,7 @@ installation:
 ```bash
 pip install "pyaegean[cli]"
 aegean --version
-# pyaegean 0.85.2
+# pyaegean 0.85.3
 ```
 
 ### One-stop full setup (packages + all hosted assets)
@@ -155,7 +155,7 @@ Run this offline check against the bundled data:
 
 ```python
 import aegean
-print(aegean.__version__)                 # 0.85.2
+print(aegean.__version__)                 # 0.85.3
 print(aegean.registered_scripts())        # ['cypriot', 'cyprominoan', 'greek', 'lineara', 'linearb']
 print(len(aegean.load("lineara")))        # 1721
 print(len(aegean.load("greek")))          # 5  (bundled offline sample; full works
@@ -172,7 +172,7 @@ With `[cli]` installed:
 
 ```bash
 aegean --version
-# pyaegean 0.85.2
+# pyaegean 0.85.3
 
 aegean info lineara
 ```
@@ -215,7 +215,7 @@ Old Testament Pseudepigrapha), Byzantine vernacular Greek, and Homer Multitext
 (I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias, Crete, EDH), DDbDP documentary
 papyri, DAMOS Linear B, SigLA Linear A, eight prebuilt lexica, AGDT/neural
 models, facsimile imagery, and the local multi-script browser workbench
-(`workbench-app-v2.1.1`).
+(`workbench-app-v2.1.2`).
 
 Use `aegean library` (or **Explore Library** inside `aegean browse`) to manage
 all local and downloadable resources:

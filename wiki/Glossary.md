@@ -431,7 +431,7 @@ See [Greek Works & Books](Greek-Works-and-Books#3-finding-any-other-work).
 | **EpiDoc** | TEI XML schema for ancient inscriptions; pyaegean imports and exports EpiDoc TEI while preserving supported editorial reading statuses and typed forms. | [CLI](CLI), [Data & Provenance](Data-and-Provenance) |
 | **Research bundle (`aegean.bundle`)** | Deterministic, SHA-256-verified `.zip` archive (`aegean bundle create\|inspect\|verify\|extract\|hydrate`) packaging redistributable corpora (or retrieval pointers for NC-licensed datasets), citations, workbench state, editable review tables, and analysis receipts. | [Data & Provenance](Data-and-Provenance), [CLI](CLI) |
 | **Greek Visual Browser (`aegean browse`)** | Local, zero-dependency loopback web reader and scholarly workspace for alphabetic Greek corpora, Biblical editions, Greek library collections, lexica, commentaries, scansion, SVG arc/clause diagrams, Smyth/BDF constructions, inline proofing, semantic/hybrid search, and the Intertextual Parallels drawer. | [Greek Visual Browser](Greek-Browser), [CLI](CLI) |
-| **Workbench (`workbench-app-v2.1.1`)** | Local multi-script browser UI for Linear A, Linear B, Cypriot, and Cypro-Minoan served via `aegean workbench --corpus` and interoperable with `aegean.io.to_workbench_bundle`. | [CLI](CLI), [Linear A](Linear-A) |
+| **Workbench (`workbench-app-v2.1.2`)** | Local multi-script browser UI for Linear A, Linear B, Cypriot, and Cypro-Minoan served via `aegean workbench --corpus` and interoperable with `aegean.io.to_workbench_bundle`. | [CLI](CLI), [Linear A](Linear-A) |
 
 EpiDoc export writes one TEI XML file per document, so pass a directory path to
 `--output`:

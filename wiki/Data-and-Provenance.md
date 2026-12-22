@@ -223,7 +223,7 @@ to point any dataset at a custom mirror or local licensed copy.
 | `ddbdp-corpus` | DDbDP documentary papyri: 57,331 Greek texts / ~4.4M tokens as a SQLite database with FTS (citation, date, place, TM/HGV ids) | ~219 MB tar.gz, ~757 MB unpacked | CC BY 3.0 (DDbDP / papyri.info) | From `papyri/idp.data`; attribution required. Use `aegean db search ddbdp` or `aegean.db.stream(ddbdp_db())` instead of materializing all 4.4M tokens via `aegean.load("ddbdp")` |
 | `byzantine-corpus` | Byzantine & Early Modern Vernacular Greek: 12 literary texts (189,375 tokens, 12th–17th c.: *Digenes Akritas*, *Chronicle of Moreas*, *Ptochoprodromika*, *Poulologos*, *Apokopos*, *Erotokritos*) | ~2.5 MB JSON.gz | Public Domain / CC BY-SA 3.0 (Wikisource & Kalonaros 1940; `open-greek/byzantine-early-modern-corpus`) | Project-hosted derivative; `aegean.load("byzantine")`; rebuild: `scripts/build_byzantine_corpus.py` |
 | `homer-scholia-corpus` | Homer Multitext Project (`hmt-2026a`): normalized Venetus A *Iliad* (24 books) and Homeric *scholia* (Venetus A, Venetus B, Escorial Upsilon 1.1; 54 documents, 331,365 tokens) | ~5.5 MB JSON.gz | CC BY-NC 4.0 (Homer Multitext Project, Center for Hellenic Studies) | Project-hosted CEX extraction; `aegean.load("homer-scholia")`; NonCommercial passes to user; rebuild: `scripts/build_homer_scholia_corpus.py` |
-| `workbench-app` | Prebuilt Linear A Research Workbench `v2.1.1` static web app (archive, multi-script Aegean fonts) | ~3.7 MB tar.gz | Apache-2.0 (build); embedded Linear A data is GORILA-derived | Pinned to `workbench-app-v2.1.1`; served locally by `aegean workbench` |
+| `workbench-app` | Prebuilt Linear A Research Workbench `v2.1.2` static web app (archive, multi-script Aegean fonts) | ~3.7 MB tar.gz | Apache-2.0 (build); embedded Linear A data is GORILA-derived | Pinned to `workbench-app-v2.1.2`; served locally by `aegean workbench` |
 | `linearb-corpus` | Slot for a user-supplied licensed Linear B export (no default source) | — | bring-your-own; fetch DAMOS for an open corpus (LiBER is browse-only) | Fetch DAMOS via `aegean library install damos`. LiBER (liber.cnr.it) offers no public download or API. Import local EpiDoc via `aegean import x.xml --epidoc --script linearb`, or set `PYAEGEAN_LINEARB_CORPUS_URL` |
 
 > **License propagation:** Project-hosted derivatives keep their upstream
@@ -571,9 +571,9 @@ and Latin and the underlying edition named in the TEI header.
 
 #### The Linear A Workbench app (`workbench-app`) and bring-your-own Linear B (`linearb-corpus`)
 
-`workbench-app` is the prebuilt Linear A Research Workbench `v2.1.1` static web
+`workbench-app` is the prebuilt Linear A Research Workbench `v2.1.2` static web
 app (~3.7 MB `tar.gz`, Apache-2.0 build, multi-script Aegean fonts, GORILA-derived
-embedded Linear A data), pinned to `workbench-app-v2.1.1`, fetched on demand,
+embedded Linear A data), pinned to `workbench-app-v2.1.2`, fetched on demand,
 and served locally by `aegean workbench`.
 
 `linearb-corpus` is a bring-your-own slot with no default URL for pointing
@@ -711,7 +711,7 @@ data.cache_dir()    # e.g. WindowsPath('C:/Users/you/.cache/pyaegean')
 from aegean import data
 v = data.versions()
 
-v["package"]                                  # '0.85.2'  (installed version)
+v["package"]                                  # '0.85.3'  (installed version)
 v["bundled"]["lineara/inscriptions.json"]     # {'sha256': '4705b2b2…', 'bytes': 720766}
 v["fetched"]["nt-corpus"]
 # {'url': 'https://github.com/ryanpavlicek/pyaegean/releases/download/nt-corpus-v1/nt-corpus.json',
@@ -761,7 +761,7 @@ corpus.provenance.license
 corpus.provenance.cite()
 # 'Godart, L. & Olivier, J.-P. (1976–1985). Recueil des inscriptions en linéaire A. — https://github.com/mwenge/lineara.xyz'
 corpus.provenance.data_version
-# '0.85.2'
+# '0.85.3'
 
 corpus.to_dict()["_meta"]
 # tool, schemaVersion, scriptId, documentCount, source, license, citation

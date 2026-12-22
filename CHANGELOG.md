@@ -4,6 +4,15 @@ All notable changes to pyaegean are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/), and the project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.85.3 (2026-12-22)
+
+### Fixed
+
+- **Papyrus line 0 preservation (`aegean.browser._service`, `aegean.browser._workspace`, `aegean.cli._bible`)**: preserved `line_no=0` as a distinct `L0` block instead of collapsing zero-indexed documentary papyrus header lines into line `1` across the browser reader, workspace persistence, and CLI helpers.
+- **Corpus query boolean coercion and blank filter neutrality (`aegean.analysis.query`, `aegean.io.workbench`)**: preserved JSON booleans when loading saved workbench queries, added explicit `_as_bool()` parsing so string values such as `"false"` and `"0"` evaluate as `False`, and treated empty, whitespace-only, and negated blank filter rows as neutral across all query fields to match the Linear A Research Workbench.
+- **Workbench export parity, `workbench-app-v2.1.2` pin, and Linear A facsimile list (`aegean.io.workbench`, `aegean.data`, `src/aegean/data/bundled/lineara/inscriptions.json`, `scripts/check_lineara_workbench_parity.py`)**: pinned `workbench-app` to `workbench-app-v2.1.2` (`sha256: ea21c942...`; `v2.1.1` preserved in `_REMOTE_HISTORY`), preserved empty-word Linear A records with clean empty `lines` lists during `to_workbench` / `from_workbench_export` round-trips, removed two nonexistent facsimile paths (`HTW231c-Facsimile.jpg` and `KNsceau-Facsimile.jpg`) to align with the hosted imagery archive (`3,414` image refs across `1,720` inscriptions with unchanged corpus parity hash), and added media-reference verification to `scripts/check_lineara_workbench_parity.py`.
+- **Corpus token count reconciliation and cache isolation (`training/results/corpus-facts.json`, `scripts/check_corpus_facts.py`, `scripts/build_wiki_catalog.py`, `wiki/`)**: reconciled Septuagint (`592,443` tokens) and Greek library collection token counts with the spacing-diacritic tokenizer fix, sped up `scripts/check_corpus_facts.py`, and verified DAMOS cache resolution under custom `PYAEGEAN_CACHE` directories.
+
 ## 0.85.2 (2026-12-21)
 
 ### Added
