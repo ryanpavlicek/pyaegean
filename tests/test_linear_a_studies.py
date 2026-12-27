@@ -3,6 +3,7 @@ from fractions import Fraction as F
 
 import pytest
 
+from aegean.research import comparative_forms, unpaired
 from aegean.research import agreement, context_paths, index_evidence, reading_posterior, shared_fractions
 
 
@@ -46,3 +47,15 @@ def test_abstentions_and_adjudication() -> None:
     assert agreement(pack) == dict(kappa=.4, eligible=3, matches=2, abstained=1)
     with pytest.raises(ValueError):
         agreement(dict(pack, adjudicator="ONE"))
+
+
+def test_control_parity_and_independent_forms() -> None:
+    for script, shared, separate, positions in (("linearb", 94, 9, 98), ("cypriot", 32, 5, 40)):
+        a = unpaired(script, disjoint=False)
+        b = unpaired(script)
+        assert a["test"] == b["test"]
+        assert not set(b["training"]) & set(b["referenceWords"])
+        assert (a["correct"], b["correct"], b["positions"]) == (shared, separate, positions)
+        assert b["exact"] == 0
+    assert len(comparative_forms("173", include_flagged=True)) == 47
+    assert all(not f["flags"] and f["doi"] for f in comparative_forms("80"))

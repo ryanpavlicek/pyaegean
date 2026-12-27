@@ -114,7 +114,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m pip install -e ".[dev,research]"
-      - run: python -m pytest -q tests/test_research_evidence.py
+      - run: python -m pytest -q tests/test_research_evidence.py tests/test_linear_a_studies.py
       - name: Verify the pinned application against the Python edition
         run: python scripts/verify_workbench_app.py
       - run: python -m aegean.research --out study.json --database study.sqlite

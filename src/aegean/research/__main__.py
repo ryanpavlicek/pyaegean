@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..data import load_bundled_json
-from . import annotate, benchmark, control, index_evidence, operators, paradigms, screen
+from . import annotate, benchmark, control, index_evidence, operators, paradigms, screen, unpaired
 
 
 def main() -> None:
@@ -46,13 +46,15 @@ def main() -> None:
     for r in rows:
         r["object"] = objects.get(r["id"], r["id"])
     checks = screen(rows)
-    result = dict(method="evidence-1", edition=edition, seed=args.seed,
+    result = dict(method="evidence-2", edition=edition, seed=args.seed,
                   records=len(rows), units=len({r["object"] for r in rows}),
                   predictions=[benchmark(rows, group=g, seed=args.seed)
                                for g in ("object", "site", "scribe", "formula")],
                   checks=len(checks), operators=operators(checks),
                   balances=[c for c in checks if c["agrees"]],
                   suffixes=paradigms(rows), prefixes=paradigms(rows, prefix=True),
+                  unpaired=[unpaired(s, seed=args.seed, disjoint=d)
+                            for s in ("linearb", "cypriot") for d in (False, True)],
                   controls=[control(s, seed=args.seed, shuffle=shuffle)
                             for s in ("linearb", "cypriot") for shuffle in (False, True)])
     payload = json.dumps(result, ensure_ascii=False, sort_keys=True, indent=2)
