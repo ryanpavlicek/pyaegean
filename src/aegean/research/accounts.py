@@ -142,3 +142,44 @@ def fraction_posterior(equations: Sequence[Equation], domains: Mapping[str, Sequ
         for k, v in prop.items():
             masses[k][str(v)] = masses[k].get(str(v), 0.0) + prob
     return {k: {v: x/total for v, x in vals.items()} for k, vals in masses.items()}
+
+
+def shared_fractions(groups: Mapping[str, Sequence[Equation]],
+                     domains: Mapping[str, Sequence[Fraction]],
+                     error: float = .1) -> dict[str, Any]:
+    """Group correlated equations, then hold out each independent object.
+
+    Uniform prior over distinct assignments, one noisy equality observation per
+    object. Use negative coefficients to move unknown totals to the left.
+    """
+    if not groups or not domains or not 0 < error < .5:
+        raise ValueError("Need independent accounts, candidates and a valid error rate")
+    if any(not key or not rows for key, rows in groups.items()):
+        raise ValueError("Each object needs at least one equation")
+    used = {k for rows in groups.values() for terms, _ in rows for k in terms}
+    values = {k: sorted(set(v)) for k, v in domains.items()}
+    if used != set(values) or any(not vs or not all(0 < v < 1 for v in vs)
+                                  for vs in values.values()):
+        raise ValueError("Supply proper fractions for every variable")
+    if math.prod(map(len, values.values())) * sum(map(len, groups.values())) > 1_000_000:
+        raise ValueError("Narrow the joint domain")
+    assignments = []
+    checks = []
+    for combination in product(*values.values()):
+        a = dict(zip(values, combination))
+        assignments.append({k: str(v) for k, v in a.items()})
+        checks.append([all(sum((a[k] * c for k, c in terms.items()), Fraction()) == t
+                           for terms, t in equations) for equations in groups.values()])
+
+    def mass(drop: int | None = None) -> list[float]:
+        counts = [sum(row) - (row[drop] if drop is not None else 0) for row in checks]
+        best = max(counts)
+        weights = [(error / (1-error))**(best-n) for n in counts]
+        denominator = sum(weights)
+        return [w/denominator for w in weights]
+
+    cases: list[dict[str, Any]] = [dict(assignment=a, matches=sum(row), probability=p)
+             for a, row, p in zip(assignments, checks, mass())]
+    held = {key: sum(w for w, row in zip(mass(i), checks) if row[i])
+            for i, key in enumerate(groups)}
+    return {"cases": sorted(cases, key=lambda r: -float(r["probability"])), "held": held}
