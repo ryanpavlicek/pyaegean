@@ -177,3 +177,37 @@ def control(script: str, *, seed: int = 271828, shuffle: bool = False,
     return dict(script=script, seed=seed, shuffled=shuffle, train=len(train), test=len(test),
                 positions=all_positions, covered=known, correct=correct, exact_forms=exact,
                 majority_correct=sum(y == baseline for _, ys in test for y in ys))
+
+
+def reading_posterior(priors: Mapping[str, float],
+                      groups: Mapping[str, Mapping[str, float]]) -> dict[str, Any]:
+    """Conditional reading probabilities with one likelihood per independent group."""
+    if (len(priors) < 2 or not groups or any(not 0 < v <= 1 for v in priors.values())
+            or any(not name or set(scores) != set(priors) or
+                   any(not 0 <= x <= 1 for x in scores.values())
+                   for name, scores in groups.items())):
+        raise ValueError("Provide complete likelihoods for each reading and group")
+
+    def weights(drop: str | None = None, flat: bool = False) -> dict[str, float]:
+        logs = {k: (0 if flat else math.log(p)) + sum(
+            math.log(row[k]) if row[k] else -math.inf
+            for name, row in groups.items() if name != drop
+        ) for k, p in priors.items()}
+        best = max(logs.values())
+        if not math.isfinite(best):
+            raise ValueError("No compatible reading")
+        scores = {k: math.exp(x-best) for k, x in logs.items()}
+        total = sum(scores.values())
+        return {k: x/total for k, x in scores.items()}
+
+    full = weights()
+    credible = []
+    mass = 0.0
+    for key in sorted(full, key=full.__getitem__, reverse=True):
+        credible.append(key)
+        mass += full[key]
+        if mass >= .95:
+            break
+    return {"posterior": full, "credible": credible, "uniform": weights(flat=True),
+            "without": {g: weights(g) for g in groups},
+            "entropy": -sum(v*math.log2(v) for v in full.values() if v)}

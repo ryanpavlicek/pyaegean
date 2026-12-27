@@ -128,3 +128,21 @@ def link(db: sqlite3.Connection, edition: str, a: str, b: str, kind: str, source
     db.execute("PRAGMA foreign_keys = ON")
     with db:
         db.execute("INSERT INTO relation VALUES (?,?,?,?,?)", (edition, a, b, kind, source))
+
+
+def context_paths(db: sqlite3.Connection, edition: str, form: str) -> list[dict[str, Any]]:
+    """Return line-level paths with object and archaeological provenance for one exact token."""
+    if not form.strip():
+        raise ValueError("Expected a form")
+    paths = []
+    cursor = db.execute(
+        "SELECT id,object_id,site,support,hand,period,findspot,original "
+        "FROM record WHERE edition=? ORDER BY id", (edition,)
+    )
+    for key, obj, site, support, hand, period, findspot, original in cursor:
+        row = json.loads(original)
+        for number, tokens in enumerate(row.get("lines") or [row.get("words", [])], 1):
+            if form in tokens:
+                paths.append(dict(object=obj, id=key, line=number, site=site, support=support,
+                                  hand=hand, period=period, findspot=findspot, tokens=tokens))
+    return paths
