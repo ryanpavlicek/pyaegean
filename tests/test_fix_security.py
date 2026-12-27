@@ -134,7 +134,7 @@ def test_server_never_serves_outside_the_images_root(tmp_path: Path) -> None:
 
 def test_workbench_app_pin_is_at_least_the_sanitizer_fixed_build() -> None:
     spec = data._REMOTE["workbench-app"]
-    m = re.search(r"workbench-app-v(\d+)\.(\d+)\.(\d+)/", spec.url)
+    m = re.search(r"/releases/download/v(\d+)\.(\d+)\.(\d+)/workbench-app\.tar\.gz$", spec.url)
     assert m is not None, spec.url
     version = tuple(int(g) for g in m.groups())
     # 1.5.2 fixed the HTML sanitizer; 1.6.0 closes the stored-XSS in note

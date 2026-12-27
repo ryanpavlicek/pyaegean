@@ -100,7 +100,7 @@ also take `-o/--output` (`.json`, `.csv`, or `.txt` by extension), printing
 | `sign` | Look up one sign: glyph, codepoint, phonetic value | `--json` | `aegean sign lineara KU --json` |
 | `bridge` | Read a Linear B or Cypriot syllabic word as Greek | `--json` | `aegean bridge linearb po-me` |
 | `cache` | Inspect or `--clear` the opt-in analysis cache | `--clear --json` | `aegean cache` |
-| `workbench` | Serve `workbench-app-v3.0.1` locally (multi-script `--corpus` with automatic `?script=` and self-hosted Noto Sans Aegean fonts) | `-p/--port --auto-port --no-browser --force --fetch-images --corpus --site --period --scribe --support -m/--module --doc --damos --state --dir` | `aegean workbench --corpus damos --state workspace.json` |
+| `workbench` | Serve Workbench `v3.0.2` locally (multi-script `--corpus` with automatic `?script=` and self-hosted Noto Sans Aegean fonts) | `-p/--port --auto-port --no-browser --force --fetch-images --corpus --site --period --scribe --support -m/--module --doc --damos --state --dir` | `aegean workbench --corpus damos --state workspace.json` |
 
 ### Verified examples
 
