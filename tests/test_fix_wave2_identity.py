@@ -402,3 +402,21 @@ def test_documented_fingerprints_reproduce():
             assert value == expected, (
                 f"{relative} shows fingerprint {value} but {corpus_id} hashes to {expected}"
             )
+
+
+def test_notebook_lineara_fingerprints_reproduce():
+    """Check the worked examples, including the two-document subset."""
+    import aegean
+
+    corpus = aegean.load("lineara")
+    whole = corpus.fingerprint()[:16]
+    subset = corpus.subset(["HT13", "HT9a"]).fingerprint()[:16]
+    examples = {
+        "getting-started.ipynb": f"# {whole} ≠ {subset}",
+        "walkthrough-aegean.ipynb": f"# fingerprint: {whole}",
+    }
+    root = Path(__file__).resolve().parents[1] / "notebooks"
+    for name, expected in examples.items():
+        notebook = json.loads((root / name).read_text(encoding="utf-8"))
+        lines = [line.strip() for cell in notebook["cells"] for line in cell["source"]]
+        assert expected in lines, name

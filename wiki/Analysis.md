@@ -629,7 +629,7 @@ without executing code. CLI inspection: `aegean cache` and
 `Corpus.fingerprint()` computes the underlying SHA-256 content hash:
 
 ```python
-aegean.load("lineara").fingerprint()[:16]          # 'fe9c5a44668b6282'
+aegean.load("lineara").fingerprint()[:16]          # '36ad30aa9e624c34'
 ```
 
 ## SQLite persistence and full-text search (`aegean.db`)
