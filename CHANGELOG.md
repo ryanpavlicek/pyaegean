@@ -8,6 +8,9 @@ All notable changes to pyaegean are documented here. The format follows
 
 ### Linear A research
 
+- Workbench 3.4.0 adds cross-face accounting, grouped reading uncertainty, morphological and contextual studies, sign review, and unpaired known-script tests. Preserve the 3.0.2 archive and the prior URL history.
+- Reconcile five numeral readings, two misplaced transcription lines, ZA17 and the HT154J object link. Include 947 attributed IE-CoR comparison entries, reproducible unpaired controls, a review audit table and object-grouped shared fraction tests.
+
 - Updated the local Workbench to 3.0.2 and retained the 3.0.1 and 3.0.0 archives. The installer recognizes the new shared source and app release tag. The local file bridge now preserves edition identifiers and rejects contradictory markers. Verify exported accounting states and the full API round trip against the installed app.
 
 - Added an offline study command, an edition-aware evidence database, visual review import, grouped validation, exact ledger constraints and comparative controls. See the [research guide](docs/linear-a-research.md).

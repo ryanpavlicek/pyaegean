@@ -87,15 +87,17 @@ def test_ht122b_grand_total_sums_the_kuro_subtotal(corpus) -> None:  # type: ign
 
 
 def test_ht131b_grand_total_without_a_subtotal_sums_trailing_items(corpus) -> None:  # type: ignore[no-untyped-def]
-    """HT131b has a ``PO-TO-KU-RO 451½`` but no KU-RO subtotal, so the grand total
-    reconciles against the two trailing items (30 + 2 = 32) directly. This path
-    was already correct and must stay so after the fix."""
+    """GORILA I 226–227 gives HT131b a stated total of 452½, including J.
+    With no KU-RO subtotal, compare it against the two surviving items (30 + 2).
+    Keep the resulting discrepancy visible.
+    """
     (grand,) = balance_check(corpus.get("HT131b"))
     assert grand.marker == "PO-TO-KU-RO"
-    assert grand.stated_total == pytest.approx(451.5)
+    assert grand.stated_total == pytest.approx(452.5)
     assert grand.computed_sum == 32
     assert grand.item_count == 2
-    assert grand.difference == pytest.approx(-419.5)
+    assert grand.difference == pytest.approx(-420.5)
+    assert not grand.balances
 
 
 def test_synthetic_grand_total_sums_two_subtotals() -> None:

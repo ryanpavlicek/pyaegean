@@ -249,7 +249,9 @@
     "ARKH4a": "ARKH4",
     "ARKH4b": "ARKH4",
     "GO2r": "GO2",
-    "GO2v": "GO2"
+    "GO2v": "GO2",
+    "HT154ja": "HT154J",
+    "HT154jb": "HT154J"
   },
   "tabletMatches": [
     "HT1",
@@ -715,7 +717,307 @@
     "THE 11",
     "THE 12"
   ],
-  "unconfirmedSupport": [
-    "ZA17"
+  "unconfirmedSupport": [],
+  "supportReviews": [
+    {
+      "id": "ZA17",
+      "before": "Stone vessel",
+      "after": "Tablet",
+      "source": "GORILA III 188–189, HM 1630. Younger, ZA 17. Findspot unknown. Zakros is a catalogue attribution only."
+    }
+  ],
+  "numerals": [
+    {
+      "id": "HT67",
+      "before": "402",
+      "after": "420",
+      "source": "GORILA I 120–121, facsimile and Younger, HT67"
+    },
+    {
+      "id": "HT107",
+      "before": "84",
+      "after": "86",
+      "source": "GORILA I 174–175, facsimile and Younger, HT107"
+    },
+    {
+      "id": "HT127b",
+      "before": "291",
+      "after": "292",
+      "source": "GORILA I 218–219, facsimile and Younger, HT127"
+    },
+    {
+      "id": "HT131b",
+      "before": "451",
+      "after": "452",
+      "source": "GORILA I 226–227, facsimile and Younger, HT131"
+    },
+    {
+      "id": "TY2",
+      "before": "82",
+      "after": "84",
+      "source": "GORILA I 324–325, facsimile and Younger, TY2"
+    }
+  ],
+  "movedLines": [
+    {
+      "origin": "HT61",
+      "destination": "HT62+73",
+      "at": 1,
+      "line": "𐝫𐄁𐝫𐘅𐙉𐄐𐄋𐝃𐘾𐙂𐄊𐝫",
+      "source": "GORILA I 114–117, HT 62[+]73 line 2"
+    },
+    {
+      "origin": "HT135b",
+      "destination": "HT136a",
+      "at": 0,
+      "line": "𐘐𐄒𐝫",
+      "source": "GORILA I 230–233, HT 136a line 2"
+    }
+  ],
+  "retained": {
+    "HT10a": "Different ordering of 4 and 16 across physical and normalized lines. Multiset agrees.",
+    "PKZa12": "Isolated numeral character. No secure independent amount.",
+    "HTZb162": "Embedded numeral sign. No standalone quantity.",
+    "PSZa2": "Embedded numeral sign. No standalone quantity.",
+    "GOWc3": "Embedded numeral sign. No standalone quantity."
+  },
+  "objectSource": {
+    "HT154J": "GORILA I 246–247, Younger HT 154J. Other HT 154 fragments remain distinct."
+  },
+  "reconciliation": [
+    {
+      "sigla": "GO 2a",
+      "local": "GO2r",
+      "status": "Candidate",
+      "reason": "Recto and verso orientation unconfirmed"
+    },
+    {
+      "sigla": "GO 2b",
+      "local": "GO2v",
+      "status": "Candidate",
+      "reason": "Recto and verso orientation unconfirmed"
+    },
+    {
+      "sigla": "HT 123a",
+      "local": "HT123+124a",
+      "status": "Join",
+      "reason": "Local edition includes fragment HT 124"
+    },
+    {
+      "sigla": "HT 123b",
+      "local": "HT123+124b",
+      "status": "Join",
+      "reason": "Local edition includes fragment HT 124"
+    },
+    {
+      "sigla": "HT 154",
+      "local": "HT154.",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT 154A",
+      "local": "HT154a",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT 154B",
+      "local": "HT154b",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT 154C",
+      "local": "HT154c",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT 154E",
+      "local": "HT154e",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT 154G",
+      "local": "HT154g",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT 154Ja",
+      "local": "HT154ja",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT 154Jb",
+      "local": "HT154jb",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT 154K",
+      "local": "HT154k",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT 154L",
+      "local": "HT154l",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT 154M",
+      "local": "HT154m",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT 154N",
+      "local": "HT154n",
+      "status": "Spelling",
+      "reason": "Case or final punctuation only"
+    },
+    {
+      "sigla": "HT Wc 3014a",
+      "local": "HTWc3014",
+      "status": "Aggregate",
+      "reason": "Separate faces indexed under one local identifier"
+    },
+    {
+      "sigla": "HT Wc 3014b",
+      "local": "HTWc3014",
+      "status": "Aggregate",
+      "reason": "Separate faces indexed under one local identifier"
+    },
+    {
+      "sigla": "HT Wc 3015a",
+      "local": "HTWc3015",
+      "status": "Aggregate",
+      "reason": "Separate faces indexed under one local identifier"
+    },
+    {
+      "sigla": "HT Wc 3015b",
+      "local": "HTWc3015",
+      "status": "Aggregate",
+      "reason": "Separate faces indexed under one local identifier"
+    },
+    {
+      "sigla": "HT Wc 3016a",
+      "local": "HTWc3016",
+      "status": "Aggregate",
+      "reason": "Separate faces indexed under one local identifier"
+    },
+    {
+      "sigla": "HT Wc 3016b",
+      "local": "HTWc3016",
+      "status": "Aggregate",
+      "reason": "Separate faces indexed under one local identifier"
+    },
+    {
+      "sigla": "KE 6a",
+      "local": "KE6",
+      "status": "Candidate",
+      "reason": "Local record insufficient to identify the face"
+    },
+    {
+      "sigla": "KE 6b",
+      "local": "KE6",
+      "status": "Candidate",
+      "reason": "Local record insufficient to identify the face"
+    },
+    {
+      "sigla": "KH 68",
+      "local": "KH68+71",
+      "status": "Join",
+      "reason": "Local edition includes KH 71"
+    },
+    {
+      "sigla": "KH 93a",
+      "local": "KH93",
+      "status": "Candidate",
+      "reason": "Local record insufficient to identify the face"
+    },
+    {
+      "sigla": "KH 93b",
+      "local": "KH93",
+      "status": "Candidate",
+      "reason": "Local record insufficient to identify the face"
+    },
+    {
+      "sigla": "PK 1a",
+      "local": "PK1",
+      "status": "Aggregate",
+      "reason": "Separate faces indexed under one local identifier"
+    },
+    {
+      "sigla": "PK 1b",
+      "local": "PK1",
+      "status": "Aggregate",
+      "reason": "Separate faces indexed under one local identifier"
+    },
+    {
+      "sigla": "PE 6",
+      "local": "PEZg6",
+      "status": "Candidate",
+      "reason": "Matching sequence, different support classification"
+    },
+    {
+      "sigla": "PH 31a",
+      "local": "PH(?)31a",
+      "status": "Candidate",
+      "reason": "Compatible livestock account. Site attribution uncertain"
+    },
+    {
+      "sigla": "PH 31b",
+      "local": "PH(?)31b",
+      "status": "Candidate",
+      "reason": "Compatible livestock account. Site attribution uncertain"
+    },
+    {
+      "sigla": "THE 7a",
+      "local": "",
+      "status": "Open",
+      "reason": "Thera tablet and fragment numbering differs. Require plate identification"
+    },
+    {
+      "sigla": "THE 7b",
+      "local": "",
+      "status": "Open",
+      "reason": "Thera tablet and fragment numbering differs. Require plate identification"
+    },
+    {
+      "sigla": "THE 8",
+      "local": "",
+      "status": "Open",
+      "reason": "Thera tablet and fragment numbering differs. Require plate identification"
+    },
+    {
+      "sigla": "THE 9",
+      "local": "",
+      "status": "Open",
+      "reason": "Thera tablet and fragment numbering differs. Require plate identification"
+    },
+    {
+      "sigla": "THE 10",
+      "local": "",
+      "status": "Open",
+      "reason": "Thera tablet and fragment numbering differs. Require plate identification"
+    },
+    {
+      "sigla": "THE 11",
+      "local": "",
+      "status": "Open",
+      "reason": "Thera tablet and fragment numbering differs. Require plate identification"
+    },
+    {
+      "sigla": "THE 12",
+      "local": "",
+      "status": "Open",
+      "reason": "Thera tablet and fragment numbering differs. Require plate identification"
+    }
   ]
 }
