@@ -1042,11 +1042,11 @@ _REMOTE: dict[str, DataSpec] = {
         name="workbench-app",
         url=(
             "https://github.com/ryanpavlicek/linearaworkbench/releases/download/"
-            "workbench-app-v2.1.2/workbench-app.tar.gz"
+            "workbench-app-v3.0.0/workbench-app.tar.gz"
         ),
-        sha256="ea21c942e2d12f3d6250882366bcc4f9695fb496fb58f12cb7e1410c419d7307",
-        license="Apache-2.0 (Linear A Research Workbench build); embedded Linear A data is GORILA-derived",
-        note="prebuilt linearaworkbench v2.1.2 static web app (~3.7 MB tar.gz, multi-script Aegean fonts); served locally by `aegean workbench`.",
+        sha256="584863a6aa3c932b56d838dbb99f5f4de3bfe563520abdae0c320716551bd67c",
+        license="Apache-2.0 build with GORILA-derived Linear A and CC BY-SA 4.0, CC BY 4.0 or public-domain control data",
+        note="Linear A Workbench v3.0.0 with Evidence Lab and Aegean fonts (~3.9 MB tar.gz). Run `aegean workbench` to serve locally.",
         extract=True,
     ),
     # Parallel open-licensed English translation bundles (english-translations-v1, built
@@ -1500,6 +1500,16 @@ _REMOTE_HISTORY: dict[str, list[HistoricalPin]] = {
         ),
     ],
     "workbench-app": [
+        HistoricalPin(
+            version="v2.1.2",
+            url=(
+                "https://github.com/ryanpavlicek/linearaworkbench/releases/download/"
+                "workbench-app-v2.1.2/workbench-app.tar.gz"
+            ),
+            sha256="ea21c942e2d12f3d6250882366bcc4f9695fb496fb58f12cb7e1410c419d7307",
+            superseded="v3.0.0",
+            extract=True,
+        ),
         HistoricalPin(
             version="v2.1.1",
             url=(

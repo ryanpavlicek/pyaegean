@@ -43,3 +43,16 @@ Each study includes five-fold runs by physical object, site, hand and structural
 The model conceals one sign at a time and ranks candidates by both neighbors with additive smoothing. It resolves equal scores by frequency then Unicode order. `majority` always chooses the most frequent training sign. `positional` chooses the most frequent sign in a training word of the same length at that position, falling back to the majority. `novel` counts positions in whole forms absent from training. Coverage includes every position whose sign was observed in training. The main denominator includes unseen signs.
 
 `delta_interval` gives the 2.5th and 97.5th percentiles from 499 draws of whole scored groups with replacement for the accuracy difference from the positional baseline. It holds the fitted folds fixed. Sparse groups, imbalanced sites and related formulae limit interpretation. The saved record lists allow exact replication. The Python and browser implementations use different splits and can break ties differently.
+
+### Reference measurements for the 3.0.0 edition
+
+The seeded reference run uses all 1,721 records, 3,963 eligible sign positions, five folds and seed 271828. All percentages are top-choice accuracy except the top-three column. The last column restricts evaluation to forms absent from training. A group is counted only if it supplies a scored position.
+
+| Held-out grouping | Scored groups | Commonest sign | Positional | Both neighbors | Top three | Both neighbors on unseen forms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Object | 482 | 4.4% | 9.3% | 19.9% | 32.9% | 253/2766 (9.1%) |
+| Site | 48 | 3.3% | 7.5% | 11.2% | 22.8% | 242/3413 (7.1%) |
+| Hand | 52 | 3.3% | 6.8% | 14.3% | 25.6% | 217/3184 (6.8%) |
+| Formula | 279 | 4.4% | 9.5% | 19.0% | 32.0% | 248/2882 (8.6%) |
+
+Holding out whole sites reduced correct first choices from 788 to 443. Repetition within sites appears to account for some of the performance. Differences in material and in the proportion of new words also change the task. For unfamiliar forms, compare the same subsets in the exported `novel_positional` column. Each concealed sign is an existing editorial reading. Correct predictions measure the predictability of a transcript and cannot establish a translation or resolve a damaged reading by themselves.
