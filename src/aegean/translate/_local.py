@@ -737,7 +737,7 @@ def local_mt_status(*, probe_servers: bool = False) -> dict[str, Any]:
     }
 
 
-def _compact_feats(feats: str | dict[str, str]) -> str:
+def _compact_feats(feats: str | dict[str, str], *, schema: str = "agdt_perseus") -> str:
     if not feats or feats == "_":
         return ""
     if isinstance(feats, str):
@@ -756,11 +756,15 @@ def _compact_feats(feats: str | dict[str, str]) -> str:
             if a == "Imp":
                 return "Impf"
             if a == "Perf":
-                return "Perf"
+                # In UD PROIEL (koine_proiel), Aspect=Perf marks perfective (aorist) aspect,
+                # whereas in UD Perseus (agdt_perseus) Aorist omits Aspect=Perf and Perfect carries it.
+                return "Aor" if schema == "koine_proiel" else "Perf"
             return "Aor"
         if t and t in _SHORT_FEATS["Tense"]:
             return _SHORT_FEATS["Tense"][t]
         if a and a in _SHORT_FEATS["Aspect"]:
+            if a == "Perf" and schema == "koine_proiel":
+                return "Aor"
             return _SHORT_FEATS["Aspect"][a]
         return ""
 
@@ -1060,7 +1064,7 @@ def _build_offline_scaffold(
                 lemma = sa.lemma[i] or form
                 feats_raw = sa.feats[i]
                 kv = _parse_feats_dict(feats_raw)
-                mf = _compact_feats(feats_raw)
+                mf = _compact_feats(feats_raw, schema=schema)
                 deprel = sa.deprel[i]
                 h_idx = sa.head[i]
                 head_str = "ROOT" if h_idx == 0 else (forms[h_idx - 1] if 1 <= h_idx <= n else str(h_idx))
@@ -1198,12 +1202,14 @@ def _build_offline_scaffold(
     return compact, runtime, tuple(grounding_items)
 
 
-def _describe_tense_plain(kv: dict[str, str]) -> str:
+def _describe_tense_plain(kv: dict[str, str], *, schema: str = "agdt_perseus") -> str:
     t = kv.get("Tense", "")
     a = kv.get("Aspect", "")
     if t == "Imp" or (t == "Past" and a == "Imp"):
         return "imperfect (ongoing past)"
     if t == "Past":
+        if a == "Perf" and schema != "koine_proiel":
+            return "perfect (completed with ongoing effect)"
         return "aorist (completed past)"
     if t == "Pres":
         return "present"
@@ -1353,6 +1359,24 @@ def _toggle_initial_breathing(word: str) -> str:
     return unicodedata.normalize("NFC", "".join(out)) if changed else ""
 
 
+def _strip_greek_diacritics(word: str) -> str:
+    return "".join(ch for ch in unicodedata.normalize("NFD", word.strip()) if unicodedata.category(ch) != "Mn")
+
+
+def _initial_breathing(word: str) -> str:
+    """Return '\\u0313' (smooth) or '\\u0314' (rough) if the first letter carries a breathing mark."""
+    nfd = unicodedata.normalize("NFD", word.strip())
+    seen_base = False
+    for ch in nfd:
+        if unicodedata.category(ch) != "Mn":
+            if seen_base:
+                break
+            seen_base = True
+        elif seen_base and ch in ("\u0313", "\u0314"):
+            return ch
+    return ""
+
+
 def _dialect_lemma_candidates(lemma: str) -> list[str]:
     """Generate ordered primary + voice + Ionic/Attic/breathing lookup candidates."""
     cands: list[str] = []
@@ -1377,6 +1401,15 @@ def _dialect_lemma_candidates(lemma: str) -> list[str]:
         _add(lemma.replace("σσ", "ττ"))
     elif "ττ" in lemma:
         _add(lemma.replace("ττ", "σσ"))
+    bare = _strip_greek_diacritics(lemma)
+    if len(bare) >= 5:
+        if bare.endswith("ειη"):
+            _add(bare[:-3] + "εια")
+        elif bare.endswith("ιη"):
+            _add(bare[:-2] + "εια")
+            _add(bare[:-2] + "ια")
+        elif bare.endswith("εις") and not bare.endswith("τεις"):
+            _add(bare[:-3] + "ης")
     alt_br = _toggle_initial_breathing(lemma)
     if alt_br:
         _add(alt_br)
@@ -1411,67 +1444,83 @@ def _lookup_study_gloss_offline(
         order = ("dodson", "abbott-smith", "middle-liddell", "lsj", "cunliffe", "autenrieth")
 
     lemma_cands = _dialect_lemma_candidates(lemma)
+    orig_br = _initial_breathing(lemma)
+    bare_cands: list[str] = []
+    for cand in lemma_cands:
+        bc = _strip_greek_diacritics(cand)
+        if len(bc) >= 5 and bc != cand and bc not in bare_cands:
+            bare_cands.append(bc)
 
     xref_targets: list[str] = []
-    for lid in order:
-        lex = lex_map.get(lid)
-        if lex is None:
+    for use_bare in (False, True):
+        cands_pass = bare_cands if use_bare else lemma_cands
+        if not cands_pass:
             continue
-        entry = None
-        for cand in lemma_cands:
-            try:
-                entry = lexicons._direct_lookup(lex, cand)
-            except Exception:
-                entry = None
-            if entry is not None and entry.gloss:
+        for lid in order:
+            lex = lex_map.get(lid)
+            if lex is None:
+                continue
+            entry = None
+            for cand in cands_pass:
+                try:
+                    cand_entry = lexicons._direct_lookup(lex, cand)
+                except Exception:
+                    cand_entry = None
+                if cand_entry is None or not cand_entry.gloss:
+                    continue
+                if use_bare and orig_br:
+                    hw_br = _initial_breathing(str(getattr(cand_entry, "headword", "") or ""))
+                    if hw_br and hw_br != orig_br:
+                        continue
+                entry = cand_entry
                 break
-        if entry is None or not entry.gloss:
-            continue
-        raw = str(entry.gloss)
-        if _depth == 0:
-            m_xr = _XREF_GREEK_RE.search(raw[:90])
-            if m_xr:
-                xr_lem = m_xr.group(1).strip()
-                if xr_lem and xr_lem != lemma and xr_lem not in xref_targets:
-                    xref_targets.append(xr_lem)
-        cleaned = (
-            (clean_gloss_fn(raw, lex_id=lid) or "")
-            if clean_gloss_fn is not None
-            else _clean_gloss(raw, max_len=64)
-        ).strip(" .,:;")
-        cleaned = _STUDY_ML_PREAMBLE_RE.sub("", cleaned).strip(" .,:;!")
-        cleaned = _STUDY_TRAILING_CITE_RE.sub("", cleaned).strip(" .,:;!")
-        if not cleaned or len(cleaned) < 3 or _JUNK_STUDY_GLOSS_RE.match(cleaned):
-            continue
-        if cleaned.endswith("\u2026") and len(cleaned.split()) < 2:
-            continue
-        alphas = [ch for ch in cleaned if ch.isalpha()]
-        if not alphas:
-            continue
-        lat = sum(1 for ch in alphas if "a" <= ch.lower() <= "z") / len(alphas)
-        if lat < 0.85:
-            continue
-        parts = [p.strip() for p in re.split(r"[;]", cleaned) if p.strip()]
-        parts = [_STUDY_TRAILING_CITE_RE.sub("", p).strip(" .,:;!") for p in parts]
-        parts = [p for p in parts if len(p) >= 3 and not _JUNK_STUDY_GLOSS_RE.match(p)]
-        if not parts:
-            continue
-        if len(parts) >= 2:
-            p0, p1 = parts[0].lower(), parts[1].lower()
-            if p1.startswith(p0):
-                concise = parts[1]
-            elif p0.startswith(p1):
-                concise = parts[0]
+            if entry is None or not entry.gloss:
+                continue
+            raw = str(entry.gloss)
+            if _depth == 0:
+                m_xr = _XREF_GREEK_RE.search(raw[:90])
+                if m_xr:
+                    xr_lem = m_xr.group(1).strip()
+                    if xr_lem and xr_lem != lemma and xr_lem not in xref_targets:
+                        xref_targets.append(xr_lem)
+            cleaned = (
+                (clean_gloss_fn(raw, lex_id=lid) or "")
+                if clean_gloss_fn is not None
+                else _clean_gloss(raw, max_len=64)
+            ).strip(" .,:;")
+            cleaned = _STUDY_ML_PREAMBLE_RE.sub("", cleaned).strip(" .,:;!")
+            cleaned = _STUDY_TRAILING_CITE_RE.sub("", cleaned).strip(" .,:;!")
+            if not cleaned or len(cleaned) < 3 or _JUNK_STUDY_GLOSS_RE.match(cleaned):
+                continue
+            if cleaned.endswith("\u2026") and len(cleaned.split()) < 2:
+                continue
+            alphas = [ch for ch in cleaned if ch.isalpha()]
+            if not alphas:
+                continue
+            lat = sum(1 for ch in alphas if "a" <= ch.lower() <= "z") / len(alphas)
+            if lat < 0.85:
+                continue
+            parts = [p.strip() for p in re.split(r"[;]", cleaned) if p.strip()]
+            parts = [_STUDY_TRAILING_CITE_RE.sub("", p).strip(" .,:;!") for p in parts]
+            parts = [p for p in parts if len(p) >= 3 and not _JUNK_STUDY_GLOSS_RE.match(p)]
+            if not parts:
+                continue
+            if len(parts) >= 2:
+                p0, p1 = parts[0].lower(), parts[1].lower()
+                if p1.startswith(p0):
+                    concise = parts[1]
+                elif p0.startswith(p1):
+                    concise = parts[0]
+                else:
+                    concise = f"{parts[0]}; {parts[1]}"
             else:
-                concise = f"{parts[0]}; {parts[1]}"
-        else:
-            concise = parts[0]
-        concise = _trim_gloss_word_boundary(
-            parts[0] if len(concise) > 48 else concise,
-            max_len=48,
-        )
-        if concise and not _JUNK_STUDY_GLOSS_RE.match(concise):
-            return concise
+                concise = parts[0]
+            concise = _trim_gloss_word_boundary(
+                parts[0] if len(concise) > 48 else concise,
+                max_len=48,
+            )
+            if concise and not _JUNK_STUDY_GLOSS_RE.match(concise):
+                return concise
 
     # Up to 2-hop fallback for pure cross-reference entries (e.g. δέρας -> '= δέρος' -> 'poetic for δέρμα')
     if _depth < 2:
@@ -1527,10 +1576,10 @@ def _lookup_contextual_gloss_offline(
     if lemma == "γαίω":
         return "exult, glory, rejoice in"
 
-    if lemma == "προβούλομαι":
+    if lemma in ("προβούλομαι", "προβέβουλα"):
         return "prefer, choose rather than"
 
-    if lemma == "ἀνάγω" and is_mid and (clause_lemmas & _NAUTICAL_COLLOCATES):
+    if lemma == "ἀνάγω" and is_mid and (is_epic or (clause_lemmas & _NAUTICAL_COLLOCATES)):
         return "put to sea, set sail"
 
     # 2. Gender-disambiguated homographs
@@ -1577,6 +1626,12 @@ def _lookup_contextual_gloss_offline(
 
     if lemma == "σκίδνημι":
         return "scatter, disperse"
+
+    if lemma == "ἔσχατος" and register == "technical":
+        return "extreme, utmost, severest"
+
+    if lemma in ("Οὐῆρος", "Οὐῖρος", "Οὐήρος") or form_low.startswith("οὐήρ"):
+        return "Verus (Roman proper name)"
 
     return _lookup_study_gloss_offline(lemma, lex_map, register=register)
 
@@ -1687,7 +1742,7 @@ def build_plain_study_notes(
                     seen_lem.add(lem_key)
                     if upos == "VERB":
                         vf = kv.get("VerbForm", "")
-                        tense = _describe_tense_plain(kv)
+                        tense = _describe_tense_plain(kv, schema=schema)
                         voice = _VOICE_PLAIN.get(kv.get("Voice", ""), "")
                         if vf == "Part":
                             gram = " ".join(x for x in (tense, voice, "participle") if x)

@@ -30,6 +30,77 @@ def test_compact_feats_preserves_imperfect_and_perfect_aspect() -> None:
         local_mod._compact_feats("Mood=Ind|Number=Sing|Person=3|Tense=Past|VerbForm=Fin|Voice=Act")
         == "Aor.Act.Ind.3.Sg"
     )
+    # In UD PROIEL (koine_proiel), Aspect=Perf marks perfective (aorist) aspect, never perfect tense.
+    assert (
+        local_mod._compact_feats(
+            "Aspect=Perf|Tense=Past|VerbForm=Inf|Voice=Mid", schema="koine_proiel"
+        )
+        == "Aor.Mid.Inf"
+    )
+    assert (
+        local_mod._compact_feats(
+            "Aspect=Perf|Mood=Ind|Number=Plur|Person=1|Tense=Past|VerbForm=Fin|Voice=Mid",
+            schema="koine_proiel",
+        )
+        == "Aor.Mid.Ind.1.Pl"
+    )
+    assert (
+        local_mod._compact_feats(
+            "Aspect=Imp|Mood=Ind|Number=Plur|Person=3|Tense=Past|VerbForm=Fin|Voice=Mid",
+            schema="koine_proiel",
+        )
+        == "Impf.Mid.Ind.3.Pl"
+    )
+
+
+def test_dialect_and_breathing_guarded_accent_folded_lookup() -> None:
+    cands_ion = local_mod._dialect_lemma_candidates("ἀκριβίη")
+    assert "ακριβεια" in cands_ion
+    cands_adj = local_mod._dialect_lemma_candidates("καλόηθεις")
+    assert "καλοηθης" in cands_adj
+
+    class _FakeInfo:
+        id = "dodson"
+
+    class _FakeLex:
+        info = _FakeInfo()
+
+        def __init__(self, entries: dict[str, dict[str, str]]) -> None:
+            self._entries = entries
+
+        def _probe(self, word: str) -> dict[str, str] | None:
+            return self._entries.get(word)
+
+    lex_map = {
+        "dodson": _FakeLex(
+            {
+                "αστοργος": {"hw": "ἄστοργος", "def": "unloving, devoid of affection"},
+                "αμαρτια": {"hw": "ἁμαρτία", "def": "sin, error"},
+            }
+        )
+    }
+    # Accent-shifted smooth-breathing lemma matches smooth-breathing headword
+    assert "devoid of affection" in local_mod._lookup_study_gloss_offline(
+        "ἀστοργός", lex_map, register="philosophy_oratory"
+    )
+    # Breathing mismatch (smooth vs rough) must be rejected on bare fallback
+    assert (
+        local_mod._lookup_study_gloss_offline("ἀμαρτία", lex_map, register="classical") == ""
+    )
+
+    # New contextual overrides
+    assert "prefer" in local_mod._lookup_contextual_gloss_offline(
+        "προβέβουλα", {}, register="epic_verse", form="προβέβουλα"
+    )
+    assert "set sail" in local_mod._lookup_contextual_gloss_offline(
+        "ἀνάγω", {}, register="epic_verse", form="ἀνάγοντο", feats={"Voice": "Mid"}
+    )
+    assert "extreme" in local_mod._lookup_contextual_gloss_offline(
+        "ἔσχατος", {}, register="technical", form="ἔσχατα"
+    )
+    assert "Verus" in local_mod._lookup_contextual_gloss_offline(
+        "Οὐῖρος", {}, register="philosophy_oratory", form="Οὐήρου"
+    )
 
 
 def test_contextual_homograph_and_dialect_disambiguation() -> None:
