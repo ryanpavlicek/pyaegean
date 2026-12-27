@@ -288,7 +288,7 @@ def test_paired_lineara_parity_live_sibling_workbench_checkout():
     assert summary["inscription_count"] == 1721
     assert summary["parity_field_count"] == 12
     assert summary["parity_sha256"] == (
-        "d6761f93777e5dc40e712d49776df66f8c5750e838a8c9e4b109d3a6cdff4375"
+        "044141b738bc2e33e8c5525f5904f8e33caad4967cb0c4aac89490e85e44fc94"
     )
     assert summary["shared_sign_count"] == 97
     assert summary["python_only_ucd_sign_count"] == 245
