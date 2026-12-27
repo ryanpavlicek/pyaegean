@@ -215,7 +215,7 @@ Old Testament Pseudepigrapha), Byzantine vernacular Greek, and Homer Multitext
 (I.Sicily, IIP, IOSPE, IGCyr/GVCyr, Aphrodisias, Crete, EDH), DDbDP documentary
 papyri, DAMOS Linear B, SigLA Linear A, eight prebuilt lexica, AGDT/neural
 models, facsimile imagery, and the local multi-script browser workbench
-(`workbench-app-v3.0.0`).
+(`workbench-app-v3.0.1`).
 
 Use `aegean library` (or **Explore Library** inside `aegean browse`) to manage
 all local and downloadable resources:

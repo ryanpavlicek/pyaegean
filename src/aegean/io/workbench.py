@@ -644,7 +644,9 @@ def from_workbench_export(
 
 def _workspace_markers(header: dict[str, Any], data: dict[str, Any]) -> dict[str, str]:
     """Preserve the browser's edition binding across a local-file save."""
-    markers = {key: header[key] for key in ("edition", "workspaceId") if key in header}
+    markers: dict[str, str] = {
+        key: header[key] for key in ("edition", "workspaceId") if key in header
+    }
     values = list(markers.values())
     if "workspace-id" in data:
         values.append(data["workspace-id"])

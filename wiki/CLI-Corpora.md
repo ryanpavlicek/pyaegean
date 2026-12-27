@@ -651,7 +651,7 @@ aegean doctor corpus nt --json -o nt-health.json
 ### `workbench` — serve the multi-script Aegean Research Workbench locally
 
 ```bash
-aegean workbench                                            # fetch v3.0.0 and open in browser
+aegean workbench                                            # fetch v3.0.1 and open in browser
 aegean workbench --fetch-images                             # also download Linear A facsimile imagery (~116 MB)
 aegean workbench --site "Haghia Triada" --module arith      # open pre-scoped to a site and module
 aegean workbench --doc HT13                                 # jump straight to an inscription detail view
@@ -663,7 +663,7 @@ aegean workbench --state workspace.json                     # auto-load & persis
 aegean workbench --dir ../linearaworkbench/dist --auto-port # serve a local build on an OS-assigned port
 ```
 
-Fetches the SHA-256-pinned **`workbench-app-v3.0.0`** static build with
+Fetches the SHA-256-pinned **`workbench-app-v3.0.1`** static build with
 bundled self-hosted SIL OFL 1.1 **Noto Sans Aegean fonts** for Linear A,
 Linear B, Cypriot Syllabic, and Cypro-Minoan, plus Linear B `to-so` / `o-pe-ro`
 accounting reconciliation. It serves the browser UI (corpus, maps, commentary,
@@ -681,6 +681,13 @@ Pass `--fetch-images` (or `aegean library install lineara-images`) to mount the
 `--state workspace.json` to enable loopback-only `GET`/`PUT` workspace
 persistence at `/api/local/backup` (readable in Python via
 `aegean.io.load_workbench_backup()`).
+
+Keep a separate state file for each corpus edition and save a copy before
+upgrading. The bridge preserves the Workbench's `edition` and `workspaceId`
+fields. Conflicting identifiers prevent a write. Earlier state files may
+lack these markers. Check the original corpus and reading map before
+importing an older file. See the [workspace recovery guide](https://github.com/ryanpavlicek/linearaworkbench/blob/v3.0.1/docs/WORKSPACES.md)
+for browser drafts, custom editions and manual restores.
 
 ---
 

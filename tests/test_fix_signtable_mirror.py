@@ -189,20 +189,26 @@ def test_inventory_covers_the_assigned_block_exactly_once():
 
 
 # ---------------------------------------------------------------------------
-# Workbench 3.0.0 and the reproducible historical builds
+# Workbench 3.0.1 and the reproducible historical builds
 # ---------------------------------------------------------------------------
 
 
-def test_workbench_app_pin_is_the_3_0_0_build():
+def test_workbench_app_pin_is_the_3_0_1_build():
     """The Evidence Lab and the earlier local app archives remain pinned."""
     spec = data._REMOTE["workbench-app"]
     m = re.search(r"workbench-app-v(\d+)\.(\d+)\.(\d+)/", spec.url)
     assert m is not None
-    assert tuple(int(g) for g in m.groups()) == (3, 0, 0)
+    assert tuple(int(g) for g in m.groups()) == (3, 0, 1)
     assert spec.sha256 == (
-        "584863a6aa3c932b56d838dbb99f5f4de3bfe563520abdae0c320716551bd67c"
+        "161bb5216580c723f9aad49ffa2b749cfdde3666dad15f84132620ec0416dacd"
     )
     hist = data._REMOTE_HISTORY["workbench-app"]
+    assert any(
+        p.version == "v3.0.0"
+        and p.sha256 == "584863a6aa3c932b56d838dbb99f5f4de3bfe563520abdae0c320716551bd67c"
+        and p.superseded == "v3.0.1"
+        for p in hist
+    )
     assert any(
         p.version == "v2.1.2"
         and p.sha256 == "ea21c942e2d12f3d6250882366bcc4f9695fb496fb58f12cb7e1410c419d7307"
