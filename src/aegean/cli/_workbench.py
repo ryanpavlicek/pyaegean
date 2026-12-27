@@ -1,7 +1,7 @@
 """``aegean workbench``: fetch and serve the Linear A Research Workbench locally.
 
 The workbench (the browser UI at linearaworkbench.xyz) is published as a small static-build
-release asset. This command fetches the SHA-256-pinned build (~3.9 MB) to the cache
+release asset. This command fetches the SHA-256-pinned build (~4.0 MB) to the cache
 and serves it on ``http://localhost:<port>/``.
 
 Optional bridge capabilities:

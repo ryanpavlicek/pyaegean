@@ -642,6 +642,21 @@ def from_workbench_export(
     return corpus
 
 
+def _workspace_markers(header: dict[str, Any], data: dict[str, Any]) -> dict[str, str]:
+    """Preserve the browser's edition binding across a local-file save."""
+    markers: dict[str, str] = {
+        key: header[key] for key in ("edition", "workspaceId") if key in header
+    }
+    values = list(markers.values())
+    if "workspace-id" in data:
+        values.append(data["workspace-id"])
+    if any(not isinstance(value, str) or not value.strip() for value in values):
+        raise ValueError("invalid workbench workspace marker")
+    if len(set(values)) > 1:
+        raise ValueError("conflicting workbench workspace markers")
+    return markers
+
+
 @dataclass
 class WorkbenchBackup:
     """In-memory representation of a ``linear-a-workbench-backup`` v1 file.
@@ -667,6 +682,8 @@ class WorkbenchBackup:
     app: dict[str, Any] = field(
         default_factory=lambda: {"name": "Linear A Research Workbench"}
     )
+
+    _workspace_header: dict[str, str] = field(default_factory=dict, init=False, repr=False)
 
     def to_filter_rows(self, query: str | int = 0) -> list[FilterRow]:
         """Convert one of ``saved_queries`` (by name or index) into `FilterRow`
@@ -738,6 +755,7 @@ class WorkbenchBackup:
         return {
             "kind": BACKUP_KIND,
             "version": self.version,
+            **_workspace_markers(self._workspace_header, data),
             "exportedAt": exported_at,
             "app": dict(self.app) if self.app else {"name": "Linear A Research Workbench"},
             "data": data,
@@ -786,7 +804,7 @@ def load_workbench_backup(
         for k, v in data.items()
         if isinstance(k, str) and k and k not in _KNOWN_BACKUP_KEYS and k not in _FORBIDDEN_KEYS
     }
-    return WorkbenchBackup(
+    result = WorkbenchBackup(
         annotations=_as_list("annotations"),
         collections=_as_list("collections"),
         findings=_as_list("findings"),
@@ -803,6 +821,8 @@ def load_workbench_backup(
         exported_at=str(raw.get("exportedAt") or ""),
         app=dict(raw["app"]) if isinstance(raw.get("app"), dict) else {"name": "Linear A Research Workbench"},
     )
+    result._workspace_header = _workspace_markers(raw, data)
+    return result
 
 
 def save_workbench_backup(
