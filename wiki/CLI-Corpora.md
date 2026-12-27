@@ -651,7 +651,7 @@ aegean doctor corpus nt --json -o nt-health.json
 ### `workbench` — serve the multi-script Aegean Research Workbench locally
 
 ```bash
-aegean workbench                                            # fetch v2.1.0 build (~3.7 MB) & open in browser
+aegean workbench                                            # fetch v3.0.0 and open in browser
 aegean workbench --fetch-images                             # also download Linear A facsimile imagery (~116 MB)
 aegean workbench --site "Haghia Triada" --module arith      # open pre-scoped to a site and module
 aegean workbench --doc HT13                                 # jump straight to an inscription detail view
@@ -663,11 +663,11 @@ aegean workbench --state workspace.json                     # auto-load & persis
 aegean workbench --dir ../linearaworkbench/dist --auto-port # serve a local build on an OS-assigned port
 ```
 
-Fetches the SHA-256-pinned **`workbench-app-v2.1.2`** static build (~3.7 MB,
-bundling self-hosted SIL OFL 1.1 **Noto Sans Aegean fonts** for Linear A,
+Fetches the SHA-256-pinned **`workbench-app-v3.0.0`** static build with
+bundled self-hosted SIL OFL 1.1 **Noto Sans Aegean fonts** for Linear A,
 Linear B, Cypriot Syllabic, and Cypro-Minoan, plus Linear B `to-so` / `o-pe-ro`
-accounting reconciliation) and serves the browser UI (corpus, maps, commentary,
-and all 34 workspaces / 59 views) on loopback (`127.0.0.1`) until `Ctrl+C`.
+accounting reconciliation. It serves the browser UI (corpus, maps, commentary,
+and the Evidence Lab) on loopback (`127.0.0.1`) until `Ctrl+C`.
 
 **Multi-script `--corpus` bridge:** Passing `--corpus <id-or-path>` (such as
 `damos`, `cypriot`, `cyprominoan`, or a local JSON export) serializes the

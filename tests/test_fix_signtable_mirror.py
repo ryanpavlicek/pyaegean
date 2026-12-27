@@ -104,7 +104,7 @@ def test_manifest_parity_sha_unchanged_by_the_sign_mirror():
     current linearaworkbench manifest."""
     manifest = load_bundled_json("lineara", "manifest.json")
     assert manifest["paritySha256"] == (
-        "02285c9b8201faa639c5c7283a80b4a4cac67b6597e956e73a31c4e28e6da0cb"
+        "d6761f93777e5dc40e712d49776df66f8c5750e838a8c9e4b109d3a6cdff4375"
     )
     assert manifest["inscriptionCount"] == 1721
 
@@ -189,21 +189,26 @@ def test_inventory_covers_the_assigned_block_exactly_once():
 
 
 # ---------------------------------------------------------------------------
-# the workbench-app 2.1.2 pin (v2.1.1, v2.1.0, v2.0.0 & v1.6.1 in _REMOTE_HISTORY)
+# Workbench 3.0.0 and the reproducible historical builds
 # ---------------------------------------------------------------------------
 
 
-def test_workbench_app_pin_is_the_2_1_2_build():
-    """2.1.2 aligns blank query filters, StrictMode mount writes, and empty-text custom corpus import;
-    v2.1.1, v2.1.0, v2.0.0, and v1.6.1 remain pinned in _REMOTE_HISTORY."""
+def test_workbench_app_pin_is_the_3_0_0_build():
+    """The Evidence Lab and the earlier local app archives remain pinned."""
     spec = data._REMOTE["workbench-app"]
     m = re.search(r"workbench-app-v(\d+)\.(\d+)\.(\d+)/", spec.url)
     assert m is not None
-    assert tuple(int(g) for g in m.groups()) == (2, 1, 2)
+    assert tuple(int(g) for g in m.groups()) == (3, 0, 0)
     assert spec.sha256 == (
-        "ea21c942e2d12f3d6250882366bcc4f9695fb496fb58f12cb7e1410c419d7307"
+        "584863a6aa3c932b56d838dbb99f5f4de3bfe563520abdae0c320716551bd67c"
     )
     hist = data._REMOTE_HISTORY["workbench-app"]
+    assert any(
+        p.version == "v2.1.2"
+        and p.sha256 == "ea21c942e2d12f3d6250882366bcc4f9695fb496fb58f12cb7e1410c419d7307"
+        and p.superseded == "v3.0.0"
+        for p in hist
+    )
     assert any(
         p.version == "v2.1.1"
         and p.sha256 == "57e68a26e33f10958058d97de45dad8279c7ffc373f356833fb770abcf54aa81"
