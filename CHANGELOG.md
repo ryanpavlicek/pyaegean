@@ -8,7 +8,7 @@ All notable changes to pyaegean are documented here. The format follows
 
 ### Linear A research
 
-- Updated the local Workbench to 3.0.1 and retained the 3.0.0 archive. The local file bridge now preserves edition identifiers and rejects contradictory markers. Verify exported accounting states and the full API round trip against the installed app.
+- Updated the local Workbench to 3.0.2 and retained the 3.0.1 and 3.0.0 archives. The installer recognizes the new shared source and app release tag. The local file bridge now preserves edition identifiers and rejects contradictory markers. Verify exported accounting states and the full API round trip against the installed app.
 
 - Added an offline study command, an edition-aware evidence database, visual review import, grouped validation, exact ledger constraints and comparative controls. See the [research guide](docs/linear-a-research.md).
 - Updated the bundled Linear A edition and the local Workbench together. Corrected 43 Zakros support labels, preserved all 1,721 records and retained the previous application pin for reproducibility.

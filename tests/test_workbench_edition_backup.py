@@ -32,3 +32,14 @@ def test_reject_bad_or_contradictory_markers_before_overwrite(tmp_path, marker):
     with pytest.raises(ValueError, match="workspace marker"):
         save_workbench_backup(payload, path)
     assert path.read_text(encoding="utf-8") == "previous"
+
+
+def test_preserve_full_edition_and_nested_marker(tmp_path):
+    file = tmp_path / "workspace.json"
+    edition = "ab" * 32
+    payload = {"kind": "linear-a-workbench-backup", "version": 1,
+               "edition": edition, "workspaceId": edition,
+               "data": {"workspace-id": edition, "notes": [{"id": "first"}]}}
+    save_workbench_backup(load_workbench_backup(payload), file)
+    saved = json.loads(file.read_text(encoding="utf-8"))
+    assert saved["workspaceId"] == saved["edition"] == saved["data"]["workspace-id"] == edition

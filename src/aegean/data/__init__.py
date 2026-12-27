@@ -226,8 +226,8 @@ def _corpus_dataset_name(script_id: str) -> str | None:
 
 
 # The version tag suffix of a pinned release URL: '.../isicily-corpus-v2/...' -> 'v2',
-# '.../workbench-app-v1.6.1/...' -> 'v1.6.1'.
-_TAG_VERSION = re.compile(r"-(v\d+(?:\.\d+)*)$")
+# The Workbench uses a bare vX.Y.Z tag from v3.0.2 onwards.
+_TAG_VERSION = re.compile(r"(?:^|-)(v\d+(?:\.\d+)*)$")
 
 
 def _spec_version(spec: DataSpec) -> str:

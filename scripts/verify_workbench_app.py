@@ -7,7 +7,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from aegean.data import fetch, load_bundled_json
+from aegean.data import available_versions, fetch, load_bundled_json
 
 
 def read(path: Path) -> Any:
@@ -61,6 +61,9 @@ def main() -> None:
     entry = (root / "index.html").read_text(encoding="utf-8")
     if "./assets/" not in entry or not (root / "sw.js").is_file():
         raise ValueError("Expected a relative-path production build and offline worker")
+    version = available_versions("workbench-app")[0]["version"].removeprefix("v")
+    if f'"{version}-' not in (root / "sw.js").read_text(encoding="utf-8"):
+        raise ValueError("Installed service worker and pinned app version differ")
     print("Verified the installed Workbench app, both controls and",
           manifest["inscriptionCount"], "Linear A records", manifest["paritySha256"])
 
