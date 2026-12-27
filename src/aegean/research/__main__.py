@@ -23,11 +23,14 @@ def main() -> None:
     manifest = load_bundled_json("lineara", "manifest.json")
     edition = "lineara-" + manifest["paritySha256"]
     proposals: list[dict[str, Any]] = []
+    audit = None
     if args.review:
         pack = json.loads(args.review.read_text(encoding="utf-8"))
         if pack["edition"] != edition:
             p.error("Review belongs to another edition")
         proposals = pack["proposals"]
+        if "reviews" in pack:
+            audit = pack
     if args.out and (args.out.exists() or args.out == args.database):
         p.error("Use a new output path distinct from the database")
     if args.database:
@@ -35,7 +38,7 @@ def main() -> None:
             p.error("Use a new database path")
         db = index_evidence(args.database)
         try:
-            annotate(db, edition, proposals)
+            annotate(db, edition, proposals, audit=audit)
         finally:
             db.close()
     rows = [dict(r) for r in load_bundled_json("lineara", "inscriptions.json")]

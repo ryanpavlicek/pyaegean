@@ -3,7 +3,7 @@ from fractions import Fraction as F
 
 import pytest
 
-from aegean.research import context_paths, index_evidence, reading_posterior, shared_fractions
+from aegean.research import agreement, context_paths, index_evidence, reading_posterior, shared_fractions
 
 
 def test_joint_evidence_is_per_object() -> None:
@@ -34,3 +34,15 @@ def test_witness_and_context() -> None:
         assert not context_paths(db, "other", "KU-NI-SU")
     finally:
         db.close()
+
+
+def test_abstentions_and_adjudication() -> None:
+    def report(name: str, votes: str) -> dict[str, object]:
+        return dict(reviewer=name, batch="trial",
+                    answers=[dict(code=i, reading=v) for i, v in enumerate(votes)])
+    pack = dict(reviews=[report("one", "XYX?"), report("two", "XYYZ")], batch="trial",
+                coordinates=[dict(code=i) for i in range(4)], adjudicator="editor",
+                decisions={i: {"reading": "?"} for i in range(4)}, proposals=[])
+    assert agreement(pack) == dict(kappa=.4, eligible=3, matches=2, abstained=1)
+    with pytest.raises(ValueError):
+        agreement(dict(pack, adjudicator="ONE"))

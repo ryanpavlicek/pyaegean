@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS visual_evidence (
  PRIMARY KEY(edition,record_id,line,token,position,source,reading),
  FOREIGN KEY(edition,record_id,line,token,position,source,reading)
  REFERENCES proposal(edition,record_id,line,token,position,source,reading));
+CREATE TABLE IF NOT EXISTS adjudication (
+ edition TEXT REFERENCES edition, batch TEXT, evidence TEXT NOT NULL,
+ PRIMARY KEY(edition,batch));
 CREATE TABLE IF NOT EXISTS relation (
  edition TEXT, a TEXT, b TEXT, kind TEXT, source TEXT NOT NULL,
  PRIMARY KEY(edition,a,b,kind,source),
@@ -83,10 +86,18 @@ def index_evidence(path: str | Path, rows: Iterable[dict[str, Any]] | None = Non
     return db
 
 
-def annotate(db: sqlite3.Connection, edition: str, rows: Iterable[dict[str, Any]]) -> None:
+def annotate(db: sqlite3.Connection, edition: str, rows: Iterable[dict[str, Any]], *,
+             audit: dict[str, Any] | None = None) -> None:
     """Import reviewed occurrence proposals. Never overwrite an existing attribution."""
     db.execute("PRAGMA foreign_keys = ON")
     with db:
+        if audit is not None:
+            rows = list(rows)
+            if audit.get("edition") != edition or rows != audit.get("proposals"):
+                raise ValueError("Adjudication belongs to a different edition or proposal set")
+            metrics = agreement(audit)
+            db.execute("INSERT INTO adjudication VALUES(?,?,?)",
+                       (edition, audit["batch"], json.dumps(dict(audit, verified=metrics), allow_nan=False)))
         for p in rows:
             if not p["source"].strip() or not p["reading"].strip():
                 raise ValueError("Reading and source required")
@@ -146,3 +157,42 @@ def context_paths(db: sqlite3.Connection, edition: str, form: str) -> list[dict[
                 paths.append(dict(object=obj, id=key, line=number, site=site, support=support,
                                   hand=hand, period=period, findspot=findspot, tokens=tokens))
     return paths
+
+
+def agreement(pack: dict[str, Any]) -> dict[str, Any]:
+    """Recompute exact-label agreement and verify the chain from crop to proposal."""
+    a, b = pack["reviews"]
+    judge = pack["adjudicator"].strip()
+    identities = {s.strip().casefold() for s in (a["reviewer"], b["reviewer"], judge)}
+    if "" in identities or len(identities) != 3 or not pack["batch"]:
+        raise ValueError("Two reviewers and a separate adjudicator required")
+    codes = set(pack["decisions"])
+    coords = {x["code"]: x for x in pack["coordinates"]}
+    if not codes or codes != set(coords) or len(codes) != len(pack["coordinates"]):
+        raise ValueError("Invalid crop coordinates")
+    votes = []
+    for report in (a, b):
+        labels = {r["code"]: r["reading"].strip() for r in report["answers"]}
+        if (report["batch"] != pack["batch"] or set(labels) != codes or
+                len(report["answers"]) != len(codes) or not all(labels.values())):
+            raise ValueError("Incomplete or mismatched report")
+        votes.append(labels)
+    accepted = {k for k, v in pack["decisions"].items() if v["reading"].strip() != "?"}
+    for row in pack["proposals"]:
+        key = row["code"]
+        decision = pack["decisions"][key]
+        if (key not in accepted or row["source"] != judge or
+                row["reading"] != decision["reading"].strip() or
+                row["probability"] != decision["confidence"] or
+                row["notes"] != decision["reason"].strip() or
+                any(row[field] != coords[key][field] for field in ("id", "line", "token", "position"))):
+            raise ValueError("Proposal differs from adjudicated decision")
+        accepted.remove(key)
+    if accepted:
+        raise ValueError("Missing accepted readings")
+    pairs = [(votes[0][k], votes[1][k]) for k in codes if "?" not in (votes[0][k], votes[1][k])]
+    n = len(pairs)
+    hits = sum(x == y for x, y in pairs)
+    chance = sum(x == y for x, _ in pairs for _, y in pairs)
+    return dict(matches=hits, eligible=n, abstained=len(codes)-n,
+                kappa=(n*hits-chance)/(n*n-chance) if n*n > chance else None)
