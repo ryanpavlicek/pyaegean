@@ -189,26 +189,34 @@ def test_inventory_covers_the_assigned_block_exactly_once():
 
 
 # ---------------------------------------------------------------------------
-# Workbench 3.0.2 and the reproducible historical builds
+# Workbench 3.4.0 and the reproducible historical builds
 # ---------------------------------------------------------------------------
 
 
-def test_workbench_app_pin_is_the_3_0_2_build(monkeypatch):
+def test_workbench_app_pin_is_the_3_4_0_build(monkeypatch):
     """The Evidence Lab and the earlier local app archives remain pinned."""
     spec = data._REMOTE["workbench-app"]
     m = re.search(r"/releases/download/v(\d+)\.(\d+)\.(\d+)/workbench-app\.tar\.gz$", spec.url)
     assert m is not None
-    assert tuple(int(g) for g in m.groups()) == (3, 0, 2)
+    assert tuple(int(g) for g in m.groups()) == (3, 4, 0)
     assert spec.sha256 == (
-        "01087b6bb1897649a4f38dea1a39d0214d28eebc51eb72cfbdfea46a70539cd5"
+        "b949a262830e68421e693a62cfbdd9ef682da043568fbb9071ae52d371cbab2b"
     )
     hist = data._REMOTE_HISTORY["workbench-app"]
     monkeypatch.delenv("PYAEGEAN_WORKBENCH_APP_URL", raising=False)
     monkeypatch.delenv("PYAEGEAN_WORKBENCH_APP_V3_0_2_URL", raising=False)
+    monkeypatch.delenv("PYAEGEAN_WORKBENCH_APP_V3_4_0_URL", raising=False)
     versions = data.available_versions("workbench-app")
-    assert [v["version"] for v in versions[:3]] == ["v3.0.2", "v3.0.1", "v3.0.0"]
-    assert data._resolve_version("workbench-app", "v3.0.2") == (
-        spec.url, spec.sha256, True, "v3.0.2"
+    assert [v["version"] for v in versions[:4]] == ["v3.4.0", "v3.0.2", "v3.0.1", "v3.0.0"]
+    assert data._resolve_version("workbench-app", "v3.4.0") == (
+        spec.url, spec.sha256, True, "v3.4.0"
+    )
+    assert any(
+        p.version == "v3.0.2"
+        and p.url.endswith("/v3.0.2/workbench-app.tar.gz")
+        and p.sha256 == "01087b6bb1897649a4f38dea1a39d0214d28eebc51eb72cfbdfea46a70539cd5"
+        and p.superseded == "v3.4.0"
+        for p in hist
     )
     assert any(
         p.version == "v3.0.1"

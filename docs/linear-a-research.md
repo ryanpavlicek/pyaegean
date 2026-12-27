@@ -57,6 +57,19 @@ The seeded reference run uses all 1,721 records, 3,963 eligible sign positions, 
 
 Holding out whole sites reduced correct first choices from 788 to 443. Repetition within sites appears to account for some of the performance. Differences in material and in the proportion of new words also change the task. For unfamiliar forms, compare the same subsets in the exported `novel_positional` column. Each concealed sign is an existing editorial reading. Correct predictions measure the predictability of a transcript and cannot establish a translation or resolve a damaged reading by themselves.
 
+### Reference measurements for the 3.4.0 edition
+
+The updated object concordance affects the fold assignments. We repeated the five-fold study with the same seed, 271828, and 3,963 eligible positions. Each number is a count of correct first choices unless the column specifies the top three. The last two columns use only positions in forms absent from the corresponding training fold.
+
+| Group held out | Scored groups | Positional | Both neighbors | Top three | Positional on unseen forms | Both neighbors on unseen forms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Object | 482 | 383 | 800 | 1329 | 166/2746 | 253/2746 |
+| Site | 48 | 297 | 443 | 903 | 189/3413 | 242/3413 |
+| Scribe | 52 | 268 | 566 | 1015 | 148/3184 | 217/3184 |
+| Formula | 278 | 389 | 724 | 1224 | 182/2916 | 249/2916 |
+
+For the site split, first-choice accuracy was 11.2% overall and 7.1% for unfamiliar forms. The positional baseline scored 7.5% and 5.5% respectively. Splits address different questions. The apparent difference between editions also includes changes to the held-out groups. For a test with no paired words, see the [known-script results](https://github.com/ryanpavlicek/linearaworkbench/blob/v3.4.0/docs/VALIDATION.md).
+
 ## Workbench 3.4 studies
 
 The same 1,721 records and 1,615 provisional objects are available to the browser and the offline studies. The edition corrects five numeral readings, moves two displaced lines and links HT154J faces. See the bundled `lineara/evidence.json` for the source of each change and the disposition of all 39 non-exact catalogue matches.
