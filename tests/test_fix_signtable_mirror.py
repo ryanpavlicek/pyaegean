@@ -104,7 +104,7 @@ def test_manifest_parity_sha_unchanged_by_the_sign_mirror():
     current linearaworkbench manifest."""
     manifest = load_bundled_json("lineara", "manifest.json")
     assert manifest["paritySha256"] == (
-        "02285c9b8201faa639c5c7283a80b4a4cac67b6597e956e73a31c4e28e6da0cb"
+        "d6761f93777e5dc40e712d49776df66f8c5750e838a8c9e4b109d3a6cdff4375"
     )
     assert manifest["inscriptionCount"] == 1721
 

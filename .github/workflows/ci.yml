@@ -103,6 +103,25 @@ jobs:
 
   # Exercise the optional AI provider SDKs offline so their import and adapter
   # paths are verified in CI without external network calls.
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev,research]"
+      - run: python -m pytest -q tests/test_research_evidence.py
+      - run: python -m aegean.research --out study.json --database study.sqlite
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linear-a-study
+          path: study.json
+          retention-days: 14
+
   extras-ai:
     runs-on: ubuntu-latest
     steps:
