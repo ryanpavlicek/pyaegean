@@ -80,8 +80,9 @@ def search_readings(options: Mapping[str, Mapping[str, float]],
     keys = sorted(options)
     if not keys or steps < 1 or any(not v for v in options.values()):
         raise ValueError("Empty search")
-    if any(x <= 0 or not math.isfinite(x) for row in [*options.values(), *(f for _, f in factors)]
-           for x in row.values()):
+    weights = [x for opts in options.values() for x in opts.values()]
+    weights.extend(x for _, factor in factors for x in factor.values())
+    if any(x <= 0 or not math.isfinite(x) for x in weights):
         raise ValueError("Weights must be finite and positive")
     rng = random.Random(seed)
 
