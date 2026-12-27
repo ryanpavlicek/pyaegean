@@ -116,6 +116,17 @@ jobs:
       - run: python -m pip install -e ".[dev,research]"
       - run: python -m pytest -q tests/test_research_evidence.py
       - run: python -m aegean.research --out study.json --database study.sqlite
+      - name: Report held-out results and check full record coverage
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          study = json.loads(Path("study.json").read_text(encoding="utf-8"))
+          for run in study["predictions"]:
+              ids = [k for f in run["folds"] for k in f["records"]]
+              assert len(ids) == len(set(ids)) == study["records"]
+              print(run["group"], run["scored_groups"], run["counts"], run["delta_interval"])
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: linear-a-study

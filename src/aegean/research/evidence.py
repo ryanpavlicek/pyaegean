@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sqlite3
 from collections.abc import Iterable
 from pathlib import Path
@@ -29,6 +30,12 @@ CREATE TABLE IF NOT EXISTS proposal (
  image TEXT, rectangle TEXT, notes TEXT, PRIMARY KEY(edition,record_id,line,token,position,source,reading),
  FOREIGN KEY(edition,record_id,line,token,position)
  REFERENCES occurrence(edition,record_id,line,token,position));
+CREATE TABLE IF NOT EXISTS visual_evidence (
+ edition TEXT, record_id TEXT, line INTEGER, token INTEGER, position INTEGER, source TEXT,
+ reading TEXT, features TEXT NOT NULL, light TEXT,
+ PRIMARY KEY(edition,record_id,line,token,position,source,reading),
+ FOREIGN KEY(edition,record_id,line,token,position,source,reading)
+ REFERENCES proposal(edition,record_id,line,token,position,source,reading));
 CREATE TABLE IF NOT EXISTS relation (
  edition TEXT, a TEXT, b TEXT, kind TEXT, source TEXT NOT NULL,
  PRIMARY KEY(edition,a,b,kind,source),
@@ -83,6 +90,22 @@ def annotate(db: sqlite3.Connection, edition: str, rows: Iterable[dict[str, Any]
         for p in rows:
             if not p["source"].strip() or not p["reading"].strip():
                 raise ValueError("Reading and source required")
+            if any(type(p[key]) is not int or p[key] < 1 for key in ("line", "token", "position")):
+                raise ValueError("Expected one-based integer coordinates")
+            features, light = p.get("features", []), p.get("light")
+            if not isinstance(features, list) or len(features) not in (0, 72) or any(
+                type(x) not in (int, float) or not 0 <= x <= 1 for x in features
+            ):
+                raise ValueError("Invalid sign descriptor")
+            if light is not None and (
+                not isinstance(light, list) or len(light) != 2 or
+                any(type(x) not in (int, float) for x in light) or
+                not (0 <= light[0] <= 360 and 0 <= light[1] <= 90)
+            ):
+                raise ValueError("Invalid lighting coordinates")
+            prob = p.get("probability")
+            if prob is not None and (type(prob) not in (int, float) or not math.isfinite(prob)):
+                raise ValueError("Expected a finite probability")
             rect = p.get("rect")
             if rect is not None:
                 x, y, w, h = rect
@@ -92,6 +115,10 @@ def annotate(db: sqlite3.Connection, edition: str, rows: Iterable[dict[str, Any]
                        (edition, p["id"], p["line"], p["token"], p["position"], p["source"],
                         p["reading"], p.get("variant"), p.get("probability"),
                         p.get("image"), json.dumps(rect), p.get("notes")))
+            if features or light is not None:
+                db.execute("INSERT INTO visual_evidence VALUES(?,?,?,?,?,?,?,?,?)",
+                           (edition, p["id"], p["line"], p["token"], p["position"], p["source"],
+                            p["reading"], json.dumps(features), json.dumps(light)))
 
 
 def link(db: sqlite3.Connection, edition: str, a: str, b: str, kind: str, source: str) -> None:

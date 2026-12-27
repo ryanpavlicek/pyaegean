@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from ..data import load_bundled_json
-from . import annotate, control, index_evidence, operators, paradigms, screen
+from . import annotate, benchmark, control, index_evidence, operators, paradigms, screen
 
 
 def main() -> None:
@@ -28,6 +28,8 @@ def main() -> None:
         if pack["edition"] != edition:
             p.error("Review belongs to another edition")
         proposals = pack["proposals"]
+    if args.out and (args.out.exists() or args.out == args.database):
+        p.error("Use a new output path distinct from the database")
     if args.database:
         if args.database.exists():
             p.error("Use a new database path")
@@ -36,13 +38,15 @@ def main() -> None:
             annotate(db, edition, proposals)
         finally:
             db.close()
-    rows = load_bundled_json("lineara", "inscriptions.json")
+    rows = [dict(r) for r in load_bundled_json("lineara", "inscriptions.json")]
     objects = load_bundled_json("lineara", "evidence.json")["object"]
     for r in rows:
         r["object"] = objects.get(r["id"], r["id"])
     checks = screen(rows)
     result = dict(method="evidence-1", edition=edition, seed=args.seed,
                   records=len(rows), units=len({r["object"] for r in rows}),
+                  predictions=[benchmark(rows, group=g, seed=args.seed)
+                               for g in ("object", "site", "scribe", "formula")],
                   checks=len(checks), operators=operators(checks),
                   balances=[c for c in checks if c["agrees"]],
                   suffixes=paradigms(rows), prefixes=paradigms(rows, prefix=True),

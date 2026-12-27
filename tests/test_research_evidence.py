@@ -1,3 +1,4 @@
+import json
 import sqlite3
 from fractions import Fraction as F
 
@@ -18,8 +19,14 @@ def test_edition_and_acquisition():
         assert db.execute("select count(*) from record").fetchone()[0] == 1721
         assert db.execute("select count(*) from record where object_id='HT86'").fetchone()[0] == 2
         record = dict(id="HT1", line=1, token=1, position=1, reading="QE", source="reviewer",
-                      rect=[0, .1, .3, .5], probability=.65)
+                      rect=[0, .1, .3, .5], probability=.65, features=[.12]*72, light=[32, 41])
         research.annotate(db, edition, [record])
+        features, light = db.execute("SELECT features, light FROM visual_evidence").fetchone()
+        assert json.loads(features) == record["features"] and json.loads(light) == [32, 41]
+        for change in (dict(light=[40, 94]), dict(features=[1.2]*72), dict(line=None),
+                       dict(probability=float("nan"))):
+            with pytest.raises(ValueError):
+                research.annotate(db, edition, [dict(record, **change)])
         with pytest.raises(sqlite3.IntegrityError):
             research.annotate(db, edition, [dict(record, position=100)])
         research.link(db, edition, "HT86a", "HT95b", "account", "test fixture")
@@ -65,3 +72,26 @@ def test_cp_solver_agrees_with_enumeration():
     eq = [({"x": 3}, F(1))]
     domains = {"x": [F(1, 2), F(1, 3)]}
     assert research.solve(eq, domains, backend="cpsat") == research.solve(eq, domains)
+
+
+def test_blocked_predictions_keep_related_records_together():
+    rows = [
+        dict(id="Aa", object="A", site="one", words=["A-B"]),
+        dict(id="Ab", object="A", site="two", words=["A-B"]),
+        dict(id="B", site="two", words=["B-C"]),
+        dict(id="C", site="three", words=["F-G"]),
+        dict(id="D", site="four", words=["F-G"]),
+    ]
+    a = research.benchmark(rows, group="site", seed=10, draws=39)
+    assert a == research.benchmark(rows, group="site", seed=10, draws=39)
+    assert a["groups"] == 3
+    assert a["counts"]["positions"] == 10
+    assert a["counts"]["novel"] == 6
+    assert a["counts"]["covered"] == 4
+    assert a["counts"]["correct"] == 4
+    assert ["Aa", "Ab", "B"] in [f["records"] for f in a["folds"]]
+    assert a["delta_interval"] is not None
+    with pytest.raises(ValueError):
+        research.benchmark(rows, group="scribe")
+    with pytest.raises(ValueError):
+        research.benchmark(rows, group="formula")
