@@ -1046,7 +1046,7 @@ def _build_offline_scaffold(
                     list(sa.head),
                     list(sa.deprel),
                     list(sa.feats),
-                    gloss_lookup=lambda cand: _lookup_study_gloss_offline(
+                    gloss_lookup=lambda cand: _lookup_contextual_gloss_offline(
                         cand, lex_map, register=register
                     ),
                 )
