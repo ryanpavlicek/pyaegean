@@ -379,3 +379,20 @@ def test_build_local_mt_prompt_supports_discourse_state() -> None:
     assert "Discourse: Narrative | Recent: Thetis (F), Achilles (M)" in p
     assert "Surrounding Context" in p
     assert meta["discourse_state"] == "Narrative | Recent: Thetis (F), Achilles (M)"
+
+
+def test_residual_epic_and_drama_gloss_overrides() -> None:
+    g_meria = local_mod._lookup_contextual_gloss_offline(
+        "μηρία", {}, register="epic_verse", form="μηρίʼ", feats={"Case": "Acc", "Number": "Plur"}
+    )
+    assert "thigh-pieces" in g_meria
+
+    g_apo = local_mod._lookup_contextual_gloss_offline(
+        "ἀπολιμπάνω", {}, register="drama", form="ἀπολείπεσθαι", feats={"Voice": "Mid"}
+    )
+    assert "leave behind" in g_apo and "Sapph" not in g_apo
+
+    g_pro = local_mod._lookup_contextual_gloss_offline(
+        "προΐημι", {}, register="epic_verse", form="ἧκε", feats={"Tense": "Past", "Voice": "Act"}
+    )
+    assert "send forth" in g_pro and "tina" not in g_pro

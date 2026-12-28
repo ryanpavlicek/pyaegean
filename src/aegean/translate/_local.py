@@ -1325,6 +1325,7 @@ _DIALECT_LEMMA_EQUIV: dict[str, tuple[str, ...]] = {
     "πόλεμος": ("πτόλεμος",),
     "γαίω": ("γαίων",),
     "εἶμι": ("εἶμι",),
+    "ἀπολιμπάνω": ("ἀπολείπω",),
 }
 
 _NAUTICAL_COLLOCATES: frozenset[str] = frozenset(
@@ -1632,6 +1633,15 @@ def _lookup_contextual_gloss_offline(
 
     if lemma in ("Οὐῆρος", "Οὐῖρος", "Οὐήρος") or form_low.startswith("οὐήρ"):
         return "Verus (Roman proper name)"
+
+    if lemma in ("μηρία", "μηρίον"):
+        return "thigh-pieces (of sacrificial victims)"
+
+    if lemma == "ἀπολιμπάνω":
+        return "leave behind, depart from, be parted from"
+
+    if lemma == "προΐημι":
+        return "send forth, dispatch, let go"
 
     return _lookup_study_gloss_offline(lemma, lex_map, register=register)
 
