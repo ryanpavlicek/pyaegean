@@ -111,7 +111,7 @@ fee.
 | --- | --- | --- |
 | **Ollama** | `ollama serve`, then `ollama create pyaegean-grc -f Modelfile.Q5_K_M` | `http://localhost:11434/v1` (default) |
 | **LM Studio** | load GGUF and start its local server | `http://localhost:1234/v1` |
-| **llama.cpp** | `llama-server -m pyaegean-grc-gemma4-12b-v2-Q5_K_M.gguf --jinja` | `http://localhost:8080/v1` |
+| **llama.cpp** | `llama-server -m pyaegean-grc-gemma4-12b-v3-Q5_K_M.gguf --jinja` | `http://localhost:8080/v1` |
 | **vLLM / LocalAI** | per server docs | that server's base URL |
 
 ```bash
@@ -137,7 +137,7 @@ local servers ignore the API key, so `local` sends a placeholder unless
 For dedicated offline Ancient Greek-to-English drafting, pyaegean provides a
 fine-tuned 12B Gemma 4 model (`ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`,
 Apache-2.0, extended 270,336-token polytonic Greek BPE vocabulary) in four
-SHA-256-verified `v2` GGUF quantizations (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB
+SHA-256-verified `v3` GGUF quantizations (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB
 recommended default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB). See
 [Benchmarks](Benchmarks) for locked-test scores across nine registers.
 

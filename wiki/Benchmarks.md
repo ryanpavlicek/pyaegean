@@ -510,35 +510,38 @@ Full per-corpus and span-boundary breakdowns appear in `docs/benchmarks.md`.
 Hugging Face `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`) is an Apache-2.0 fine-tune of
 `google/gemma-4-12B-it` with an extended 270,336-token polytonic Greek BPE vocabulary
 (+8,192 Greek tokens, tied embeddings) exported to four GGUF quantizations for local
-inference on Ollama, LM Studio, `llama-server`, or optional `llama-cpp-python`. Release `v2`
-(default in `v0.85.0`) covers all nine Greek registers, supports Clear Modern and Traditional /
-Literary English styles, and generates plain-English Study Notes. Every output carries
-`exploratory=True`.
+inference on Ollama, LM Studio, `llama-server`, or optional `llama-cpp-python`. Release `v3`
+(default in `v0.87.0`) covers all nine Greek registers with six-lexicon and epic/discourse
+grounding, supports Clear Modern and Traditional / Literary English styles, and generates
+plain-English Study Notes. Every output carries `exploratory=True`.
 
-Evaluated once on a work-disjoint balanced `v2` locked-test slice (`n = 360` passages: 40 per
-register across 9 registers and 60 unseen works; `llama-server --jinja`, greedy decoding,
-`enable_thinking=false`, `max_tokens=640`, NVIDIA L4; zero template leaks across all models
-and zero empty outputs on the default `v2 Q5_K_M` tier; evidence:
-`training/results/grc-local-mt-v2-locked-test-qualification-2026-12-17.json`):
+Evaluated once on the same frozen work-disjoint balanced locked-test slice (`n = 360` passages:
+40 per register across 9 registers and 60 unseen works; `llama-server --jinja`, greedy decoding,
+`enable_thinking=false`, `max_tokens=640`; zero empty outputs across all three `v3` quantization
+tiers and zero template leaks across all models; evidence:
+`training/results/grc-local-mt-v3-locked-test-qualification-2026-12-29.json`):
 
-| Model (GGUF) | Size | Raw chrF++ | Raw BLEU | Grounded chrF++ | Grounded BLEU | Grounded Probe Fidelity | Study Notes (`27`) | Speed (raw / grounded tok/s) |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Stock `google/gemma-4-12B-it` (`Q4_K_M`) | 6.87 GiB | 42.07 | 13.97 | 42.28 | 13.87 | 83.5% | 27/27 (6 trunc) | 68.2 / 56.1 |
-| `pyaegean-grc-gemma4-12b` `v1` (`Q5_K_M`) | 7.98 GiB | 46.40 | 18.95 | 46.88 | 19.36 | 92.3% | n/a | 67.2 / 56.5 |
-| `pyaegean-grc-gemma4-12b` `v2` (`Q4_K_M`) | 6.90 GiB | 46.83 | 19.88 | 46.45 | 19.91 | **96.7%** | 26/27 (0 trunc) | **73.2** / **60.3** |
-| **`pyaegean-grc-gemma4-12b` `v2` (`Q5_K_M`, default)** | **7.98 GiB** | **47.38** | 20.37 | **48.13** | 21.30 | **96.7%** | **27/27 (0 trunc)** | 66.5 / 55.4 |
-| `pyaegean-grc-gemma4-12b` `v2` (`Q8_0`) | 11.83 GiB | 47.35 | **20.54** | 47.74 | **21.46** | **96.7%** | **27/27 (0 trunc)** | 51.0 / 44.5 |
+| Model (GGUF) | Size | Raw chrF++ | Raw BLEU | Grounded chrF++ | Grounded BLEU | Grounded Probe Fidelity | Study Notes (`27`) | Traps-35 (swaps) | Speed* (raw / grounded tok/s) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Stock `google/gemma-4-12B-it` (`Q4_K_M`) | 6.87 GiB | 42.07 | 13.97 | 42.28 | 13.87 | 83.5% | 27/27 (6 trunc) | n/a | 68.2 / 56.1 (L4) |
+| `pyaegean-grc-gemma4-12b` `v2` (`Q5_K_M`, prior) | 7.98 GiB | **47.38** | 20.37 | **48.13** | **21.30** | **96.7%** | **27/27 (0 trunc)** | n/a | 66.5 / 55.4 (L4) |
+| `pyaegean-grc-gemma4-12b` `v3` (`Q4_K_M`) | 6.90 GiB | 46.45 | 20.07 | 46.78 | 20.18 | 92.3% | 26/27 (3 trunc) | 27/35 (0) | 180.6 / 112.2 (A100) |
+| **`pyaegean-grc-gemma4-12b` `v3` (`Q5_K_M`, default)** | **7.98 GiB** | 46.85 | 20.00 | 47.69 | 20.68 | 93.4% | **27/27** (4 trunc) | 25/35 (0) | 179.1 / 111.4 (A100) |
+| `pyaegean-grc-gemma4-12b` `v3` (`Q8_0`) | 11.83 GiB | 47.12 | **20.42** | 47.49 | 20.58 | **96.7%** | **27/27** (3 trunc) | **29/35 (0)** | 190.9 / 118.5 (A100) |
 
-Grounded per-register scores (`v2 Q5_K_M` vs. `v1 Q5_K_M` and stock `Q4_K_M`, `n = 40` each):
-Documentary papyri and inscriptions **55.67** / **29.12** (vs. 44.56 / 16.90 `v1` and 42.28 /
-13.42 stock); Drama **39.66** / **11.03** (vs. 37.98 / 8.80 and 36.38 / 6.58); Technical prose
-**50.37** / **20.01** (vs. 49.19 / 18.14 and 44.91 / 14.04); Patristic **54.81** / **27.36**
-(vs. 53.84 / 26.38 and 49.69 / 20.18); Epic verse 45.26 / **13.63** (vs. 45.69 / 13.46 and
-40.07 / 8.47); History prose 37.06 / 12.82 (vs. 37.41 / 13.54 and 32.33 / 7.44); Philosophy and
-oratory 48.52 / 21.64 (vs. 49.35 / 22.87 and 42.71 / 12.89); Septuagint Koine 62.33 / 44.87
-(vs. 63.49 / 47.46 and 50.01 / 26.47); New Testament Koine 65.33 / 48.62 (vs. 68.11 / 52.78 and
-59.76 / 39.16). Full quantization tiers (`Q4_K_M`, `Q5_K_M`, `Q6_K` 9.14 GiB, `Q8_0`), style
-controls, and the `technical` legacy-`v1` disclosure appear in `docs/benchmarks.md`.
+*Throughput hardware note: Stock and `v2` were timed on NVIDIA L4; `v3` was timed on NVIDIA
+A100-SXM4-80GB with `--parallel 8`.
+
+Grounded per-register scores (`v3 Q5_K_M` vs. `v2 Q5_K_M` and stock `Q4_K_M`, `n = 40` each):
+Epic verse **45.90** / **14.49** (vs. 45.26 / 13.63 `v2` and 40.07 / 8.47 stock); New Testament
+Koine **68.99** / **53.30** (vs. 65.33 / 48.62 and 59.76 / 39.16); Septuagint Koine 61.51 /
+**45.00** (vs. 62.33 / 44.87 and 50.01 / 26.47); Documentary papyri and inscriptions 53.98 /
+25.30 (vs. 55.67 / 29.12 and 42.28 / 13.42); Patristic 54.69 / 26.95 (vs. 54.81 / 27.36 and
+49.69 / 20.18); Technical prose 49.32 / 19.03 (vs. 50.37 / 20.01 and 44.91 / 14.04); Philosophy
+and oratory 48.01 / 21.07 (vs. 48.52 / 21.64 and 42.71 / 12.89); Drama 38.47 / 9.96 (vs. 39.66 /
+11.03 and 36.38 / 6.58); History prose 36.59 / 12.22 (vs. 37.06 / 12.82 and 32.33 / 7.44). Full
+quantization tiers (`Q4_K_M`, `Q5_K_M`, `Q6_K` 9.14 GiB, `Q8_0`), style controls, contextual
+Epic scores, and `v3` vs. `v2` trade-offs appear in `docs/benchmarks.md`.
 
 ## Reproduce the numbers
 
@@ -575,8 +578,9 @@ and slice breakdowns are recorded in
 (`grc-embed-v1`),
 `training/results/grc-restore-v1-locked-test-qualification-2026-12-04.json`
 (`grc-restore-v1`), and
-`training/results/grc-local-mt-v2-locked-test-qualification-2026-12-17.json`
-(`pyaegean-grc-gemma4-12b` `v2`; historical `v1` in
+`training/results/grc-local-mt-v3-locked-test-qualification-2026-12-29.json`
+(`pyaegean-grc-gemma4-12b` `v3`; historical `v2` and `v1` in
+`training/results/grc-local-mt-v2-locked-test-qualification-2026-12-17.json` and
 `training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json`).
 Current offline-baseline NT scores reproduce by running `aegean greek eval nt`
 without `--neural` (historical held-out pure-Python rows remain archived in

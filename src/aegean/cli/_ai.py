@@ -515,7 +515,7 @@ def translate_local_cmd(
     """Translate Ancient Greek locally via Ollama / LM Studio / llama-server or [local-mt] GGUF.
 
     Uses zero extra dependencies for local HTTP servers and automatically feeds
-    cached grc-joint-v4 parses and lexicon glosses in the v2 specialist prompt
+    cached grc-joint-v4 parses and lexicon glosses in the v3 specialist prompt
     format. Long multi-paragraph passages are chunked automatically at
     paragraph/sentence boundaries. Pass --notes for plain-English Study Notes.
     Output is always labeled exploratory.

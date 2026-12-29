@@ -14,9 +14,9 @@ through two local execution paths without adding any hard dependencies to core:
 
 When ``grounded=True`` (the default), ``translate_local`` builds the exact
 morphosyntactic and lexical scaffold format the model was trained on using any
-already-cached ``grc-joint`` neural model and cached lexica (Autenrieth,
-Middle Liddell, Dodson) without triggering implicit network downloads. Every
-output is returned as an explicitly labeled ``ExploratoryResult``.
+already-cached ``grc-joint`` neural model and cached lexica (Cunliffe, Autenrieth,
+Middle Liddell, LSJ, Abbott-Smith, Dodson) without triggering implicit network
+downloads. Every output is returned as an explicitly labeled ``ExploratoryResult``.
 """
 
 from __future__ import annotations
@@ -48,7 +48,7 @@ from ..data import _REMOTE, _urlopen_verified, cache_dir, present_paths
 
 LOCAL_MT_REPO = "ryanpavlicek/pyaegean-grc-gemma4-12b-gguf"
 LOCAL_MT_DEFAULT_QUANT = "Q5_K_M"
-LOCAL_MT_PROMPT_VERSION = "local-mt-v2"
+LOCAL_MT_PROMPT_VERSION = "local-mt-v3"
 
 LOCAL_MT_SYSTEM_PROMPT = (
     "You are an expert Ancient Greek philologist and translator. "
@@ -335,43 +335,43 @@ class LocalMTModelSpec:
 LOCAL_MT_MODELS: dict[str, LocalMTModelSpec] = {
     "Q4_K_M": LocalMTModelSpec(
         quant="Q4_K_M",
-        filename="pyaegean-grc-gemma4-12b-v2-Q4_K_M.gguf",
+        filename="pyaegean-grc-gemma4-12b-v3-Q4_K_M.gguf",
         bytes=7_407_588_096,
-        sha256="ad4f058cddcea99d43c8f93460b890e2cb23f44ec0a419e160b0054e9c047705",
+        sha256="891f7b6e5ac04593345ac2ea03cd26e08b780399a05f82dd2c3786ec006c3d13",
         min_vram_gb=8,
         min_ram_gb=16,
         recommended=False,
-        summary="Fastest v2 tier; fits 8 GB VRAM GPUs or 16 GB unified memory.",
+        summary="Fastest v3 tier with zero empty outputs; fits 8 GB VRAM GPUs or 16 GB unified memory.",
     ),
     "Q5_K_M": LocalMTModelSpec(
         quant="Q5_K_M",
-        filename="pyaegean-grc-gemma4-12b-v2-Q5_K_M.gguf",
+        filename="pyaegean-grc-gemma4-12b-v3-Q5_K_M.gguf",
         bytes=8_573_473_536,
-        sha256="d2650766ce030098bf46b241e3d270e3f9d03bde952353e8791d11ec1ffe623c",
+        sha256="44069fed76b530a8a4cb8f7b56b7e1033c24070e416d4d1e28a753f705186110",
         min_vram_gb=10,
         min_ram_gb=16,
         recommended=True,
-        summary="Recommended v2 default; top 9-domain locked_test score with zero empty outputs at 7.98 GiB.",
+        summary="Recommended v3 default; balanced 9-domain quality with contextual epic grounding and zero empty outputs at 7.98 GiB.",
     ),
     "Q6_K": LocalMTModelSpec(
         quant="Q6_K",
-        filename="pyaegean-grc-gemma4-12b-v2-Q6_K.gguf",
+        filename="pyaegean-grc-gemma4-12b-v3-Q6_K.gguf",
         bytes=9_812_226_816,
-        sha256="288b68496469c8c84ec1941eae0e2a8dce369bff271077d7e39efc799c09b1ec",
+        sha256="451bd1b31c4bbc224c2d204551a552313dab8d7f3c87dd43c994837bfb8a04d4",
         min_vram_gb=12,
         min_ram_gb=24,
         recommended=False,
-        summary="High-precision v2 tier for 12-16 GB VRAM GPUs or 24 GB unified memory.",
+        summary="High-precision v3 tier for 12-16 GB VRAM GPUs or 24 GB unified memory.",
     ),
     "Q8_0": LocalMTModelSpec(
         quant="Q8_0",
-        filename="pyaegean-grc-gemma4-12b-v2-Q8_0.gguf",
+        filename="pyaegean-grc-gemma4-12b-v3-Q8_0.gguf",
         bytes=12_703_470_336,
-        sha256="365ee16475992f32ff6fed53168de0f6d26301000c8cd79f6d4d6a15091037ea",
+        sha256="44436d83ac5c8e074b9e3a6a4a6488c2b8f86971fad885be5982e3013e279a30",
         min_vram_gb=16,
         min_ram_gb=32,
         recommended=False,
-        summary="Near-lossless 8-bit v2 reference for 16-24 GB VRAM GPUs or 32 GB+ RAM.",
+        summary="Near-lossless 8-bit v3 reference (29/35 philological traps, 96.7% probes) for 16-24 GB VRAM GPUs or 32 GB+ RAM.",
     ),
 }
 
@@ -407,7 +407,7 @@ def render_ollama_modelfile(gguf_path: str | pathlib.Path) -> str:
     """Render a ready-to-use Ollama ``Modelfile`` targeting ``gguf_path``."""
     p = pathlib.Path(gguf_path)
     return (
-        "# Ollama Modelfile for pyaegean Ancient Greek -> English v2 (Gemma 4 12B, 9 domains)\n"
+        "# Ollama Modelfile for pyaegean Ancient Greek -> English v3 (Gemma 4 12B, 9 domains)\n"
         f"FROM {p}\n\n"
         "PARAMETER temperature 0.0\n"
         "PARAMETER top_p 1.0\n"

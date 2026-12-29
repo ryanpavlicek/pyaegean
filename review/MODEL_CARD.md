@@ -228,31 +228,35 @@ digests are recorded in
 Hugging Face `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`) is an exploratory local Ancient
 Greek-to-English translation model fine-tuned from `google/gemma-4-12B-it` with an extended
 270,336-token polytonic Greek BPE vocabulary (+8,192 Greek tokens, tied embeddings, 4/4 top-1
-merge logit parity). Release `v2` (default in `v0.85.0`) spans nine Greek domains (documentary
+merge logit parity). Release `v3` (default in `v0.87.0`) spans nine Greek domains (documentary
 papyri and inscriptions, epic verse, drama, history prose, philosophy and oratory, medical and
 scientific technical prose, patristics, Septuagint Koine, and New Testament Koine), supports
 Clear Modern English (`style="modern"`) and Traditional / Literary English
 (`style="traditional"`), and pairs with offline `grc-joint-v4` morphosyntactic scaffolds,
-local lexica (Autenrieth, Middle Liddell, Dodson), opt-in `grc-embed-v1` translation memory,
-and plain-English Study Notes. It runs locally through Ollama, LM Studio, or `llama-server`
-over Python's standard library HTTP client, or in process via optional `pyaegean[local-mt]`
-(`llama-cpp-python`).
+six local lexica (Dodson, Abbott-Smith, Cunliffe, Autenrieth, Middle Liddell, LSJ), epic syntax
+and discourse hints, opt-in `grc-embed-v1` translation memory, and plain-English Study Notes. It
+runs locally through Ollama, LM Studio, or `llama-server` over Python's standard library HTTP
+client, or in process via optional `pyaegean[local-mt]` (`llama-cpp-python`).
 
 ### Quantization, evaluation, and artifact identity
 
-Four SHA-256-pinned `v2` GGUF quantizations are published (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB
-recommended default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB; historical `v1` files remain preserved
-on the same repository for prior releases). On the balanced 360-passage work-disjoint `v2`
-locked-test slice (40 passages x 9 registers across 60 unseen works, greedy decoding with
-`enable_thinking=false`), `v2 Q5_K_M` scores `48.13` grounded chrF++ (`+5.85` vs. stock
-`google/gemma-4-12B-it` `Q4_K_M` `42.28`; `+1.25` vs. legacy `v1 Q5_K_M` `46.88`), `21.30`
-grounded BLEU (`+7.43` vs. stock `13.87`; `+1.94` vs. `v1` `19.36`), `96.7%` weighted
-philological probe fidelity (`+13.2` points vs. stock `83.5%`), `27/27` cleanly formatted
-unseen Study Notes with zero raw UD-tag leaks or truncations, zero empty outputs, and zero
-template leaks. Complete locked-test metrics, nine-register breakdowns, disclosures, and
-artifact SHA-256 digests are recorded in
+Four SHA-256-pinned `v3` GGUF quantizations are published (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB
+recommended default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB; historical `v2` and `v1` files remain
+preserved on the same repository for prior releases). On the frozen balanced 360-passage
+work-disjoint locked-test slice (40 passages x 9 registers across 60 unseen works, greedy decoding
+with `enable_thinking=false`), `v3 Q5_K_M` scores `47.69` grounded chrF++ (`+5.41` vs. stock
+`google/gemma-4-12B-it` `Q4_K_M` `42.28`), `20.68` grounded BLEU (`+6.81` vs. stock `13.87`),
+`45.90` / `14.49` on unseen `epic_verse` (`+0.64` / `+0.86` vs. `v2`), `68.99` / `53.30` on
+unseen `koine_nt` (`+3.66` / `+4.68` vs. `v2`), `93.4%` weighted philological probe fidelity
+(`96.7%` on `Q8_0`), `27/27` cleanly formatted unseen Study Notes with zero raw UD-tag leaks,
+zero empty outputs across all three quantization tiers, zero template leaks, and `29/35`
+(`82.9%`) on `Q8_0` (`27/35` on `Q4_K_M`, `25/35` on `Q5_K_M`) on the 35-case philological trap
+suite with zero numeral errors and zero entity swaps. Complete locked-test metrics, nine-register
+breakdowns, `v3` vs. `v2` trade-offs, and artifact SHA-256 digests are recorded in
+[`grc-local-mt-v3-locked-test-qualification-2026-12-29.json`](../training/results/grc-local-mt-v3-locked-test-qualification-2026-12-29.json)
+(with historical `v2` and `v1` preserved in
 [`grc-local-mt-v2-locked-test-qualification-2026-12-17.json`](../training/results/grc-local-mt-v2-locked-test-qualification-2026-12-17.json)
-(with historical `v1` preserved in
+and
 [`grc-local-mt-v1-locked-test-qualification-2026-12-10.json`](../training/results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json)),
 [`docs/benchmarks.md`](../docs/benchmarks.md), and
 [`published-claims.json`](../training/results/published-claims.json).

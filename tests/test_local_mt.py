@@ -389,7 +389,7 @@ def test_cli_local_setup_and_translate_local(
     assert data["repo"] == tr.LOCAL_MT_REPO
     assert data["default_quant"] == "Q5_K_M"
     assert len(data["models"]) == 4
-    assert mf_out.is_file() and "pyaegean-grc-gemma4-12b-v2-Q5_K_M.gguf" in mf_out.read_text(encoding="utf-8")
+    assert mf_out.is_file() and "pyaegean-grc-gemma4-12b-v3-Q5_K_M.gguf" in mf_out.read_text(encoding="utf-8")
 
     with _MockOpenAIServer(models=["pyaegean-grc-12b"], reply_text="Sing, goddess, the anger of Achilles.") as srv:
         r2 = runner.invoke(
@@ -1479,7 +1479,7 @@ def test_translate_local_empty_retry_llama_cpp(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """In-process llama_cpp backend performs one low-temp retry on empty greedy output."""
-    fake_gguf = tmp_path / "pyaegean-grc-gemma4-12b-v2-Q8_0.gguf"
+    fake_gguf = tmp_path / "pyaegean-grc-gemma4-12b-v3-Q8_0.gguf"
     fake_gguf.write_bytes(b"GGUF-mock")
 
     calls: list[dict[str, Any]] = []

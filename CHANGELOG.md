@@ -6,6 +6,16 @@ All notable changes to pyaegean are documented here. The format follows
 
 ## Unreleased
 
+## 0.87.0 (2026-12-29)
+
+### Added
+
+- **`pyaegean-grc-gemma4-12b` `v3` nine-domain local translator**: published four SHA-256-verified `v3` GGUF exports (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB) on `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf` while preserving all historical `v2` and `v1` files on the same repository. Paired with full six-lexicon (`Dodson`, `Abbott-Smith`, `Cunliffe`, `Autenrieth`, `Middle Liddell`, `LSJ`) and epic/discourse grounding (`0/8,577` broken scaffold glosses), one-shot locked-test qualification (`n = 360` passages across 9 registers and 60 unseen works, `training/results/grc-local-mt-v3-locked-test-qualification-2026-12-29.json`) scores **47.69 chrF++** (+5.41 vs. stock Gemma 4 12B) and **20.68 BLEU** (+6.81 vs. stock) on default `Q5_K_M`, raises unseen `epic_verse` to **45.90 / 14.49** (+0.64 / +0.86 vs. `v2`) and unseen `koine_nt` to **68.99 / 53.30** (+3.66 / +4.68 vs. `v2`), reaches **93.4%** probe fidelity on `Q5_K_M` (**96.7%** on `Q8_0`), formats **27/27** unseen Study Notes with zero raw UD-tag leaks, eliminates empty greedy outputs across all three evaluated quantization tiers (`0/360`), and passes **29/35** (`82.9%`) on `Q8_0` (**27/35** on `Q4_K_M`, **25/35** on `Q5_K_M`) on the 35-case Epic and Cross-Genre philological trap suite with zero numeral errors and zero entity swaps.
+
+### Changed
+
+- **Local translation defaults and prompt version (`aegean.translate`, `aegean.cli._ai`)**: updated `LOCAL_MT_MODELS`, `LOCAL_MT_PROMPT_VERSION` (`"local-mt-v3"`), and generated Ollama `Modelfile` templates to `v3`, pinned `grc_local_mt_v3` in `training/results/published-claims.json` (preserving `grc_local_mt_v2` and `grc_local_mt_v1` as historical provenance), and refreshed `review/MODEL_CARD.md`, `review/review-manifest-v1.json`, `docs/benchmarks.md`, `wiki/Benchmarks.md`, `README.md`, and `wiki/Home.md`.
+
 ## 0.86.0 (2026-12-29)
 
 ### Ancient Greek Library
