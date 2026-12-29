@@ -72,7 +72,8 @@ pip install "pyaegean[ai]"          # generative AI provider SDKs
 pip install "pyaegean[neural]"      # neural Greek pipeline, semantic encoder, and lacuna restorer
 pip install "pyaegean[cli,neural]"  # combine extras with commas
 pip install "pyaegean[local-mt]"    # optional in-process GGUF runner (llama-cpp-python)
-pip install "pyaegean[all]"         # bundled runtime extras; excludes [local-mt]
+pip install "pyaegean[research]"    # optional OR-Tools constraint solver for Linear A research
+pip install "pyaegean[all]"         # bundled runtime extras; excludes [local-mt] and [research]
 ```
 
 Complete extras matrix:
@@ -87,18 +88,20 @@ Complete extras matrix:
 | `pyaegean[openrouter]` | `openai>=1.55.3` | OpenRouter gateway (OpenAI-API-compatible) |
 | `pyaegean[local]` | *(none; stdlib HTTP)* | local OpenAI-compatible server (Ollama, LM Studio, `llama-server`, vLLM; zero extra dependencies, no API key) |
 | `pyaegean[local-mt]` | `llama-cpp-python` | optional in-process GGUF backend for `aegean.translate.translate_local()` (excluded from `[all]` because it compiles C++ extensions on some platforms) |
+| `pyaegean[research]` | `ortools>=9.12,<10` | optional integer constraint solver (`backend="cpsat"`) for `aegean.research` / `python -m aegean.research` (excluded from `[all]`) |
 | `pyaegean[gemini]` | `google-genai>=0.3` | Google Gemini provider |
 | `pyaegean[ai]` | `anthropic`, `openai`, `google-genai` | all hosted AI providers |
 | `pyaegean[epidoc]` | `lxml>=5.0` | Linear B DAMOS EpiDoc reader and schema validation (writing and generic `io.from_epidoc` use the stdlib) |
 | `pyaegean[cli]` | `typer>=0.16`, `rich>=13`, `prompt_toolkit>=3.0` | [`aegean` command line](CLI), including interactive shell (`aegean` / `aegean repl`) and `aegean browse` |
 | `pyaegean[mcp]` | `mcp>=2` | `aegean-mcp` Model Context Protocol server for AI agents |
-| `pyaegean[all]` | `ai`, `epidoc`, `data`, `cli`, `mcp`, `neural` | full runtime stack; excludes `local-mt` |
+| `pyaegean[all]` | `ai`, `epidoc`, `data`, `cli`, `mcp`, `neural` | full runtime stack; excludes `local-mt` and `research` |
 
-- **`[all]` includes `[neural]` and omits `[local-mt]`.**
+- **`[all]` includes `[neural]` and omits `[local-mt]` and `[research]`.**
   It installs ONNX Runtime, Tokenizers, and NumPy, while neural model weights
   still download on first use with SHA-256 verification. In-process
-  `llama-cpp-python` (`[local-mt]`) remains a separate extra because it can
-  require C++ compilation on some platforms.
+  `llama-cpp-python` (`[local-mt]`) remains separate because it can require C++
+  compilation on some platforms, and `ortools` (`[research]`) remains separate
+  because only the optional Linear A integer constraint solver uses it.
 - **GPU inference for `[neural]`.** Replace the CPU wheel with a GPU wheel
   (`pip uninstall onnxruntime`, then `pip install onnxruntime-gpu` for NVIDIA or
   `onnxruntime-directml` on Windows). Provider selection detects the GPU and
@@ -144,8 +147,8 @@ and automatically skips bring-your-own slots (`linearb-corpus`):
 
 ```bash
 aegean setup --dry-run                   # preview all 8 stages and remaining counts
-aegean setup --profile core              # lexica + Aegean + Biblical + neural models + Wave 1 syntax DBs (~819 MB)
-aegean setup --profile scholar           # core + all literary, patristic, epigraphic, papyrus corpora & Wave 2 syntax DBs (~1.8 GB)
+aegean setup --profile core              # lexica + Aegean + Biblical + neural models + 3 core syntax DBs (~819 MB)
+aegean setup --profile scholar           # core + all literary, patristic, epigraphic, papyrus corpora & 3 additional syntax DBs (~1.8 GB)
 aegean setup --profile all --exclude-nc  # every commercial-safe hosted asset (skips CC BY-NC & academic-only)
 ```
 
@@ -234,15 +237,14 @@ archive, use `aegean bundle create` (`aegean.bundle`). See
 [Data & Provenance](Data-and-Provenance) for sizes, licenses, and the SHA-256
 hosting policy.
 
-Greek backends fetch small prebuilt artifacts instead of building from upstream
-source: `greek.use_lsj()` fetches a ~15 MB index rather than ~270 MB of Perseus
-TEI, and `greek.use_treebank()` fetches the ~15 MB prebuilt `agdt-derived`
-bundle instead of a 75 MB download and local build. Each falls back to building
-from upstream source if a prebuilt artifact is unavailable. The neural models
-are fetched only when you call `greek.use_neural_pipeline()`,
-`greek.use_embedder()` (including semantic/hybrid search and
-`greek.find_parallels()`), or `greek.use_restorer()` (exploratory lacuna
-restoration) under `[neural]`.
+Greek backends fetch small prebuilt artifacts by default: `greek.use_lsj()`
+downloads a ~15 MB index (compared with ~270 MB of Perseus TEI source), and
+`greek.use_treebank()` downloads the ~15 MB `agdt-derived` bundle (compared with
+a 75 MB XML download and local build). Each falls back to building from upstream
+source if a prebuilt artifact is unavailable. The neural models are fetched only
+when you call `greek.use_neural_pipeline()`, `greek.use_embedder()` (including
+semantic/hybrid search and `greek.find_parallels()`), or `greek.use_restorer()`
+(exploratory lacuna restoration) under `[neural]`.
 
 ### Cache location and overrides
 
@@ -278,10 +280,10 @@ source, license, and citation details.
 Three adjustments improve terminal output, especially on Windows. (UTF-8
 encoding for the legacy Windows console is covered in the next section.)
 
-### Use Windows Terminal, not the legacy console
+### Use Windows Terminal
 
 On Windows, run the CLI in **Windows Terminal** (default on Windows 11; free
-from the Microsoft Store on Windows 10) instead of the legacy `conhost.exe`
+from the Microsoft Store on Windows 10) and avoid the legacy `conhost.exe`
 console. Windows Terminal supports Unicode rendering, automatic font fallback,
 and polytonic Greek with no extra configuration. Stock terminals on macOS
 (Terminal, iTerm2) and Linux need no changes.

@@ -102,9 +102,9 @@ transcription or mapping are corrected against that authority.
 **pyaegean software and derived results.** The codebase, its integration of
 upstream sources, its measured benchmark numbers, and its exploratory outputs
 have not received external scholarly peer review or an external software audit.
-Measured numbers are reproducible from the recorded protocol, not externally
-certified. Undeciphered-script analyses (Linear A and Cypro-Minoan) and all
-AI-layer outputs carry explicit exploratory labels at the point of use. See
+Measured numbers are reproducible from the recorded protocol; they have no
+external certification. Undeciphered-script analyses (Linear A and Cypro-Minoan)
+and all AI-layer outputs carry exploratory labels at the point of use. See
 [For Specialists](For-Specialists) and [Limitations](Limitations).
 
 ---

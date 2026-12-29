@@ -10,7 +10,7 @@ bundles, scholarly handouts, and deterministic SHA-256 research archives.
 | Lossless CoNLL-U | `aegean.io` / `aegean.greek` | Read & write | Full row stream + SHA-256-bound `aegean.interop/v1` sidecar; explicit `InteropReport` |
 | EpiDoc TEI XML | `aegean.io.epidoc` | Read & write | Semantic TEI via stdlib XML (tokens, lines, apparatus, `<choice>`) |
 | Tabular CSV | `aegean.io.tabular` | Read & write | Document-, token-, and word-level CSV tables (`from_csv`, `to_csv`) |
-| Browser workbench bundles & backups | `aegean.io.workbench` | Read & write | Multi-script corpus bundles (`v2.1.0`) + lossless workspace backups |
+| Browser workbench bundles & backups | `aegean.io.workbench` | Read & write | Multi-script corpus bundles (`v3.4.0`) + lossless workspace backups |
 | Portable research bundles (`.zip`) | `aegean.bundle` | Create, verify, hydrate | Deterministic SHA-256 archive (`aegean-research-bundle/1`), NC-safe |
 | Scholarly handouts & commentary | `aegean.io.scholarly_export` | Write only | Zero-dependency XeLaTeX/LuaLaTeX, Markdown, OOXML `.docx`, and BibTeX (`aegean greek handout`) |
 | Native lossless archive | `Corpus.to_json` / `aegean.db` | Read & write | Lossless internal persistence (see [Data Model](Data-Model)) |
@@ -176,7 +176,7 @@ survive round-tripping.
 ## Browser workbench bundles and workspace backups (`aegean.io.workbench`)
 
 pyaegean exchanges corpora and researcher workspace state with the multi-script
-browser workbench (`v2.1.0`, bundled with self-hosted Noto Sans Aegean fonts for
+browser workbench (`v3.4.0`, bundled with self-hosted Noto Sans Aegean fonts for
 Linear A, Linear B, Cypriot Syllabic, and Cypro-Minoan, plus Linear B
 `to-so`/`o-pe-ro` accounting).
 

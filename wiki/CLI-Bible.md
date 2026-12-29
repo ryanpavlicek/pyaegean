@@ -144,7 +144,7 @@ aegean bible witnesses John 1:1 -s P66 --no-expand
 |---|---|
 | `-s`, `--sigla` | Comma-separated sigla or names (`P52`, `P66`, `P75`, `01`, `03`, `A`, `B`, `D`, `Sinaiticus`, `Vaticanus`). |
 | `--hand` | `original` (first-hand scribal reading, default) or `corrected` (later corrector's hand). |
-| `-d`, `--diplomatic` | Print raw CNTR MES diplomatic transcription instead of readable Greek. |
+| `-d`, `--diplomatic` | Print raw CNTR MES diplomatic transcription (unnormalized manuscript characters). |
 | `--no-expand` | Keep *nomina sacra* contractions unexpanded (`θς`, `ις`, `χς`). |
 | `--offline` / `--json` | Offline cache-only mode / structured JSON output. |
 

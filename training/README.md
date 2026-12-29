@@ -1,14 +1,16 @@
 # training/ — Greek NLP model training
 
 Training code for the Greek NLP models. Nothing in this directory ships in the wheel;
-trained artifacts are published as GitHub release assets and fetched to the cache, never
-bundled. The evaluation protocol and all benchmark numbers are in `docs/benchmarks.md`.
-The public [independent review kit](../review/README.md) provides the one-command
-evidence receipt plus the shipped model and data cards.
+trained artifacts are published as GitHub release assets or Hugging Face GGUF weights and
+fetched to the cache, never bundled. The evaluation protocol and all benchmark numbers are
+in `docs/benchmarks.md`. The public [independent review kit](../review/README.md) provides
+the one-command evidence receipt plus the shipped model and data cards.
 
 ## Shipped models
 
-Three optional Greek neural release assets ship as SHA-256-pinned GitHub release archives:
+Three optional Greek ONNX neural models ship as SHA-256-pinned GitHub release archives,
+and one optional local Ancient Greek translator ships as SHA-256-pinned GGUF weights on
+Hugging Face:
 
 - **`grc-joint-v4`** (dataset `grc-joint`, ~179 MB `tar.gz` / 171.2 MiB; 190 MB uncompressed
   `model.onnx`): a domain-adapted GreBerta-512 encoder with 18 output heads, explicit
@@ -42,17 +44,34 @@ Three optional Greek neural release assets ship as SHA-256-pinned GitHub release
   exact-length 5-gram lexical baseline, and 56.87% CER / 42.10% Top-5 on the matched
   1,000-span diplomatic uppercase slice. Locked-test qualification record:
   `results/grc-restore-v1-locked-test-qualification-2026-12-04.json`.
+- **`pyaegean-grc-gemma4-12b` `v3`** (Apache-2.0, Hugging Face
+  `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`, `EXPLORATORY`): a local Ancient
+  Greek-to-English translator fine-tuned from `google/gemma-4-12B-it` with 8,192 added
+  polytonic Greek BPE tokens (270,336 total vocabulary, tied embeddings, 4/4 top-1 merge
+  logit parity) across nine open-licensed Greek domains (zero NC sources), published in four
+  SHA-256-pinned GGUF quantizations (`Q4_K_M` 6.90 GiB, `Q5_K_M` 7.98 GiB default, `Q6_K`
+  9.14 GiB, `Q8_0` 11.83 GiB). On the frozen balanced 360-passage work-disjoint locked test
+  across 9 registers and 60 unseen works, grounded `v3 Q5_K_M` scores 47.69 chrF++ (+5.41
+  over stock `google/gemma-4-12B-it`), 20.68 BLEU (+6.81 over stock), 93.4% philological
+  probe fidelity (96.7% on `Q8_0`), 27/27 valid Study Notes with zero raw UD-tag leaks, zero
+  empty outputs across all three evaluated quantization tiers, and 29/35 on Traps-35 (`Q8_0`)
+  with zero numeral errors or entity swaps. Locked-test qualification record:
+  `results/grc-local-mt-v3-locked-test-qualification-2026-12-29.json` (historical `v2` and
+  `v1` records remain archived in
+  `results/grc-local-mt-v2-locked-test-qualification-2026-12-17.json` and
+  `results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json`).
 
 Historical `grc-joint-v3` (~173 MB, quantized) and fp32 `grc-joint-v2` (~518 MB) remain hosted
 at their immutable release tags for reproducibility. Five historical decoder-v1 training seeds
-of the v2/v3 recipe averaged LAS 85.58 ± 0.10 / UAS 90.15 ± 0.12; that record is historical
-training-stability evidence, not `grc-joint-v4` replication.
+of the v2/v3 recipe averaged LAS 85.58 ± 0.10 / UAS 90.15 ± 0.12; that record documents
+historical training stability for `v2`/`v3` and does not measure `grc-joint-v4` replication.
 
 ## Pipeline
 
 `results/` holds the shipped-model evidence (locked-test qualification records for
-`grc-joint-v4`, `grc-embed-v1`, and `grc-restore-v1`, historical `grc-joint-v2` seed
-replicates, the export gate report, and bootstrap CIs).
+`grc-joint-v4`, `grc-embed-v1`, `grc-restore-v1`, and `pyaegean-grc-gemma4-12b` `v3`, plus
+historical `grc-local-mt` `v2`/`v1` records, `grc-joint-v2` seed replicates, the export gate
+report, and bootstrap CIs).
 
 ### Historical `grc-joint-v2` / `grc-joint-v3` stage recipe
 
@@ -110,6 +129,21 @@ directory:
   (`oov_lemma_reranker_v1.json`) is `results/v4-locked-test-qualification-2026-11-30.json`;
   the historical `grc-joint-v3` qualification record remains archived in
   `results/stage1-oov-rerank-and-calibration-2026-11-24.json`.
+
+### `pyaegean-grc-gemma4-12b` `v3` local translator
+
+Fine-tunes `google/gemma-4-12B-it` (Apache-2.0) with 8,192 added polytonic Greek BPE tokens
+(270,336-token extended vocabulary with tied embeddings and 4/4 top-1 merge logit parity) on
+work-disjoint open-licensed (PD, CC BY, CC BY-SA; zero NC) parallel corpora spanning 9 Ancient
+Greek domains, paired with live `grc-joint-v4` morphosyntactic scaffolds, six offline lexica,
+Clear Modern / Traditional English style prompts, and plain-English Study Notes. Exported and
+quantized to four SHA-256-pinned GGUF files (`Q4_K_M`, `Q5_K_M` default, `Q6_K`, `Q8_0`) on
+Hugging Face (`ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`) and qualified one-shot on the
+frozen 360-passage work-disjoint locked test (`results/grc-local-mt-v3-locked-test-qualification-2026-12-29.json`;
+historical `v2` and `v1` records in
+`results/grc-local-mt-v2-locked-test-qualification-2026-12-17.json` and
+`results/grc-local-mt-v1-locked-test-qualification-2026-12-10.json`). Every generated output
+carries `exploratory=True`.
 
 ## Data protocol
 
@@ -223,9 +257,10 @@ The operational record measures CPU-sequential, complete-window inference over t
 development manifest after warm-up. It records latency per 100 scored tokens, total and model bytes,
 resident memory, runtime versions, and the active provider. CPU is mandatory. CUDA is probed when
 installed; an absent optional provider is recorded without failing, while an installed provider
-must run and remain inside the same decoded-output limit. The absolute size, latency, and memory
-ceilings are safeguards, not performance claims. In particular, weight-only quantization is not
-called fast merely because it is smaller; runtime labels require the separate award below.
+must run and remain inside the same decoded-output limit. The absolute size, latency,
+and memory ceilings act as safety bounds and make no performance claim. In particular,
+weight-only quantization is not called fast merely because it is smaller; runtime labels
+require the separate award below.
 
 Reference and candidate preprocessing/output contracts must match. Runtime evidence is bound to
 the report's model identity and complete artifact digest, and optimization also requires
@@ -282,8 +317,8 @@ python training/runtime_variant_award.py \
 
 `compact` uses one deterministic size pair. `fast` and `balanced` require exactly five
 same-environment records for both reference and candidate, supplied by repeating the two
-operational options. The tool emits operational summaries and hashes, not development task
-scores, predictions, rejected artifacts, or raw timing series. A report does not activate a
+operational options. The tool emits only operational summaries and hashes; development task
+scores, predictions, rejected artifacts, and raw timing series stay out of the output. A report does not activate a
 label by itself: a released artifact must also receive its own immutable dataset key and asset
 pin, and the package registry must bind the exact qualification, award, bundle, and asset
 digests. Until then, `fast`, `compact`, and `balanced` remain reserved and unavailable.
@@ -310,8 +345,8 @@ behavior.
 
 ## Reproducible training contract
 
-`environment-lock.json` is an honestly labelled prospective training-environment **template**, not the
-captured Colab environment. It records `verification.state = "unverified-template"`,
+`environment-lock.json` is a prospective training-environment **template** separate from
+the captured Colab environment. It records `verification.state = "unverified-template"`,
 `dependencies.scope = "direct-requirements"`, and `dependencies.complete = false`; the
 validator therefore reports `ready_for_training = false` and refuses to bind a completed
 run receipt to it. The nine direct versions were subsequently resolved together in the
@@ -319,8 +354,8 @@ reviewed live capture, but the reusable template remains separate from that envi
 validated lock and complete transitive closure.
 
 The template's Python/Linux/libc values and CUDA 12.8 reference came from
-`results/gpu-verify-2026-07-10.json`, a prior runtime/provider check for pyaegean 0.32.0,
-not a training-environment capture. Driver, CUDA runtime, and cuDNN are deliberately not
+`results/gpu-verify-2026-07-10.json`, a prior runtime/provider check for pyaegean 0.32.0
+that preceded the live training-environment capture. Driver, CUDA runtime, and cuDNN are deliberately not
 frozen from that result. The allocation policy is G4-class RTX PRO 6000 Blackwell preferred,
 with NVIDIA A100 fallback; the completed receipt must record the exact allocated GPU,
 memory, compute capability, driver, CUDA runtime and Torch build, cuDNN, and precision.

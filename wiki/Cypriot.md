@@ -383,9 +383,9 @@ samples. See [Data & Provenance](Data-and-Provenance) and `NOTICE`.
 
 ## Limitations
 
-- **Corpus scope.** The bundled corpus is *IG* XV 1 (178 texts + 2 samples), not
-  Masson's full *ICS*, which is not openly redistributable. It includes
-  Eteocypriot inscriptions whose language is undeciphered.
+- **Corpus scope.** The bundled corpus covers *IG* XV 1 (178 texts + 2 samples);
+  Masson's full *ICS* is excluded because it is not openly redistributable. It
+  includes Eteocypriot inscriptions whose language is undeciphered.
 - **Lexicon size.** The bundled bridge lexicon holds 52 source-cited entries
   and returns `None` for unlisted words (single-syllabogram forms are omitted
   to keep Eteocypriot Amathus texts at zero false positives).
@@ -393,7 +393,7 @@ samples. See [Data & Provenance](Data-and-Provenance) and `NOTICE`.
   romanized strings longer than standard Classical Greek spellings.
 - **Terminal fonts.** Displaying Cypriot codepoints (`U+10800–U+1083F`) in a
   terminal requires a supporting font (see [Getting Started](Getting-Started));
-  the browser workbench (`v2.1.0`) bundles self-hosted Noto Sans Aegean fonts.
+  the browser workbench (`v3.4.0`) bundles self-hosted Noto Sans Aegean fonts.
 
 See [Limitations](Limitations), [Linear B](Linear-B), [Greek NLP](Greek-NLP),
 and [Analysis](Analysis).

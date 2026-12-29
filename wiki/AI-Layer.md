@@ -40,7 +40,7 @@ pip install "pyaegean[openrouter]"     # OpenRouter (one key, multiple vendors)
 pip install "pyaegean[cli]"            # `aegean` command-line tool
 ```
 
-Set your key in the environment instead of hard-coding it in scripts:
+Store your key in an environment variable so scripts stay free of credentials:
 
 ```bash
 # macOS / Linux
@@ -66,7 +66,7 @@ models running on your own machine without an API key or network access.
 | xAI Grok | `grok` | `pyaegean[grok]` | `XAI_API_KEY` | `XAI_MODEL` | `grok-2-latest` |
 | Google Gemini | `gemini` | `pyaegean[gemini]` | `GEMINI_API_KEY` | `GEMINI_MODEL` | `gemini-2.5-pro` |
 | OpenRouter | `openrouter` | `pyaegean[openrouter]` | `OPENROUTER_API_KEY` | `OPENROUTER_MODEL` | `openai/gpt-4o-mini` |
-| Local (Ollama, …) | `local` | *(none; stdlib HTTP)* | `PYAEGEAN_LOCAL_API_KEY` (optional) | `PYAEGEAN_LOCAL_MODEL` | none (set explicitly) |
+| Local (Ollama, …) | `local` | *(none; stdlib HTTP)* | `PYAEGEAN_LOCAL_API_KEY` (optional) | `PYAEGEAN_LOCAL_MODEL` | none (pass via env or `model=`) |
 
 > Override any default model without editing code (see
 > [Model selection](#model-selection)). Grok and OpenRouter call
@@ -373,7 +373,7 @@ CLI command routes through the hybrid translator (`aegean.translate`), which bui
 local grounding before calling the model. Default Greek grounding uses
 `mode="morphology"` (lemma, part of speech, voice, case, clause structure, rare-word
 flags, and idiom glosses). `mode="full"` adds concise dictionary glosses on rare
-words; `mode="none"` skips automatic evidence while keeping explicitly supplied
+words; `mode="none"` skips automatic evidence while keeping caller-supplied
 grounding. See [Hybrid translation](#hybrid-translation) and
 [Recipe 26](Recipes#26--choose-a-greek-ai-translation-workflow).
 
@@ -578,7 +578,7 @@ print(r.trace())
 #       - co-occurs with KU-RO: *306-TU (×4) [evidence: {"ref": "KU-RO", "source": "analysis:cooccurrence", "status": "unclassified"}]
 ```
 
-Ungrounded calls are flagged explicitly in the trace:
+Ungrounded calls are flagged in the trace:
 
 ```python
 print(ai.gloss("ἦν", client=client).trace())
@@ -738,11 +738,11 @@ prior toward earlier senses; ties preserve LSJ order. Because the markedness bon
 and order prior still apply when overlap is zero, a later marked or concise sense
 can outrank the lead sense. Check `dominant` to distinguish them.
 
-**EXPLORATORY.** Sense ranking uses a lexical-overlap heuristic, not full
-word-sense disambiguation. Verify ranked senses against the passage and lexicon.
-When a dependency parse is available, prefer deterministic valency-frame sense
-narrowing via `greek.narrow_lexicon_senses()`, which matches LSJ and
-Abbott-Smith sub-senses directly against the token's observed grammatical frame.
+**EXPLORATORY.** Sense ranking relies on a lexical-overlap heuristic and
+requires verification against the passage and lexicon. When a dependency parse
+is available, prefer deterministic valency-frame sense narrowing via
+`greek.narrow_lexicon_senses()`, which matches LSJ and Abbott-Smith sub-senses
+directly against the token's observed grammatical frame.
 
 ### Grounding-regime detector (EXPLORATORY)
 
@@ -914,8 +914,8 @@ aegean ai hypotheses "KU-RO" --corpus lineara --json
 
 ## Errors
 
-Provider SDK and credential errors surface lazily at completion time rather than on
-import or client construction.
+Provider SDK and credential errors surface lazily at completion time (imports
+and client construction never check credentials).
 
 | Error | Cause | Fix |
 | --- | --- | --- |
@@ -946,7 +946,8 @@ python -c "from aegean import ai; ai.get_client('llama')"
   generations are flagged in the trace. Use `grounding_failure="strict"` to abort
   before generation when required analysis fails.
 - **The eval harness is a coarse screen.** Substring matching catches missing
-  evidence and forbidden claims, not subtle translation or historical errors.
+  evidence and forbidden claims; subtle translation or historical errors still
+  require human review.
 - **Use deterministic tools where available.** Use [Greek NLP](Greek-NLP) for
   tagging, lemmatization, syntax, and scansion, and [Analysis](Analysis) /
   [Linear A](Linear-A) for tablet accounting and co-occurrence statistics. Check

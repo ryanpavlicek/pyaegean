@@ -65,8 +65,8 @@ flowchart LR
 | What is known not to work or not to be known? | [Limitations register](https://github.com/ryanpavlicek/pyaegean/wiki/Limitations) |
 | What has and has not received outside review? | [Validation and review](https://github.com/ryanpavlicek/pyaegean/wiki/Validation-and-Review) |
 
-The manifest is the authoritative list of files checked by the command; this table
-serves as a quick index.
+The manifest is the authoritative list of files checked by the command, and this
+table indexes the main records.
 
 ## Limitations to examine first
 

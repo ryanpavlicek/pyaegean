@@ -28,8 +28,8 @@ SHA-256-bound `.companion.json` sidecar (detected automatically on apply and
 merge). When a corpus carries calibrated confidence annotations, pass
 `priority="calibrated_risk"` (optionally with `budget=N`) to order the highest-risk
 predictions first while keeping natural token order inside dependency sentences.
-Head/relation review (`fields=("head", "deprel")`) includes
-complete, explicitly owned sentence context and validates edits as a whole tree.
+Head/relation review (`fields=("head", "deprel")`) includes the full sentence
+context for each owned sentence and validates edits as a whole tree.
 Explicit `accept` decisions verify
 an unchanged value; `correct`, `defer`, and `reject` record the decision for that
 field. Blank decisions retain the legacy correction-only behavior. See the

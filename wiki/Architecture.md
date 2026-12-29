@@ -33,8 +33,8 @@ validates the native projection and sidecar together.
 
 pyaegean groups its modules into seven conceptual layers. Translation combines
 Greek analysis and the AI layer; this diagram summarizes module responsibilities
-rather than strict import order. The script-agnostic core never imports a script
-plugin.
+(import order is looser, except that the script-agnostic core never imports a
+script plugin).
 
 ```
 L7  interfaces            cli (aegean CLI, setup, & REPL) · browser (aegean browse
@@ -55,14 +55,18 @@ L5  greek (aegean.greek)  Greek NLP pipeline (transliterate · syntactic_search 
                           aegean.greek.bible (9 NT editions, 13 early witnesses,
                           Strong's, 56 LXX books, 112 commentaries)
 L4  io · bundle · data    aegean.io (text/CSV/EpiDoc/CoNLL-U/interop/scholarly_export) ·
-    · cache · search      aegean.bundle (zero-dep portable research bundles) ·
-    · db                  aegean.data (61 pinned remote assets) · aegean.cache ·
-                          aegean.search (FTS5 + semantic/hybrid RRF) ·
+    · agl · cache ·       aegean.bundle (zero-dep portable research bundles) ·
+    search · db           aegean.data (61 pinned remote assets) · aegean.agl
+                          (versioned Ancient Greek Library reading editions) ·
+                          aegean.cache · aegean.search (FTS5 + semantic/hybrid RRF) ·
                           aegean.db (SQLite + lexical/syntactic index-syntax +
                           resumable jobs)
-L3  analysis              accounting · align · collocation · commodity · compare ·
-                          distance · morphology · patterns · query · significance ·
-                          stats · structure
+L3  analysis · research   aegean.analysis (accounting · align · collocation ·
+                          commodity · compare · distance · morphology · patterns ·
+                          query · significance · stats · structure) ·
+                          aegean.research (offline Linear A grouped sign predictions,
+                          accounting solvers, evidence indexing, and known-script
+                          controls; optional [research] OR-Tools CP-SAT backend)
 L2  scripts (plugins)     lineara · linearb · cypriot · cyprominoan · greek
 L1  core                  Corpus · Document · Token · Sign · SignInventory ·
                           Numeral · Script(ABC) · Registry · Provenance
@@ -85,9 +89,9 @@ exploratory `discourse.py`). These backends fetch and build their artifacts
 through L4 `data`/`cache`, preserving downward layering. See [Greek NLP](Greek-NLP).
 
 `import aegean` loads zero third-party packages. pandas, lxml, ONNX Runtime,
-and provider SDKs are lazy-imported inside the functions that need them behind
-optional [extras](Installation), so the core data model works on a bare Python
-installation.
+OR-Tools, and provider SDKs are lazy-imported inside the functions that need
+them behind optional [extras](Installation), so the core data model works on a
+bare Python installation.
 
 ### Sentence segmentation is a validated seam
 
@@ -97,9 +101,9 @@ applies a named rule policy (`default`, `prose`, `verse`, `inscription`, or
 accepts an edition-specific callback or `SentenceSegmenter` implementation.
 Results are normalized and verified for complete non-whitespace coverage,
 ordering, bounds, and non-spoofed policy identity. Tokenization rejects spans
-that bisect tokens before analysis uses them. Built-in boundaries are
-deterministic rules rather than calibrated confidence scores; a custom segmenter
-may attach finite confidence metadata.
+that bisect tokens before analysis uses them. Built-in boundaries come from
+deterministic rules and carry no confidence scores; a custom segmenter may
+attach finite confidence metadata.
 
 This seam stays independent of script plugins and model runtimes. Per-call
 `sentence_policy` governs how raw or typed text is split. By contrast,
@@ -119,8 +123,8 @@ pipeline, tabular views, and the CLI. `use_calibration_registry()` loads the
 bundled schema-2 `CalibrationRegistry` (`calibration_registry_v2.json`), keyed by
 model, task, lemma source path, and optional domain (`literary` and
 `documentary_native` across all six tasks, fitted on held-out dev data and
-qualified on locked test folds). Exact entries take precedence; fallback entries
-are marked as fallback instead of exact evidence. `TokenConfidence` and
+qualified on locked test folds). Exact entries take precedence; any broader
+entry used as a fallback is flagged accordingly. `TokenConfidence` and
 `SentenceConfidence` carry either a scoped calibrated value (with calibration
 hash, sample count, and measured ECE/Brier metrics) or a stable unavailable
 reason. Legacy flat confidence fields remain untouched for compatibility.
@@ -254,8 +258,7 @@ form, `regularized` holds an editorial regularization or expansion, and
 `normalized` holds an optional preprocessing form. `segments` preserve ordered
 certain, supplied, unclear, and lost pieces with semantic `SourceMarkupRef`
 pointers. `model_input` records the exact string passed to an analyzer along with
-`model_input_source` and ordered operations; it documents computation rather than
-altering the edition text.
+`model_input_source` and ordered operations, leaving the edition text untouched.
 
 `greek.pipeline_tokens()` selects an explicit `model_input` first, then
 `regularized`, `normalized`, `diplomatic`, and finally legacy `Token.text`. The
@@ -939,7 +942,7 @@ Supported corpus export formats:
 |---|---|---|---|---|
 | Lossless JSON | `Corpus.to_json` | `export -f json` | lossless | none |
 | CSV | `io.to_csv` | `export -f csv` | tabular view | `[data]` |
-| EpiDoc TEI XML | `io.to_epidoc`/`write_epidoc` ↔ `io.from_epidoc`/`read_epidoc` | `export -f epidoc` / `import --epidoc` | token-carrier semantic fields, not arbitrary TEI | none |
+| EpiDoc TEI XML | `io.to_epidoc`/`write_epidoc` ↔ `io.from_epidoc`/`read_epidoc` | `export -f epidoc` / `import --epidoc` | token-carrier semantic fields (arbitrary TEI needs a custom extractor) | none |
 | SQLite DB | `Corpus.to_sql` / `db.to_sqlite` | `export -f sqlite` | lossless | none |
 | Workbench JSON | `io.to_workbench` / `io.from_workbench_export` | `aegean workbench` (serves the app) | tokenized text + surface forms; statuses, annotations, and typed form state are lossy | none |
 
@@ -1009,7 +1012,7 @@ text.
 
 pyaegean exchanges corpus and workspace JSON in both directions with the
 optional local browser viewer. The CLI command `aegean workbench` fetches the
-SHA-256-pinned `workbench-app` static build (~3.3 MB `tar.gz`) to the local
+SHA-256-pinned `workbench-app` static build (~4.1 MB `tar.gz`) to the local
 cache and serves it on loopback with optional local bridges (`--corpus`,
 `--site`, `--module`, `--doc`, `--damos`, `--state`).
 
@@ -1121,10 +1124,11 @@ r2.text == r.text                      # True
 r2.grounding[0].source                 # 'lexicon'
 ```
 
-`labeled()` and `trace()` are methods rather than serialized fields.
-`GroundingItem.status` distinguishes predictions, source annotations, field-level
-human review, reference candidates, and unclassified strings, rendered into
-prompts and traces via `render()`. Plain strings remain unclassified.
+`labeled()` and `trace()` are computed methods and are omitted from serialized
+output. `GroundingItem.status` distinguishes predictions, source annotations,
+field-level human review, reference candidates, and unclassified strings,
+rendered into prompts and traces via `render()`. Plain strings remain
+unclassified.
 `ai.annotation_evidence()` formats existing token annotations and current
 per-field review decisions without rerunning analyzers.
 
@@ -1254,9 +1258,10 @@ metrology remains contested. See [Analysis](Analysis).
 ## Conventions and design rules
 
 - **Zero core third-party dependencies.** pandas (`[data]`), lxml (`[epidoc]`),
-  neural runtimes (`[neural]`), and provider SDKs are lazy-imported inside the
-  functions that require them; collocation statistics, querying, SQLite
-  persistence, and research bundles use only the standard library.
+  neural runtimes (`[neural]`), OR-Tools (`[research]`), and provider SDKs are
+  lazy-imported inside the functions that require them; collocation statistics,
+  querying, SQLite persistence, and research bundles use only the standard
+  library.
 - **No bundled binaries.** Large corpora, trained models, and imagery use
   [download-to-cache](Data-and-Provenance). `scripts/check_footprint.py` enforces
   import-clean, import-fast, and a code-and-JSON-only wheel in CI.
@@ -1271,7 +1276,7 @@ metrology remains contested. See [Analysis](Analysis).
 
 - `to_dict` is lossy (words and metadata only). Use `to_json`/`from_json`,
   SQLite, or `aegean.bundle` for reproducible persistence.
-- EpiDoc export is semantic rather than byte-identical. For token-carrier
+- EpiDoc round-tripping is semantic (XML bytes may differ). For token-carrier
   documents it preserves id, find-place, token/line stream, token kinds,
   editorial certainty, typed choices, and apparatus segments. `io.from_epidoc`
   is stdlib-only and reads kinds from carrier elements (falling back to text

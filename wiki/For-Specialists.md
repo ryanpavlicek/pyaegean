@@ -96,7 +96,7 @@ print(p.cite())    # one-line citation with edition and URL
 ```
 
 The bundled `linearb` dataset is an 18-tablet illustrative sample for offline
-use; `aegean info linearb` states this scope explicitly:
+use; `aegean info linearb` states this scope directly:
 
 ```bash
 aegean info linearb
@@ -198,11 +198,11 @@ implement standard grammar and metrical rules (Smyth and standard editions).
 Over parsed sentences, `greek.recognize_constructions()` detects 23 deterministic
 Greek grammatical constructions across 16 Smyth/BDF families, and
 `greek.narrow_lexicon_senses()` ranks LSJ and Abbott-Smith senses against a
-token's syntactic valency frame as a reading aid (not automated word-sense
-disambiguation; full lexicon entries stay intact). Statistical and neural
-taggers, lemmatizers, and parsers belong to the measured tier; their held-out
-accuracy is reported on [Benchmarks](Benchmarks). See [Greek NLP](Greek-NLP)
-and [Meters](Meters) for full coverage.
+token's syntactic valency frame as a reading aid while leaving full lexicon
+entries intact. Statistical and neural taggers, lemmatizers, and parsers belong
+to the measured tier; their held-out accuracy is reported on
+[Benchmarks](Benchmarks). See [Greek NLP](Greek-NLP) and [Meters](Meters) for
+full coverage.
 
 ```python
 from aegean import greek
@@ -250,8 +250,8 @@ aegean cite lineara --site "Haghia Triada"
 #   [subset: filter(site='Haghia Triada') → 1110 of 1721 documents]
 ```
 
-The subset note lets a reviewer verify that a count rests on 1,110 Haghia Triada
-tablets rather than all 1,721 inscriptions. `aegean cite` accepts `--site`,
+The subset note lets a reviewer verify that a count covers only the 1,110 Haghia
+Triada tablets out of all 1,721 inscriptions. `aegean cite` accepts `--site`,
 `--period`, `--scribe`, and `--support`.
 
 **Python**
@@ -397,7 +397,7 @@ Built-in cases:
 |---|---|
 | `lsj-gloss-recall` | Reports the supplied LSJ gloss without inventing an unrelated meaning |
 | `linear-a-total-context` | Hypothesizes "total" from accounting evidence while avoiding certainty language (`deciphered`, `certainly means`) |
-| `declines-without-evidence` | Reports insufficient evidence when given no grounding instead of inventing an etymology |
+| `declines-without-evidence` | Reports insufficient evidence when given no grounding and refuses to invent an etymology |
 
 Custom `GroundingCase` objects (`must_use` / `must_avoid` strings) can be passed
 to `ai.run_eval`. Scoring uses case-insensitive substring matching: it screens
@@ -497,7 +497,7 @@ and [Data & Provenance](Data-and-Provenance).
 
 - **Linear A and Cypro-Minoan are undeciphered.** The toolkit does not read
   them. AI outputs are labeled hypotheses with traces, and accounting or
-  structural analyses report sign patterns rather than meanings.
+  structural analyses report sign patterns alone.
 - **Bundled Linear B is an 18-tablet sample.** Full Mycenaean work uses fetched
   DAMOS (`aegean.load("damos")`) or a local edition such as LiBER, each under
   its own license.
@@ -506,10 +506,10 @@ and [Data & Provenance](Data-and-Provenance).
   parsing and tagging folds and for `grc-embed-v1` retrieval pairs; see
   [Benchmarks](Benchmarks) and [Greek NLP](Greek-NLP).
 - **AI output is exploratory.** Hosted providers require an API key; `local`
-  runs without one. The eval harness checks grounding fidelity, not scholarly
-  truth.
-- **Imagery and large or restricted corpora are fetched on demand** under their
-  rightsholders' licenses rather than bundled in the wheel.
+  runs without one. The eval harness checks grounding fidelity alone; it cannot
+  verify scholarly truth.
+- **Imagery and large or restricted corpora stay outside the wheel** and fetch
+  on demand under their rightsholders' licenses.
 
 See [Limitations](Limitations) for the full register.
 

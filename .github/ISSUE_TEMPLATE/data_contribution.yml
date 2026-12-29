@@ -9,8 +9,8 @@ body:
         Small, well-scoped, **sourced** facts are welcome. See the
         [Contributing sourced data](https://github.com/ryanpavlicek/pyaegean/blob/main/CONTRIBUTING.md#contributing-sourced-data)
         section for what each entry needs. Each one lands in a bundled JSON or
-        lexicon with a citation and a correctness test. (You are welcome to open a
-        pull request directly instead of this issue.)
+        lexicon with a citation and a correctness test. (You may also open a pull
+        request directly.)
 
         To find Greek forms the lemmatizer does not resolve,
         `greek.missing_forms(corpus)` lists the candidates; confirm each against a

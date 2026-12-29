@@ -28,6 +28,7 @@ optional review, counting choices, and translation evidence.
     - work & collection discovery: `catalog()` (1,778 Perseus/First1KGreek works), `popular_works()`, and the 8 categorized open-licensed Greek library collections (`collections()`, `collection_works()`, `load_collection()`, `load_collection_work()`, `resolve_collection_work()` covering 3,844 works across 1,414 authors, 8th c. BCE–1453 CE).
 - [`aegean.greek.bible`](greek_bible.md): Biblical and Koine Greek tools, covering 9 Greek NT editions with word-level collation (`load_nt`, `nt_books`, `compare_editions`), 13 early 2nd–5th c. CE manuscript witnesses (`load_witness`, `compare_witnesses`, `expand_nomina_sacra`), Extended Strong's & etymological root trees (`strongs_entry`, `search_strongs`, `strongs_roots`), unified word studies & cross-Testament concordance (`word_study`, `search_bible`, `study_verse`), complete 56-book Septuagint (LXX) reader with inline references, Masoretic Psalm numbering, and automatic offline interlinear (`load_lxx`, `enrich_lxx_interlinear`, `search_lxx`, `convert_psalm`), and 112 patristic commentaries across 11 Church Fathers/traditions (`load_commentary`, `commentary_excerpt`).
 - [`aegean.library`](library.md): unified resource manager across all 5 bundled corpora, 61 hosted datasets (including the 8 categorized Ancient/Classical/Patristic/Byzantine Greek collections totaling 3,844 works, Patrologia Graeca, Open Apostolic Fathers, Old Testament Pseudepigrapha, 7 Greek epigraphy corpora, DDbDP papyri, Byzantine Vernacular Greek, Homer Multitext *Iliad* & *scholia*, parallel English translation bundles, and 6 pre-parsed Greek syntactic SQLite databases totaling 5.10M tokens), 1,778 Perseus/First1KGreek literary works, 112 patristic commentaries, lexica, models, and 12 named packs (`biblical`, `church-fathers`, `patristic`, `ancient-greek`, `byzantine-pack`, `aegean`, `epigraphy`, `literary`, `lexica`, `translations`, `neural`, `syntax`).
+- [`aegean.agl`](agl.md): Ancient Greek Library reading-edition provider (`search`, `lookup`, `fetch`, `catalog`, `refresh`, `crosswalk`, `Reading`) for on-demand Greek editions, named human English translations, separately labeled AI drafts, and content-addressed offline pinning (see the [Ancient Greek Library guide](../ancient-greek-library.md)).
 - [`aegean.analysis`](analysis.md): 12 core analysis modules covering accounting reconciliation, sign-pattern search, phonetic distance and cross-script alignment, collocation and commodity statistics, morphological word-family clustering, corpus dispersion/keyness/richness statistics, paired significance tests, document structure classification, and the compound query engine.
 - [`aegean.scripts`](scripts.md): the built-in writing-system plugins and their public facades for [Linear A](scripts-lineara.md), [Linear B](scripts-linearb.md), [Cypriot](scripts-cypriot.md), [Cypro-Minoan](scripts-cyprominoan.md), and [alphabetic Greek](scripts-greek.md).
 - [`aegean.io`](io.md): import your own text, CSV, or token-carrier EpiDoc; export to JSON, SQLite, EpiDoc, CSV, workbench JSON bundles (`to_workbench`, `to_workbench_bundle`), lossless CoNLL-U (`from_conllu`, `to_conllu`, `InteropDocument`), editable and risk-prioritized review spreadsheets, and zero-dependency LaTeX/Markdown/OOXML DOCX/BibTeX scholarly handouts (`export_scholarly_handout`, `export_latex`, `export_markdown`, `export_docx`, `export_bibtex`). JSON and SQLite remain the full-fidelity corpus archives.
@@ -53,9 +54,9 @@ corpora, review tables, citations, and receipts, use [`aegean.bundle`](bundle.md
 
 ### API policy
 
-The facade modules listed here are the supported entry points for new code. The
-reviewed list of facade modules and explicitly selected symbols is kept in
-`scripts/api-manifest.json`. Importability alone does not add a new implementation
+The facade modules listed here are the supported entry points for new code.
+`scripts/api-manifest.json` lists the reviewed facade modules and selected
+symbols. Importability alone does not add a new implementation
 module to the supported API. `python scripts/check_api.py` statically verifies
 that the reviewed modules and symbols resolve. During pre-1.0 development,
 the facade may change directly when the design improves;
@@ -117,7 +118,7 @@ $ aegean greek catalog --author plato --source perseus -n 2
 
 ```bash
 pip install pyaegean            # core + Linear A + Greek (zero heavy dependencies)
-pip install "pyaegean[all]"     # full runtime stack ([ai,epidoc,data,cli,mcp,neural]; excludes [local-mt])
+pip install "pyaegean[all]"     # full runtime stack ([ai,epidoc,data,cli,mcp,neural]; excludes [local-mt] and [research])
 ```
 
 See the [README](https://github.com/ryanpavlicek/pyaegean#optional-extras) for the full extras

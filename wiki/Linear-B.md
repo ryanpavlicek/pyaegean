@@ -183,7 +183,7 @@ aegean bridge linearb po-me --json
 
 The bundled lexicon contains **149** attested equations combining a curated core
 with Wiktionary Mycenaean Greek entries (via `kaikki.org`, CC BY-SA) that
-explicitly state an Ancient Greek etymology. Compound titles resolve to their
+record an Ancient Greek etymology. Compound titles resolve to their
 constituent roots where appropriate (for example, `RA-WA-KE-TA` →
 `λαὸς + ἡγέομαι`).
 
@@ -339,8 +339,9 @@ recognizes Linear B markers automatically:
 `balance_check(doc)` sums item lines above each total line and returns one
 `BalanceCheck` per total (`stated_total`, `computed_sum`, `item_count`,
 `difference`, `balances`, `marker`, `total_line_index`, `exact_difference`, and
-the `exact_balances` property). Pass `exact=True` (CLI `--exact`) to require
-exact rational equality instead of the default `1e-6` float cutoff.
+the `exact_balances` property). By default, `balances` uses a `1e-6`
+floating-point cutoff; pass `exact=True` (CLI `--exact`) to require exact
+rational equality.
 
 ```python
 from aegean.analysis import balance_check
@@ -381,9 +382,8 @@ a non-zero difference can reflect line damage or multi-section layout.
 
 For offline use without fetching DAMOS, pyaegean bundles an **18-tablet sample**:
 PY Ta 641 and PY Er 312 plus 16 single-line excerpts from Pylos, Knossos, and
-Mycenae drawn from sourced Wiktionary Mycenaean quotations (CC BY-SA). These are
-illustrative excerpts, not full critical editions; load `damos` for corpus-scale
-work.
+Mycenae drawn from sourced Wiktionary Mycenaean quotations (CC BY-SA). These
+short excerpts provide offline examples; load `damos` for corpus-scale work.
 
 ```python
 import aegean
@@ -426,9 +426,8 @@ corpus = from_csv(
 
 CLI equivalent: `aegean import sel.csv -o liber.db --script linearb`.
 
-To record explicit license and citation metadata rather than `from_csv`'s
-generic user-supplied provenance, construct the corpus through
-`Corpus.from_records`:
+`from_csv` attaches generic user-supplied provenance; to record custom license
+and citation metadata, construct the corpus through `Corpus.from_records`:
 
 ```python
 import csv
@@ -492,7 +491,7 @@ Data commands accept `--json` for machine-readable output. `CORPUS` may be
 | `aegean dispersion CORPUS ITEM` | Gries' DP dispersion |
 | `aegean keyness CORPUS ...` | Log-likelihood G² keyness against a reference |
 | `aegean balance CORPUS [DOC_ID]` | Accounting check (`--strict` exits 1 on failure) |
-| `aegean workbench --corpus CORPUS` | Launch multi-script browser workbench (`v2.1.0`) |
+| `aegean workbench --corpus CORPUS` | Launch multi-script browser workbench (`v3.4.0`) |
 | `aegean export CORPUS ...` | Export JSON / CSV / EpiDoc / SQLite / Workbench |
 | `aegean library list` / `install` / `versions` | Manage fetchable datasets and pinned SHA-256 versions |
 

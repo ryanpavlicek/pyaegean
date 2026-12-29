@@ -91,6 +91,7 @@ nav:
           - aegean.scripts.cyprominoan: api/scripts-cyprominoan.md
           - aegean.scripts.greek: api/scripts-greek.md
       - aegean.io: api/io.md
+      - aegean.agl: api/agl.md
       - aegean.ai: api/ai.md
       - aegean.translate: api/translate.md
       - aegean.data: api/data.md
@@ -108,5 +109,6 @@ nav:
   - Design notes:
       - Large corpora: large-corpora.md
       - Ancient Greek Library: ancient-greek-library.md
+      - Linear A research: linear-a-research.md
       - Interoperability: interoperability.md
       - Methodology: methodology.md

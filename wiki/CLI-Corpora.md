@@ -190,7 +190,7 @@ aegean show tlg0012.tlg001 1         # read Book 1
 aegean show tlg0012.tlg001 2         # read Book 2
 ```
 
-Ambiguous short ids list candidates instead of guessing; unknown ids suggest
+Ambiguous short ids list candidates and exit with an error; unknown ids suggest
 nearest matches.
 
 `--json` returns metadata, nested `lines`, and (when present) `tokens` with
@@ -652,7 +652,7 @@ aegean doctor corpus nt --json -o nt-health.json
 
 ```bash
 aegean workbench                                            # fetch v3.4.0 and open in browser
-aegean workbench --fetch-images                             # also download Linear A facsimile imagery (~116 MB)
+aegean workbench --fetch-images                             # also download Linear A facsimile imagery (~118 MB)
 aegean workbench --site "Haghia Triada" --module arith      # open pre-scoped to a site and module
 aegean workbench --doc HT13                                 # jump straight to an inscription detail view
 aegean workbench --corpus damos                             # Linear B (auto-sets ?script=linearb, to-so/o-pe-ro accounting)
@@ -677,7 +677,7 @@ corpus with `aegean.io.to_workbench_bundle()` (preserving `_meta.script`,
 the launch URL whenever the corpus is not Linear A.
 
 Pass `--fetch-images` (or `aegean library install lineara-images`) to mount the
-~116 MB Linear A facsimile archive at `/upstream/images/`. Pass
+~118 MB Linear A facsimile archive at `/upstream/images/`. Pass
 `--state workspace.json` to enable loopback-only `GET`/`PUT` workspace
 persistence at `/api/local/backup` (readable in Python via
 `aegean.io.load_workbench_backup()`).
@@ -821,7 +821,7 @@ aegean analyze bridge cypriot               # Cypriot Greek-reading lexicon cove
 Cached datasets do not
 expire automatically: valid entries matching the current pin are reused; a
 changed pin, stale integrity stamp, or `install --force` triggers a replacement
-download, and `remove` deletes entries explicitly.
+download, and `remove` deletes entries on demand.
 
 ```bash
 aegean library list                                   # corpora, datasets, lexica, and models + status/size

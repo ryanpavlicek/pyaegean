@@ -31,9 +31,9 @@ automatically.
 `TextProfile` describes characters in the input string. The annotation registry
 records provenance separately: `AnnotationProfile` names the output label and
 relation convention, while `DomainProfile` records the declared source scope
-and layer. Pass each profile explicitly; pyaegean does not infer them from
-`TextProfile`. The confidence `domain` label separately scopes calibration
-evidence.
+and layer. Pass each profile when calling the pipeline; pyaegean does not infer
+them from `TextProfile`. The confidence `domain` label separately scopes
+calibration evidence.
 
 Inspect the registry from Python or the shell:
 
@@ -49,12 +49,12 @@ aegean greek annotation-profiles show pyaegean-canonical-v1 --json
 ```
 
 The canonical profile is the default inference and output convention. On
-`grc-joint-v4`, explicit schema conditioning (`schema="agdt_perseus"`,
+`grc-joint-v4`, schema conditioning (`schema="agdt_perseus"`,
 `"koine_proiel"`, `"documentary"`, `"gorman"`, `"pedalion"`) is supported at
 inference and evaluation time; passing `schema="koine_proiel"` activates the
 five PROIEL auxiliary feature heads and PROIEL relation mapping without training
-on PROIEL. The standalone UD-PROIEL and Perseus/AGDT profile descriptors remain
-comparison and loss-diagnostic tools rather than automatic tagset converters,
+on PROIEL. The standalone UD-PROIEL and Perseus/AGDT profile descriptors support
+comparison and loss diagnostics without automatic tagset conversion,
 since POS collapse, tokenization differences, feature gaps, and dependency
 shifts are not always invertible. Separately, `evaluate_on_proiel()`'s
 native-XML projection strips `#N` homograph suffixes and omits empty tokens;
@@ -195,8 +195,8 @@ papyri attach a per-token `ReadingStatus` (`certain`, `unclear`, `restored`,
 `lost`) and `Provenance.edition_fidelity`. Run your chosen Greek backend, check
 the apparatus, and mark analyses over restored or lost characters as editorial
 reconstructions before publishing. See
-[Using Critical Editions](Using-Critical-Editions). Search or stream `ddbdp`
-with `aegean find` or `aegean.db` instead of loading it all into memory.
+[Using Critical Editions](Using-Critical-Editions). Use `aegean find` or
+`aegean.db` to search or stream `ddbdp` without loading the archive into memory.
 
 **OCR and noisy text.** Run `greek.normalize(text, lenient=True)` first to
 repair common OCR and half-converted encoding artifacts (Latin homoglyphs in

@@ -2,8 +2,9 @@
 
 ## Summary
 
-pyaegean ships three optional Ancient Greek ONNX neural artifacts, all fetched to the
-user's cache and excluded from the Apache-2.0 Python wheel:
+pyaegean ships four optional Ancient Greek neural models (three ONNX bundles fetched from
+GitHub Releases and one Apache-2.0 GGUF model hosted on Hugging Face), all downloaded to
+the user's cache on demand and excluded from the Apache-2.0 Python wheel:
 
 - **`grc-joint-v4`** (dataset `grc-joint`): a domain-adapted GreBerta-512 encoder with
   multi-schema conditioning serving 18 output heads: UPOS, 9-position AGDT XPOS, Universal
@@ -20,6 +21,11 @@ user's cache and excluded from the Apache-2.0 Python wheel:
   character-boundary encoder paired with a 4-layer exact-length countdown character decoder
   for exploratory epigraphic and papyrological lacuna restoration (1 to 20 NFC characters).
   Quantized weight-only (int8 `MatMulNBits` + int8 BPE embeddings, pure fp32 activations).
+- **`pyaegean-grc-gemma4-12b` `v3`** (Hugging Face `ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`,
+  Apache-2.0, `EXPLORATORY`): a 9-domain Ancient Greek-to-English local translator fine-tuned
+  from `google/gemma-4-12B-it` with 8,192 added polytonic Greek BPE tokens, parse-grounded
+  prompting, Clear Modern and Traditional styles, and Study Notes, published in four
+  SHA-256-pinned GGUF quantizations (`Q4_K_M` to `Q8_0`).
 
 For the joint pipeline, the stable runtime label `default` resolves to `grc-joint-v4`.
 `fast`, `compact`, and `balanced` are reserved and unavailable unless a future artifact
@@ -107,8 +113,8 @@ intentionally does not download or execute the models.
 - Results are strongest on in-family literary prose and weaker in some out-of-domain
   registers (tragedy, Byzantine book epigrams, unregularized diplomatic orthography)
   and treebanks.
-- XPOS, UFeats, and dependency labels can differ because annotation traditions differ,
-  not only because linguistic predictions differ (pass `schema="koine_proiel"` when
+- XPOS, UFeats, and dependency labels can diverge due to annotation-tradition
+  differences as well as model predictions (pass `schema="koine_proiel"` when
   evaluating against PROIEL conventions).
 - Calibration is empirical and scoped. It is not a universal probability of scholarly
   correctness.
@@ -158,9 +164,9 @@ recorded in
   verbatim Greek quotations, orthographic variants, and rare-n-gram echoes where exact
   shared forms are a direct signal. Use `mode="hybrid"` (Reciprocal Rank Fusion over
   dense cosine and SQLite FTS5) for Greek-to-Greek queries.
-- Candidate parallels returned by `semantic_search()` or `find_parallels()` are
-  discovery leads for scholarly inspection, not proof of literary dependence, quotation,
-  or chronological direction.
+- Candidate parallels returned by `semantic_search()` or `find_parallels()` provide
+  discovery leads for scholarly inspection and cannot establish literary dependence,
+  quotation, or chronological direction.
 - Embeddings encode surface/contextual text similarity and do not replace critical
   apparatus, lexicography, or syntactic analysis.
 
@@ -248,7 +254,7 @@ with `enable_thinking=false`), `v3 Q5_K_M` scores `47.69` grounded chrF++ (`+5.4
 `google/gemma-4-12B-it` `Q4_K_M` `42.28`), `20.68` grounded BLEU (`+6.81` vs. stock `13.87`),
 `45.90` / `14.49` on unseen `epic_verse` (`+0.64` / `+0.86` vs. `v2`), `68.99` / `53.30` on
 unseen `koine_nt` (`+3.66` / `+4.68` vs. `v2`), `93.4%` weighted philological probe fidelity
-(`96.7%` on `Q8_0`), `27/27` cleanly formatted unseen Study Notes with zero raw UD-tag leaks,
+(`96.7%` on `Q8_0`), `27/27` valid structured unseen Study Notes with zero raw UD-tag leaks,
 zero empty outputs across all three quantization tiers, zero template leaks, and `29/35`
 (`82.9%`) on `Q8_0` (`27/35` on `Q4_K_M`, `25/35` on `Q5_K_M`) on the 35-case philological trap
 suite with zero numeral errors and zero entity swaps. Complete locked-test metrics, nine-register

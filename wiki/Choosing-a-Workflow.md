@@ -128,7 +128,7 @@ publication.*
   individual datasets with `aegean library install <name>`.
   For inscriptions and papyri, preserve the apparatus (`ReadingStatus` and
   `edition_fidelity`; see [Using Critical Editions](Using-Critical-Editions)).
-  Query or stream `ddbdp` via `aegean find` / `aegean.db` instead of loading
+  Query or stream `ddbdp` via `aegean find` or `aegean.db` to avoid loading
   all 57,331 texts into memory. For cross-lingual and conceptual retrieval, run
   hybrid search (`aegean find "..." <corpus> --mode hybrid`) or intertextual
   parallel discovery (`greek.find_parallels()` / `aegean greek parallels`); over

@@ -206,8 +206,8 @@ List all supported query fields with `aegean query lineara --fields`:
 
 In Python, `FilterRow(field, value, connector=...)` mirrors `--where`, with
 `connector` set to `"and"` or `"or"` on subsequent rows. Pass `output="words"`
-(or `--output-kind words`) to return matching word types instead of
-inscriptions.
+(or `--output-kind words`) to switch from returning inscriptions to matching
+word types.
 
 ### Classify document structures
 
@@ -362,8 +362,8 @@ for a in greek.analyze("ἄνδρα"):
 
 Those four readings are wrong: `ἄνδρα` is the accusative singular of `ἀνήρ`, an
 irregular third-declension noun. The unaccented lemma (`ανδρα`) and
-`lemma_certain=False` flag that the baseline reconstructed the lemma instead of
-matching a known stem. Enabling the
+`lemma_certain=False` signal that the baseline guessed the lemma by stripping
+endings without matching a known stem. Enabling the
 [treebank backend](Greek-NLP#treebank-backed-mode-opt-in) below recovers
 `ἀνήρ [NOUN acc sg masc]` (`lemma_certain=True`) as the primary reading. (The
 source treebank also includes a spurious second entry `ὁ [DET acc sg masc]`, an
@@ -601,10 +601,9 @@ sc.pattern        # '—⏑⏑|—⏑⏑|——|—⏑⏑|—⏑⏑|—×'
 sc.caesura        # 'penthemimeral'
 ```
 
-Compared with the *Odyssey* opening, *Iliad* 1.1 puts a **spondee** (`——`) in
-the third foot instead of a dactyl and places its main pause at the
-**penthemimeral** caesura (after the fifth half-foot) instead of the trochaic
-caesura.
+Compared with the *Odyssey* opening (all dactyls, trochaic caesura), *Iliad*
+1.1 uses a **spondee** (`——`) in the third foot and places its main pause at
+the **penthemimeral** caesura (after the fifth half-foot).
 
 Run `pipeline()` on the line (shown below in a fresh baseline session; if
 `use_treebank()` from Tutorial 2 is still active in the same process, `ἄειδε`

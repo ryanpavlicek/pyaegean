@@ -34,7 +34,7 @@ remaining rows come from the Python queries shown below:
 | Documents carrying editorial status | **366** (552 `LOST` + 120 `UNCLEAR` tokens) |
 | Tablets with a checkable `KU-RO`/`KU-RA` total | **37** (41 total lines) |
 | Source | GORILA (Godart & Olivier 1976–1985) via `mwenge/lineara.xyz` |
-| License | Apache-2.0 (corpus JSON); facsimile imagery © École Française d'Athènes, not redistributed |
+| License | Apache-2.0 (corpus JSON); facsimile imagery © École Française d'Athènes (not redistributed) |
 
 ```bash
 aegean info lineara
@@ -381,9 +381,9 @@ exact rational equality.
 
 ## Tablet-structure detection
 
-`classify_structure` groups inscriptions by token-stream shape. These are
-content-shape heuristics rather than genre attributions, and individual
-assignments can be overridden.
+`classify_structure` groups inscriptions by token-stream shape using heuristic
+rules (separate from editorial genre attributions), and individual assignments
+can be overridden.
 
 | Category key | Label | Rule |
 | --- | --- | --- |
@@ -568,6 +568,13 @@ Fisher, PMI), collocation, morphological clusters (`find_morphological_clusters`
 the compound [query engine](Analysis#query-engine), keyness, and dispersion are
 documented on [Analysis](Analysis).
 
+For offline comparative studies, concealed-sign benchmarks, fractional
+constraint solving, and Evidence Lab review import, use `aegean.research`
+(`python -m aegean.research --out study.json --database study.sqlite`, plus
+`--review review.json` for Evidence Lab proposals; install the optional
+`pyaegean[research]` extra for large CP-SAT integer searches). See the
+[Linear A research controls guide](https://github.com/ryanpavlicek/pyaegean/blob/main/docs/linear-a-research.md).
+
 ### Command reference (Linear A)
 
 | Command | Action | Key flags |
@@ -581,7 +588,8 @@ documented on [Analysis](Analysis).
 | `aegean sign lineara KU` | Look up one sign | `--json` |
 | `aegean balance lineara [HT13]` | `KU-RO` reconciliation | `--strict --exact --tolerance --json` |
 | `aegean analyze structure lineara [HT13]` | Heuristic categories | `--json` |
-| `aegean workbench --corpus lineara` | Launch local browser workbench (`v2.1.0`) | `--damos --state --fetch-images --site --doc` |
+| `aegean workbench --corpus lineara` | Launch local browser workbench (`v3.4.0`) | `--damos --state --fetch-images --site --doc` |
+| `python -m aegean.research` | Offline comparative studies & Evidence Lab review import | `--out --database --review` (`pyaegean[research]` optional) |
 | `aegean cite lineara` | Cite the corpus or filtered subset | `--style --site --period --scribe --support` |
 | `aegean export lineara` | Export JSON / CSV / EpiDoc / SQLite / Workbench | see [CLI](CLI) |
 
@@ -611,7 +619,7 @@ aegean cite lineara --site "Haghia Triada"  # cite the exact filtered subset
   boundaries for accounting reconciliation are heuristic, and full Leiden
   apparatus is absent from the bundled digitization.
 - **Heuristic structure labels.** `accounting`, `libation`, `list`, and `text`
-  reflect surface token rules, not editorial genre classifications.
+  are assigned by surface token rules and carry no editorial genre authority.
 - **SigLA terms and coverage.** SigLA omits numerical quantities and is licensed
   CC BY-NC-SA 4.0.
 

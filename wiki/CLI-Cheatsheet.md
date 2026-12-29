@@ -336,7 +336,7 @@ aegean review apply analysis.json merged.csv -o reviewed.json --reviewer "Review
   `<field>__pred` snapshots and `review_history`.
 - **Snapshot integrity:** Merge and apply against the saved annotated corpus
   when export used `--annotate`; changed source tokens, form state, or analysis
-  generations fail instead of applying stale edits. Python equivalent:
+  generations raise an error to block stale edits. Python equivalent:
   `io.to_review_table(corpus, path, selection="all")`.
 
 ---
@@ -522,7 +522,7 @@ cross-textpart selections; `greek.citation_scheme(id)` lists levels. `--ref`
 also addresses margin milestones outside `<div>`: Stephanus sub-pages (`17a`),
 Bekker lines (`1447a10` = span to the next marked line), and whole Bekker
 page-columns (`1447a`; whole page as comma list `1447a,1447b`), singly or as
-comma lists (`17a,17b`, not hyphen ranges). `--source` selects
+comma lists (`17a,17b`; hyphen ranges are unsupported for milestones). `--source` selects
 `auto`/`perseus`/`first1k`; `--edition` picks a specific TEI file. Full guide:
 [Greek Works and Books](Greek-Works-and-Books).
 
@@ -698,7 +698,7 @@ Surface analyses over syllabic and alphabetic corpora. Method notes:
 Manages bundled corpora, downloadable packs, literary works, and the
 SHA-256-verified local data store. Valid cached assets are reused without
 expiry; a changed pin or `--force` fetches a replacement, and `remove` deletes
-entries explicitly.
+entries on demand.
 
 | Command | Purpose | Key flags | Example |
 |---|---|---|---|
@@ -861,16 +861,18 @@ More workflows appear on [Recipes](Recipes).
 
 ## Notes and limits
 
-- **`--json` is the scripting contract.** Parse `--json` output with `jq`, not
-  formatted terminal tables. `--limit`/`--top` cap JSON arrays (`0` lifts the
-  cap); payloads with `matched` retain untruncated totals.
+- **`--json` is the scripting contract.** Use `--json` with `jq` in scripts;
+  formatted terminal tables are meant for human reading. `--limit`/`--top` cap
+  JSON arrays (`0` lifts the cap); payloads with `matched` retain untruncated
+  totals.
 - **Heavy commands fetch on first use.** `--neural`, `greek work`, `greek eval`,
   `gloss`, and hosted corpora cache downloads on first run (with a stderr
   notice) and run offline afterward. Pre-fetch with `aegean library install` or
   `aegean setup`.
 - **The AI layer is exploratory.** Translations, glosses, and hypotheses for
-  undeciphered scripts are labeled model output with grounding, not findings.
-  Linear A and Cypro-Minoan remain undeciphered.
+  undeciphered scripts are labeled model outputs with grounding evidence and
+  remain speculative leads for human review. Linear A and Cypro-Minoan remain
+  undeciphered.
 - **Meter and accuracy limits.** Lyric meters beyond fixed Aeolic templates are
   out of scope, and trainable backends have measured ceilings documented on
   [Benchmarks](Benchmarks) and [Limitations](Limitations).

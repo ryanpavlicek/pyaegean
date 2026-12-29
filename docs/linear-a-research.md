@@ -38,7 +38,7 @@ The controls use bundled, documented lexical examples. Training receives a paire
 
 ## Concealed-sign benchmark
 
-Each study includes five-fold runs by physical object, site, hand and structural formula, reduced to fewer folds when necessary. The split keeps related faces together even when source fields disagree. Set `object` explicitly on custom records. Formula groups use one shared label for hyphenated words, one for quantities and keep the other labels. Unknown hands or sites form a single group. Report any very large group. A fold can leave too little evidence for inference.
+Each study includes five-fold runs by physical object, site, hand and structural formula, reduced to fewer folds when necessary. The split keeps related faces together even when source fields disagree. Provide an `object` field on custom records. Formula groups use one shared label for hyphenated words, one for quantities and keep the other labels. Unknown hands or sites form a single group. Report any very large group. A fold can leave too little evidence for inference.
 
 The model conceals one sign at a time and ranks candidates by both neighbors with additive smoothing. It resolves equal scores by frequency then Unicode order. `majority` always chooses the most frequent training sign. `positional` chooses the most frequent sign in a training word of the same length at that position, falling back to the majority. `novel` counts positions in whole forms absent from training. Coverage includes every position whose sign was observed in training. The main denominator includes unseen signs.
 

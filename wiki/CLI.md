@@ -87,8 +87,8 @@ For example:
 aegean stats lineara --signs --top 5
 ```
 
-runs `stats` on `lineara`, counts individual signs instead of words, and limits
-output to five rows.
+runs `stats` on `lineara`, counts individual signs (switching from the default
+word count), and limits output to five rows.
 
 **Quoting.** Wrap values containing spaces, wildcards (`*`), or punctuation in
 double quotes: `aegean search lineara "KU-*-RO"`,
@@ -319,9 +319,9 @@ Pass `--no-run` to print the commands without executing them.
 ## Interactive shell (`aegean` / `aegean repl`)
 
 Running bare `aegean` in an interactive terminal launches the shell so you can
-type commands without the `aegean` prefix. `aegean repl` invokes the same shell
-explicitly and also accepts piped command scripts. Calling `aegean --help` or
-piping non-interactive stdin to bare `aegean` prints the help text instead.
+type commands without the `aegean` prefix. `aegean repl` opens the same shell
+directly and also accepts piped command scripts. Calling `aegean --help` or
+piping non-interactive stdin to bare `aegean` prints the help text.
 
 Inside the shell you get inline ghost-text predictions (**Right** or **End** to
 accept), a live completion dropdown (**Tab** or while typing) covering commands,
@@ -362,7 +362,7 @@ Three directives work only inside the shell:
   `load`, `show`, `search`, `query`, `stats`, `dispersion`, `keyness`,
   `balance`, `cite`, `export`, `sign`, `db build`, and corpus-taking
   `analyze` subcommands). After `use lineara`, `show HT13` targets `lineara`.
-  Naming a corpus explicitly overrides the session default (`info linearb` still
+  Passing a corpus name overrides the session default (`info linearb` still
   reads `linearb`). `use` alone shows the active corpus; `use off` clears it.
   The target is validated on assignment and must be re-loadable (registered id,
   Greek work id, or `.json`/`.db` file; stdin JSON is not allowed):
@@ -372,7 +372,7 @@ Three directives work only inside the shell:
   aegean: unknown corpus 'linera' — did you mean 'lineara' or 'linearb'? expected a registered id (aphrodisias, apostolic-fathers, …, sigla), a Greek work id like tlg0012.tlg001, or a path to a .json or .db corpus
   ```
 
-  When a session corpus is active, placing options *before* an explicit corpus
+  When a session corpus is active, placing options *before* a corpus
   argument (`stats --top 5 linearb`) fails with a usage error so the command
   does not read the wrong corpus. Put the corpus argument first.
 - **`:examples`** (or `examples`) prints starter commands across the main groups
@@ -384,10 +384,10 @@ Three directives work only inside the shell:
 
 Command history persists in `~/.config/pyaegean/repl_history`
 (`XDG_CONFIG_HOME` is respected; on Windows,
-`%USERPROFILE%\.config\pyaegean\repl_history`). History is stored in the config
-directory instead of `PYAEGEAN_CACHE` so `aegean library store` tracks downloads
-only. If the config path is unwritable, the shell falls back to session-only
-history. Piped scripts are not saved to history.
+`%USERPROFILE%\.config\pyaegean\repl_history`). History lives in the config
+directory (separate from `PYAEGEAN_CACHE`) so `aegean library store` tracks
+downloads only. If the config path is unwritable, the shell falls back to
+session-only history. Piped scripts are not saved to history.
 
 When stdin is not a terminal, `aegean repl` reads and runs one command per line
 (including `use`):
@@ -460,7 +460,7 @@ aegean bundle hydrate study.zip ./hydrated --fetch
 ```
 
 By default (`--embed-corpus auto`), CC BY-NC* and restricted corpora (such as
-`damos`) are stored as retrieval pointers instead of embedded payloads so public
+`damos`) are recorded as retrieval pointers with no embedded payloads so public
 bundles stay redistributable. Pass `--fetch` to `bundle hydrate` to reconstruct
 pointer corpora under their upstream licenses. See
 [CLI: Corpora, Library & Analysis](CLI-Corpora#research-bundles--aegean-bundle-)

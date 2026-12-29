@@ -28,9 +28,9 @@ Each run prints (and `--json` emits):
   forms track whether they appeared in training).
 
 Check the confusion matrix for concentration. A high `top_share` (most POS
-errors falling into a few gold-to-predicted pairs) signals a convention mismatch
-between treebanks rather than random tagging mistakes. A flat tail of one-off
-errors points to genuine model difficulty. The drift report reconciles standard
+errors falling into a few gold-to-predicted pairs) signals a systematic
+convention mismatch between treebanks. A flat tail of one-off errors points to
+genuine model difficulty. The drift report reconciles standard
 POS scheme overlaps (`PROPN`/`NOUN`, `SCONJ`/`CCONJ`, `AUX`/`VERB`) on both
 sides so remaining counts reflect substantive disagreement.
 

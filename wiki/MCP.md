@@ -10,7 +10,7 @@ Greek works without writing Python.
 The server exposes **30 read-only tools** backed by the same code paths as the
 [CLI](CLI) and [Greek Visual Browser](Greek-Browser). No tool accepts a
 filesystem path or mutates a corpus, and domain misses return structured JSON
-errors instead of raw tracebacks.
+errors with recovery hints.
 
 > `aegean-mcp` is **not** the generative AI layer. It exposes the deterministic
 > analysis surface, calls no model provider, requires no API key, and returns no
@@ -160,7 +160,7 @@ stages are covered on [Greek NLP](Greek-NLP).
 
 Domain misses (unknown corpus, document, work, dictionary, style, output kind,
 or query field) return a JSON object with an `error` key and a recovery hint
-instead of raising an uncaught exception:
+(no uncaught tracebacks):
 
 ```json
 { "error": "unknown corpus 'linar' (did you mean 'linearb' or 'lineara'?); available: aphrodisias, apostolic-fathers, byzantine, byzantine-lit, chrysostom, church-fathers-early, church-fathers-late, classical-greek, crete, cypriot, cyprominoan, damos, ddbdp, edh, greek, hellenistic-greek, homer-scholia, igcyr, iip, imperial-greek, iospe, isicily, late-antique-greek, lineara, linearb, lxx, nt, patrologia, pseudepigrapha, sigla" }

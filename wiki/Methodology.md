@@ -106,8 +106,8 @@ literature citations appear on [Benchmarks](Benchmarks) (mirrored from
 - **Scorer.** The official CoNLL 2018 shared-task evaluator (`conll18_ud_eval.py`,
   MPL-2.0), fetched with a pinned SHA-256 digest. Reported figures are F1 per
   metric.
-- **Gold tokenization.** Models run over each fold's gold `FORM` column so
-  scores reflect tagging, lemmatization, and parsing rather than tokenizer
+- **Gold tokenization.** Models run over each fold's gold `FORM` column to
+  isolate tagging, lemmatization, and parsing accuracy from tokenizer
   differences. End-to-end evaluation from raw text through pyaegean's own
   tokenizer scores 99.97 tokens F1 on UD Perseus and tracks gold-tokenization
   metrics closely.
@@ -345,7 +345,7 @@ and optional `balanced`) independently of any candidate model:
 An ONNX numeric format never earns a variant label without meeting these gates.
 Until a qualified candidate earns them, `fast`, `compact`, and `balanced` remain
 reserved and unavailable. Public award receipts record operational summaries and
-hashes rather than development scores, predictions, rejected candidates, or raw
+hashes; they omit development scores, predictions, rejected candidates, and raw
 timing series.
 
 ### Quantization
@@ -370,8 +370,8 @@ acceptance gate. Those excluded runs are recorded in
 Weight-only quantization trades CPU throughput for download size: `MatMulNBits`
 CPU kernels run at roughly 20–70 words/s on plain laptop CPU versus ~300 words/s
 for the historical fp32 reference on the development machine. Throughput varies
-by hardware and sentence length and is illustrative rather than a pinned
-benchmark. The quantized asset requires `onnxruntime >= 1.23` for its 8-bit
+by hardware and sentence length, so treat these figures as illustrative
+estimates. The quantized asset requires `onnxruntime >= 1.23` for its 8-bit
 `MatMulNBits` CPU kernel. Models run torch-free on `numpy` + `onnxruntime` and
 load only when activated.
 
@@ -431,8 +431,9 @@ restorations as ranked hypotheses.
 The annotation registry records output provenance without altering model
 evaluation. Immutable, SHA-256-identified `AnnotationProfile` records declare
 output labels, relation schemes, segmentation, normalization, mapping direction,
-and reversibility/loss. `DomainProfile` records describe source scope and
-editorial layer; they are caller-supplied metadata, not text-profile detectors.
+and reversibility/loss. `DomainProfile` records carry caller-supplied source
+scope and editorial layer metadata (pyaegean never infers them automatically
+from text).
 
 Default inference emits the canonical Perseus/AGDT-derived UD convention, while
 `grc-joint-v4` also supports explicit `schema="koine_proiel"` conditioning for
@@ -459,7 +460,7 @@ Code and small text JSON tables are bundled in the wheel and work offline with
 zero third-party dependencies. Large or license-restricted assets are fetched on
 demand into a persistent local cache and verified by SHA-256. CI's
 `scripts/check_footprint.py` enforces wheel size limits and zero-dependency
-import speed. Cached downloads persist until deleted explicitly.
+import speed. Cached downloads persist until removed.
 
 ### Licensing separation
 
@@ -526,10 +527,10 @@ are archived in `training/results/v4-locked-test-qualification-2026-11-30.json`
 From a clean checkout, `python scripts/reproduce_review.py` verifies every file
 in the canonical public review manifest by SHA-256 and reproduces one small,
 project-authored offline result without network access, model execution,
-bytecode writes, or cache creation. It is an integrity and regression check
-rather than a neural benchmark rerun or external peer review. See
-[Independent Review](Independent-Review) for model and data cards, scope, and
-the discrepancy reporting form.
+bytecode writes, or cache creation. It checks file integrity and offline
+regression parity; it does not rerun neural benchmarks or constitute external
+peer review. See [Independent Review](Independent-Review) for model and data
+cards, scope, and the discrepancy reporting form.
 
 ---
 

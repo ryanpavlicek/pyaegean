@@ -24,11 +24,11 @@ license-restricted assets download on demand into a permanent local store
 Compact JSON data ships inside the wheel and runs offline with zero third-party
 dependencies:
 
-- **Linear A**: `inscriptions.json`, `signs.json`, `phonetic_map.json`, `manifest.json`
+- **Linear A**: `inscriptions.json`, `signs.json`, `phonetic_map.json`, `manifest.json`, `evidence.json`, `iecor.json`
 - **Linear B**: `signs.json`, `phonetic_map.json`, `lexicon.json`, `sample_inscriptions.json` (Unicode UCD)
 - **Cypriot**: `signs.json`, `phonetic_map.json`, `lexicon.json`, `sample_inscriptions.json`, `ig_inscriptions.json` (178-inscription IG XV 1 corpus, CC BY 4.0)
 - **Cypro-Minoan**: `signs.json`, `sample_inscriptions.json` (undeciphered; no phonetic map or lexicon)
-- **Greek**: `sample_texts.json`, `lemmata.json`, `idioms.json` (idiom/MWE gloss lexicon), `benchmark_gold.json`, `nt_sample.json` (John 1 + Philemon 1 sample), `dodson.json` (Koine lexicon), `collections_index.json` (offline index of 3,844 categorized Greek library works), `works_catalogue.json` (offline `greek.catalog` metadata index), `calibration.json` (legacy Schema-1 scalar temperature), `calibration_registry_v2.json` (Schema-2 logit-affine calibration registry), `oov_lemma_reranker_v1.json` (opt-in OOV lemma reranker weights), `neural-runtime-variants.json` (runtime-variant registry)
+- **Greek**: `sample_texts.json`, `lemmata.json`, `idioms.json` (idiom/MWE gloss lexicon), `epic_onomasticon.json` (curated Archaic & Epic proper-name onomasticon), `benchmark_gold.json`, `nt_sample.json` (John 1 + Philemon 1 sample), `dodson.json` (Koine lexicon), `agl_discovery.json` (offline starter discovery index for `aegean.agl`), `collections_index.json` (offline index of 3,844 categorized Greek library works), `works_catalogue.json` (offline `greek.catalog` metadata index), `calibration.json` (legacy Schema-1 scalar temperature), `calibration_registry_v2.json` (Schema-2 logit-affine calibration registry), `oov_lemma_reranker_v1.json` (opt-in OOV lemma reranker weights), `neural-runtime-variants.json` (runtime-variant registry)
 
 Large and license-restricted assets stay outside the wheel and download on demand
 to the user cache. CI enforces a code-and-JSON-only wheel and fast core import
@@ -55,11 +55,13 @@ under its `bundled` key (sizes in bytes):
 | `cypriot/signs.json` | 6,975 | Unicode UCD (Cypriot Syllabary) |
 | `cyprominoan/sample_inscriptions.json` | 385 | scholarly excerpts (Ferrara) |
 | `cyprominoan/signs.json` | 12,580 | Unicode UCD (Cypro-Minoan block) |
+| `greek/agl_discovery.json` | 150,232 | Ancient Greek Library starter discovery index (offline search metadata) |
 | `greek/benchmark_gold.json` | 6,451 | gold benchmark fixtures |
 | `greek/calibration.json` | 691 | legacy Schema-1 dev-fitted scalar temperature (`grc-joint-v4`) |
 | `greek/calibration_registry_v2.json` | 21,920 | locked-test-qualified Schema-2 calibration registry (`grc-joint-v4` + historical `grc-joint-v3`) |
 | `greek/collections_index.json` | 299,699 | offline metadata index for 8 categorized Greek library collections (3,844 works) |
 | `greek/dodson.json` | 712,301 | Dodson Greek Lexicon (CC0) |
+| `greek/epic_onomasticon.json` | 53,929 | curated Archaic & Epic Greek onomasticon for translation grounding |
 | `greek/idioms.json` | 6,445 | bundled idiom / MWE gloss lexicon |
 | `greek/lemmata.json` | 1,494 | bundled gold lemma seed |
 | `greek/neural-runtime-variants.json` | 1,330 | stable neural runtime-variant registry |
@@ -67,7 +69,9 @@ under its `bundled` key (sizes in bytes):
 | `greek/oov_lemma_reranker_v1.json` | 823 | frozen dev-fitted weights for opt-in OOV lemma reranker (`grc-joint-v4`) |
 | `greek/sample_texts.json` | 1,017 | public-domain Greek snippets |
 | `greek/works_catalogue.json` | 281,097 | Perseus + First1KGreek work index (metadata only; built by `scripts/build_greek_catalogue.py`) |
-| `lineara/inscriptions.json` | 720,712 | GORILA via mwenge/lineara.xyz (incl. 16-document AB21/AB22 errata fix) |
+| `lineara/evidence.json` | 19,024 | Workbench 3.4.0 object concordance, support corrections, and catalogue audit |
+| `lineara/iecor.json` | 182,889 | seven-variety IE-CoR comparative extract (Heggarty et al. 2024, Lexibank CLDF v1.2.1, CC BY 4.0) |
+| `lineara/inscriptions.json` | 720,387 | GORILA via mwenge/lineara.xyz (incl. AB21/AB22 errata and Workbench 3.4.0 numeral/line fixes) |
 | `lineara/manifest.json` | 434 | corpus manifest |
 | `lineara/phonetic_map.json` | 621 | Linear A sound values |
 | `lineara/signs.json` | 63,272 | Linear A sign inventory |
@@ -160,12 +164,16 @@ result = library.setup(profile="core", dry_run=True)
 Registered remote datasets (`aegean library list`, 61 entries). All are fetched
 to the user store on demand and never bundled in the Apache-2.0 wheel. Each
 pinned URL and SHA-256 lives in `aegean.data._REMOTE`; set `PYAEGEAN_<NAME>_URL`
-to point any dataset at a custom mirror or local licensed copy.
+to point any dataset at a custom mirror or local licensed copy. External
+versioned reading editions from the
+[Ancient Greek Library](https://pyaegean.xyz/ancient-greek-library/) are fetched
+separately via `aegean.agl` into `cache_dir() / "agl" / "v1"` (see
+[Ancient Greek Library](#ancient-greek-library-aegeanagl) below).
 
 | Dataset (`name`) | Contents | Size | License | Provenance |
 |---|---|---|---|---|
-| `lineara-images` | 3,397 facsimile/photo files (archive, `lineara-images-v2`) | ~118 MB tar.gz, ~123 MB unpacked | © École Française d'Athènes + other rightsholders: academic reference only | Fetched from `ryanpavlicek/linearaworkbench`; never re-hosted |
-| `lineara-commentary` | 1,694 Linear A commentaries, 42 inline drawings, index, and Noto Sans Linear A webfont (`lineara-commentary-v1`) | ~710 KB tar.gz | © John G. Younger (commentary/drawings, academic reference); Noto Sans Linear A (SIL OFL-1.1) | Fetched from `ryanpavlicek/linearaworkbench`; never re-hosted |
+| `lineara-images` | 3,397 facsimile/photo files (archive, `lineara-images-v2`) | ~118 MB tar.gz, ~123 MB unpacked | © École Française d'Athènes + other rightsholders: academic reference only | Fetched directly from `ryanpavlicek/linearaworkbench` without re-hosting |
+| `lineara-commentary` | 1,694 Linear A commentaries, 42 inline drawings, index, and Noto Sans Linear A webfont (`lineara-commentary-v1`) | ~710 KB tar.gz | © John G. Younger (commentary/drawings, academic reference); Noto Sans Linear A (SIL OFL-1.1) | Fetched directly from `ryanpavlicek/linearaworkbench` without re-hosting |
 | `agdt-derived` | Prebuilt AGDT lexicon bundle for `use_treebank()` | ~15 MB | CC BY-SA 3.0 (derived from Perseus AGDT) | Project-hosted derivative of AGDT |
 | `lsj-index` | Prebuilt LSJ lemma→entry index | ~15 MB | CC BY-SA 4.0 (Perseus Digital Library) | Project-hosted derivative of Perseus LSJ |
 | `middle-liddell-index` | Prebuilt Middle Liddell lemma→entry index | ~2.3 MB | public domain (1889); Perseus / Scaife digitization | Project-hosted; `use_lexicon("middle-liddell")` |
@@ -179,8 +187,8 @@ to point any dataset at a custom mirror or local licensed copy.
 | `papygreek-fold-orig` | ORIG diplomatic surface layer of `papygreek-fold` (same 1,551 sentences and gold; raw scribal spellings, 1,453 forms differ) | ~309 KB | CC BY-SA 4.0 (PapyGreek Treebanks) | Project-hosted derivative; evaluation only; rebuild: `scripts/build_papygreek_fold.py --layer orig` |
 | `verse-fold` | Ancient Greek verse dependency eval fold, tragedy-only (36 sentences / 735 tokens: Euripides *Bacchae* 1–169); small-sample, never a headline figure | ~12 KB | CC BY-SA 4.0 (unesp-trees, Perseids/Arethusa, UNESP) | Project-hosted derivative; evaluation only; rebuild: `scripts/build_verse_fold.py` |
 | `dbbe-lingann-fold` | Byzantine book-epigram tagging fold (825 sentences / 9,191 tokens, gold POS + lemma, no trees; scribal orthography) | ~120 KB | CC BY 4.0 (DBBE gold standard, Ghent) | Project-hosted derivative; evaluation only; rebuild: `scripts/build_dbbe_fold.py` |
-| `papygreek-dev-tagging` | Work-disjoint documentary-Koine DEV tagging track (323 sentences / 6,319 tokens), document-disjoint from `papygreek-fold` | ~92 KB | CC BY-SA 4.0 (PapyGreek Treebanks) | Development only; never a published headline figure; rebuild: `scripts/build_papygreek_dev.py` |
-| `papygreek-dev-parse` | Work-disjoint documentary-Koine DEV parse track (125 sentences / 1,262 tokens, directional only) | ~17 KB | CC BY-SA 4.0 (PapyGreek Treebanks) | Development only; never a published headline figure; rebuild: `scripts/build_papygreek_dev.py` |
+| `papygreek-dev-tagging` | Work-disjoint documentary-Koine DEV tagging track (323 sentences / 6,319 tokens), document-disjoint from `papygreek-fold` | ~92 KB | CC BY-SA 4.0 (PapyGreek Treebanks) | Development split (excluded from published headline figures); rebuild: `scripts/build_papygreek_dev.py` |
+| `papygreek-dev-parse` | Work-disjoint documentary-Koine DEV parse track (125 sentences / 1,262 tokens, directional only) | ~17 KB | CC BY-SA 4.0 (PapyGreek Treebanks) | Development split (excluded from published headline figures); rebuild: `scripts/build_papygreek_dev.py` |
 | `grc-paradigms` | Nominal paradigm table (form→lemma+features) for `use_paradigms()` | ~233 KB | CC BY-SA 3.0 (derived from UniMorph grc) | Project-hosted derivative; rebuild: `scripts/build_paradigm_table.py` |
 | `ddbdp-uris` | DDbDP document-identifier map (file stem→ddb-hybrid) for papyri.info URIs | ~337 KB | CC BY 3.0 (derived from papyri.info idp.data) | Project-hosted derivative; rebuild: `scripts/build_ddbdp_uri_map.py` |
 | `grc-joint` | Multi-schema joint tagger-parser-lemmatizer (`grc-joint-v4`: quantized ONNX + tokenizer + label maps + preverb-aware lemma codec/lookup) | ~179 MB tar.gz | CC BY-SA 4.0: derived from AGDT (3.0) + Gorman (4.0) + Pedalion (4.0) + open CC-licensed Greek corpora | `[neural]` extra; GreBerta-based (Apache-2.0 base), eval folds excluded |
@@ -190,7 +198,7 @@ to point any dataset at a custom mirror or local licensed copy.
 | `damos-corpus` | DAMOS Linear B corpus v2: ~5,900 tablets, transliterations + metadata | ~3 MB JSON | CC BY-NC-SA 4.0 (DAMOS: F. Aurora) | Decoded from DAMOS public API; no imagery |
 | `nt-corpus` | Greek NT (Nestle 1904): 260 chapters / ~137,800 tokens, gold lemma + Robinson morph + Strong's + UD UPOS | ~16 MB JSON | CC0-1.0 (morphology/lemmas/Strong's); base text public domain | From `biblicalhumanities/Nestle1904`; redistributable (CC0) |
 | `strongs-greek` | Extended Strong's Greek Lexicon: 11,142 Strong's & STEPBible extended entries with definitions, derivations, Hebrew equivalents, KJV usage, and root links | ~1.5 MB JSON.gz | CC BY-SA 4.0 (STEPBible TBESG CC BY 4.0 + OpenScriptures Strong's CC BY-SA) | Project-hosted derivative; rebuild: `scripts/build_strongs_greek.py` |
-| `nt-editions` | Eight Greek New Testament critical & traditional editions (`sblgnt`, `srgnt`, `bhp`, `tisch`, `wh`, `byz`, `antoniades`, `tr`; 27 books each) for word-level variant collation | ~3.7 MB JSON.gz | CC BY-SA 3.0 / CC BY 4.0 / Public Domain (SBLGNT/MorphGNT; CNTR SR, BHP & KJTR; Tischendorf 8th, Westcott–Hort, Robinson–Pierpont BYZ, Antoniades 1904) | Project-hosted derivative; rebuild: `scripts/build_nt_editions.py` |
+| `nt-editions` | Eight Greek New Testament critical & traditional editions (`sblgnt`, `srgnt`, `bhp`, `tisch`, `wh`, `byz`, `antoniades`, `tr`; 27 books each) for word-level variant collation | ~3.3 MB JSON.gz | CC BY-SA 3.0 / CC BY 4.0 / Public Domain (SBLGNT/MorphGNT; CNTR SR, BHP & KJTR; Tischendorf 8th, Westcott–Hort, Robinson–Pierpont BYZ, Antoniades 1904) | Project-hosted derivative; rebuild: `scripts/build_nt_editions.py` |
 | `nt-witnesses` | Thirteen 2nd–5th c. CE Greek NT manuscript transcriptions (`01`/ℵ, `02`/A, `03`/B, `04`/C, `05`/D, `032`/W, `P45`–`P75`) with original and corrector hands | ~2.0 MB JSON.gz | CC BY-SA 4.0 (Center for New Testament Restoration Class 1 transcriptions) | Project-hosted derivative; rebuild: `scripts/build_nt_witnesses.py` |
 | `lxx-corpus` | Septuagint (LXX) v2: all 56 Greek Old Testament & Deuterocanonical books (`tlg0527.*`, incl. Ecclesiastes; 29,470 verses, 592,443 tokens) | ~1.7 MB JSON.gz | CC BY-SA 4.0 (OpenGreekAndLatin / First1KGreek Swete 1887–1894 + Greek Wikisource Ecclesiastes) | Project-hosted derivative (`lxx-corpus-v2`; `v1` kept in `_REMOTE_HISTORY`); rebuild: `scripts/build_lxx_corpus.py` |
 | `nt-translations` | World English Bible (WEB) parallel English New Testament: all 27 books (7,948 verses) aligned to Nestle 1904 / SBLGNT refs | ~318 KB JSON.gz | Public Domain (World English Bible via eBible.org / BibleNLP) | Project-hosted (`english-translations-v1`); rebuild: `scripts/build_translations.py` |
@@ -220,7 +228,7 @@ to point any dataset at a custom mirror or local licensed copy.
 | `aphrodisias-corpus` | Inscriptions of Aphrodisias (IAph2007): 1,471 Greek EpiDoc inscriptions (38,556 tokens) from Aphrodisias in Caria (2nd c. BCE–Byzantine) | ~0.5 MB JSON.gz | CC BY 2.5 (Reynolds, Roueché & Bodard, King's College London, http://insaph.kcl.ac.uk/) | Project-hosted EpiDoc extraction; `aegean.load("aphrodisias")`; rebuild: `scripts/build_aphrodisias_corpus.py` |
 | `crete-corpus` | Cretan Institutional Inscriptions: 600 Archaic–Hellenistic Greek EpiDoc inscriptions from Crete (50,995 tokens, 7th–1st c. BCE) | ~0.6 MB JSON.gz | CC BY-NC-SA 4.0 (Irene Vagionakis, Università Ca' Foscari Venezia, 2016–2019) | Project-hosted EpiDoc extraction; `aegean.load("crete")`; NonCommercial + ShareAlike pass to user; rebuild: `scripts/build_crete_corpus.py` |
 | `edh-corpus` | EDH Greek inscriptions: 1,286 pure-Greek texts (Imperial Koine, largely onomastic) with ancient place, date, find-place, Trismegistos id | ~6 MB JSON | CC BY-SA 4.0 (EDH, Heidelberg Academy of Sciences and Humanities) | Pure-`grc` subset of frozen 2021 EDH dump; attribution + ShareAlike |
-| `ddbdp-corpus` | DDbDP documentary papyri: 57,331 Greek texts / ~4.4M tokens as a SQLite database with FTS (citation, date, place, TM/HGV ids) | ~219 MB tar.gz, ~757 MB unpacked | CC BY 3.0 (DDbDP / papyri.info) | From `papyri/idp.data`; attribution required. Use `aegean db search ddbdp` or `aegean.db.stream(ddbdp_db())` instead of materializing all 4.4M tokens via `aegean.load("ddbdp")` |
+| `ddbdp-corpus` | DDbDP documentary papyri: 57,331 Greek texts / ~4.4M tokens as a SQLite database with FTS (citation, date, place, TM/HGV ids) | ~219 MB tar.gz, ~757 MB unpacked | CC BY 3.0 (DDbDP / papyri.info) | From `papyri/idp.data`; attribution required. Query with `aegean db search ddbdp` or stream via `aegean.db.stream(ddbdp_db())` to avoid loading all 4.4M tokens via `aegean.load("ddbdp")` |
 | `byzantine-corpus` | Byzantine & Early Modern Vernacular Greek: 12 literary texts (189,375 tokens, 12th–17th c.: *Digenes Akritas*, *Chronicle of Moreas*, *Ptochoprodromika*, *Poulologos*, *Apokopos*, *Erotokritos*) | ~2.5 MB JSON.gz | Public Domain / CC BY-SA 3.0 (Wikisource & Kalonaros 1940; `open-greek/byzantine-early-modern-corpus`) | Project-hosted derivative; `aegean.load("byzantine")`; rebuild: `scripts/build_byzantine_corpus.py` |
 | `homer-scholia-corpus` | Homer Multitext Project (`hmt-2026a`): normalized Venetus A *Iliad* (24 books) and Homeric *scholia* (Venetus A, Venetus B, Escorial Upsilon 1.1; 54 documents, 331,365 tokens) | ~5.5 MB JSON.gz | CC BY-NC 4.0 (Homer Multitext Project, Center for Hellenic Studies) | Project-hosted CEX extraction; `aegean.load("homer-scholia")`; NonCommercial passes to user; rebuild: `scripts/build_homer_scholia_corpus.py` |
 | `workbench-app` | Prebuilt Linear A Research Workbench `v3.4.0` static web app (archive, multi-script Aegean fonts) | ~4.1 MB tar.gz | Apache-2.0 software with GORILA-derived data and separately credited controls | Pinned to `v3.4.0` and served locally by `aegean workbench` |
@@ -568,6 +576,23 @@ fixed commit recorded in `Provenance.data_version` (such as
 `PerseusDL/canonical-greekLit@d4fab69a2c26`), overridable via
 `PYAEGEAN_GREEKLIT_REF` and `PYAEGEAN_FIRST1K_REF`. Cite Perseus / Open Greek
 and Latin and the underlying edition named in the TEI header.
+
+#### Ancient Greek Library (`aegean.agl`)
+
+Alongside the 61 native `_REMOTE` datasets above, `aegean.agl` reads the
+external, versioned
+[Ancient Greek Library](https://pyaegean.xyz/ancient-greek-library/) reading
+catalog (`v1` feed) on demand. Catalog manifests and content-addressed reading
+objects download into `cache_dir() / "agl" / "v1"` (`catalogs/` and `objects/`,
+verified by 64-hex SHA-256 object IDs) when you call `aegean.agl.search()`,
+`aegean.agl.fetch()`, `aegean.open("agl:...")`, or
+`aegean library search 'agl:...'` / `aegean library install agl:...`. The
+latest catalog pointer rechecks hourly unless `offline=True` or a pinned
+`release=` SHA-256 is supplied; save `reading.release` to repeat an analysis
+offline against the exact same catalog snapshot. Each edition carries its own
+Greek and English witness credits and licenses: `translation="human"` selects
+the primary human witness, and exploratory AI drafts load only when
+`translation="ai"` is requested.
 
 #### The Linear A Workbench app (`workbench-app`) and bring-your-own Linear B (`linearb-corpus`)
 

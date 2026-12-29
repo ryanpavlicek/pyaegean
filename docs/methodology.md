@@ -42,8 +42,8 @@ It keeps the evidential boundary visible.
 An import that exposes more than one spelling can also carry a typed
 `TokenFormState`. `diplomatic` is the supplied or original form. `regularized`
 and `normalized` are optional editorial or preprocessing forms. `model_input`
-records the exact string sent to an analyzer, which is model provenance rather
-than a statement about the source. Ordered segments keep track of which pieces
+records the exact string sent to an analyzer as model provenance, separate from
+the source reading. Ordered segments keep track of which pieces
 are certain, supplied, unclear, or lost, together with semantic source
 references where the edition provides them. `pipeline_tokens()` selects a model
 form deterministically and records both the selection and any normalization, so
@@ -92,9 +92,9 @@ metadata; the runtime still validates the bounds, ordering, coverage, and policy
 identity, and the tokenization path also rejects any span that bisects a token.
 For pre-tokenized input, a complete contiguous run of explicit
 `SourceAlignment.sentence_id` values takes precedence over policy and
-punctuation; a partial or non-contiguous run is rejected. This keeps
-edition-provided sentence structure intact instead of merging it with
-heuristics. `greek.segment_sentences()` is an alias for `segment_text()`.
+punctuation; a partial or non-contiguous run is rejected. This preserves
+edition-provided sentence structure without mixing in heuristic splits.
+`greek.segment_sentences()` is an alias for `segment_text()`.
 
 Randomized analytical methods accept or record their seed. An `AnalysisReceipt`
 records what produced an analysis: the model, dataset, runtime-variant registry
@@ -250,15 +250,15 @@ confidence intervals, and citations are in [Benchmarks](benchmarks.md).
 
 XPOS values do not compare directly between treebanks, and LAS and UFeats depend
 on each treebank's annotation conventions as well as model accuracy. For that
-reason pyaegean scores each out-of-domain fold in its native scheme and measures
-known convention differences separately instead of rewriting the gold.
+reason pyaegean scores each out-of-domain fold in its native scheme, keeping
+gold labels untouched while measuring known convention differences separately.
 
 ### Train, development, and test separation
 
 The joint model trains on the permitted AGDT, Gorman, and Pedalion material
 (plus leakage-filtered open CC-licensed Greek corpora for continued pretraining
 and teacher-ensemble silver distillation). UD Perseus evaluation sentences are
-excluded by normalized form-sequence identity (rather than filename or corpus
+excluded by normalized form-sequence identity (independent of filename or corpus
 label), because an aggregator can store the same sentence under a different
 provenance path. PROIEL is excluded from training entirely. The additional folds
 are leakage-checked sentence by sentence. PapyGreek adds a source-native
@@ -275,7 +275,7 @@ never chooses an architecture or a threshold. The finished candidate is then
 measured under the recorded protocol.
 
 Successor-model selection uses the checked-in multi-domain development manifest
-instead of the historical v3 script's single `(LAS + lemma) / 2` field. A
+(replacing the historical v3 script's single `(LAS + lemma) / 2` field). A
 content-addressed gate declares the exact decoder, the protected task and source
 slices, the target weights, the operational limits, the promotion floor, and the
 deterministic tie breakers before training. It gives Perseus and PapyGreek equal
@@ -327,7 +327,7 @@ test folds (`training/results/v4-locked-test-qualification-2026-11-30.json`).
 The legacy Schema-1 scalar calibration (`use_calibration()`) stays available for
 backward compatibility and is never generalized across domains by label.
 
-The evaluation suite documents its scope limits explicitly:
+The evaluation suite documents its scope limits directly:
 
 - The Perseus development and test material is prose, so it cannot establish
   equal performance on verse.
@@ -347,15 +347,15 @@ Annotation and domain profiles record conventions and provenance without
 retraining the model or altering the decoder. `AnnotationProfile`
 describes the output labels, relation scheme, segmentation, normalization,
 mappings, reversibility or loss, and evidence. `DomainProfile` describes the
-declared source scope and layer; it is supplied explicitly and never inferred
-from `TextProfile` or `profile_text`. The caller-supplied confidence `domain` is
-a separate calibration scope label.
+declared source scope and layer; callers supply it directly, and pyaegean never
+infers it from `TextProfile` or `profile_text`. The caller-supplied confidence
+`domain` is a separate calibration scope label.
 
 Registry values are typed, immutable, canonically serialized, and identified by
 SHA-256. Lossy mappings (such as collapsed labels, context-dependent shifts, or
 restructured dependencies) are marked non-invertible. The canonical output
 convention stays the supported inference path; the UD-PROIEL and Perseus/AGDT
-comparison descriptors serve as diagnostics for cross-treebank differences. The
+comparison descriptors provide diagnostics for cross-treebank differences. The
 separate native-PROIEL XML evaluation projection strips `#N` homograph suffixes
 and omits empty tokens; exact UD-fold scoring does neither. PapyGreek's `orig`
 variant changes the diplomatic `FORM` surface while keeping the
@@ -378,7 +378,7 @@ The training environment files define an inference-free reproducibility contract
 The prospective `training/environment-lock.json` template and validator describe
 the required direct dependencies, the immutable backbone resolution, the
 repository, data, and config hashes, and the completed run-receipt fields. The
-template is explicitly non-authorizing. The reviewed live records are published
+template carries no training authorization. The reviewed live records are published
 separately under `training/results/a17-environment/`. They bind a single
 nine-root resolver closure, CPython 3.12.13, the exact clean source state, and
 one NVIDIA RTX PRO 6000 Blackwell Server Edition allocation with CUDA 12.8, Torch
@@ -444,7 +444,7 @@ calculations; any linguistic interpretation remains separate.
 
 Association measures are reported with their counts and assumptions. Bootstrap
 and paired significance helpers (`bootstrap_ci`, `bootstrap_counts_ci`,
-`paired_bootstrap`, `mcnemar`) record their seed and resample count explicitly.
+`paired_bootstrap`, `mcnemar`) record their seed and resample count.
 Sparse observations stay exploratory leads. Accounting reconciliation checks
 whether written quantities satisfy an explicit arithmetic convention without
 inferring the language of an account.

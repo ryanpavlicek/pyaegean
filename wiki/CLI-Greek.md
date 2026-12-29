@@ -311,7 +311,7 @@ aegean greek rarity "μῆνιν ἄειδε θεά" --corpus nt
 `--top` sets how many rare words to display; `--treebank` enables the AGDT
 lemmatizer for oblique forms; `--json` emits the overall score, reference size,
 and per-word breakdown. The score is corpus-relative and measures lexical
-scarcity, not translation accuracy. Python equivalent:
+scarcity alone (it does not assess translation accuracy). Python equivalent:
 `greek.terminology_rarity(text, corpus)` (with `.overall` and `.hardest(n)`).
 
 ### Morpho-syntactic search and verb valency (`syntax-search`, `valency`)
@@ -363,8 +363,8 @@ positional `MORE_SOURCES`), `--compare`, `--max-examples` (`3` default),
   `--neural`, and `-o/--output`.
 - **`discourse`** runs exploratory rule-based pro-drop, anaphora, and
   entity-chain tracking across sentences (`--max-distance` default `5`,
-  `--source`, `--neural`, `-o/--output`, `--json`). Treat linked chains as
-  exploratory hypotheses rather than verified coreference.
+  `--source`, `--neural`, `-o/--output`, `--json`). Linked chains are
+  exploratory hypotheses and require human verification.
 - **`handout`** exports an annotated Greek passage from positional `[SOURCE]`
   (`.db`, `.json`, `.conllu`, or corpus ID) or `--text TEXT` (`-` for stdin) to
   `-f/--format latex|markdown|docx|bibtex` using `-t/--template
@@ -827,10 +827,10 @@ columns untouched.
 
 Dependency review uses `decision_head`, `decision_deprel`, `correct_head`, and
 `correct_deprel`. Selecting either field includes full sentence context
-including parsed punctuation. Heads use 1-based sentence indexes (`0` = root),
-not corpus positions or source-token IDs. Edits must maintain one root, valid
-head indexes, matching root labels, and no cycles; invalid trees fail atomically
-with no partial writes.
+including parsed punctuation. Heads use 1-based sentence indexes (`0` = root)
+independent of corpus positions or source-token IDs. Edits must maintain one
+root, valid head indexes, matching root labels, and no cycles; invalid trees
+fail atomically with no partial writes.
 
 ```bash
 # 1. Export a review CSV (add --layout editable for a compact sheet + .companion.json)
@@ -853,7 +853,7 @@ aegean review apply analysis.json merged.csv -o greek-reviewed.json --reviewer "
 
 Source-aware rows join by stable source-token ID and check alignment and surface
 text; legacy rows join by document id and position. Any mismatched source or
-token text raises an error instead of applying a correction to the wrong word.
+token text raises an error to prevent misapplied corrections.
 `merge` preserves source whitespace, typed-form cells, and per-reviewer
 attribution in `reviewer_records`. See
 [When the Tool Is Wrong](When-the-Tool-Is-Wrong) for review guidance.

@@ -18,7 +18,7 @@ The existing methods accept these choices:
 | Option | Meaning |
 | --- | --- |
 | `view="surface"` | Exact `Token.text`; case and canonical Unicode spelling remain distinct. |
-| `view="normalized"` | NFC, lowercase, final-sigma folding, then NFC. Accents, breathings, and iota subscript remain distinct. This is a comparison key, not the token's editorial `form_state.normalized`. |
+| `view="normalized"` | NFC, lowercase, final-sigma folding, then NFC. Accents, breathings, and iota subscript remain distinct. This produces a comparison key separate from the token's editorial `form_state.normalized`. |
 | `view="lemma"` | Apply the same normalization to the existing `annotations["lemma"]`. Missing, null, empty, and nonstring lemmas are excluded. No analyzer runs and no surface-form fallback is invented. |
 | `count_unit="token"` | Every qualifying lexical token occurrence. |
 | `count_unit="document"` | Each document once per word, irrespective of repetition within it. |
@@ -35,7 +35,7 @@ denominator: represented word tokens for token frequency, or all documents in th
 selected corpus for document frequency (including empty documents and documents
 with no lemma-bearing tokens). It separately reports selected and represented
 word tokens, status exclusions, missing lemmas, and recorded lemma-source labels.
-Source labels are provenance, not accuracy measurements. Treat unspecified
+Source labels record provenance and make no accuracy claim. Treat unspecified
 provenance as unknown.
 
 ```python
@@ -61,8 +61,8 @@ before inscription filters; query metadata records this scope when applicable.
 
 SQLite `aegean.db.search(path, text, view="normalized")` shares the explicit
 lexical views and status selection. It returns the original surface text in its
-hit tuples, including when matching a lemma. Missing lemmas cannot match. Explicit
-exact searches can use an explicitly built lexical index:
+hit tuples, including when matching a lemma. Missing lemmas cannot match. Exact
+searches with an explicit view can use a prebuilt lexical index:
 `aegean.db.build_lexical_index(path)`. An absent or stale index falls back to the
 token-table scan; building again refreshes it. Token edits invalidate the index,
 and neither search nor status inspection writes to the database. Substring queries

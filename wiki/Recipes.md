@@ -152,8 +152,8 @@ recording a local EpiDoc import.
 
 *Find every papyrus addressed `στρατηγῷ` ("to the strategos").* `ddbdp` (57,331
 papyri, ~4.4M tokens) ships as a SQLite database with FTS5. Search and stream it
-instead of calling `aegean.load("ddbdp")`. First use fetches ~219 MB; queries
-after that are instant:
+directly to avoid loading all 4.4M tokens via `aegean.load("ddbdp")`. First use
+fetches ~219 MB; queries after that are instant:
 
 ```bash
 aegean db search ddbdp "στρατηγῷ" --limit 5
@@ -732,11 +732,10 @@ aegean analyze nearest po-me greek --top 5
 aegean analyze distance qa-si-re-u pa-si-re-u        # 0.100 (already romanized)
 ```
 
-Use the relative ranking rather than absolute distances, because defective
-syllabic spelling inflates raw edit distance ([Analysis](Analysis)). Choose a
-candidate lexicon matched to your research question. `compare` and `nearest`
-take script ids and romanize automatically; `distance` compares already-romanized
-strings directly.
+Rely on the relative ranking, since defective syllabic spelling inflates raw
+edit distance ([Analysis](Analysis)). Choose a candidate lexicon matched to your
+research question. `compare` and `nearest` take script ids and romanize
+automatically; `distance` compares already-romanized strings directly.
 
 ## 6 · Mine word-families from an undeciphered corpus (and cache it)
 
@@ -842,8 +841,8 @@ Supported `--meter` values:
 | `alcaic_enneasyllable` | alcaic enneasyllable | aeolic |
 | `alcaic_decasyllable` | alcaic decasyllable | aeolic |
 
-Lines requiring unlisted synizesis exit non-zero with a diagnostic instead of
-guessing. See [Meters](Meters).
+Lines requiring unlisted synizesis exit non-zero with a diagnostic; pyaegean
+never guesses synizesis. See [Meters](Meters).
 
 ## 9 · Type Greek without a Greek keyboard, then syllabify
 
@@ -1487,8 +1486,8 @@ for r in greek.pipeline(text)[:3]:
 ```
 
 Imported corpora set `license="user-supplied"` so `cite()` records local input
-instead of fabricating an edition. CLI `CORPUS` arguments accept `.json` and
-`.db` only; import `.txt`/`.csv` first (pass `--split paragraph|line` to split
+accurately without inventing an edition. CLI `CORPUS` arguments accept `.json`
+and `.db` only; import `.txt`/`.csv` first (pass `--split paragraph|line` to split
 documents). Pass `token_view="words"` (`--token-view words`) only if you want
 word-only import without source text or spans. See
 [Your own corpus](Data-and-Provenance#from-a-file-you-already-have-aegean-import)
@@ -1581,10 +1580,10 @@ Cunliffe, Abbott-Smith) gated to rare words, excluding LSJ's etymologically
 ordered lead sense (where καιρός opens with "a row of thrums in the loom" before
 "the right time").
 
-Dictionary matches are candidate glosses, not disambiguated senses. Raw tense
-and aspect tags preserve their source convention (`Tense=Past` does not imply
-past event time in subjunctives, infinitives, or participles, and missing aspect
-is not filled in as aorist).
+Dictionary matches supply candidate glosses and do not disambiguate sense in
+context. Raw tense and aspect tags preserve their source convention (`Tense=Past`
+does not imply past event time in subjunctives, infinitives, or participles, and
+missing aspect is not filled in as aorist).
 
 Pass `grounding=ai.annotation_evidence(corpus)` to supplement automatic
 predictions with edition annotations and current field-level review decisions
@@ -1599,7 +1598,7 @@ exploratory `help`/`neutral`/`hurt` pre-call signal. See [AI Layer](AI-Layer).
 ## 27 · Search 57,000 papyri without loading them (DDbDP)
 
 `ddbdp` (57,331 papyri, ~4.4M tokens) ships as an FTS5 SQLite database. Search
-and stream it instead of calling `aegean.load("ddbdp")`:
+and stream it directly without calling `aegean.load("ddbdp")`:
 
 ```bash
 aegean db search ddbdp "βασιλέως" --limit 3   # fetches ~219 MB on first use; instant after

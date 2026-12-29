@@ -82,18 +82,18 @@ analysis identity, including model/configuration evidence when present.
 Renumbering tokens or changing document context requires a fresh export.
 Reannotation gives the replaced analysis a new generation and invalidates old
 snapshots even when the displayed values agree. Source/custom annotations without
-model identity remain explicitly unknown. Keep the snapshot columns to preserve
+model identity are recorded as unknown. Keep the snapshot columns to preserve
 analysis provenance. Older CSVs without these bindings
 retain their existing source/value checks and cannot prove model identity.
 
 For dependency review, select `--field head --field deprel`. With `--annotate --neural`,
-these fields explicitly request syntax annotation, including generated morphology
+these fields enable syntax annotation, including generated morphology
 and parsed punctuation. The Python equivalent is
 `greek.annotate_corpus(corpus, with_dependencies=True)` with the neural backend active;
 ordinary annotation keeps its lemma/POS behavior. Each selected sentence
 includes its complete indexed context, including parsed punctuation. Heads use
-the sentence's **1-based token index**, with **0 for the root**, rather than corpus
-positions or source-token IDs. Explicit sentence ownership must be available;
+the sentence's **1-based token index**, with **0 for the root** (distinct from corpus
+positions and source-token IDs). Explicit sentence ownership must be available;
 the reviewer does not guess it from line breaks. Applying dependency edits checks
 complete membership, valid heads, a single root, root labels, and absence of
 cycles before saving the result. A malformed tree produces no partial changes.

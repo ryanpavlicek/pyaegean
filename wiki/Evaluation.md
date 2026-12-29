@@ -137,7 +137,8 @@ are not independent. Defaults are `n_resamples=999`, `level=0.95`, and `seed=0`
 for deterministic intervals. `metrics` selects which metrics to compute; when no
 parser is active, `uas` and `las` are omitted. Each entry is a `BootstrapCI`
 (see [Analysis](Analysis)). Intervals reflect sampling variability within the
-evaluated fold, not general model uncertainty across other genres or periods.
+evaluated fold alone; they do not estimate uncertainty across other genres or
+periods.
 
 ## Out-of-AGDT evaluation: `evaluate_on_proiel`
 
@@ -219,9 +220,9 @@ scores and convention notes appear in [Benchmarks](Benchmarks).
 
 UD Ancient Greek (Perseus) is converted from the AGDT treebank, and its sentence
 IDs point back to AGDT source files (for example `tlg0008….tb.xml@197`). Scoring
-an AGDT-trained model on those sentences would measure memorization rather than
-generalization. `aegean.greek.ud.agdt_ud_overlap()` builds the verifiable
-exclusion manifest:
+an AGDT-trained model on those sentences would reflect memorization of training
+data. `aegean.greek.ud.agdt_ud_overlap()` builds the verifiable exclusion
+manifest:
 
 ```python
 from aegean.greek.ud import agdt_ud_overlap
@@ -339,8 +340,7 @@ aegean greek eval nt --neural                               # shipped neural mod
 Pass `--neural` to score the shipped joint neural pipeline (omitting it scores
 the zero-dependency baseline). On `ud`, UAS and LAS are computed when `--neural`
 is active. Pass `--json` and `-o` to write structured results. These commands
-fetch gold datasets on first use, so run them when reproducing benchmarks rather
-than for routine text analysis.
+fetch gold datasets on first use, so reserve them for benchmark reproduction.
 
 ## See also
 

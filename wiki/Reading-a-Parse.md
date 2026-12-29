@@ -32,14 +32,14 @@ for r in greek.pipeline("ἐν ἀρχῇ ἦν ὁ λόγος"):
 | `upos` | Universal Dependencies coarse part of speech (`NOUN`, `VERB`, `ADP`, …) |
 | `lemma` | Dictionary citation form |
 | `lemma_source` | Origin of the lemma decision (see below) |
-| `lemma_resolved` | `True` when the output reflects a lemma decision rather than an identity or unresolved fallback |
+| `lemma_resolved` | `True` when a lemma rule, lookup, or model produced a decision (false on identity or unresolved fallbacks) |
 | `lemma_verified` | `True` when an imported human lemma correction (`user`) is recorded |
 | `review_recommended` | `True` when `lemma_source` is `identity` or `unresolved` (not a general error detector) |
 | `lemma_known` | Deprecated alias for `lemma_resolved` |
 | `head`, `relation` | Syntactic head (`index`; `0` = root) and dependency relation; populated when the neural pipeline is active |
 | `xpos`, `feats` | Fine-grained morphological tag and UD feature string; populated by the neural pipeline |
 | `lemma_source_path` | Internal neural lemma branch when exposed (`lookup_form_upos`, `lookup_form`, `lookup_folded_upos`, `lookup_koine_upos`, `lookup_koine_any`, `edit_script`, `lookup_lower`, `identity_fallback`, or `oov_rerank:<route>`) |
-| `token_confidence`, `sentence_confidence` | Optional typed confidence evidence carrying task, source, domain, and explicit unavailability reasons |
+| `token_confidence`, `sentence_confidence` | Optional typed confidence evidence carrying task, source, domain, and unavailability reasons |
 
 Under the zero-dependency baseline, `head`, `relation`, `xpos`, and `feats` are
 `None`. Activating `greek.use_neural_pipeline()` populates them.
@@ -52,7 +52,7 @@ attested lookup or neural prediction can still be wrong in context.
 | `lemma_source` | Source | Scope and limits |
 | --- | --- | --- |
 | `attested` | Direct lookup in the Perseus treebank lexicon | Attested, accented form; context-free |
-| `neural_lookup` | Joint neural model training-form lookup | Model-resolved; not human-verified |
+| `neural_lookup` | Joint neural model training-form lookup | Model-resolved (unverified by a human) |
 | `neural_edit` | Joint neural model non-identity contextual edit script | Model-resolved; accuracy varies by domain |
 | `neural` | Neural backend that does not expose its internal branch | Model-resolved; accuracy varies by backend and domain |
 | `rule` | Ending-stripping rule layer (e.g. `νόμου` → `νόμος`) | Reliable on regular paradigms only |
@@ -69,19 +69,19 @@ attested lookup or neural prediction can still be wrong in context.
 certify the lemma, POS, morphology, or parse tree.
 
 On `TokenRecord`, `lemma_verified` marks an imported human lemma correction
-(`user`). Through the corpus review workflow, a reviewer can also explicitly
-accept an unchanged prediction, setting its verification flag while preserving
-the original prediction source. Blank legacy correction cells do not imply
+(`user`). Through the corpus review workflow, a reviewer can also accept an
+unchanged prediction, setting its verification flag while preserving the
+original prediction source. Blank legacy correction cells do not imply
 acceptance, and verifying a lemma does not certify other fields. In review
-CSVs, the `needs_review` column checks an explicit review flag first, then
-`lemma_source`, then legacy metadata when no source is stored. Use
-`lemma_resolved` and `lemma_verified` in new code instead of the deprecated
-`lemma_known` alias.
+CSVs, the `needs_review` column checks a saved review flag first, then
+`lemma_source`, then legacy metadata when no source is stored. Prefer
+`lemma_resolved` and `lemma_verified` in new code (`lemma_known` is a
+deprecated alias).
 
 A lemma identical to the surface form can still be a genuine analysis. For
-`λόγος`, the neural model reports `neural_lookup` (or `neural`) rather than
-`identity`; `lemma_source` records how the answer was produced, not whether the
-string changed.
+`λόγος`, the neural model reports `neural_lookup` (or `neural`) because it
+matched a known form; `lemma_source` records how the answer was produced,
+independently of whether the string changed.
 
 ## Evidence registers
 
@@ -106,18 +106,18 @@ commentary.
 With `with_confidence=True`, neural output attaches typed confidence objects
 for UPOS, XPOS, FEATS, lemma, head, relation, and a sentence aggregate. Each
 populated value records its model, calibration source, source path, optional
-domain, sample count, and measured metric. Unavailable scores carry explicit
+domain, sample count, and measured metric. Unavailable scores carry clear
 reasons (`missing_calibration`, `unsupported_source`, `unsupported_domain`).
 Legacy flat confidence attributes remain for compatibility and carry no domain
-claim. The `confidence_domain` label is caller-supplied rather than detected
-automatically.
+claim. The `confidence_domain` label is always supplied by the caller (pyaegean
+does not auto-detect text domains).
 
 For calibrated probabilities (where a 0.85 score tracks an ~85% empirical
 accuracy rate on matched texts), activate the bundled Schema-2 registry with
 `greek.use_calibration_registry()` and pass `confidence_domain="literary"` for
 literary prose or `confidence_domain="documentary_native"` for documentary
-papyri. Calibrated scores remain statistical estimates rather than scholarly
-certainty. To apply explicit review cutoffs without altering the parse, pass a
+papyri. Calibrated scores are statistical estimates and do not establish
+scholarly certainty. To apply review cutoffs without altering the parse, pass a
 caller-defined `AbstentionPolicy` via `confidence_policy` (returning `accept`,
 `review`, or `unavailable` alongside its canonical hash), or prioritize review
 spreadsheets by calibrated risk with `priority="calibrated_risk", budget=N`.

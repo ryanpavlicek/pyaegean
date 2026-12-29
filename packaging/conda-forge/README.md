@@ -28,3 +28,8 @@ browser). Optional extras install from `conda-forge` alongside `pyaegean`:
 | Neural Greek NLP (`[neural]`) | `onnxruntime >=1.23` `tokenizers >=0.20,<1` `numpy >=1.24` |
 | DataFrames (`[data]`) | `pandas >=2.2.2` |
 | EpiDoc XML (`[epidoc]`) | `lxml >=5.0` |
+| Linear A constraint solver (`[research]`) | `ortools-python >=9.12,<10` |
+
+On PyPI, the optional `[research]` extra installs `ortools>=9.12,<10` for
+integer constraint solving in `aegean.research` / `python -m aegean.research`
+and is excluded from `pyaegean[all]` (alongside `[local-mt]`).

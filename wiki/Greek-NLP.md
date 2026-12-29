@@ -133,7 +133,7 @@ Each `TokenRecord` exposes these fields:
 | `lemma` | predicted or resolved lemma |
 | `lemma_source` | lemma provenance: `attested`, `neural_lookup`, `neural_edit`, generic `neural`, `rule`, `seed`, `paradigm`, `identity`, `unresolved`, `punct`, or human-corrected `user` |
 | `lemma_source_path` | neural composition route: `lookup_form_upos`, `lookup_form`, `lookup_folded_upos`, `lookup_koine_upos`, `lookup_koine_any`, `edit_script`, `lookup_lower`, `identity_fallback`, or `oov_rerank:<route>` (when typed neural confidence is requested) |
-| `lemma_resolved` | whether a lemma decision was made rather than a surface fallback |
+| `lemma_resolved` | whether a lemma rule, lookup, or model made a decision (false on surface fallbacks) |
 | `lemma_verified` | whether an imported human lemma correction is recorded (`user`) |
 | `review_recommended` | whether `lemma_source` is `identity` or `unresolved` (not a general error detector) |
 | `lemma_known` | deprecated compatibility alias for `lemma_resolved` |
@@ -317,8 +317,8 @@ multiword rows, empty nodes, or enhanced arcs. Preserved gold annotations are
 never copied into system output or scores, and the model's CoNLL-U projection
 does not emit `AegeanFormState` (serialize stateful `UDToken` records directly
 with `greek.dump_conllu()` or `greek.write_conllu()`). Callers requiring full
-structural prediction can select the strict error policy instead of accepting
-the syntactic-word projection.
+structural prediction can select the strict error policy to reject the
+syntactic-word projection.
 
 For a field-by-field guide to interpreting `TokenRecord` and `lemma_source`,
 see [Reading a Parse](Reading-a-Parse).
@@ -371,8 +371,8 @@ ana.feats[1]                       # 'Case=Dat|Gender=Fem|Number=Sing'
 
 ### Runtime variants: what the names mean
 
-Runtime variants identify packaged neural artifacts rather than analysis modes.
-Four stable labels exist:
+Runtime variants name packaged neural artifacts (they do not switch analysis
+modes). Four stable labels exist:
 
 | Label | Status | Qualification rule |
 | --- | --- | --- |
@@ -474,7 +474,7 @@ possible, or select an explicit long-input mode:
   distant token pairs never sharing a window were not arc candidates, and sets
   `receipt.windowed = True`.
 
-Both modes retain every input token and expose coverage explicitly:
+Both modes retain every input token and expose coverage directly:
 
 ```python
 greek.use_neural_pipeline()
@@ -585,7 +585,7 @@ Schema-2 `CalibrationRegistry` (`calibration_registry_v2.json`, covering
 `literary` and `documentary_native` across all six tasks and all six named lemma
 routes), or pass a custom registry path, then pass
 `confidence_domain="literary"` or `"documentary_native"`. The legacy
-`use_calibration()` aggregate remains available as an explicitly unscoped
+`use_calibration()` aggregate remains available as an unscoped
 fallback. Lookup prefers exact model/task/source/domain matches and flags any
 broader entry as a fallback. Offline lexicon, rule, seed, and paradigm lemmas
 never borrow neural confidence. `lemma_source_path` records the exact
@@ -726,7 +726,7 @@ queries the bundled **seed** table and (when `use_paradigms()` is active) the
 guarded UniMorph **paradigm** table. Generalizing ending-stripping rules are
 excluded because they introduce as many errors as fixes on neural residue.
 Rescues never override resolved neural lemmas and record `LemmaSource.SEED` or
-`LemmaSource.PARADIGM` rather than `NEURAL`. `SentenceAnalysis.lemma_resolved`
+`LemmaSource.PARADIGM` as their provenance. `SentenceAnalysis.lemma_resolved`
 retains the model's original `False`, while `TokenRecord.lemma_resolved`
 becomes `True` with `lemma_verified=False`. Call `greek.rescue_lemma(form)` to
 inspect a single form's rescue candidate `(lemma, source)` or `None`.
@@ -982,7 +982,7 @@ ultima_length=None, penult_length=None)` dispatches between them. Each returns
 an `AccentPlacement` with `form`, `accent_type`, `position_from_end`,
 `classification`, `certain`, and `note`.
 
-**Dichrona are flagged rather than guessed.** Because spelling does not mark
+**Dichrona are flagged as uncertain.** Because spelling does not mark
 whether `α`, `ι`, or `υ` is long or short, any case where a *dichronon* decides
 the accent returns `certain=False` with a diagnostic `note`. Pass
 `ultima_length=` or `penult_length=` (`"long"` / `"short"`), or a `lemma` whose
@@ -1563,8 +1563,8 @@ greek.lexicon_link("λόγος")   # 'https://logeion.uchicago.edu/λόγος' (
 ```
 
 The registry also lists the **Suda On Line** (`id="suda"`, deep-link only).
-Because Suda On Line ([stoa.org/sol](http://www.stoa.org/sol/)) is addressed by
-Adler number (`alpha/1`) rather than lemma and pyaegean carries no Adler index,
+Because Suda On Line ([stoa.org/sol](http://www.stoa.org/sol/)) indexes entries
+by Adler number (`alpha/1`) and pyaegean carries no Adler-to-lemma index,
 `use_lexicon("suda")` raises the deep-link guard. The ancient Suda text
 (Adler 1928–1938) is public domain; Suda On Line translations and notes are CC
 BY-NC-SA.
@@ -1967,8 +1967,8 @@ Each `WordRarity` carries `word`, `lemma`, `count`, `rarity`, and `label`
 aegean greek rarity "ἐν ἀρχῇ ἦν ὁ λόγος" --corpus nt --top 3
 ```
 
-Rarity is relative to the reference corpus passed and is an exploratory signal
-rather than an accuracy metric.
+Rarity is relative to the reference corpus passed and provides an exploratory
+lexical signal (it does not measure translation accuracy).
 
 ## Loading real works
 
@@ -2159,8 +2159,8 @@ benchmark.compare_modes()
 
 On this gold set, activating the treebank raises lemma accuracy from 28% to
 100%, POS from 50% to 100%, and morphology recall from 73% to 100%. Because
-every test item is attested in AGDT, this measures lexical coverage rather than
-unseen generalization.
+every test item is attested in AGDT, this check measures lexical coverage on
+known forms (use the out-of-domain folds below to test unseen generalization).
 
 ### Benchmark your own pipeline
 
@@ -2189,8 +2189,8 @@ PROIEL is fetched to cache for evaluation only (CC BY-NC-SA 3.0, never
 bundled). Lemmas are compared after NFC normalization and stripping `#N`
 homograph suffixes; POS is scored under a reconciled tagset (`PROPN` → `NOUN`,
 `SCONJ` → `CCONJ`, `AUX` → `VERB`). Because PROIEL is part of the training
-data for some external tools, this check measures pyaegean's out-of-domain
-performance rather than cross-tool rankings.
+data for some external tools, this check measures pyaegean's own out-of-domain
+performance and is not a cross-tool ranking.
 
 `greek.proiel_drift()` (CLI: `aegean greek eval proiel --drift`) returns a
 `DriftReport` separating systematic annotation-scheme divergence from scattered
@@ -2270,8 +2270,8 @@ pentameter, iambic trimeter, and seven aeolic cola (not dactylo-epitrite or
 free astrophic lyric), with strictly lexical synizesis. Syntactic search,
 grammatical construction recognition, and SVG diagrams require parsed input
 (activate `--neural` or load a parsed corpus first); `narrow_lexicon_senses()`
-is a valency-frame reading aid rather than automated word-sense disambiguation
-and leaves full entries intact; `track_discourse()` is heuristic and always
+highlights valency-matched senses as a reading aid while leaving full lexicon
+entries intact; `track_discourse()` is heuristic and always
 carries `exploratory=True`; and `grc-embed-v1` requires `[neural]` plus a
 ~115 MB download (use `mode="hybrid"` for Greek-to-Greek search so FTS5 lexical
 matching covers verbatim quotations and rare n-grams). Exploratory epigraphic

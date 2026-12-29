@@ -124,17 +124,17 @@ To find candidates, `greek.missing_forms(corpus)` (CLI:
 `aegean greek missing-forms CORPUS`) reports the word forms in a corpus that the
 lemmatizer does not resolve, grouped by form with where each one occurs. The results reflect whichever lemmatizer is active when you run it (the
 offline baseline by default; a loaded treebank or neural backend resolves more),
-so run it against the coverage you ship. It points to forms worth reviewing, not
-to corrections: confirm each against a source before adding it.
+so run it against the coverage you ship. It flags forms for review; confirm
+each against a primary source before adding it.
 
 To fix an existing reading, use the Correction issue form. To confirm or refute
 an exploratory (decipherment, cross-linguistic, or AI) result, use the Validation
-form; those outputs are labeled hypotheses, not facts.
+form; those outputs are labeled hypotheses.
 
 ## Regenerating bundled data
 
-Some bundled JSON is generated, not hand-edited, by the scripts in `scripts/`:
-regenerate it there rather than editing the JSON by hand. The Greek-works
+Scripts in `scripts/` generate several bundled JSON files; rerun the generating
+script whenever those files need updates. The Greek-works
 discovery catalogue (`src/aegean/data/bundled/greek/works_catalogue.json`, behind
 `greek.catalog()` / `aegean greek catalog`) is built by
 `scripts/build_greek_catalogue.py`, which crawls Perseus canonical-greekLit and
@@ -185,14 +185,15 @@ signatures solely for hypothetical callers. Compatibility remains required where
 the current package depends on an existing hosted asset, model, or published
 evidence record.
 
-Fetched artifacts always version forward: a new model uses a new asset name (for
-example, `grc-joint-v4` published under a new release tag rather than mutating
-`grc-joint-v3`).
+Fetched artifacts always version forward: a new model publishes under a new
+asset name and release tag (such as `grc-joint-v4`), leaving prior assets like
+`grc-joint-v3` immutable.
 
 ## Tests
 
-Every public function gets a **correctness** test, old and new: a test that checks
-the actual output is *right*, rather than only checking that the call runs without error. Use gold
+Every public function needs a **correctness** test verifying that the actual
+output is *right* (bare smoke tests that only check for a clean exit are
+insufficient). Use gold
 or hand-computed expected values, a known-answer case, or a property invariant
 (round-trip identity, range bound, symmetry, monotonicity). Ports get parity tests
 against `tests/fixtures/golden/`; statistical functions get cross-checks against a
@@ -219,8 +220,8 @@ Two more dimensions ship WITH the correctness tests, in the same change:
 
 ## Surface parity
 
-Every user-facing capability is carried by the two primary surfaces (the Python API
-and the `aegean` CLI), and then explicitly covered or excluded on each of the
+Every user-facing capability ships on both primary surfaces (the Python API
+and the `aegean` CLI) and records a covered or excluded decision on each of the
 three secondary surfaces: the browser demo (`docs/demo/`), the MCP server
 (`aegean.mcp_server`), and the walkthrough notebooks (`notebooks/`).
 `scripts/surface-manifest.json` is the ledger of those decisions: one entry per
@@ -238,7 +239,8 @@ that leaves a surface undecided or uses a reason outside the vocabulary.
 Two of those checks are stricter than a bare presence test, because a bare filename
 survives the very drift it is meant to catch:
 
-- A `notebooks`-covered `where` is an object `{notebook, marker}`, not a filename. The
+- A `notebooks`-covered `where` entry uses an object `{notebook, marker}` naming both
+  the file and a specific code-cell substring. The
   `marker` is a distinctive substring (usually the call the cell demonstrates), and the
   guard opens the named notebook and asserts the marker really appears in one of its
   code cells. Deleting or renaming the covering cell then fails the guard in the same
@@ -256,8 +258,8 @@ When a fix or a feature creates a recurring pattern (a guard, a normalization, a
 atomic write, a freshness stamp, a structured-error wrapper, or a shared view layer), the
 same change extracts the shared helper and lands a parity test that enumerates every
 sibling call site and asserts the invariant across all of them.
-`tests/test_propagation_parity.py` is the home for these. A future sibling added
-without the fix then fails a test in the same commit, rather than becoming the next
-un-propagated straggler a later audit has to hunt down. This is the same discipline
-`scripts/surface-manifest.json` and the Surface parity section above apply to the four
-secondary surfaces: turn "remember to update the other places too" into a test.
+`tests/test_propagation_parity.py` is the home for these. Any future sibling added
+without the fix then fails the parity test immediately in the same commit. This is
+the same discipline `scripts/surface-manifest.json` and the Surface parity section
+above apply to the four secondary surfaces: turn "remember to update the other places
+too" into a test.

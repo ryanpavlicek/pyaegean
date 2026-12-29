@@ -120,10 +120,10 @@ Vocabulary (comma-separated):
   `ReadingStatus` (all eight epigraphy and papyri corpora).
 - **`normalized`:** Greek appears in standard polytonic orthography as printed
   by the edition.
-- **`epichoric`:** local, pre-standard letterforms are preserved rather than
-  normalized. Only IGCyr/GVCyr carries `epichoric` (archaic Cyrenaean
-  orthography, such as single letters for long *e* and *o*); do not expect
-  standard literary-Greek accuracy when passing epichoric tokens to the
+- **`epichoric`:** local, pre-standard letterforms are preserved without
+  orthographic normalization. Only IGCyr/GVCyr carries `epichoric` (archaic
+  Cyrenaean orthography, such as single letters for long *e* and *o*); do not
+  expect standard literary-Greek accuracy when passing epichoric tokens to the
   normalized pipeline.
 - **`ocr`:** automated OCR transcription (*Patrologia Graeca* CGPG volumes via
   `aegean.load("patrologia")`), where optical character errors occur.
@@ -164,8 +164,8 @@ The hosted DDbDP asset exposes the editor's preferred reading and aggregate
 
 If the preferred reading itself is supplied or unclear, that status carries
 through. Because DDbDP holds 57,331 texts, query the SQLite full-text index
-directly or stream with `aegean.db.stream` instead of loading the entire corpus
-into memory:
+directly or stream documents with `aegean.db.stream` to avoid loading the entire
+corpus into memory:
 
 ```bash
 aegean db search ddbdp "ὁμολογῶ"
@@ -176,8 +176,8 @@ aegean db search ddbdp "ὁμολογῶ"
 Filtered subsets and query results retain `edition_fidelity` and upstream
 license metadata in their provenance; see
 [Citing Computational Assistance](Citing-Computational-Assistance). In published
-counts, state explicitly whether restored and unclear tokens were included or
-filtered to `ReadingStatus.CERTAIN`.
+counts, state whether restored and unclear tokens were included or filtered to
+`ReadingStatus.CERTAIN`.
 
 ## See also
 

@@ -120,8 +120,8 @@ In JSON output, `"phonetic": ""` represents the Python `None` value.
 
 ### Sign numbering conventions
 
-Labels follow the published Cypro-Minoan sign list rather than a contiguous
-1-to-99 sequence:
+Labels follow the published Cypro-Minoan sign list, which includes number gaps
+and suffixed variants:
 
 | Feature | Examples |
 | --- | --- |
@@ -297,7 +297,7 @@ cm-ugarit-tablet,cyprominoan,Ugarit,Clay tablet,,,Late Bronze Age (CM3),Illustra
 | `aegean stats cyprominoan [--signs]` | Word (default) or sign frequencies |
 | `aegean search cyprominoan "<pattern>"` | Wildcard sign-pattern search |
 | `aegean query cyprominoan ...` | Compound text, prefix, or sign-pattern queries |
-| `aegean workbench --corpus cyprominoan` | Launch multi-script browser workbench (`v2.1.0`) |
+| `aegean workbench --corpus cyprominoan` | Launch multi-script browser workbench (`v3.4.0`) |
 | `aegean export cyprominoan -f ... -o ...` | Export JSON / CSV / EpiDoc / SQLite / Workbench |
 | `aegean cite cyprominoan` | Citation string (Ferrara) |
 | `aegean sign cyprominoan <label\|glyph>` | Sign glyph and Unicode codepoint |
@@ -321,14 +321,14 @@ aegean bridge cyprominoan CM005-CM023
 ## Limitations
 
 - **No phonetic values.** Every sign has `phonetic = None`. Sign labels are
-  catalogue numbers, not sound values.
+  catalogue numbers without phonetic readings.
 - **Illustrative bundled sample.** The two bundled documents exercise the data
   model and are not transcriptions of specific edited inscriptions.
 - **Full edited corpus excluded.** The published Cypro-Minoan corpus is not
   openly redistributable.
 - **Terminal font support.** Terminals lacking Cypro-Minoan glyphs may display
   placeholder boxes; the codepoints (`U+12F90–U+12FF2`) are preserved, and the
-  browser workbench (`v2.1.0`) bundles self-hosted Noto Sans Aegean fonts.
+  browser workbench (`v3.4.0`) bundles self-hosted Noto Sans Aegean fonts.
 - **No transliteration, lexicon, or Greek bridge.** Cross-script tools treat
   Cypro-Minoan as sign sequences only.
 

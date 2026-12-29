@@ -11,7 +11,7 @@ The default New Testament edition, **Nestle 1904**, ships as a pre-annotated
 `Corpus` in which every token carries gold annotations from the edition: a
 dictionary `lemma`, a Robinson-style `morph` tag, a `strongs` number, a reconciled
 Universal Dependencies `upos`, a `normalized` form, and a brief English `gloss`.
-Those annotations come from the edition itself rather than from pyaegean's analyzers.
+Those annotations come directly from the edition itself.
 
 Running `greek.pipeline()` on the text (with or without the neural backend)
 produces fresh predictions without reading the edition's annotations.
@@ -122,9 +122,10 @@ inline completion for NT and LXX book names, edition IDs, and manuscript sigla.
 | `"3-5"` | chapters 3 through 5 |
 
 A malformed reference raises a `ValueError` listing the accepted formats.
-Unavailable chapters or range endpoints also raise an error instead of returning a
-truncated passage. `corpus.cite()` records the canonical book and selected
-chapter/verse range, including the actual extent of an offline sample.
+Unavailable chapters or range endpoints also raise an error (pyaegean never
+silently returns a truncated passage). `corpus.cite()` records the canonical
+book and selected chapter/verse range, including the actual extent of an offline
+sample.
 
 ---
 
@@ -458,8 +459,8 @@ predictions, the NT also works as an out-of-domain benchmark.
 `greek.evaluate_on_nt()` (CLI: `aegean greek eval nt`) scores the neural pipeline
 against Nestle 1904 gold lemmas and reconciled UPOS. The shipped models train on
 AGDT, Gorman, and Pedalion plus leakage-filtered non-NT open CC-licensed Greek
-corpora, not on the NT. Measured figures and lemma-convention notes are in
-[Benchmarks](Benchmarks).
+corpora (the NT is held out completely). Measured figures and lemma-convention
+notes are in [Benchmarks](Benchmarks).
 
 Evaluation requires the fetched, pinned **full 27-book corpus**. The bundled John 1
 and Philemon sample works for offline reading and examples, but it is too small

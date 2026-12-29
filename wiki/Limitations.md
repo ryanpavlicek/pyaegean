@@ -27,7 +27,7 @@ Related pages: [Greek NLP](Greek-NLP) · [Meters](Meters) · [Linear A](Linear-A
 | --- | --- | --- |
 | Linear A / Cypro-Minoan | Undeciphered; analytical and AI outputs are exploratory hypotheses, never translations | [Evidence](#limits-of-the-evidence-not-fixable-by-code) |
 | Linear A accounting | Only 37 of 1,721 bundled tablets carry a checkable total | [Evidence](#limits-of-the-evidence-not-fixable-by-code) |
-| Full Linear B corpus | NonCommercial (CC BY-NC-SA 4.0); fetched on demand (`load("damos")`), not bundled | [Licensing](#limits-of-licensing-fixable-only-by-permission) |
+| Full Linear B corpus | NonCommercial (CC BY-NC-SA 4.0); fetched on demand (`load("damos")`) and kept outside the wheel | [Licensing](#limits-of-licensing-fixable-only-by-permission) |
 | SigLA / UD / PROIEL | NonCommercial; fetched for research or evaluation only | [Licensing](#limits-of-licensing-fixable-only-by-permission) |
 | Offline rule morphology | Misses irregular, third-declension, and contract paradigms | [Engineering](#engineering-status-and-remaining-limits) |
 | Neural model downloads | `grc-joint-v4` (~179 MB), `grc-embed-v1` (~115 MB), and `grc-restore-v1` (~134 MB) quantized downloads (`[neural]` extra) | [Engineering](#engineering-status-and-remaining-limits) |
@@ -99,7 +99,8 @@ schemes.
 - **Linear A metrology and section boundaries remain contested.**
   `balance_check` identifies line-item sections heuristically and applies a
   default 10% tolerance because Aegean fractional values are not fully settled.
-  A flagged discrepancy warrants manual inspection rather than a firm verdict.
+  A flagged discrepancy signals a passage for manual inspection and is never a
+  definitive verdict.
 
 - **Treebank conventions diverge.** On out-of-domain UD PROIEL, UFeats and LAS
   scores reflect annotation differences alongside model errors: PROIEL annotates
@@ -167,7 +168,7 @@ obligations pass through to the user.
 
 - **Linear A facsimile imagery.** Facsimile plates are © École Française
   d'Athènes and other rightsholders. They are referenced and available through
-  an opt-in academic mirror (~116 MB), never bundled.
+  an opt-in academic mirror (~118 MB), never bundled.
 
 - **Un-hosted classical Greek lexica.** Hesychius, Photius' *Lexicon*, the
   *Etymologicum Magnum*, and Sophocles' *Greek Lexicon of the Roman and
@@ -218,12 +219,12 @@ Open work is tracked on the [roadmap](Home#roadmap).
 | Bundled Linear A is a normalized transcription whose full Leiden apparatus was dropped upstream. Surviving erased marks load as `LOST` and bracketed readings as `UNCLEAR`; SigLA (`aegean.load("sigla")`) adds 802 palaeographic documents with typology, dimensions, periods, word division, and ideograms. | SigLA integration complete. Remaining limit: SigLA omits cardinal-numeral values; use bundled GORILA for accounting. |
 | Bundled Linear B has 18 sample tablets and 149 source-attested Greek bridge entries (curated core plus Wiktionary equations). Many Mycenaean forms lack a clear alphabetic Greek descendant. | Full 5,932-tablet corpus available via `aegean.load("damos")`; bridge entries expand via verified contributions. |
 | Bundled Cypriot lexicon has 52 source-cited entries (Idalion, Kurion, and Marion; Eteocypriot Amathus stays at 0/193 false positives). | Expands via verified contributions from published ICS/IG XV 1 readings. |
-| Scansion covers dactylic hexameter, elegiac pentameter, iambic trimeter (with resolution), and aeolic lyric (glyconic, pherecratean, sapphic, alcaic). Synizesis fires only on words in a curated lexicon; unlisted lines decline instead of guessing. | Remaining limit: non-aeolic lyric (dactylo-epitrite, free astrophic). See [Meters](Meters). |
+| Scansion covers dactylic hexameter, elegiac pentameter, iambic trimeter (with resolution), and aeolic lyric (glyconic, pherecratean, sapphic, alcaic). Synizesis fires only on words in a curated lexicon; unlisted lines return an unscanned diagnostic. | Remaining limit: non-aeolic lyric (dactylo-epitrite, free astrophic). See [Meters](Meters). |
 | Offline rule morphology misses irregular, third-declension, and contract paradigms and does not restore accents on reconstructed lemmas. | Covered by treebank and neural tiers; opt-in UniMorph paradigms (`greek.use_paradigms()`, CC BY-SA) cover irregular and third-declension nominals (NT lemma 66.98% → 71.21%, leaving ambiguous and capitalized forms unguessed); offline verbs remain rule-based. |
 | Syllabification exceptions list dictionary headwords; inflected compounds fall back to phonotactic rules. | One-line, test-enforced additions via [CONTRIBUTING](https://github.com/ryanpavlicek/pyaegean/blob/main/CONTRIBUTING.md). |
 | Dense semantic search and intertextual parallels (`grc-embed-v1`) require `[neural]`, a ~115 MB download, and `float16` vector sidecars under `PYAEGEAN_CACHE/embed/`. Pure dense retrieval trails diacritic-folded lexical search on verbatim Greek quotations and rare n-grams. | Use `mode="hybrid"` (Reciprocal Rank Fusion with FTS5) for Greek-to-Greek search; see [Benchmarks](Benchmarks#dense-semantic-and-intertextual-retrieval-grc-embed-v1). |
-| Syntactic search, grammatical construction recognition (`recognize_constructions`), SVG diagrams, and valency-frame sense narrowing (`narrow_lexicon_senses`) operate over parsed tokens rather than raw unparsed text. | Six pre-parsed SQLite syntax databases (`nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db`, `apostolic-fathers-syntax-db`, `patristic-core-syntax-db`, `hellenistic-imperial-syntax-db`; 5.10M tokens) are available on demand via `aegean library install syntax`; for other texts activate `use_neural_pipeline()` or load a parsed CoNLL-U / SQLite corpus. `narrow_lexicon_senses()` is a reading aid rather than automated word-sense disambiguation and leaves full entries intact. |
-| Cross-sentence pro-drop subject recovery and pronoun anaphora tracking (`greek.track_discourse`) are heuristic analyses over parsed text. | Always tagged `exploratory=True`; treat links and entity chains as hypotheses rather than verified philological ground truth. |
+| Syntactic search, grammatical construction recognition (`recognize_constructions`), SVG diagrams, and valency-frame sense narrowing (`narrow_lexicon_senses`) require parsed tokens. | Six pre-parsed SQLite syntax databases (`nt-syntax-db`, `lxx-syntax-db`, `classical-core-syntax-db`, `apostolic-fathers-syntax-db`, `patristic-core-syntax-db`, `hellenistic-imperial-syntax-db`; 5.10M tokens) are available on demand via `aegean library install syntax`; for other texts activate `use_neural_pipeline()` or load a parsed CoNLL-U / SQLite corpus. `narrow_lexicon_senses()` ranks candidate glosses as a reading aid and leaves full lexicon entries intact. |
+| Cross-sentence pro-drop subject recovery and pronoun anaphora tracking (`greek.track_discourse`) are heuristic analyses over parsed text. | Always tagged `exploratory=True`; links and entity chains are unverified hypotheses requiring human review. |
 | Epigraphic and papyrological lacuna restoration (`grc-restore-v1`) requires `[neural]`, a ~134 MB download, and an exact target character length (1 to 20 NFC characters); damaged contexts with ambiguous or unknown span lengths require trying multiple lengths. | Always tagged `exploratory=True`; every proposal is a ranked philological hypothesis requiring specialist verification against parallels, letter traces, and stoichedon spacing. See [Benchmarks](Benchmarks#exploratory-epigraphic-and-papyrological-lacuna-restoration-grc-restore-v1). |
 | Local Ancient Greek translation (`pyaegean-grc-gemma4-12b`) requires a 6.90 to 11.83 GiB GGUF download (`aegean ai local-setup --download`) and a local runner (Ollama, LM Studio, `llama-server`, or optional `pyaegean[local-mt]`). Quality varies across registers and degrades on damaged, elliptical, or specialized technical passages. | Always tagged `exploratory=True`; drafts aid reading and comparison alongside primary editions and lexica. See [Benchmarks](Benchmarks#exploratory-local-ancient-greek-translation-pyaegean-grc-gemma4-12b). |
 
@@ -297,7 +298,7 @@ These choices are intentional architectural boundaries:
 
 - **Zero-dependency core.** `import aegean` requires only the Python standard
   library. Heavy packages install behind opt-in extras, and large models or
-  corpora fetch to cache rather than shipping in the wheel:
+  corpora download to the local cache on demand so the wheel stays small:
 
   | Extra | Dependencies | Enables |
   | --- | --- | --- |
@@ -309,8 +310,9 @@ These choices are intentional architectural boundaries:
   | `anthropic` / `openai` / `gemini` / `grok` / `openrouter` | Provider SDK | Single hosted AI provider |
   | `local` | *(none; stdlib HTTP)* | Local OpenAI-compatible server (Ollama, LM Studio, `llama-server`, vLLM) |
   | `local-mt` | `llama-cpp-python` | Optional in-process GGUF backend for `aegean.translate.translate_local()` |
+  | `research` | `ortools` | Optional integer constraint solver (`backend="cpsat"`) for `aegean.research` |
   | `ai` | All hosted provider SDKs | All hosted AI providers |
-  | `all` | `ai,epidoc,data,cli,mcp,neural` | Combined runtime stack (excludes `local-mt`) |
+  | `all` | `ai,epidoc,data,cli,mcp,neural` | Combined runtime stack (excludes `local-mt` and `research`) |
 
 - **Lossy vs. lossless serialization.** `to_dict()` emits a compact summary for
   quick inspection. Use `Corpus.to_json()` and `Corpus.from_json()` whenever
@@ -326,8 +328,9 @@ These choices are intentional architectural boundaries:
 - **In-memory corpora and streaming boundaries.** Most corpora fit comfortably
   in memory (DAMOS is 5,932 documents). The exception is DDbDP (57,331 papyri),
   which ships as SQLite: query it with `aegean db search ddbdp` or stream it
-  document-by-document with `aegean.db.stream(ddbdp_db())` instead of calling
-  `aegean.load("ddbdp")`. For large workflows, `Corpus.iter_documents` /
+  document-by-document with `aegean.db.stream(ddbdp_db())` to avoid loading the
+  full archive into memory via `aegean.load("ddbdp")`. For large workflows,
+  `Corpus.iter_documents` /
   `iter_tokens` / `iter_words` stream tokens, `greek.iter_analyze_sentences`
   streams pre-tokenized sentences through the neural pipeline, and
   `aegean.db.annotate_sqlite_job` (`aegean db annotate`) writes durable,

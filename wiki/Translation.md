@@ -114,12 +114,12 @@ grounding.
 
 ### Which Greek backend supplies the grounding?
 
-`greek_pipeline=` selects the Greek analyzer explicitly in Python. Omitting it
+`greek_pipeline=` selects the Greek analyzer in Python. Omitting it
 uses the module-level default facade: a fresh process starts on the
 zero-dependency baseline, and `greek.use_neural_pipeline()` switches subsequent
 module-level calls to the neural backend. Pass `greek.GreekPipeline()` for an
 isolated baseline or `greek.GreekPipeline.neural()` for an isolated neural
-instance. Explicit instances neither read nor mutate process-global defaults, and
+instance. Dedicated instances neither read nor mutate process-global defaults, and
 the same analyzed token records feed morphology, idiom lemma matching, rarity
 gating, and dictionary lookups.
 
@@ -142,11 +142,11 @@ for that invocation). In Python, `GreekPipeline.neural(variant="default")`
 accepts a variant label (currently only `default` is published; reserved
 labels fail before any provider call with no fallback). By contrast, lower-level
 `aegean.ai.translate` performs no automatic Greek analysis and forwards only
-explicit `grounding=` items.
+caller-passed `grounding=` items.
 
 Pipeline ownership and long-input handling are configured independently.
 `greek_long_input` (CLI `--greek-long-input`) defaults to `"strict"`. `"partial"`
-keeps explicitly marked placeholders and records a coverage degradation;
+keeps marked placeholders and records a coverage degradation;
 `"windowed"` invokes overlapping whole-word reconciliation in the neural pipeline.
 The chosen policy is recorded in runtime provenance and never added to the model
 prompt. Non-Greek or baseline calls reject non-default Greek options with an error.
@@ -201,7 +201,7 @@ the active backend.
 | `"morphology"` (default) | Predicted per-token lemma, POS, case/voice/tense; predicted clause skeleton (predicate, subject, object) from the dependency parse; rare-word flag; idiom glosses. Excludes ordinary dictionary glosses. | General Greek translation with inspectable grammatical evidence. |
 | `"full"` | Everything in `"morphology"` plus concise dictionary glosses gated to rare content words. | Rare, technical, or documentary vocabulary prone to misreading. |
 | `"lemma"` (legacy) | Lemma lines plus gated content-word LSJ glosses. | Compatibility with earlier lemma-only grounding. |
-| `"none"` | No automatic grounding; explicitly passed `grounding=` items are kept. | Bare-text baseline or caller-supplied grounding only. |
+| `"none"` | No automatic grounding; caller-passed `grounding=` items are kept. | Bare-text baseline or caller-supplied grounding only. |
 
 An unrecognized `mode` raises `ValueError` listing the valid modes.
 
@@ -223,7 +223,7 @@ without rarity flags.
 The `"full"` gloss cascade excludes LSJ's first sense because LSJ orders senses
 etymologically, placing archaic meanings first (for example, καιρός, βίος,
 λόγος). If no concise dictionary is loaded (via `greek.use_lexicon("middle-liddell")`
-and peers), `"full"` simply omits gloss lines. See
+and peers), `"full"` omits gloss lines. See
 [AI Layer → Gated LSJ gloss grounding](AI-Layer#gated-lsj-gloss-grounding) for
 gating details and `ai.grounding.content_glosses`.
 
@@ -315,10 +315,10 @@ uncertainty and change notes in labeled output. `style="concise"` prints the
 translation concisely while preserving audit details in `data`, JSON, and
 `trace()`. For structured responses, `r.text` contains only the translation, while
 `r.data` holds `translation`, `uncertainties`, `changes` (with reasons and
-evidence), `raw_response`, and `format_status`. Schema validation verifies output
-shape, not linguistic correctness. A single outer JSON code fence is parsed
-locally; malformed responses remain verbatim with `format_status="unstructured"`
-and trigger no repair call.
+evidence), `raw_response`, and `format_status`. Schema validation checks JSON
+structure alone (it does not assess linguistic correctness). A single outer JSON
+code fence is parsed locally; malformed responses remain verbatim with
+`format_status="unstructured"` and trigger no repair call.
 
 When draft and final responses are both structured, exact text comparison records
 `text_changed` and flags altered wording omitted from the model's change list.
@@ -397,8 +397,8 @@ Display `labeled()` to human readers so the exploratory tag travels with the tex
 "was the word" (the copula ἦν + predicate nominal λόγος; …).
 ```
 
-`trace()` lists every grounding item and its status, and flags ungrounded calls
-explicitly. `grounding_runtime` stores backend configuration, failure policy, and
+`trace()` lists every grounding item and its status, flagging ungrounded calls.
+`grounding_runtime` stores backend configuration, failure policy, and
 stage degradations as post-hoc provenance (while compact backend/coverage items
 may separately appear in prompts). `.to_json()` and `ExploratoryResult.from_dict`
 preserve `exploratory` and provenance on disk. See

@@ -27,9 +27,10 @@ Corpus                          collection of documents + shared context
 
 Four structural rules govern this hierarchy:
 
-- **`lines` stores token indices, not token copies.** Each entry in
-  `document.lines` is a list of indices into `document.tokens`;
-  `document.line_tokens` resolves them into token lists.
+- **`lines` stores integer token indices.** Each entry in
+  `document.lines` is a list of positions indexing into `document.tokens`
+  (avoiding duplicate token copies); `document.line_tokens` resolves them into
+  token lists.
 - **`Token` and `Sign` are frozen dataclasses.** Modify fields via
   `dataclasses.replace`. Each carries one mutable mapping (`Token.annotations`
   and `Sign.attrs`). `Document` is mutable.
@@ -183,7 +184,7 @@ source[tokens[0].alignment.start_char:tokens[0].alignment.end_char] == "α\u0301
 ### Typed editorial forms and model input
 
 `Token.text` holds the display token. When an edition distinguishes diplomatic
-and editorial forms, `Token.form_state` records each layer explicitly:
+and editorial forms, `Token.form_state` records each layer separately:
 
 | Field | Meaning |
 | --- | --- |
@@ -195,8 +196,8 @@ and editorial forms, `Token.form_state` records each layer explicitly:
 | `segments` | Ordered pieces tagged `certain`, `restored`, `unclear`, or `lost`, with optional source references |
 
 `diplomatic`, `regularized`, `normalized`, and `segments` describe source or
-editorial text; `model_input` records computational input rather than a new
-edition reading. `pipeline_tokens()` selects model input deterministically in
+editorial text; `model_input` records computational input and leaves the edition
+text unchanged. `pipeline_tokens()` selects model input deterministically in
 order: explicit `model_input`, `regularized`, `normalized`, `diplomatic`, then
 `Token.text`. The resulting `TokenRecord` retains `form_state` and records
 operations applied during inference (such as NFC normalization).
@@ -208,10 +209,10 @@ byte-identical XML.
 
 ### Lossless CoNLL-U structural model
 
-Treebank files use a dedicated model (`greek.UDDocument`) rather than forcing
-non-word rows into `Corpus.Token`. `UDSentence.rows` and `UDSentence.items`
-retain ordered comments, complete ten-column CoNLL-U rows, `UDMultiwordToken`
-ranges, `UDEmptyNode` entries, enhanced dependencies, and ordered MISC entries.
+Treebank files use a dedicated model (`greek.UDDocument`) so non-word rows stay
+outside `Corpus.Token`. `UDSentence.rows` and `UDSentence.items` retain ordered
+comments, complete ten-column CoNLL-U rows, `UDMultiwordToken` ranges,
+`UDEmptyNode` entries, enhanced dependencies, and ordered MISC entries.
 Integer-ID syntactic words remain exposed on `UDSentence.tokens`, with the
 mapping recorded on `UDSentence.projection`.
 
@@ -282,11 +283,11 @@ human decision (`user`).
 | `upos` | Universal POS tag |
 | `lemma` | Predicted or resolved lemma |
 | `lemma_source` | `LemmaSource` evidence class |
-| `lemma_resolved` | `True` when a lemma decision exists rather than a surface fallback |
+| `lemma_resolved` | `True` when an analyzer resolved a lemma (`False` for surface or unresolved fallbacks) |
 | `lemma_verified` | `True` only for an imported human lemma correction (`user`) |
 | `review_recommended` | `True` when `lemma_source` is `identity` or `unresolved` |
 | `head` | `index` of syntactic head (`0` = root, `None` = unparsed) |
-| `relation` | Dependency relation label (named `relation`, not `deprel`) |
+| `relation` | Dependency relation label (attribute name `relation`; token annotations use `deprel`) |
 | `xpos`, `feats` | 9-character positional tag and UD FEATS (neural pipeline only) |
 | `lemma_known` | Deprecated alias for `lemma_resolved` |
 | `lemma_source_path` | Neural lemma composition route (`lookup_form_upos`, `lookup_form`, `edit_script`, `lookup_lower_fallback`, or `identity_fallback`) |
@@ -332,11 +333,11 @@ sample size, and measured ECE/Brier score) or unavailable with a reason code
 `unsupported_domain`, or `confidence_unavailable`). An unavailable entry means
 no calibrated estimate exists (distinct from a probability of zero).
 
-`confidence_domain=` is supplied explicitly by the caller (pyaegean never
-infers a domain automatically). `greek.use_calibration_registry()` activates the bundled
+The caller supplies `confidence_domain=` (pyaegean never infers a domain
+automatically). `greek.use_calibration_registry()` activates the bundled
 Schema-2 `CalibrationRegistry` covering all six tasks across `literary` and
 `documentary_native` domains; lookup prefers exact source/domain entries and
-uses a broader entry only if explicitly marked as a fallback. Passing a
+uses a broader entry only when it is marked as a fallback. Passing a
 caller-defined `AbstentionPolicy` via `confidence_policy=` yields `accept`,
 `review`, or `unavailable` along with `policy_sha256`. Schema-4
 `AnalysisReceipt` records calibration/policy hashes, runtime-variant evidence,
@@ -386,11 +387,11 @@ parsing and neural runtime details.
 ## 5. `fingerprint()` and `copy()`
 
 `corpus.fingerprint()` computes a length-prefixed SHA-256 over all token-level
-analysable content: `script_id`, data identity (`provenance.data_version` when
-it names the dataset rather than a package release), document IDs, every token's
-`text`, `kind`, `status`, `signs`, `glyphs`, `alt`, `annotations`, optional
-`alignment` and `form_state`, and `subset:`/`merged:`/`appended:` provenance
-notes. It excludes document metadata (`site`, `period`, ...), `lines`,
+analysable content: `script_id`, dataset identity (`provenance.data_version`
+when it pins a dataset snapshot; package release versions are ignored), document
+IDs, every token's `text`, `kind`, `status`, `signs`, `glyphs`, `alt`,
+`annotations`, optional `alignment` and `form_state`, and
+`subset:`/`merged:`/`appended:` provenance notes. It excludes document metadata (`site`, `period`, ...), `lines`,
 `line_no`, `position`, translations, transcriptions, and the installed package
 version. Two corpora with the same fingerprint have identical analysable token
 streams, so `aegean.cache` uses it as its cache key.
@@ -557,8 +558,8 @@ Pavlicek, R. (2026). Inscriptions from My Site.
 registered instance clean: True
 ```
 
-To add a new script rather than a new corpus, subclass `aegean.core.Script`,
-call `register()`, and register a loader (see [Architecture](Architecture)).
+To add a new writing system, subclass `aegean.core.Script`, call `register()`,
+and register a loader (see [Architecture](Architecture)).
 
 ### 7.3 Adding annotations and review round-tripping
 
@@ -639,8 +640,8 @@ token text mismatch. See [When the Tool Is Wrong](When-the-Tool-Is-Wrong).
 
 ### 7.4 Invariants for hand-constructed corpora
 
-When building `Document` and `Token` objects directly instead of via
-`from_records`:
+When constructing `Document` and `Token` objects directly (bypassing
+`from_records`):
 
 - **Valid `lines` indices.** Every index must satisfy `0 ≤ i < len(tokens)`.
   JSON and SQLite readers reject out-of-range indices on load; in-memory

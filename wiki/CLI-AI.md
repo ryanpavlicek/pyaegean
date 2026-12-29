@@ -51,10 +51,12 @@ SHA-256-pinned `pyaegean-grc-gemma4-12b` GGUF quantizations (`Q4_K_M` 6.90 GiB,
 `Q5_K_M` 7.98 GiB default, `Q6_K` 9.14 GiB, `Q8_0` 11.83 GiB), downloads a
 verified GGUF on request (`--download`), emits an Ollama `Modelfile`
 (`--modelfile`), and can register the downloaded GGUF directly inside Ollama
-with `--ollama` (optional `--model-name`). `translate-local` builds a strictly
-offline morphosyntactic and lexical prompt from cached `grc-joint-v4` plus
-Autenrieth / Middle Liddell / Dodson (falling back to the zero-dependency
-baseline when `grc-joint-v4` is absent) and auto-routes to a running loopback
+with `--ollama` (optional `--model-name`). `translate-local` builds an offline
+morphosyntactic and lexical prompt from cached `grc-joint-v4` plus all six
+cached offline lexica (`Dodson`, `Abbott-Smith`, `Cunliffe`, `Autenrieth`,
+`Middle Liddell`, `LSJ`) and epic/discourse hints matching
+`pyaegean-grc-gemma4-12b` `v3` (falling back to the zero-dependency baseline
+when `grc-joint-v4` is absent) and auto-routes to a running loopback
 server or optional in-process `llama-cpp-python` (`pyaegean[local-mt]`). Pass
 `--style modern|traditional` to select clear modern or traditional/literary
 English, `--notes` (`--study-notes`) to append offline plain-English grammar
@@ -135,9 +137,10 @@ aegean ai translate "ἐν ἀρχῇ ἦν ὁ λόγος" --provider openroute
 For structured responses, `text` holds the translation alone, while `data` keeps
 `translation`, `uncertainties`, and `changes` (`before`, `after`, `reason`,
 `evidence`, all model-reported). `raw_response` preserves the exact response and
-`format_status` reports its schema status, not linguistic accuracy. Malformed or
-incomplete responses are kept verbatim with an explicit warning that structured
-audit fields are unavailable; no extra format-repair calls are made.
+`format_status` reports schema validity alone (it does not assess linguistic
+accuracy). Malformed or incomplete responses are kept verbatim with a warning
+that structured audit fields are unavailable; no extra format-repair calls are
+made.
 
 With `--verify`, `draft` stores the initial result, notes, and provenance.
 Omitting a draft uncertainty from final notes does not mean it was resolved. For
@@ -145,7 +148,7 @@ consistent structured draft/final pairs, `text_changed` compares exact wording
 and `change_report_status` flags unreported text differences without assessing
 meaning or quality. Raw or inconsistent drafts are marked `not_comparable`.
 
-Baseline coverage and degraded grounding are recorded explicitly. Activating
+Baseline coverage and degraded grounding are recorded in provenance. Activating
 neural analysis provides contextual predictions and a dependency parse, though
 neither is authoritative.
 
@@ -291,15 +294,17 @@ More pipelines appear on [Recipes](Recipes).
 ## Notes and limits
 
 - **The AI layer is exploratory.** Translations, glosses, and hypotheses for
-  undeciphered material are labeled model output with grounding, not findings.
-  Linear A and Cypro-Minoan remain undeciphered. See [Limitations](Limitations).
+  undeciphered material are labeled model outputs with grounding evidence and
+  remain speculative leads for human review. Linear A and Cypro-Minoan remain
+  undeciphered. See [Limitations](Limitations).
 - **Heavy commands download on first use.** `--neural`, `greek work`,
   `greek eval`, `gloss`, and hosted corpora fetch data into the local cache on
   first use (with a stderr notice) and run offline afterward. Pre-fetch with
   `aegean library install` or `aegean setup` before going offline.
-- **`--json` is the scripting contract.** Parse `--json` output with `jq`, not
-  formatted terminal tables. `--limit`/`--top` cap JSON lists too (`0` lifts the
-  cap); payloads carrying totals (`matched`) keep the untruncated total.
+- **`--json` is the scripting contract.** Use `--json` with `jq` in scripts;
+  formatted terminal tables are meant for human reading. `--limit`/`--top` cap
+  JSON lists too (`0` lifts the cap); payloads carrying totals (`matched`) keep
+  the untruncated total.
 - **Meter and accuracy bounds.** Lyric meters beyond the fixed Aeolic templates
   are out of scope, and trainable backends have measured accuracy limits: see
   [Meters](Meters) and [Limitations](Limitations#measured-accuracy-boundaries).

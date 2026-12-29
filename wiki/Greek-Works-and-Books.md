@@ -36,7 +36,10 @@ Four loaders cover the Greek text collections:
 
 Each path caches fetched files locally for subsequent offline use and returns a
 standard `Corpus`. Every analysis stage on [Greek NLP](Greek-NLP) runs directly
-on the result.
+on the result. For versioned
+[Ancient Greek Library](https://pyaegean.xyz/ancient-greek-library/) reading
+editions and paired English witnesses (`aegean.agl.search`, `aegean.agl.fetch`,
+or `aegean.open("agl:...")`), use `aegean.agl`.
 
 > **Work IDs work anywhere a corpus is accepted.** Commands taking a `CORPUS`
 > argument accept a registered corpus ID (`lineara`, `nt`, `lxx`, …), an Open
@@ -343,8 +346,7 @@ greek.load_work("tlg0016.tlg001", ref="1.2")   # Herodotus, Book 1, Chapter 2
 ### Citation schemes: how a work is addressed
 
 Every `ref` resolves against the work's declared TEI `<refsDecl>` citation
-scheme. pyaegean reads the hierarchy directly from each edition's XML header
-rather than guessing by author:
+scheme, read directly from each edition's XML header:
 
 | Genre | Typical levels | Example `ref` | Verified work |
 |-------|----------------|---------------|---------------|
@@ -449,7 +451,7 @@ stored in `doc.meta.notes`, preserving apparatus information without polluting
 lexical counts.
 
 `Document.source_text` holds the whitespace-normalized selected TEI reading
-(rather than raw XML bytes), and tokens retain aligned source spans,
+(decoded text without raw XML markup), and tokens retain aligned source spans,
 punctuation, foreign text, and numerals. Use `doc.words` for lexical analysis.
 Dramatic speaker labels are preserved as `UNKNOWN` tokens excluded from word
 counts, with `who`, `speaker_label`, and `speech_id` annotations retaining their
@@ -689,9 +691,9 @@ bible.load_witness("P66", "John", "1.1-5")     # early NT manuscript witness
 
 Signature: `bible.load_nt(book=None, ref=None, *, edition="nestle1904",
 offline=False, force=False)`. Passing `ref` without `book` raises `ValueError`.
-Unavailable chapters or out-of-range endpoints raise an error instead of
-returning a truncated passage, and `corpus.cite()` records the canonical book
-and exact loaded extent.
+Unavailable chapters or out-of-range endpoints raise an error (pyaegean never
+silently returns a truncated passage), and `corpus.cite()` records the canonical
+book and exact loaded extent.
 
 ### Per-token annotation fields (Nestle 1904)
 
@@ -846,8 +848,8 @@ requests during large-scale discovery:
 | `PYAEGEAN_NT_CORPUS_URL` | Point `bible.load_nt()` at an alternate NT corpus asset |
 | `PYAEGEAN_GITHUB_TOKEN` / `GITHUB_TOKEN` | Authenticate first-time work discovery (unauthenticated GitHub API limit is 60 req/hour) |
 
-Classical TEI files are fetched directly from upstream into the local cache
-rather than bundled or re-hosted. The full NT is a separately hosted asset, with
+Classical TEI files are fetched directly from upstream into the local cache and
+are never bundled or re-hosted. The full NT is a separately hosted asset, with
 John 1 and Philemon 1 bundled offline. See
 [Data & Provenance](Data-and-Provenance) for full details.
 
@@ -879,6 +881,7 @@ For broader scope notes, see [Limitations](Limitations).
 ## See also
 
 - [Greek NLP](Greek-NLP): NLP stages applicable to any loaded work
+- [Ancient Greek Library](https://pyaegean.xyz/ancient-greek-library/): versioned on-demand Greek reading editions and paired English witnesses via `aegean.agl`
 - [Greek Visual Browser](Greek-Browser): local zero-dependency Greek corpus reader (`aegean browse`)
 - [New Testament](New-Testament): full `aegean.greek.bible` guide (9 editions, witnesses, Strong's, LXX, commentaries)
 - [CLI: Greek NLP & Review](CLI-Greek) and [CLI: Biblical & Koine Greek](CLI-Bible)

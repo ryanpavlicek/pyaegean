@@ -212,10 +212,10 @@ untouched.
   option regresses literary text and is recommended against.
 - **Lever B** (`greek.use_documentary_lemma_rescue()`) looks up unresolved
   neural lemmas in the guarded seed and paradigm tables only (ending-stripping
-  rules are excluded because they break even on documentary text and regress
-  literary text), recording the result under `SEED` or `PARADIGM` rather than
-  `NEURAL`. For OOV lemmatization on `grc-joint-v4`, use the opt-in weighted
-  OOV reranker above (+1.07 pp on `reg`, +1.53 pp on `orig`).
+  rules are excluded because they break on documentary text and regress
+  literary text), recording recovered lemmas under `SEED` or `PARADIGM`. For
+  OOV lemmatization on `grc-joint-v4`, use the opt-in weighted OOV reranker
+  above (+1.07 pp on `reg`, +1.53 pp on `orig`).
 
 Measured sequentially with full coverage on the pinned fold:
 

@@ -20,18 +20,18 @@ still be wrong; these fields do not certify POS, morphology, or dependencies.
 
 Corpus review records are separate: applying an explicit lemma `accept` decision
 sets the token annotation `lemma_verified=true` while retaining the prediction's
-original source. A lemma correction uses the `user` source. These decisions are
-retained in the corpus annotations and audit history, rather than inferred from
-the pipeline record's source-only property.
+original source. A lemma correction uses the `user` source. The corpus annotations
+and audit history store these decisions directly, independent of the pipeline
+record's source-only property.
 
 `annotate_corpus()` clears prior lemma evidence and neural coverage/warnings on
 each word it re-annotates, then writes fresh evidence when enabled; pass
 `with_dependencies=True` to store syntactic heads and relations and
 `with_confidence=True` (with optional `confidence_domain=...`) to store
 calibrated confidence for risk-prioritized review queues. Custom `tag_sentence`
-callbacks carry no evidence class, and `with_evidence=False` leaves these fields
-absent rather than retaining old verification. Historical review records and
-unrelated source annotations remain intact.
+callbacks carry no evidence class, and `with_evidence=False` clears these fields
+so stale verification metadata is never carried over. Historical review records
+and unrelated source annotations remain intact.
 
 ## Neural runtime variants
 
@@ -41,7 +41,7 @@ one record without fetching a model. `default` resolves to the current `grc-join
 makes no speed or size claim. `fast`, `compact`, and `balanced` are reserved until a qualified
 successor artifact earns the corresponding operational label.
 
-Select explicitly with `use_neural_pipeline(variant=...)` or
+Select a variant with `use_neural_pipeline(variant=...)` or
 `GreekPipeline.neural(variant=...)`. An unavailable label fails before dependency probing,
 network access, or cache mutation and never falls back. `GreekPipelineConfig` schema 2 and
 `AnalysisReceipt` schema 4 bind the selected label and registry digest; non-default available

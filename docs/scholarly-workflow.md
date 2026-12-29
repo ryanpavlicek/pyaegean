@@ -21,8 +21,8 @@ counts. `token_view="words"` retains word tokens only, without source alignment 
 nonword tokens. File decoding can remove a BOM; decoded-text reconstruction is not a
 promise of original file bytes. Archive the source file and its checksum separately.
 
-Perseus `source_text` is the selected TEI reading, with its documented whitespace
-normalization and apparatus selection, rather than raw XML. Structured speaker
+Perseus `source_text` holds the selected TEI reading after its documented
+whitespace normalization and apparatus selection, stripped of raw XML markup. Structured speaker
 labels retain their role and speech context. EpiDoc imports preserve supported
 typed editorial forms and numeric carrier `@value`; semantic XML export does not
 preserve arbitrary XML layout or every attribute. JSON and SQLite preserve the
@@ -42,7 +42,7 @@ print(pipeline.config.to_dict())
 The no-extra baseline provides lightweight rule and lookup analysis. Neural
 outputs are still model predictions even when a dependency tree is well-formed,
 so keep the pipeline configuration and analysis receipts alongside exported
-results. Choose a long-input policy explicitly and check token coverage on long
+results. Set a long-input policy and check token coverage on long
 passages.
 Two opt-in neural refinements are bundled without changing the default `grc-joint-v4`
 weights: `greek.use_oov_lemma_reranker(config="weighted")` recovers unfamiliar, poetic,
@@ -72,7 +72,7 @@ deterministic rule output from exploratory inference:
 - **Diagrams and exploratory discourse:** `greek.diagram_sentence()` renders
   zero-dependency SVG dependency arc and clause-indentation diagrams (`light`, `dark`,
   and `print` themes), while `greek.track_discourse()` proposes cross-sentence pro-drop
-  subjects, pronoun anaphora links, and entity chains explicitly labeled
+  subjects, pronoun anaphora links, and entity chains tagged
   `exploratory=True`.
 - **Scholarly exports and interactive workspace:** `aegean.io.export_scholarly_handout()`
   (`export_latex`, `export_markdown`, `export_docx`, `export_bibtex`; CLI:

@@ -291,7 +291,7 @@ addressed directly:
   convention or encoding differences (coordinator pos-code 5.01, common-gender `c` vs.
   specific gender 5.69, literal `_` vs. `-` 2.61; forgiving those three put `v3` XPOS at
   90.50%, leaving 9.50 points of real morphology error). Version 0.44.0 also fixed the
-  AGDT→UD converter so leaf `APOS` maps to `appos` instead of `cc`. `grc-joint-v4` trained
+  AGDT→UD converter to map leaf `APOS` to `appos` (previously `cc`). `grc-joint-v4` trained
   directly on the fixed conversion, lifting baseline PapyGreek UPOS from 91.53 to 93.77 and
   XPOS from 77.19 to 83.11.
 - **PROIEL (`greek.proiel_convention_report()`, `training/results/proiel-convention-decomp-2026-07-11.json` and `training/results/decoder-v2-remeasure-2026-07-18.json`):**
@@ -496,7 +496,7 @@ six offline lexica and epic/discourse hints on `v3`, with 0/8,577 broken scaffol
 - **Style control, Study Notes, and empty-output guard:** on the 242 Modern-style locked-test
   passages, grounded `v3 Q5_K_M` emits `0.8%` archaic forms (`2/242`; `v3 Q8_0` emits `0.4%`,
   `1/242`) while reaching `51.7%` on the 118 Traditional-style passages. On the 27 unseen Study
-  Notes passages (3 per register), `v3 Q5_K_M` and `v3 Q8_0` each format `27/27` cleanly with zero
+  Notes passages (3 per register), `v3 Q5_K_M` and `v3 Q8_0` each produce `27/27` valid structured notes with zero
   raw UD-tag leaks (`4` and `3` responses hit the `640`-token evaluation cap due to longer
   grammatical notes; `v3 Q4_K_M` formats `26/27`). `translate_local()` and
   `translate_local_stream()` also retain one automatic low-temperature (`0.15`) retry if any

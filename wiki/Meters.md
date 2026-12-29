@@ -92,10 +92,9 @@ dispatcher. The CLI selects the metre with `--meter`.
 | `greek.syllable_options(line)` | pre-metrical syllable quantities | — |
 
 `scan_line` and `score_scansion` accept `"hexameter"`, `"pentameter"`, `"trimeter"`,
-or any name in `AEOLIC_LINES`. Unlike `scan_line`, `score_scansion` returns
-`ScansionScore(scans=False, error=...)` on non-fitting lines instead of raising
-`ScansionError`, and reports which curated synizesis or long-by-nature entries
-were used:
+or any name in `AEOLIC_LINES`. Unlike `scan_line`, `score_scansion` never raises
+`ScansionError` on non-fitting lines; it returns `ScansionScore(scans=False, error=...)`
+and reports which curated synizesis or long-by-nature entries were used:
 
 ```python
 sc = greek.score_scansion("μῆνιν ἄειδε θεὰ Πηληϊάδεω Ἀχιλῆος", meter="hexameter")
@@ -144,7 +143,7 @@ aegean greek scan "κείμεθα τοῖς κείνων ῥήμασι πειθ�
 # pentameter: dactyl, spondee, longum, dactyl, dactyl, longum; caesura: —
 ```
 
-Because the central diaeresis is structural rather than a variable word-break,
+Because the central diaeresis sits at a fixed structural boundary,
 `sc.caesura` is `None`.
 
 ### Iambic trimeter
@@ -357,8 +356,8 @@ count and quantity constraints, or `ScansionError` is raised.
 
 **Synizesis** merges two (or three) written vowels into a single metrical
 syllable, such as the `-εω` of `Πηληϊάδεω` in *Iliad* 1.1. Because synizesis is
-lexical rather than predictable from spelling, pyaegean never infers it. Only
-words in a curated synizesis lexicon allow coalescence; any line requiring
+lexical and cannot be predicted from spelling alone, pyaegean never infers it.
+Only words in a curated synizesis lexicon allow coalescence; any line requiring
 synizesis on an unlisted word raises `ScansionError`.
 
 | Word | Coalescing vowels | Basis |
@@ -373,7 +372,7 @@ synizesis on an unlisted word raises `ScansionError`.
 uncoalesced reading first, then curated coalescences independently per occurrence,
 setting `ambiguous=True` if multiple fits succeed. Search is capped at eight
 optional occurrences (256 combinations); lines exceeding that cap raise
-`ScansionError` instead of reporting a fit from a truncated search. General
+`ScansionError` to avoid reporting a fit from a truncated search. General
 syllabification and non-hexameter metres retain the uncoalesced reading of
 optional entries.
 

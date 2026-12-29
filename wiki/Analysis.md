@@ -272,7 +272,8 @@ aegean keyness lineara --site "Haghia Triada" --top 5
 
 `aegean keyness` compares either a metadata slice (`--site`, `--period`,
 `--scribe`, `--support`) against the remainder of its corpus, or against an
-external `--reference` corpus; `--signs` compares signs rather than words.
+external `--reference` corpus; `--signs` switches the comparison unit from words
+to individual signs.
 
 **Bootstrap confidence intervals** (`bootstrap_ci`) compute percentile intervals
 for any corpus statistic by resampling documents with replacement (Efron &
@@ -301,8 +302,8 @@ size and dispersion.
 Pass `view="normalized"` for NFC, lowercase, and final-sigma folding while
 retaining diacritics and iota subscript, or `view="lemma"` to count existing
 lemma annotations (without running an analyzer; tokens lacking lemmas are
-excluded and counted in metadata). `count_unit="document"` counts document
-frequency rather than token frequency. Filtering by `statuses` requires both the
+excluded and counted in metadata). `count_unit="document"` switches from token
+frequency to document frequency. Filtering by `statuses` requires both the
 token status and every typed editorial segment to qualify.
 
 ```python
@@ -353,7 +354,7 @@ round(r.mean_difference, 3), round(r.frac_a, 2)   # (0.5, 0.99)
 `McNemarResult` holds `(b, c, statistic, p_value, method)`;
 `PairedBootstrapResult` holds `(mean_difference, low, high, level, n_resamples,
 frac_a, frac_b)`. Both assume paired items in matching order and measure
-sampling variance only, not dataset representativeness.
+sampling variance alone (they do not establish dataset representativeness).
 
 ## Vocabulary richness and information
 

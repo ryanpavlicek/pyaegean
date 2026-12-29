@@ -3,10 +3,11 @@
 ## Scope
 
 This card describes the data roles behind the shipped `grc-joint-v4` joint pipeline,
-`grc-embed-v1` semantic encoder, and `grc-restore-v1` exploratory lacuna restorer,
-together with their published Greek NLP measurements. It does not describe every corpus
-loadable through pyaegean. The broader catalogue, provenance, and licensing record is the
-wiki's [Data and Provenance](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance)
+`grc-embed-v1` semantic encoder, `grc-restore-v1` exploratory lacuna restorer, and
+`pyaegean-grc-gemma4-12b` `v3` exploratory local Ancient Greek translator, together with
+their published Greek NLP measurements. It does not describe every corpus loadable
+through pyaegean. The broader catalogue, provenance, and licensing record is the wiki's
+[Data and Provenance](https://github.com/ryanpavlicek/pyaegean/wiki/Data-and-Provenance)
 page.
 
 ## Data roles
@@ -18,7 +19,7 @@ page.
 | Training | AGDT, Gorman, Pedalion, plus leakage-filtered open CC-licensed Greek corpora | Continued pretraining, joint tags, morphology, dependency parsing, lemma learning, and 5-teacher silver distillation |
 | Development | UD Ancient Greek Perseus development material and work-disjoint PapyGreek development folds | Early stopping, model selection, OOV reranker weight fitting, calibration fitting, and quantization gating |
 | Primary locked test | UD Ancient Greek Perseus test | In-family report after candidate freeze |
-| Out-of-domain test | UD Ancient Greek PROIEL test | Separate generalization and convention-sensitive report; never a training source |
+| Out-of-domain test | UD Ancient Greek PROIEL test | Separate generalization and convention-sensitive report (excluded from training) |
 | Additional evaluation | Greek New Testament, documentary PapyGreek, a small tragedy fold, Byzantine verse, and DBBE where the task is supported | Domain-specific rows reported separately, with their own tasks and caveats |
 
 ### `grc-embed-v1` (dense semantic and intertextual retrieval)
@@ -37,9 +38,17 @@ page.
 | Development (5,526 spans across 1,856 groups) | Document-disjoint held-out open-licensed epigraphic (991) and papyrological (4,535) spans | Checkpoint selection, temperature calibration, and ONNX quantization/EP parity gating |
 | Locked test (5,725 spans across 1,908 groups + 1,000 diplomatic uppercase view) | Document-disjoint held-out epigraphic (1,127: I.Sicily, IAph2007, IOSPE, EDH) and papyrological (4,598: DDbDP) spans | One-shot CPU restoration report after candidate freeze against an exact-length 5-gram character lexical baseline |
 
-The exact folds, revisions, checksums, token, pair, and span counts, evaluator identity,
-and scoring rules are in [`docs/benchmarks.md`](../docs/benchmarks.md). This summary must
-not be used to substitute one fold for another.
+### `pyaegean-grc-gemma4-12b` `v3` (exploratory local Ancient Greek translation)
+
+| Role | Sources | Use |
+| --- | --- | --- |
+| Training (9 domains) | Open-licensed (Public Domain, CC BY, CC BY-SA) Ancient Greek-to-English parallel corpora spanning documentary papyri and inscriptions, epic verse, drama, history prose, philosophy and oratory, technical and medical prose, patristics, Septuagint Koine, and New Testament Koine; zero NonCommercial (NC) sources | Fine-tuning `google/gemma-4-12B-it` with 8,192 added polytonic Greek BPE tokens (`270,336` total vocabulary), parse-grounded `grc-joint-v4` + six-lexicon prompts, Clear Modern / Traditional style control, and plain-English Study Notes |
+| Development | Work-disjoint held-out development slices (including the 120-passage Hesiod *Theogony* + Homeric Hymns 2–5 contextual epic check) | Checkpoint selection, merge logit parity verification, and prompt/style QA before freeze |
+| Locked test (360 passages across 9 registers and 60 unseen works) | Frozen work-disjoint balanced slice (40 passages per register across all 9 registers and 60 unseen works), plus 27 unseen Study Notes passages (3 per register) and the 35-case Epic and Cross-Genre philological trap suite | One-shot greedy qualification across `Q4_K_M`, `Q5_K_M`, and `Q8_0` against stock `google/gemma-4-12B-it` and prior `v2` (`grc-local-mt-v3-locked-test-qualification-2026-12-29.json`) |
+
+The exact folds, revisions, checksums, token, pair, span, and passage counts,
+evaluator identity, and scoring rules are in [`docs/benchmarks.md`](../docs/benchmarks.md).
+This summary must not be used to substitute one fold for another.
 
 ## Separation and leakage controls
 
@@ -61,11 +70,18 @@ test (5,725) across 55,169 accepted documents. NonCommercial inscription corpora
 IGCyr, Crete) and editorially restored (`[restored]`) text are excluded from targets and
 training contexts.
 
+For `pyaegean-grc-gemma4-12b` `v3`, work-level and text-level isolation enforce zero
+train, development, and locked-test overlap across all 9 registers and 60 unseen works
+(`v2_train_dev_overlap = 0`, `v3_train_work_overlap = 0`, `v3_train_text_overlap = 0`),
+with the raw 360-passage locked-test slice pinned by SHA-256 to match the frozen `v2`
+qualification benchmark.
+
 Development evidence may guide candidate choices. Locked test evidence may not. A
 future candidate is selected against a predeclared development population and policy,
-then evaluated once on the locked matrix after freeze. Historical `grc-joint-v3`
-evidence remains archived and immutable alongside the shipped `grc-joint-v4`,
-`grc-embed-v1`, and `grc-restore-v1` records.
+then evaluated once on the locked matrix after freeze. Historical `grc-joint-v3` and
+`pyaegean-grc-gemma4-12b` `v1`/`v2` records remain archived and immutable alongside the
+shipped `grc-joint-v4`, `grc-embed-v1`, `grc-restore-v1`, and `pyaegean-grc-gemma4-12b`
+`v3` records.
 
 ## Annotation and representation
 
@@ -80,13 +96,19 @@ not interchangeable. Domain reports state which representation was evaluated, an
 documentary results keep regularized and diplomatic-orthography questions separate.
 
 For `grc-embed-v1`, queries and passages are encoded into L2-normalized dense vectors
-truncated at Matryoshka dimensions (`128`, `256`, `384`, `768`). Dense similarity reflects
-trained cross-lingual and thematic alignment rather than exact lexical identity.
+truncated at Matryoshka dimensions (`128`, `256`, `384`, `768`). Dense similarity
+captures trained cross-lingual and thematic alignment, whereas exact string matching
+requires lexical search.
 
 For `grc-restore-v1`, target spans are strictly attested `certain` NFC Greek substrings
 of 1 to 20 characters excised from clean context, evaluated both in polytonic form and in
 uppercase diacritic-folded epigraphic form (`fold_greek_epigraphic`), plus a dedicated
 1,000-span diplomatic uppercase input slice.
+
+For `pyaegean-grc-gemma4-12b` `v3`, inputs are polytonic Greek passages tokenized with
+the extended 270,336-token vocabulary (+8,192 Greek BPE tokens) paired optionally with
+offline `grc-joint-v4` morphosyntactic scaffolds, six offline lexica, epic/discourse
+hints, and target style selectors (`modern` or `traditional`, plus optional Study Notes).
 
 ## Licenses and distribution
 
@@ -95,10 +117,12 @@ uppercase diacritic-folded epigraphic form (`fold_greek_epigraphic`), plus a ded
 | AGDT, Gorman, Pedalion training sources | ShareAlike-compatible training sources; their attribution and license obligations pass to `grc-joint-v4` |
 | `grc-embed-v1` pair sources | Public Domain, CC0, CC BY, and CC BY-SA open-licensed sources only (zero NC data); ShareAlike obligations pass to `grc-embed-v1` |
 | `grc-restore-v1` epigraphic and papyrological sources | CC BY (I.Sicily, IOSPE, IAph2007, DDbDP) and CC BY-SA (EDH) sources only (zero NC data); ShareAlike obligations pass to `grc-restore-v1` |
+| `pyaegean-grc-gemma4-12b` `v3` parallel sources | Public Domain, CC BY, and CC BY-SA open-licensed parallel corpora across 9 domains (zero NC sources) |
 | UD Perseus and PROIEL evaluation folds | CC BY-NC-SA; fetched for research evaluation, never bundled or used for training |
 | `grc-joint-v4` neural bundle | CC BY-SA 4.0; fetched because of size and kept outside the Apache-2.0 wheel |
 | `grc-embed-v1` neural bundle | CC BY-SA 4.0; fetched because of size and kept outside the Apache-2.0 wheel |
 | `grc-restore-v1` neural bundle | CC BY-SA 4.0; fetched because of size and kept outside the Apache-2.0 wheel |
+| `pyaegean-grc-gemma4-12b` `v3` GGUF weights | Apache-2.0 (matching `google/gemma-4-12B-it`); hosted on Hugging Face (`ryanpavlicek/pyaegean-grc-gemma4-12b-gguf`) and kept outside the wheel |
 | Project-authored offline review fixture | Included under the project's Apache-2.0 license as an offline regression fixture |
 | Other evaluation sources | Governed by their recorded upstream license and task-specific protocol |
 
@@ -124,6 +148,11 @@ registry, and the source records named by the benchmark protocol.
   request requires a known or hypothesized target length of 1 to 20 NFC characters.
   Non-formulaic proper names, rare local magistracies, and long breaks have high character
   error rates; all outputs are tagged `exploratory=True`.
+- For `pyaegean-grc-gemma4-12b` `v3`, every translation and Study Notes output is tagged
+  `exploratory=True` and functions as a reading draft requiring verification against
+  primary editions and lexica (including syntax, construction labels in free-form notes,
+  proper names, and technical terminology). Reference-based scores (`chrF++`, `BLEU`)
+  vary across registers and reflect lexical overlap with open English translations.
 - Historical corpora reproduce editorial choices and annotation errors as well as
   linguistic evidence.
 - Ancient corpora do not provide demographic balance in the sense expected of modern
@@ -132,13 +161,13 @@ registry, and the source records named by the benchmark protocol.
 
 ## Privacy, sensitive content, and foreseeable harm
 
-The sources are historical texts and scholarly annotations rather than private modern
-records. The main foreseeable harms are epistemic: presenting a model prediction or
-exploratory lacuna restoration as an attested ancient reading, treating a retrieved
-semantic parallel as proof of literary dependence, erasing editorial uncertainty,
-comparing incompatible schemes as if they were identical, or generalizing a prose score
-to an unsupported register. Users should retain source forms and provenance and route
-consequential readings to expert review.
+The sources consist of historical texts and scholarly annotations, with no private modern
+personal records. The main foreseeable harms are epistemic: presenting a model prediction,
+local translation draft, or exploratory lacuna restoration as an attested ancient reading
+or authoritative edition, treating a retrieved semantic parallel as proof of literary
+dependence, erasing editorial uncertainty, comparing incompatible schemes as if they were
+identical, or generalizing a prose score to an unsupported register. Users should retain
+source forms and provenance and route consequential readings to expert review.
 
 ## Maintenance and correction
 

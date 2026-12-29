@@ -64,8 +64,8 @@ reviewed or corrected by a human, and by whom.
 
 Exploratory outputs (Linear A and Cypro-Minoan structural analyses, AI-layer
 hypotheses, and LLM-assisted translations) are marked unverified at the point of
-use. Present them explicitly as computationally assisted hypotheses and keep
-their exploratory status visible in tables and footnotes.
+use. Present them as computationally assisted hypotheses and keep their
+exploratory status visible in tables and footnotes.
 
 ## Packaging citations in a research bundle
 
@@ -102,9 +102,9 @@ For dense semantic retrieval or intertextual parallel studies, also record the
 mode (`semantic` or `hybrid` RRF), and the Matryoshka embedding dimension
 (for example, `dim=256`). For epigraphic or papyrological lacuna hypotheses
 generated with `grc-restore-v1`, record the `grc-restore` asset SHA-256 digest,
-the `domain` (`unknown`, `papyrus`, `epigraphy`, or `diplomatic_upper`), and note
-explicitly that neural restorations are exploratory proposals (`exploratory=True`)
-verified against parallels and physical letter traces rather than attested readings.
+the `domain` (`unknown`, `papyrus`, `epigraphy`, or `diplomatic_upper`), and state
+that neural restorations are exploratory proposals (`exploratory=True`) requiring
+verification against parallels and physical letter traces.
 
 ## See also
 

@@ -68,9 +68,8 @@ pyaegean bundles the 99-sign Unicode inventory and an illustrative sample. See
 ## Writing-system terms
 
 ### Syllabary
-A writing system in which each phonetic sign represents a syllable (`da`, `ku`,
-`pa`) instead of a single consonant or vowel. Linear A, Linear B, Cypriot, and
-Cypro-Minoan are syllabaries.
+A writing system in which each phonetic sign represents a full syllable (`da`,
+`ku`, `pa`). Linear A, Linear B, Cypriot, and Cypro-Minoan are syllabaries.
 
 ### Syllabogram
 A single phonetic sign in a syllabary. Look up signs in any script inventory:
@@ -88,10 +87,10 @@ aegean sign cypriot PA --json
 ```
 
 ### Ideogram / Logogram
-A sign standing for a commodity, object, or concept (for example, wine, olive
-oil, or livestock on an accounting tablet) rather than a phonetic syllable. The
-two terms are used interchangeably in pyaegean. Parsed Aegean documents keep
-logograms separate from spelled words:
+A sign representing a whole commodity, object, or concept (such as wine, olive
+oil, or livestock on an accounting tablet). The two terms are used
+interchangeably in pyaegean. Parsed Aegean documents keep logograms separate
+from spelled words:
 
 ```python
 import aegean
@@ -467,7 +466,7 @@ model. See [AI Layer](AI-Layer).
 
 - **Linear A and Cypro-Minoan are undeciphered.** Sign identities are
   established, while the underlying languages are unknown; pyaegean does not
-  translate them, and AI hypotheses are explicitly speculative.
+  translate them, and AI hypotheses are marked speculative.
 - **Sound values are provisional** for undeciphered scripts. Even for
   deciphered scripts (Linear B, Cypriot), the bridge returns only attested
   readings.

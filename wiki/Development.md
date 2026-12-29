@@ -1,8 +1,8 @@
 # Development
 
 This page covers contributing to pyaegean: building from source, running CI
-checks locally, and adding corpora, sign values, or lexicon entries. To use the
-toolkit rather than modify it, start with [Getting Started](Getting-Started).
+checks locally, and adding corpora, sign values, or lexicon entries. If you
+only want to use the toolkit, start with [Getting Started](Getting-Started).
 
 Many useful contributions are small, well-scoped data updates (a sign value, a
 syllabic Greek equation, or a syllabification exception), each with a JSON file
@@ -26,8 +26,8 @@ pip install -e ".[dev]"
 ```
 
 For full-stack work including the neural Greek pipeline, install
-`pip install -e ".[dev,all]"` (`[all]` includes `[neural]`; `[local-mt]` stays a
-separate optional extra for in-process GGUF loading).
+`pip install -e ".[dev,all]"` (`[all]` includes `[neural]`; `[local-mt]` and
+`[research]` stay separate optional extras).
 
 The default `pytest` run excludes `released_wheel` and `neural_integration`
 markers while running core schemas, bundles, CLI and browser behavior, lazy
@@ -89,8 +89,8 @@ python scripts/check_footprint.py --wheel "dist/*.whl" --sdist "dist/*.tar.gz"
 ```
 
 Pinned remote assets (release archives and commit-pinned upstream sources) are
-checked weekly by `.github/workflows/assets.yml` rather than per PR. Run them
-locally anytime:
+checked weekly by `.github/workflows/assets.yml`, outside the per-PR workflow.
+Run them locally anytime:
 
 ```bash
 python scripts/check_assets.py                 # verify every pinned URL resolves
@@ -525,6 +525,7 @@ src/aegean/
                cyprominoan/{loader,inventory}  (undeciphered — signs only)
   analysis/    accounting align collocation commodity compare distance morphology
                patterns query significance stats structure
+  research/    accounts controls evidence inference validation + __main__.py (Linear A research studies; optional [research] OR-Tools)
   greek/       normalize tokenize transliterate syllabify accent prosody meter phonology pos
                morphology lemmatize pipeline treebank lexicon lexicons paradigms syntax
                joint _v4_codec _ort mst udfeats lemma_rerank documentary confidence calibrate
@@ -533,6 +534,7 @@ src/aegean/
                bible/{_catalogs,_editions,_lxx,_mes,_strongs,_study,_witnesses}
                proiel ud papygreek dbbe verse_eval nt_eval benchmark
   io/          text epidoc tabular workbench review interop scholarly_export
+  agl.py       Ancient Greek Library v1 catalog and versioned reading client (+ _agl_store.py)
   bundle.py    zero-dep portable SHA-256 research bundles (aegean-research-bundle/1)
   library.py   pack/corpus/work/model library manager (+ _setup.py staged setup)
   browser/     `aegean browse` zero-dep loopback Greek visual corpus browser (+ _workspace)
@@ -556,9 +558,9 @@ docs/          benchmarks.md, methodology.md, large-corpora.md + mkdocs API refe
 
 Wiki pages live under `wiki/` in the main repository and sync to the GitHub wiki
 automatically via `.github/workflows/wiki.yml` on push to `main`. Edit Markdown
-files in git instead of the GitHub wiki web editor, which the next sync
-overwrites. The mkdocs API reference lives under `docs/` (built with the
-`[docs]` extra) and publishes to GitHub Pages.
+files in git; edits made in the GitHub wiki web editor are overwritten on the
+next sync. The mkdocs API reference lives under `docs/` (built with the `[docs]`
+extra) and publishes to GitHub Pages.
 
 ---
 
@@ -570,9 +572,9 @@ overwrites. The mkdocs API reference lives under `docs/` (built with the
 - **Check CI after local passes.** Width-sensitive tests (such as CLI `--help`
   rendering) can differ between local terminals and CI runners.
 - **Heavy and network-dependent tests** (neural models, AI providers, large
-  corpus fetches) run in opt-in markers or dedicated CI jobs rather than the fast
-  local gate.
-- **Label exploratory work explicitly.** Linear A and Cypro-Minoan are
+  corpus fetches) run under opt-in markers or dedicated CI jobs, outside the
+  fast local gate.
+- **Label exploratory work clearly.** Linear A and Cypro-Minoan are
   undeciphered; sign sound values carry confidence weights, and decipherment,
   cross-linguistic, and AI outputs must carry caveats
   ([Limitations](Limitations)).

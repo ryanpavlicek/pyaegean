@@ -78,7 +78,7 @@ annotations from their source editions.
 - **Web demo (no install):** run the 12-card Pyodide showcase in your browser at **[pyaegean.xyz/demo](https://pyaegean.xyz/demo/)**.
 - **Notebooks:** [![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/ryanpavlicek/pyaegean/blob/main/notebooks/getting-started.ipynb) or try the 5-minute offline quickstart in [`notebooks/quickstart-offline.ipynb`](https://github.com/ryanpavlicek/pyaegean/blob/main/notebooks/quickstart-offline.ipynb).
 - **Local visual workspaces:** run `aegean browse "Iliad 1.1-5"` or `aegean browse "John 1:1-18"` (or `aegean.browser.serve("John 1:1-18")` with zero extras) to open the local Greek reader, lexicon inspector, syntax diagrams, and Library Explorer in your browser, or `aegean workbench` to launch the Linear A Research Workbench.
-- **Linear A research** · Open the Evidence Lab in Workbench 3.4.0. Run `python -m aegean.research --out study.json --database study.sqlite` for grouped sign predictions, accounting tests and known-script controls. See the [research guide](docs/linear-a-research.md) for the optional solver and review imports.
+- **Linear A research:** open the Evidence Lab in Workbench 3.4.0, or run `python -m aegean.research --out study.json --database study.sqlite` for grouped sign predictions, accounting tests, and known-script controls. See the [research guide](docs/linear-a-research.md) for the optional solver and review imports.
 - **Guided walkthroughs:** follow **[Getting Started](https://github.com/ryanpavlicek/pyaegean/wiki/Getting-Started)** (no programming background assumed), **[Tutorial](https://github.com/ryanpavlicek/pyaegean/wiki/Tutorial)**, or the **[CLI Cheatsheet](https://github.com/ryanpavlicek/pyaegean/wiki/CLI-Cheatsheet)**.
 
 ### Optional extras
@@ -90,10 +90,11 @@ annotations from their source editions.
 | `pip install "pyaegean[neural]"` | Local CPU/GPU ONNX models (`grc-joint-v4`, `grc-embed-v1`, `grc-restore-v1`, no PyTorch) |
 | `pip install "pyaegean[ai]"` | Cloud AI SDKs (Anthropic, OpenAI, Grok, Gemini, OpenRouter); single-provider extras (`[anthropic]`, `[openai]`, `[grok]`, `[gemini]`, `[openrouter]`) are also available |
 | `pip install "pyaegean[local-mt]"` | Optional in-process `llama-cpp-python` runner for `pyaegean-grc-gemma4-12b` GGUF files (separate from `[all]`) |
+| `pip install "pyaegean[research]"` | Optional Google OR-Tools integer constraint solver (`ortools>=9.12,<10`) for `aegean.research` / `python -m aegean.research` (separate from `[all]`) |
 | `pip install "pyaegean[data]"` | `pandas` DataFrame export (`to_dataframe`) |
 | `pip install "pyaegean[epidoc]"` | `lxml`-accelerated EpiDoc TEI XML parsing |
 | `pip install "pyaegean[mcp]"` | `aegean-mcp` Model Context Protocol server (30 tools) |
-| `pip install "pyaegean[all]"` | Full runtime stack (`[ai,epidoc,data,cli,mcp,neural]`; excludes `[local-mt]`) |
+| `pip install "pyaegean[all]"` | Full runtime stack (`[ai,epidoc,data,cli,mcp,neural]`; excludes `[local-mt]` and `[research]`) |
 
 ## What's included
 

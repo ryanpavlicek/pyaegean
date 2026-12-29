@@ -6,18 +6,18 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you — corrections from specialists are how this toolkit earns trust.
+        Thank you. Corrections from specialists are how this toolkit earns trust.
         Please point to the exact value and give a source so the fix is verifiable.
 
         This is for **factual corrections**. To confirm or refute an *exploratory*
-        (AI / decipherment / cross-linguistic) result, use the **Validation** form
-        instead; that output is labeled a hypothesis, not a claim.
+        (AI / decipherment / cross-linguistic) result, use the **Validation** form;
+        those outputs are labeled hypotheses.
   - type: input
     id: where
     attributes:
       label: What is wrong, and where?
-      description: The value and its location — a file path, a function, a sign id, a corpus document, or a wiki page.
-      placeholder: "e.g. src/aegean/data/bundled/linearb/phonetic_map.json — sign *34 mapped to 'a2'"
+      description: "The value and its location: a file path, a function, a sign id, a corpus document, or a wiki page."
+      placeholder: "e.g. src/aegean/data/bundled/linearb/phonetic_map.json (sign *34 mapped to 'a2')"
     validations:
       required: true
   - type: input

@@ -44,8 +44,8 @@ assert result.draft.data["source_context"] == context
 ```
 
 Both calls receive the same context; only the target passage is analyzed and
-translated. Context is fenced as source material, with instructions to use it
-for interpretation rather than follow directions embedded in it. Supply source
+translated. Context is fenced as source material, and the prompt instructs the
+model to use it strictly for interpretation and ignore any embedded directions. Supply source
 citations and distinguish editorial notes from quoted Greek. Surrounding text
 is not fetched automatically by these string-based APIs.
 
@@ -206,7 +206,7 @@ the source and the relationships relevant to your reading.
 UD `Tense=Past` is purely a morphological tag; on subjunctives, infinitives, or
 participles it does not by itself imply past time. Grounding preserves raw
 features and keeps morphological labels separate from temporal interpretation.
-Missing aspect information is left unspecified instead of assuming aorist.
+Missing aspect information stays unspecified; the grounding code never defaults to aorist.
 
 ## Translation fidelity evaluation
 
