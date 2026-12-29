@@ -6,20 +6,36 @@ All notable changes to pyaegean are documented here. The format follows
 
 ## Unreleased
 
+## 0.86.0 (2026-12-29)
+
 ### Ancient Greek Library
 
-- Discover and fetch the Library's published editions through `aegean.agl`, `aegean.open("agl:…")`, the data API and the Library manager. A catalog update makes a new publication wave available to installed clients.
-- Preserve alternate readings, ambiguous identifiers, range alignment, printed credits and licenses, explicit AI selection and SHA-256 pins for offline use.
+PyAegean now reads published editions directly from the [Ancient Greek Library](https://ancientgreeklibrary.github.io/). Search for a work, select an English translation, or save a catalog version for offline use. The Library can publish new works and translations independently of PyAegean releases.
+
+```python
+import aegean
+
+release = aegean.agl.refresh()
+works = aegean.agl.search("Rhetorius", release=release)
+greek = aegean.open("agl:grws.rhetorius_planets", release=release)
+verse = aegean.open("agl:John", translation="asv", ref="John.1.1", release=release)
+```
+
+- The initial catalog covers 4,493 entries with 1,942 human English selections and 103 separately labeled, opt-in AI draft selections.
+- Use `aegean.agl.crosswalk()` to identify related native records and compare parallel editions. Ambiguous identifiers require an explicit edition choice.
+- Verified downloads retain source credits, licensing, translation ranges and English-only references. Save the release ID and use `offline=True` to repeat an analysis from the cache.
+
+See the [Library guide](https://pyaegean.xyz/ancient-greek-library/) for examples.
 
 ### Linear A research
 
-- Workbench 3.4.0 adds cross-face accounting, grouped reading uncertainty, morphological and contextual studies, sign review, and unpaired known-script tests. Preserve the 3.0.2 archive and the prior URL history.
-- Reconcile five numeral readings, two misplaced transcription lines, ZA17 and the HT154J object link. Include 947 attributed IE-CoR comparison entries, reproducible unpaired controls, a review audit table and object-grouped shared fraction tests.
+- The local installer now provides Linear A Workbench 3.4.0 and retains earlier downloads. The bundled corpus preserves all 1,721 inscriptions with revised support labels, numeral readings, transcription lines and object links.
+- Offline studies now support evidence review in SQLite, accounting across tablet faces, grouped uncertainty estimates, fraction comparisons and known-script controls. See the [research guide](https://github.com/ryanpavlicek/pyaegean/blob/v0.86.0/docs/linear-a-research.md).
 
-- Updated the local Workbench to 3.0.2 and retained the 3.0.1 and 3.0.0 archives. The installer recognizes the new shared source and app release tag. The local file bridge now preserves edition identifiers and rejects contradictory markers. Verify exported accounting states and the full API round trip against the installed app.
+### Greek analysis and translation
 
-- Added an offline study command, an edition-aware evidence database, visual review import, grouped validation, exact ledger constraints and comparative controls. See the [research guide](docs/linear-a-research.md).
-- Updated the bundled Linear A edition and the local Workbench together. Corrected 43 Zakros support labels, preserved all 1,721 records and retained the previous application pin for reproducibility.
+- Corrected aorist tag handling for PROIEL and improved accent-insensitive gloss lookup while preserving breathing distinctions.
+- Improved contextual glosses for epic Greek, including compounds separated by tmesis.
 
 ## 0.85.3 (2026-12-22)
 

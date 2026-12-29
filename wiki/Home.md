@@ -5,10 +5,12 @@ alphabetic Greek, Linear A, Linear B, Cypriot, and Cypro-Minoan. It combines a
 script-agnostic corpus layer, Greek NLP, quantitative analysis tools, grounded
 translation, and an optional multi-provider AI layer.
 
-> **Latest PyPI release: v0.85.3 (beta).** The API may still shift before 1.0.
+> **Latest PyPI release: v0.86.0 (beta).** The API may still shift before 1.0.
 > This wiki documents the current release. See the
 > [changelog](https://github.com/ryanpavlicek/pyaegean/blob/main/CHANGELOG.md)
 > for release history.
+
+[Read Ancient Greek Library editions](https://pyaegean.xyz/ancient-greek-library/) with `aegean.agl`. You can select an English translation and pin a catalog version for offline research.
 
 The opt-in `grc-joint-v4` neural pipeline holds the best published scores in the
 world across every category on the UD Ancient Greek (Perseus) test fold
