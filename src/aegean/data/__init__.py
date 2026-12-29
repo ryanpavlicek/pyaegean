@@ -1149,6 +1149,9 @@ def fetch(
 ) -> pathlib.Path:
     """Download a registered remote dataset into the cache and return its path.
 
+    An agl: ID returns the verified Library Greek .json.gz path. Its version
+    is a catalog SHA-256. For translated readings use aegean.agl.fetch.
+
     Verifies the sha256 when one is pinned, downloads atomically, and is a no-op
     when the cache already holds it. An interrupted download keeps its ``.part``
     file and the next call resumes from it (an HTTP Range request) instead of
@@ -1182,6 +1185,13 @@ def fetch(
     URLs, an unknown version, checksum mismatches, unsafe archives, or network
     failures, never silently and never blocking ``import``.
     """
+    if name.lower().startswith("agl:"):
+        from .. import agl
+
+        try:
+            return agl.fetch(name, release=version, force=force, abort=abort, progress=progress).path
+        except (ValueError, KeyError) as exc:
+            raise DataNotAvailableError(str(exc)) from exc
     spec = _REMOTE.get(name)
     if spec is None:
         raise DataNotAvailableError(f"unknown dataset {name!r}; known: {sorted(_REMOTE)}")

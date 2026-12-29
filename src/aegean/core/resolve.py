@@ -154,6 +154,9 @@ def read_corpus(spec: str) -> "Corpus":
 
     from .corpus import Corpus
 
+    if spec.strip().lower().startswith("agl:"):
+        return open_corpus(spec)
+
     # 1. stdin / inline JSON
     if spec == "-":
         import sys
@@ -263,8 +266,13 @@ def open_corpus(
     ref: str | None = None,
     edition: str | None = None,
     offline: bool = False,
+    translation: str | None = None,
+    release: str | None = None,
 ) -> "Corpus":
     """Universal front-door loader for any pyaegean text source.
+
+    Prefix a Library identifier with agl: to select its published reading. Use
+    translation= for English and release= for a Library catalog SHA-256.
 
     Resolves in order:
 
@@ -284,6 +292,15 @@ def open_corpus(
     raw = str(spec).strip()
     if not raw:
         raise CorpusNotFound("corpus spec must be non-empty")
+
+    if raw.lower().startswith("agl:"):
+        from ..agl import fetch
+
+        if edition is not None:
+            raise ValueError("Select the Greek edition by agl: identifier and English with translation=")
+        return fetch(raw, translation=translation, release=release, offline=offline).corpus(ref)
+    if translation is not None or release is not None:
+        raise ValueError("translation= and release= apply to agl: editions only")
 
     # Local EpiDoc XML convenience
     p = Path(raw)

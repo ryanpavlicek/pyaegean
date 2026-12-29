@@ -6,6 +6,11 @@ All notable changes to pyaegean are documented here. The format follows
 
 ## Unreleased
 
+### Ancient Greek Library
+
+- Discover and fetch the Library's published editions through `aegean.agl`, `aegean.open("agl:…")`, the data API and the Library manager. A catalog update makes a new publication wave available to installed clients.
+- Preserve alternate readings, ambiguous identifiers, range alignment, printed credits and licenses, explicit AI selection and SHA-256 pins for offline use.
+
 ### Linear A research
 
 - Workbench 3.4.0 adds cross-face accounting, grouped reading uncertainty, morphological and contextual studies, sign review, and unpaired known-script tests. Preserve the 3.0.2 archive and the prior URL history.

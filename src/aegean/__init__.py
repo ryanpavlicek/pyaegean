@@ -44,6 +44,7 @@ from .core import (
 
 if TYPE_CHECKING:
     from . import (
+        agl,
         ai,
         analysis,
         browser,
@@ -62,6 +63,7 @@ if TYPE_CHECKING:
 
 _LAZY_SUBMODULES: frozenset[str] = frozenset(
     {
+        "agl",
         "ai",
         "analysis",
         "browser",
@@ -165,6 +167,7 @@ __all__ = [
     "bundle",
     "cache",
     "greek",
+    "agl",
     "ai",
     "io",
     "library",

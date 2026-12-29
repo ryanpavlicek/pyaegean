@@ -485,6 +485,15 @@ def list_items(
     elif cat in (None, "bible"):
         items.extend(_work_items(installed_only=True, root=root))
 
+    if cat in (None, "work") and (need_all_works or st in ("installed", "downloaded")):
+        from . import agl
+
+        if query and query.strip().lower().startswith("agl:"):
+            items = [agl._item(w, root) for w in agl.search(query, root=root)]
+            query = None  # Already filtered across titles, authors, identifiers and Greek.
+        else:
+            items.extend(agl._discovery(root, {i.id for i in items}, installed_only=not need_all_works))
+
     if cat is not None:
         items = [it for it in items if it.category == cat or cat in it.tags]
 
@@ -544,7 +553,8 @@ def search(
     root: Path | None = None,
 ) -> list[LibraryItem]:
     """Search across all corpora, biblical bundles, literary works, commentaries,
-    lexica, and models."""
+    lexica, and models. Use an agl: prefix to query the live Library catalog.
+    Unprefixed discovery stays offline and includes cached Library additions."""
     q = query.strip()
     if not q:
         return list_items(category=category, status=status, limit=limit, root=root)
@@ -564,6 +574,13 @@ def get_item(identifier: str, *, root: Path | None = None) -> LibraryItem | None
     if not raw:
         return None
     needle = raw.lower()
+    if needle.startswith("agl:"):
+        from . import agl
+
+        try:
+            return agl._item(agl.lookup(raw, root=root), root)
+        except KeyError:
+            return None
 
     # Fast path: bundled & datasets (~55 items, zero catalogue load)
     for it in _bundled_items() + _dataset_items(root=root):
@@ -609,6 +626,8 @@ def resolve_targets(
     targets: str | Sequence[str],
     *,
     root: Path | None = None,
+    release: str | None = None,
+    offline: bool = False,
 ) -> list[LibraryItem]:
     """Resolve one or more user-friendly target strings to canonical :class:`LibraryItem`s.
 
@@ -644,6 +663,12 @@ def resolve_targets(
         if not token:
             continue
         lower = token.lower()
+
+        if lower.startswith("agl:"):
+            from . import agl
+
+            _add(agl._item(agl.lookup(token, release=release, offline=offline, root=root), root))
+            continue
 
         # 1. Named pack
         pack = get_pack(lower)
@@ -754,7 +779,7 @@ def install(
     from .data import _REMOTE, DataNotAvailableError, FetchAborted, _use_store_root, cache_dir, downloaded_bytes, fetch
     from .scripts.greek import perseus
 
-    items = resolve_targets(targets, root=root)
+    items = resolve_targets(targets, root=root, release=version)
     if version is not None and (len(items) != 1 or items[0].asset_name is None):
         raise ValueError("version requires a single remote dataset target")
 
@@ -779,7 +804,7 @@ def install(
                 )
                 continue
 
-            if item.installed and not force and version is None:
+            if item.installed and not force and version is None and item.source != "agl":
                 results.append(
                     InstallResult(
                         id=item.id,
@@ -794,7 +819,7 @@ def install(
             if progress is not None:
                 progress(f"{prefix}downloading {item.id} ({item.size_hint})…")
 
-            if (item.kind == "dataset" or item.source.startswith("collection:")) and item.asset_name is not None:
+            if (item.kind == "dataset" or item.source == "agl" or item.source.startswith("collection:")) and item.asset_name is not None:
                 try:
                     path = fetch(
                         item.asset_name,
@@ -818,13 +843,13 @@ def install(
                     continue
 
                 spec = _REMOTE.get(item.asset_name)
-                nbytes = downloaded_bytes(spec, store_root) if spec is not None else None
+                nbytes: int | None = downloaded_bytes(spec, store_root) if spec is not None else path.stat().st_size
                 results.append(
                     InstallResult(
                         id=item.id,
                         title=item.title,
                         kind=item.kind,
-                        status="installed",
+                        status="already_installed" if item.installed and not force and version is None else "installed",
                         path=str(path),
                         bytes=nbytes,
                     )
@@ -907,7 +932,7 @@ def remove(
         items = [
             it
             for it in list_items(status="downloaded", include_works=True, root=root)
-            if not it.source.startswith("collection:")
+            if not it.source.startswith("collection:") and it.source != "agl"
         ]
         # Also include datasets that only have versioned historical pins cached on disk.
         store_root = cache_dir() if root is None else root
@@ -919,13 +944,19 @@ def remove(
                     items.append(it_obj)
                     seen_assets.add(name)
     elif targets is not None:
-        items = resolve_targets(targets, root=root)
+        items = resolve_targets(targets, root=root, release=version, offline=True)
         if version is not None and (len(items) != 1 or items[0].asset_name is None):
             raise ValueError("version requires a single remote dataset target")
     else:
         raise ValueError("specify at least one target to remove, or pass remove_all=True")
 
     results: list[RemoveResult] = []
+    if remove_all:
+        from . import agl
+
+        reclaimed = agl._clear(root)
+        if reclaimed:
+            results.append(RemoveResult("agl:", "Ancient Greek Library", "work", "removed", reclaimed))
     for item in items:
         if item.kind == "bundled":
             results.append(
@@ -937,6 +968,18 @@ def remove(
                     error="bundled in package wheel; cannot be removed",
                 )
             )
+            continue
+
+        if item.source == "agl":
+            from . import agl
+
+            try:
+                reclaimed = agl._remove(item.id, root, version)
+            except (DataNotAvailableError, OSError) as exc:
+                results.append(RemoveResult(item.id, item.title, item.kind, "failed", error=str(exc)))
+            else:
+                status = "removed" if reclaimed else "not_installed"
+                results.append(RemoveResult(item.id, item.title, item.kind, status, reclaimed))
             continue
 
         if item.kind == "dataset" and item.asset_name is not None:
@@ -1235,6 +1278,12 @@ def summary(*, root: Path | None = None) -> dict[str, Any]:
         "total": total_commentaries,
         "bytes": sum(int(w["bytes"]) for w in fetched_commentaries),
     }
+
+    from . import agl
+
+    agl_summary = agl._summary(store_root)
+    if agl_summary is not None:
+        categories["agl"] = agl_summary
 
     total_downloaded = sum(c["downloaded"] for c in categories.values())
     total_bundled = sum(c["bundled"] for c in categories.values())
